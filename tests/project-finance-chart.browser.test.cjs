@@ -20,11 +20,22 @@ const entries = [
 test('charts only the selected project and inclusive period and switches comparable metrics from loaded data', async () => {
   const browser = await launchBrowser();
   const filters = [];
-  const flow = await openPage(browser, async ({ method, pathname, searchParams }) => {
+  let plan = null;
+  const flow = await openPage(browser, async ({ method, pathname, searchParams, body }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
     }
     if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (pathname.endsWith('/sbuild_project_cost_plans')) {
+      if (method === 'POST') {
+        assert.equal(body.project_id, first.id);
+        plan = body.planned_cents;
+        return { status: 201, json: null };
+      }
+      return { json: plan === null ? [] : [{ planned_cents: plan }] };
+    }
+    if (method === 'GET' && pathname.endsWith('/sbuild_project_expense_totals')) return { json: [{ amount: 150 }] };
+
     if (method !== 'GET' || !pathname.startsWith('/rest/v1/')) return;
     if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA Owner', role: 'owner', active: true }] };
     if (pathname.endsWith('/sbuild_projects')) {
@@ -52,6 +63,14 @@ test('charts only the selected project and inclusive period and switches compara
     await page.locator('[data-open="finance"]').click();
     const project = page.locator('#controlProject');
     await project.locator('option').filter({ hasText: first.name }).waitFor({ state: 'attached' });
+    const costPlan = page.locator('#projectCostPlan');
+    await costPlan.locator('summary').click();
+    await costPlan.getByRole('status').filter({ hasText: 'ще не встановлено' }).waitFor();
+    await costPlan.locator('[name="amount"]').fill('100,25');
+    await costPlan.getByRole('button', { name: 'Записати бюджет' }).click();
+    await costPlan.getByRole('status').filter({ hasText: 'Перевитрата' }).waitFor();
+    assert.equal(plan, 10025);
+
     await page.locator('#projectLedger > summary').click();
     await page.locator('#projectLedgerChart > summary').click();
 
