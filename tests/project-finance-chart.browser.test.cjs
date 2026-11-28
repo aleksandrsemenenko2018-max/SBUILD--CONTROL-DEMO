@@ -34,7 +34,7 @@ test('charts only the selected project and inclusive period and switches compara
       }
       return { json: plan === null ? [] : [{ planned_cents: plan }] };
     }
-    if (method === 'GET' && pathname.endsWith('/sbuild_project_expense_totals')) return { json: [{ amount: 150 }] };
+    if (method === 'GET' && pathname.endsWith('/rpc/sbuild_owner_expense_summary')) return { json: { total_amount: 150 } };
 
     if (method !== 'GET' || !pathname.startsWith('/rest/v1/')) return;
     if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA Owner', role: 'owner', active: true }] };

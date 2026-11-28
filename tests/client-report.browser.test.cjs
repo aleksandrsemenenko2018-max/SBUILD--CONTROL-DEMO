@@ -55,7 +55,10 @@ function mock({ method, pathname, searchParams }, role = "owner") {
   if (pathname === '/storage/v1/object/sbuild-work-photos/' + previewPath) {
     return { contentType: 'image/png', body: image };
   }
-  if (pathname === '/rest/v1/sbuild_project_expense_totals') return { json: [{ amount: 25 }] };
+  if (pathname === '/rest/v1/rpc/sbuild_owner_expense_summary') {
+    assert.equal(searchParams.get('p_include_items'), 'false');
+    return { json: { total_amount: 25, items: [] } };
+  }
   if (pathname === '/rest/v1/sbuild_weekly_payouts') return { json: [{ amount: 25, status: 'planned' }, { amount: 75, status: 'paid' }] };
   if (pathname === '/rest/v1/sbuild_expenses') return { json: [{ description: 'PRIVATE EXPENSE', amount: 9999 }] };
   if (pathname.startsWith('/rest/v1/')) return { json: [] };
@@ -156,7 +159,7 @@ test('shows private finance summary only for an active owner', async () => {
     await worker.page.locator('#controlMaterial').filter({ hasText: 'Ліміти матеріалів не встановлено.' }).waitFor();
     assert.ok(await worker.page.locator('#controlFinanceSection').isHidden());
     assert.ok(!worker.seen.some(({ pathname }) =>
-      pathname === '/rest/v1/sbuild_weekly_payouts' || pathname === '/rest/v1/sbuild_project_expense_totals'));
+      pathname === '/rest/v1/sbuild_weekly_payouts' || pathname === '/rest/v1/rpc/sbuild_owner_expense_summary'));
     worker.assertClean();
   } finally {
     await browser.close();

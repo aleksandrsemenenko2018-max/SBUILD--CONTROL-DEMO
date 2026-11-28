@@ -42,3 +42,5 @@ run_suite sbuild_owner_daily_summary_test tests/sql/owner-daily-summary-fixture.
 
 run_suite sbuild_project_cost_plan_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/project_cost_plan.sql tests/sql/project-cost-plan.sql
+
+run_suite sbuild_private_receipts_test tests/sql/private-receipts-fixture.sql   supabase/staged/private_receipts.sql tests/sql/private-receipts.sql

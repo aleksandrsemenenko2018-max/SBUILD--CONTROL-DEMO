@@ -112,3 +112,7 @@ The approval table has its own row policies and audit actor. It has no dependenc
 The weekly split snapshots the approved pool. Subsequent approved report amounts remain visible through weekly payroll. Crew roster changes and separate correction/advance workflows require their own operating rules.
 
 Run `supabase/staged/brigade_pay.sql` and `tests/sql/brigade-pay.sql` after the attendance/payroll suite in the disposable database.
+
+## Private expense receipts
+
+Apply `private_receipts.sql` in an isolated Supabase environment with the existing expenses, project policies and private receipt bucket. It keeps expense metadata behind the active-owner and project-access checks and retains authenticated Storage reads. The dashboard offers a confirmed local copy and optional device share dialog, with no public or signed link. Automatic delivery and embedding receipts into client reports stay outside this flow. Check with `tests/sql/run-isolated.sh` on disposable localhost PostgreSQL.
