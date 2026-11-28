@@ -1,12 +1,12 @@
 name: Codex issue dispatch
-run-name: 'Codex queue issue #${{ inputs.issue_number }}'
+run-name: Codex approved-issue queue
 
 on:
   workflow_dispatch:
     inputs:
       issue_number:
-        description: Open issue with the codex-approved label
-        required: true
+        description: Approved issue number, or blank for the oldest approved issue with a reviewed task
+        required: false
         type: string
 
 permissions: {}
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   admission:
     if: github.repository == 'aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO' && github.ref == 'refs/heads/work' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: read
@@ -43,7 +43,7 @@ jobs:
   codex:
     needs: admission
     if: needs.admission.outputs.task_path != '' && vars.SBUILD_CODEX_ENABLED == 'true' && vars.SBUILD_CODEX_APPROVED_SHA == github.sha
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: sbuild-codex
     permissions:

@@ -64,3 +64,33 @@ test('fails closed for missing or exhausted run history', async () => {
   await assert.rejects(admit(env, api(issue, { ...history, workflow_runs: [] })), /could not be verified/);
   await assert.rejects(admit(env, async () => { throw new Error('GitHub unavailable'); }), /GitHub unavailable/);
 });
+
+test('selects the oldest checked-in approved task without forwarding issue content', async () => {
+  const calls = [];
+  const paths = [];
+  const chosen = { ...issue, number: 8, body: 'This text must not become a prompt' };
+  const path = await admit({ ...env, ISSUE_NUMBER: '' }, async endpoint => {
+    calls.push(endpoint);
+    if (endpoint.startsWith('issues?')) return [
+      { ...issue, number: 2, pull_request: {} },
+      { ...issue, number: 7 },
+      chosen,
+      { ...issue, number: 9 }
+    ];
+    if (endpoint === 'issues/8') return chosen;
+    return history;
+  }, Date.now(), async candidate => {
+    paths.push(candidate);
+    return candidate.endsWith('/8.md');
+  });
+  assert.deepEqual(paths, ['.github/codex/tasks/7.md', '.github/codex/tasks/8.md']);
+  assert.equal(path, '.github/codex/tasks/8.md');
+  assert.equal(calls[1], 'issues/8');
+});
+
+test('does not authorize a missing reviewed task or a revoked approval', async () => {
+  const noNumber = { ...env, ISSUE_NUMBER: '' };
+  await assert.rejects(admit(noNumber, async () => [issue], Date.now(), async () => false), /No approved/);
+  await assert.rejects(admit(noNumber, async endpoint => endpoint.startsWith('issues?') ? [issue] :
+    { ...issue, labels: [] }, Date.now(), async () => true), /must be open/);
+});

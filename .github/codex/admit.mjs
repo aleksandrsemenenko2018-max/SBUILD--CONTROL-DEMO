@@ -7,7 +7,12 @@ const workflow = 'codex-issue-dispatch.yml';
 const dailyLimit = 3;
 const dayMilliseconds = 24 * 60 * 60 * 1000;
 
-export async function admit(env, fetchApi, now = Date.now()) {
+const validIssueNumber = value => /^[1-9][0-9]{0,9}$/.test(value);
+const approvedIssue = issue => issue?.state === 'open' && !issue.pull_request &&
+  Array.isArray(issue.labels) && issue.labels.some(label => label.name === 'codex-approved');
+const taskPath = number => `.github/codex/tasks/${number}.md`;
+
+export async function admit(env, fetchApi, now = Date.now(), hasTaskFile) {
   if (env.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
       env.GITHUB_REPOSITORY !== repository ||
       env.GITHUB_REF !== 'refs/heads/work' ||
@@ -16,13 +21,23 @@ export async function admit(env, fetchApi, now = Date.now()) {
       env.GITHUB_RUN_ATTEMPT !== '1') {
     throw new Error('Dispatch must be a first manual run from the repository owner on work.');
   }
-  if (!/^[1-9][0-9]{0,9}$/.test(env.ISSUE_NUMBER ?? '')) {
-    throw new Error('Supply a positive GitHub issue number.');
+  let number = env.ISSUE_NUMBER ?? '';
+  if (number && !validIssueNumber(number)) throw new Error('Supply a positive GitHub issue number.');
+  if (!number) {
+    if (typeof hasTaskFile !== 'function') throw new Error('A reviewed task file check is required.');
+    const queue = await fetchApi('issues?state=open&labels=codex-approved&sort=created&direction=asc&per_page=50');
+    if (!Array.isArray(queue)) throw new Error('GitHub did not return the approved issue queue.');
+    for (const candidate of queue.slice(0, 50)) {
+      if (!approvedIssue(candidate) || !validIssueNumber(String(candidate.number))) continue;
+      if (await hasTaskFile(taskPath(candidate.number))) {
+        number = String(candidate.number);
+        break;
+      }
+    }
+    if (!number) throw new Error('No approved open issue with a reviewed task file was found.');
   }
-  const issue = await fetchApi(`issues/${env.ISSUE_NUMBER}`);
-  if (issue.number !== Number(env.ISSUE_NUMBER) || issue.state !== 'open' ||
-      issue.pull_request || !Array.isArray(issue.labels) ||
-      !issue.labels.some(label => label.name === 'codex-approved')) {
+  const issue = await fetchApi(`issues/${number}`);
+  if (issue?.number !== Number(number) || !approvedIssue(issue)) {
     throw new Error('The GitHub issue must be open and carry the codex-approved label.');
   }
   const created = encodeURIComponent(`>=${new Date(now - dayMilliseconds).toISOString()}`);
@@ -35,7 +50,7 @@ export async function admit(env, fetchApi, now = Date.now()) {
   if (history.total_count > dailyLimit) {
     throw new Error('Rolling 24-hour dispatch limit reached.');
   }
-  return `.github/codex/tasks/${env.ISSUE_NUMBER}.md`;
+  return taskPath(number);
 }
 
 async function run() {
@@ -53,9 +68,10 @@ async function run() {
     if (!response.ok) throw new Error(`GitHub admission check returned HTTP ${response.status}.`);
     return response.json();
   };
-  const taskPath = await admit(process.env, fetchApi);
-  if (!(await lstat(taskPath)).isFile()) throw new Error('A reviewed task file is required.');
-  await appendFile(GITHUB_OUTPUT, `task_path=${taskPath}\n`);
+  const hasTaskFile = async path => (await lstat(path, { throwIfNoEntry: false }))?.isFile() === true;
+  const selected = await admit(process.env, fetchApi, Date.now(), hasTaskFile);
+  if (!(await hasTaskFile(selected))) throw new Error('A reviewed task file is required.');
+  await appendFile(GITHUB_OUTPUT, `task_path=${selected}\n`);
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
