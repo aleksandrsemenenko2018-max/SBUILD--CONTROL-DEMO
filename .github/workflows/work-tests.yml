@@ -60,3 +60,23 @@ jobs:
       - name: Verify migrations in disposable databases
         shell: bash
         run: bash tests/sql/run-isolated.sh
+
+  local-ocr:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install local OCR runtimes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ocrmypdf poppler-utils tesseract-ocr-eng tesseract-ocr-ukr
+      - run: npm run test:ocr
+        env:
+          SBUILD_OCR_REQUIRE_UKR: '1'

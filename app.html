@@ -820,6 +820,14 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div class="grid"><button type="button" id="analysePdf">Прочитати PDF</button><button type="button" id="addPdfEstimateRow">Додати позицію</button></div>
 <p id="pdfEstimateStatus" role="status"></p>
 <div style="overflow-x:auto"><table><thead><tr><th>Погоджено</th><th>Позиція</th><th>Обсяг</th><th>Одиниця</th><th>Виконавець</th><th>Замовник</th><th>Джерело</th></tr></thead><tbody id="pdfEstimateRows"></tbody></table></div>
+<details>
+<summary>Розрахувати потребу в матеріалі</summary>
+<form id="pdfEstimateMaterialForm">
+<label>Погоджена робота<select name="work" required><option value="">Оберіть погоджену роботу</option></select></label>
+<div class="grid"><label>Матеріал<input name="name" maxlength="120" required></label><label>Одиниця матеріалу<input name="unit" maxlength="24" required></label><label>Норма на одиницю роботи<input name="rate" type="number" step="any" min="0" required></label><label>Запас, %<input name="reserve" type="number" step="any" min="0" max="1000"></label></div>
+<button type="submit">Додати розрахунок до кошторису</button>
+</form>
+</details>
 <details><summary>Розміри та позначення для перевірки</summary><pre id="pdfEstimateReferences" style="white-space:pre-wrap"></pre></details>
 <details id="pdfClassification" class="hidden">
 <summary>Серверна класифікація рядків</summary>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildReviewedEstimate, estimateCandidates, estimateCsv, positionedLines } from '../modules/pdf-estimate.js';
+import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, positionedLines } from '../modules/pdf-estimate.js';
 
 test('groups PDF text into positional table rows', () => {
   const at = (str, x, y, width) => ({ str, transform: [1, 0, 0, 1, x, y], width });
@@ -33,4 +33,30 @@ test('requires review, separates rates, never fills missing values, and escapes 
   assert.ok(!('workerRate' in customer[0]));
   assert.match(estimateCsv(customer), /"'=test";"м²";"2";"";"";"1"/);
   assert.throws(() => buildReviewedEstimate([{ ...work, quantity: 0 }], 'worker'));
+});
+
+test('uses explicit material rates and reserve on approved quantities only', () => {
+  const work = { label: 'Фарбування', kind: 'work', quantity: 12, unit: 'м²', approved: true };
+  const input = { name: 'Фарба', unit: 'л', rate: '0.18', reserve: '10' };
+  const material = estimateMaterialRequirement(work, input);
+  assert.equal(material.quantity, 2.376);
+  assert.equal(material.approved, false);
+  assert.equal(material.customerRate, '');
+  assert.match(material.source, /12 м² × 0.18 л\/м²/);
+  assert.throws(() => estimateMaterialRequirement({ ...work, approved: false }, input));
+  assert.throws(() => estimateMaterialRequirement(work, { ...input, rate: '' }));
+});
+
+test('reads labelled table columns without confusing rates and amounts with quantities', () => {
+  const { candidates } = estimateCandidates([{ page: 3, lines: [
+    '№ | Найменування | Од. вим. | Кількість | Ціна | Сума',
+    '1 | Плитка | м² | 12,75 | 150 | 1912,50',
+    '2 | Підсумок | м² | — | 150 | 1912,50',
+    '3 | Кабель | м | 32 | 20 | 640',
+    '4 | Матеріал: труба | мм | 20 | 12 | 240'
+  ] }]);
+  assert.deepEqual(candidates.map(row => [row.label, row.quantity, row.unit]), [
+    ['Плитка', 12.75, 'м²'], ['Кабель', 32, 'м']
+  ]);
+  assert.match(candidates[0].source, /1912,50/);
 });

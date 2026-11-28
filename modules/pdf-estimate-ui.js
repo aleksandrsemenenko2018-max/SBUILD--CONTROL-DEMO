@@ -1,4 +1,4 @@
-import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateRows, positionedLines } from './pdf-estimate.js';
+import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedLines } from './pdf-estimate.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
 
 const endpoint = 'https://esm.sh/pdfjs-dist@4.10.38/legacy/build/';
@@ -8,6 +8,8 @@ const output = document.getElementById('pdfEstimateRows');
 const status = document.getElementById('pdfEstimateStatus');
 const references = document.getElementById('pdfEstimateReferences');
 const rows = [];
+const materialForm = document.getElementById('pdfEstimateMaterialForm');
+const materialWork = materialForm.elements.work;
 let selection = 0;
 let sourceReferences = [];
 
@@ -26,22 +28,49 @@ function field(type, value, label, update) {
   return input;
 }
 
+function updateMaterialSources() {
+  const prior = materialWork.value;
+  materialWork.replaceChildren(new Option('Оберіть погоджену роботу', ''));
+  for (const [index, row] of rows.entries()) {
+    if (row.approved && row.kind === 'work') {
+      materialWork.append(new Option(row.label + ' · ' + row.quantity + ' ' + row.unit, String(index)));
+    }
+  }
+  if (Array.from(materialWork.options).some(option => option.value === prior)) materialWork.value = prior;
+}
+
+materialForm.addEventListener('submit', event => {
+  event.preventDefault();
+  try {
+    const { work, ...data } = Object.fromEntries(new FormData(materialForm));
+    rows.push(estimateMaterialRequirement(work === '' ? null : rows[Number(work)], data));
+    drawRows();
+    status.textContent = 'Розрахунок матеріалу додано. Перевірте та погодьте позицію.';
+  } catch (error) {
+    status.textContent = error.message;
+  }
+});
+
 function drawRows() {
   output.replaceChildren();
   for (const [index, row] of rows.entries()) {
     const item = document.createElement('tr');
     const addField = (key, label, type) => {
       const cell = item.insertCell();
-      cell.append(field(type, row[key], label + ' · ' + (index + 1), value => { row[key] = value; }));
+      cell.append(field(type, row[key], label + ' · ' + (index + 1), value => {
+        row[key] = value;
+        if (['approved', 'label', 'quantity', 'unit'].includes(key)) updateMaterialSources();
+      }));
     };
     for (const [key, label, type] of [
       ['approved', 'Погодити позицію', 'checkbox'], ['label', 'Назва', 'text'],
       ['quantity', 'Обсяг', 'number'], ['unit', 'Одиниця', 'text'],
       ['workerRate', 'Розцінка виконавця', 'number'], ['customerRate', 'Розцінка замовника', 'number']
     ]) addField(key, label, type);
-    item.insertCell().textContent = row.page ? 'С. ' + row.page + ' · ' + row.source : 'Введено вручну';
+    item.insertCell().textContent = row.page ? 'С. ' + row.page + ' · ' + row.source : row.source || 'Введено вручну';
     output.append(item);
   }
+  updateMaterialSources();
 }
 
 export function resetPdfEstimate() {
@@ -53,6 +82,7 @@ pdfInput.addEventListener('change', () => {
   selection++;
   rows.length = 0;
   sourceReferences = [];
+  materialForm.reset();
   drawRows();
   references.replaceChildren();
   status.textContent = '';
@@ -95,7 +125,7 @@ analyse.addEventListener('click', async () => {
       ? 'Знайдено позицій: ' + rows.length + '. Перевірте джерела та позначте погоджені рядки.'
       : pages.some(page => page.lines.length)
         ? 'Однозначних обсягів не знайдено. Додайте підтверджені позиції вручну.'
-        : 'У PDF немає текстового шару. Введіть підтверджені обсяги вручну.';
+        : 'У PDF немає текстового шару. Підготуйте скан локально командою npm run ocr:pdf або введіть обсяги вручну.';
   } catch (error) {
     if (current === selection) status.textContent = 'Не вдалося прочитати PDF. ' + error.message;
   } finally {

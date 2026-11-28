@@ -98,6 +98,17 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
       assert.equal((await preview.pdf()).subarray(0, 4).toString(), '%PDF');
       assert.match(await preview.locator('table').innerText(), /Painting.*180/s);
       await preview.close();
+      await page.getByText('Розрахувати потребу в матеріалі', { exact: true }).click();
+      const material = page.locator('#pdfEstimateMaterialForm');
+      await material.locator('[name="work"]').selectOption('0');
+      await material.locator('[name="name"]').fill('Фарба');
+      await material.locator('[name="unit"]').fill('л');
+      await material.locator('[name="rate"]').fill('0.18');
+      await material.locator('[name="reserve"]').fill('10');
+      await material.getByRole('button', { name: 'Додати розрахунок до кошторису' }).click();
+      assert.equal(await page.getByLabel('Обсяг · 2').inputValue(), '2.376');
+      assert.equal(await page.getByLabel('Погодити позицію · 2').isChecked(), false);
+
       flow.assertClean();
     } finally {
       await flow.context.close();
