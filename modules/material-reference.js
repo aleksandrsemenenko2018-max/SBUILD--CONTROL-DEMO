@@ -22,7 +22,13 @@ export const materialReference = [
   {
     id: 'cl51', name: 'Ceresit CL 51 Express', type: 'Полімерна гідроізоляція',
     source: 'https://www.ceresit.ua/catalog/oblicjuvannja/polimerna-hidroizoljacija/produkti.html/ceresit-cl-51/SAP_0201SKC013R0.html',
-    note: 'Під облицювання у вологих приміщеннях. Басейни виключені з опису виробника.'
+    technicalSheet: 'https://datasheets.tdx.henkel.com/CERESIT-CL-51-uk_UA.pdf',
+    note: 'Під облицювання у вологих приміщеннях, крім басейнів. Технічний лист для України наводить 0,4–2,1 кг/м² на два шари залежно від основи.'
+  },
+  {
+    id: 'cl152', name: 'Ceresit CL 152', type: 'Гідроізоляційна стрічка',
+    source: 'https://www.ceresit.ua/catalog/oblicjuvannja/hidroizolicijni-stricky/produkti.html/ceresit-cl-152/SAP_0201SMC013Q6.html',
+    note: 'Стрічка для кутів, швів, примикань та проходів комунікацій. Довжину визначайте за фактичними розмірами та вимогами технічного листа.'
   }
 ];
 
@@ -33,6 +39,13 @@ export function checkMaterialPair(first, second) {
       state: 'documented',
       text: 'Ceresit вказує CT 17 для підготовки основи перед нанесенням CL 51. Звірте основу й умови застосування з технічним описом CL 51.',
       source: materialReference.find(item => item.id === 'cl51').source
+    };
+  }
+  if ([first, second].includes('cl152') && [first, second].includes('cl51')) {
+    return {
+      state: 'documented',
+      text: 'Виробник вказує стрічку CL 152 для кутів, швів і проходів комунікацій у системі CL 51.',
+      source: materialReference.find(item => item.id === 'cl152').source
     };
   }
   return { state: 'unknown', text: 'Для цієї пари підтвердження в довіднику немає. Перевірте технічні листи обох виробників.' };

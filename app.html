@@ -744,7 +744,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <ol id="projectLedgerHistory"></ol>
 <button id="projectLedgerMore" type="button" hidden>Показати ще</button>
 </div>
-</details></section></div></details><details id="sbuildPhotos"><summary>Фотофіксація робіт · приховані роботи · звіт замовнику</summary><div style="padding:12px"><label>Об'єкт<select id="photoProject"></select></label><label>Звіт про виконану роботу<select id="photoReport"></select></label><form id="photoUploadForm"><label>Етап<select name="stage"><option value="before">До початку</option><option value="during">У процесі</option><option value="after">Після завершення</option><option value="hidden_before_close">Прихована робота перед закриттям</option><option value="hidden_recheck">Повторна перевірка перед закриттям</option></select></label><label>Фото<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required></label><input name="note" placeholder="Коментар до фото"><button>Додати фото</button></form><h3>Вимоги до фотозвіту</h3><form id="photoRulesForm" class="hidden"><label><input name="before" type="checkbox" checked> Фото «до» обов'язкове</label><label><input name="after" type="checkbox" checked> Фото «після» обов'язкове</label><label><input name="hidden" type="checkbox"> Приховані роботи — фото перед закриттям</label><label><input name="recheck" type="checkbox"> Повторне фото наступного спеціаліста</label><button>Зберегти вимоги</button></form><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><div id="photoGallery"></div><section aria-labelledby="clientReportHeading">
+</details></section></div></details><details id="sbuildPhotos"><summary>Фотофіксація робіт · приховані роботи · звіт замовнику</summary><div style="padding:12px"><label>Об'єкт<select id="photoProject"></select></label><label>Звіт про виконану роботу<select id="photoReport"></select></label><form id="photoUploadForm"><label>Етап<select name="stage"><option value="before">До початку</option><option value="during">У процесі</option><option value="after">Після завершення</option><option value="hidden_before_close">Прихована робота перед закриттям</option></select></label><label>Фото<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required></label><input name="note" placeholder="Коментар до фото"><button>Додати фото</button></form><h3>Вимоги до фотозвіту</h3><form id="photoRulesForm" class="hidden"><label><input name="before" type="checkbox" checked> Фото «до» обов'язкове</label><label><input name="after" type="checkbox" checked> Фото «після» обов'язкове</label><label><input name="hidden" type="checkbox"> Приховані роботи — фото перед закриттям</label><label><input name="recheck" type="checkbox"> Повторне фото наступного спеціаліста</label><button>Зберегти вимоги</button></form><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><div id="photoGallery"></div><section id="workPhotoRecheckManager" hidden></section>
+<details id="workPhotoRecheckQueue" class="sbuild-department-fold">
+<summary>Мої повторні перевірки</summary>
+<div><button type="button" data-recheck-refresh>Оновити повторні перевірки</button><div data-recheck-rows></div></div>
+</details><section aria-labelledby="clientReportHeading">
 <h3 id="clientReportHeading">Тижневий звіт замовнику</h3>
 <label>Початок періоду<input id="clientWeek" type="date"></label>
 <button id="clientReportBuild" type="button">Сформувати звіт</button>
@@ -865,6 +869,7 @@ import {appendReceiptActions,ownerExpenseSummary} from "./modules/private-receip
 import {fetchProjectContacts} from "./modules/project-contacts.js";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { clientChargeLabels, reportChargeInput } from "./modules/client-report-charges.js";
+import { mountWorkPhotoRechecks } from "./modules/work-photo-rechecks.js";
 import { buildClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportRows, readClientReportSnapshot, renderClientReport, reportWeek } from "./modules/client-report.js";
 import { summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
@@ -1622,10 +1627,23 @@ const e=id=>document.getElementById(id),msg=e("photoStatus");
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
 const now=new Date(),monday=new Date(now);monday.setDate(now.getDate()-(now.getDay()+6)%7);e("clientWeek").value=iso(monday);
 const fill=(id,items,placeholder)=>{const x=e(id),old=x.value;x.replaceChildren();if(placeholder)x.add(new Option(placeholder,""));for(const item of items)x.add(new Option(item.name,item.id));if([...x.options].some(o=>o.value===old))x.value=old};
-let reports=[];
+let reports=[],photoRows=[];
 let reportRequest=0,photoRequest=0;
 let pendingPhoto=null;
 const ruleForm=e("photoRulesForm");
+const rechecks=mountWorkPhotoRechecks(sb,
+ ()=>user&&profile?.active?{id:user.id,role:profile.role}:null,
+ ()=>e("photoReport").value,
+ async photoId=>{
+  const photo=photoRows.find(item=>item.id===photoId);
+  if(!photo)throw new Error("Фото недоступне");
+  const result=await sb.storage.from("sbuild-work-photos").createSignedUrl(photo.storage_path,120);
+  const url=signedStorageUrl(result.data?.signedUrl,sbuildStorageOrigin,"sbuild-work-photos");
+  if(!url)throw new Error("Фото недоступне");
+  window.open(url,"_blank","noopener,noreferrer");
+ },
+ loadPhotos
+);
 function updateRecheck(){
  const hidden=ruleForm.elements.hidden.checked;
  ruleForm.elements.recheck.disabled=!hidden;
@@ -1639,7 +1657,7 @@ async function load(){
  fill("photoProject",projects);const pid=e("photoProject").value;
  e("photoReport").disabled=true;
  ruleForm.classList.add("hidden");
- const res=await sb.from("sbuild_work_reports").select("id,zone_id,description,work_date,status,quantity,unit,client_rate").eq("project_id",pid).order("work_date",{ascending:false}).limit(200);
+ const res=await sb.from("sbuild_work_reports").select("id,zone_id,description,work_date,status,quantity,unit,client_rate,project_id,worker_id").eq("project_id",pid).order("work_date",{ascending:false}).limit(200);
  if(actor!==user?.id||request!==reportRequest||pid!==e("photoProject").value)return;
  e("photoReport").disabled=false;
  if(res.error){reports=[];fill("photoReport",[],"Оберіть роботу");msg.textContent=res.error.message;return}
@@ -1650,7 +1668,8 @@ async function load(){
 async function loadPhotos(){
  const request=++photoRequest,actor=user?.id,pid=e("photoProject").value;
  const rid=e("photoReport").value,gal=e("photoGallery");
- gal.replaceChildren();ruleForm.classList.add("hidden");
+ photoRows=[];gal.replaceChildren();ruleForm.classList.add("hidden");
+ void rechecks.loadManager(null,false);
  if(!rid||!actor)return;
  const [p,req]=await Promise.all([sb.from("sbuild_work_photos").select("id,stage,storage_path,note,created_at").eq("report_id",rid).order("created_at"),sb.from("sbuild_work_photo_requirements").select("*").eq("report_id",rid).maybeSingle()]);
  if(request!==photoRequest||actor!==user?.id||pid!==e("photoProject").value||rid!==e("photoReport").value)return;
@@ -1662,14 +1681,20 @@ async function loadPhotos(){
  ruleForm.elements.hidden.checked=req.data?.hidden_work??false;
  ruleForm.elements.recheck.checked=req.data?.requires_recheck??false;
  updateRecheck();
- const stages=new Set((p.data||[]).map(x=>x.stage));
+ photoRows=p.data||[];
+ const stages=new Set(photoRows.map(x=>x.stage));
  msg.textContent="Фото: "+(p.data||[]).length+" · До: "+(stages.has("before")?"так":"ні")+" · Після: "+(stages.has("after")?"так":"ні")+" · Приховані: "+(stages.has("hidden_before_close")?"так":"ні");
- for(const photo of p.data||[]){const div=document.createElement("div");div.className="item";const label=document.createElement("span");label.textContent=photo.stage+" · "+(photo.note||"");div.append(label);
+ for(const photo of photoRows){const div=document.createElement("div");div.className="item";const label=document.createElement("span");label.textContent=(photo.stage==="hidden_recheck"?"Повторне фото":photo.stage)+" · "+(photo.note||"");div.append(label);
  const b=document.createElement("button");b.type="button";b.textContent="Переглянути";b.onclick=async()=>{const x=await sb.storage.from("sbuild-work-photos").createSignedUrl(photo.storage_path,120);const url=signedStorageUrl(x.data?.signedUrl,sbuildStorageOrigin,"sbuild-work-photos");if(url)window.open(url,"_blank","noopener,noreferrer");else msg.textContent=x.error?.message||"Посилання на фото недоступне"};div.append(b);gal.append(div)}
+ await rechecks.loadManager(selected,req.data?.requires_recheck===true);
 }
 e("photoProject").onchange=()=>load().catch(x=>msg.textContent=x.message);
 e("photoReport").onchange=()=>loadPhotos().catch(x=>msg.textContent=x.message);
-e("sbuildPhotos").addEventListener("toggle",()=>{if(e("sbuildPhotos").open)load().catch(x=>msg.textContent=x.message)});
+e("sbuildPhotos").addEventListener("toggle",()=>{
+ if(!e("sbuildPhotos").open)return;
+ void load().catch(x=>msg.textContent=x.message);
+ if(profile?.active&&profile.role!=="owner")void rechecks.loadQueue();
+});
 e("photoUploadForm").onsubmit=async ev=>{
  ev.preventDefault();
  const actor=user?.id,pid=e("photoProject").value,rid=e("photoReport").value;
@@ -2007,7 +2032,8 @@ clientPrint.onclick=async()=>{
  if(!preview.closed){preview.focus();preview.print()}
 };
 return ()=>{
- reportRequest+=1;photoRequest+=1;reports=[];pendingPhoto=null;
+ reportRequest+=1;photoRequest+=1;reports=[];photoRows=[];pendingPhoto=null;
+ rechecks.reset();
  e("sbuildPhotos").open=false;
  e("photoUploadForm").reset();
  ruleForm.reset();ruleForm.classList.add("hidden");

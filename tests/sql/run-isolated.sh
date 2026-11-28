@@ -25,6 +25,7 @@ run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-instruction-fixture.sql supabase/staged/work_instruction_acknowledgement.sql tests/sql/work-instruction.sql \
   tests/sql/photo-requirements-fixture.sql supabase/staged/photo_requirements_control.sql tests/sql/photo-requirements.sql \
   tests/sql/work-photo-evidence-fixture.sql supabase/staged/work_photo_evidence.sql tests/sql/work-photo-evidence.sql \
+  supabase/staged/work_photo_rechecks.sql tests/sql/work-photo-rechecks.sql \
   tests/sql/attendance-payroll-fixture.sql supabase/staged/attendance_weekly_payroll.sql tests/sql/attendance-payroll.sql \
   supabase/staged/brigade_pay.sql tests/sql/brigade-pay.sql
 run_suite sbuild_communications_test tests/sql/communications-setup.sql \
@@ -38,7 +39,10 @@ run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.
   tests/sql/client-report-snapshot.sql \
   supabase/staged/client_report_charges.sql tests/sql/client-report-charges.sql
 
-run_suite sbuild_owner_daily_summary_test tests/sql/owner-daily-summary-fixture.sql   supabase/staged/owner_daily_summary.sql tests/sql/owner-daily-summary.sql
+run_suite sbuild_owner_daily_summary_test tests/sql/owner-daily-summary-fixture.sql \
+  supabase/staged/owner_daily_summary.sql tests/sql/owner-daily-summary.sql \
+  tests/sql/project-notification-queue-fixture.sql supabase/staged/project_notification_queue.sql \
+  tests/sql/project-notification-queue.sql
 
 run_suite sbuild_project_cost_plan_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/project_cost_plan.sql tests/sql/project-cost-plan.sql

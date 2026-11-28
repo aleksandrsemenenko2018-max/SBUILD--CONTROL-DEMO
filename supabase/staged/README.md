@@ -116,3 +116,31 @@ Run `supabase/staged/brigade_pay.sql` and `tests/sql/brigade-pay.sql` after the 
 ## Private expense receipts
 
 Apply `private_receipts.sql` in an isolated Supabase environment with the existing expenses, project policies and private receipt bucket. It keeps expense metadata behind the active-owner and project-access checks and retains authenticated Storage reads. The dashboard offers a confirmed local copy and optional device share dialog, with no public or signed link. Automatic delivery and embedding receipts into client reports stay outside this flow. Check with `tests/sql/run-isolated.sh` on disposable localhost PostgreSQL.
+
+## Повторна фотофіксація прихованих робіт
+
+`work_photo_rechecks.sql` застосовується після призначення робіт, вимог
+до фото і реєстрації фотодоказів. Керівник об’єкта вибирає відкрите
+завдання іншого активного виконавця в тій самій зоні. До повторного
+фото треба зареєструвати оригінальний фотодоказ прихованих робіт.
+Наступний спеціаліст бачить призначення та коментарі в розділі
+«Мої повторні перевірки». Він може завантажити лише власне фото цього
+призначення без доступу до чужих файлів. Керівник приймає конкретне
+фото або повертає його з причиною. Остаточне затвердження вихідного
+звіту заблоковано до прийняття повторного фото. Призначення, спроби
+фіксації та рішення зберігаються в аудиті.
+
+Старі остаточно затверджені звіти не змінюються. Для відкритих звітів,
+які вже вимагають повторного фото, потрібне формальне призначення.
+Сценарій браузера використовує підміну Supabase, а SQL-перевірка
+входить до `tests/sql/run-isolated.sh`. Розсилка сповіщень не входить
+до цього сценарію.
+## Project notification outbox
+
+Apply `project_notification_queue.sql` after work assignments and the owner daily summary. The migration records assignment, report-review and project problem transitions in the same transaction as the source change. Events have stable IDs, per-source event versions and an explicit payload version. Standard events contain status and routing identifiers. They omit task text, problem descriptions, contact tokens and provider data.
+
+An active owner can explicitly enqueue one Kyiv-date digest via `sbuild_enqueue_owner_daily_digest()`. The payload is the existing owner-scoped summary, captured when scheduled. Repeating the call for the same owner and day returns the existing event. The private service-only claim function issues five-minute leases, and the service settles only with the current lease token. Failures use bounded backoff and the eighth failed or abandoned attempt leaves the active queue.
+
+No schedule, Telegram consumer, provider credentials, or external delivery is configured. Future consumers need to recheck recipient membership and routing before delivery and use the event ID to prevent duplicate external sends on a lease retry.
+
+The disposable owner summary suite in `tests/sql/run-isolated.sh` checks transitions, transaction rollback, routing, owner-only deduplication, queue privileges, lease expiry, retries and terminal states.

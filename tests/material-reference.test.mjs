@@ -8,6 +8,8 @@ test('accepts only a documented manufacturer system and keeps unknown pairs unre
     assert.equal(known.state, 'documented');
     assert.equal(known.source, materialReference.find(product => product.id === 'cl51').source);
   }
+  assert.match(checkMaterialPair('cl51', 'cl152').source, /ceresit-cl-152/);
+  assert.equal(checkMaterialPair('ct17', 'cl152').state, 'unknown');
   assert.deepEqual(checkMaterialPair('rotband', 'cl51').state, 'unknown');
   assert.deepEqual(checkMaterialPair('', 'cl51').state, 'incomplete');
   assert.deepEqual(checkMaterialPair('ct17', 'ct17').state, 'incomplete');
