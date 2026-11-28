@@ -534,3 +534,76 @@ test('worker payroll shows own earnings and no management or customer prices', a
     assert.equal(await panel.getByRole('button', { name: 'Позначити фактичну виплату' }).count(), 0);
   }, payrollPanel);
 });
+
+test('owner forms a brigade and approves an exact adjusted allocation', async () => {
+  const leadId = '00000000-0000-4000-8000-000000000390';
+  const teamId = '00000000-0000-4000-8000-000000000391';
+  const roster = [
+    { user_id: leadId, full_name: 'Тестовий бригадир', role: 'brigadier' },
+    { user_id: workerId, full_name: 'Тестовий член бригади', role: 'worker' },
+  ];
+  let team;
+  let approved = false;
+  await openRolePanel('owner', ({ method, pathname, body, searchParams }) => {
+    if (method === 'POST' && pathname === '/rest/v1/rpc/sbuild_work_assignment_roster') return { json: roster };
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_profiles' && searchParams.get('select') === 'user_id,role') {
+      return { json: roster };
+    }
+    if (method === 'POST' && pathname === '/rest/v1/rpc/sbuild_brigade_pay_context') {
+      return { json: team ? [team] : [] };
+    }
+    if (method === 'POST' && pathname === '/rest/v1/rpc/sbuild_create_brigade_team') {
+      assert.deepEqual(body, { p_project_id: projectId, p_lead_id: leadId, p_name: 'Тестова бригада', p_member_ids: [workerId] });
+      team = { id: teamId, name: body.p_name, members: roster.map(row => ({ id: row.user_id, name: row.full_name })),
+        pool_amount: 300, missing_rate_count: 0, allocations: { [leadId]: 10000, [workerId]: 20000 }, approved: false };
+      return { json: teamId };
+    }
+    if (method === 'POST' && pathname === '/rest/v1/rpc/sbuild_save_brigade_pay_split') {
+      assert.equal(body.p_team_id, teamId);
+      assert.equal(body.p_approve, true);
+      assert.deepEqual(body.p_allocations, { [leadId]: 12500, [workerId]: 17500 });
+      approved = true;
+      team = { ...team, approved: true, allocations: body.p_allocations };
+      return { json: null };
+    }
+  }, async panel => {
+    const create = panel.locator('#brigadeTeamForm');
+    await create.getByLabel('Назва бригади').fill('Тестова бригада');
+    await create.getByRole('combobox', { name: /Бригадир/ }).selectOption(leadId);
+    await create.getByRole('checkbox', { name: 'Тестовий член бригади' }).check();
+    await create.getByRole('button', { name: 'Створити бригаду' }).click();
+    const allocation = panel.getByRole('form', { name: /Розподіл/ });
+    await allocation.getByLabel('Тестовий бригадир').fill('125,00');
+    const approve = allocation.getByRole('button', { name: 'Погодити розподіл' });
+    await approve.click();
+    await panel.getByText('Сума часток має дорівнювати пулу бригади.').waitFor();
+    assert.equal(approved, false);
+    await allocation.getByLabel('Тестовий член бригади').fill('175,00');
+    await approve.click();
+    await panel.getByText(/Пул бригади.*Погоджено/).waitFor();
+    assert.equal(approved, true);
+    assert.equal(await approve.count(), 0);
+  }, { panelSelector: '#sbuildBrigadePay' });
+});
+
+test('brigadier submits the split without access to owner approval', async () => {
+  let proposed = false;
+  const team = { id: 'test-team', name: 'Моя бригада', members: [{ id: workerId, name: 'Виконавець' }],
+    pool_amount: 300, missing_rate_count: 0, allocations: {}, approved: false };
+  await openRolePanel('brigadier', ({ method, pathname, body }) => {
+    if (method === 'POST' && pathname === '/rest/v1/rpc/sbuild_brigade_pay_context') return { json: [team] };
+    if (method === 'POST' && pathname === '/rest/v1/rpc/sbuild_save_brigade_pay_split') {
+      assert.equal(body.p_approve, false);
+      assert.deepEqual(body.p_allocations, { [workerId]: 30000 });
+      team.allocations = body.p_allocations;
+      proposed = true;
+      return { json: null };
+    }
+  }, async panel => {
+    await panel.getByLabel('Виконавець').fill('300');
+    assert.equal(await panel.getByRole('button', { name: 'Погодити розподіл' }).count(), 0);
+    await panel.getByRole('button', { name: 'Подати розподіл' }).click();
+    await panel.getByText(/Пул бригади.*На погодженні/).waitFor();
+    assert.equal(proposed, true);
+  }, { panelSelector: '#sbuildBrigadePay' });
+});

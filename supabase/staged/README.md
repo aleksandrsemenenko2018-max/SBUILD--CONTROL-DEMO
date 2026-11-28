@@ -104,3 +104,11 @@ For an isolated PostgreSQL fixture run the three files in order with `psql -v ON
 Apply `client_report_charges.sql` after the weekly snapshot schema on a disposable or staging database. An active owner explicitly enters a date, customer-facing description, category, and amount in UAH. Live reports and new weekly snapshots include only active approvals for the selected project and period. CSV, XLSX and PDF use the same customer fields. Revocation leaves saved snapshots intact.
 
 The approval table has its own row policies and audit actor. It has no dependency on internal expense, payroll, purchase-price, inventory, receipt or ledger data. Approvals are report lines and do not post receivables. Attachment disclosure and accounting remain separate workflows. The isolated SQL runner covers owner approval, foreign project/period exclusion, revocation, and immutable snapshots.
+
+## Brigade allocation
+
+`brigade_pay.sql` follows `attendance_weekly_payroll.sql`. The owner establishes the project brigade. The brigade lead proposes a split of the finalized earnings booked to the lead, and the owner can adjust or approve it. Personal approved wages recorded under each member remain separate. The split preserves the total to a kopeck, applies to a closed Monday-to-Sunday week, and cannot alter an existing paid record or a previously approved allocation. A shared transaction lock coordinates approvals and payout recording. This workflow records disbursements through the existing payroll ledger, with no transfer.
+
+The weekly split snapshots the approved pool. Subsequent approved report amounts remain visible through weekly payroll. Crew roster changes and separate correction/advance workflows require their own operating rules.
+
+Run `supabase/staged/brigade_pay.sql` and `tests/sql/brigade-pay.sql` after the attendance/payroll suite in the disposable database.

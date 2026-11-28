@@ -59,6 +59,23 @@ begin
         perform public.sbuild_record_inventory_once(gen_random_uuid(), project_a, 'issue', 'Mortar', 'kg', 7);
         raise exception 'insufficient stock was not rejected';
     exception when invalid_parameter_value then null; end;
+
+    perform public.sbuild_record_inventory_once(gen_random_uuid(), project_a, 'receipt',
+      'Mortar', 'kg', 6, '00000000-0000-4000-8000-000000000040',
+      '00000000-0000-4000-8000-000000000030', 20, 25);
+    perform public.sbuild_record_inventory_once(gen_random_uuid(), project_a, 'issue',
+      'Mortar', 'kg', 5, '00000000-0000-4000-8000-000000000040',
+      '00000000-0000-4000-8000-000000000030');
+    perform public.sbuild_record_inventory_once(gen_random_uuid(), project_a, 'writeoff', 'Mortar', 'kg', 2);
+    if (select sum(quantity) from public.sbuild_inventory_movements where project_id = project_a) <> 5
+       or (select sum(quantity) from public.sbuild_inventory_movements where project_id = project_b) <> 4 then
+        raise exception 'wrong project balances after approved purchase, issue and writeoff';
+    end if;
+    if (select count(*) from public.sbuild_inventory_movements
+          where project_id = project_a and kind in ('receipt', 'issue')
+          and request_id = '00000000-0000-4000-8000-000000000030') <> 2 then
+        raise exception 'the approved request must remain linked to receipt and issue';
+    end if;
 end $$;
 reset role;
 do $$ begin

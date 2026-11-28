@@ -25,7 +25,8 @@ run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-instruction-fixture.sql supabase/staged/work_instruction_acknowledgement.sql tests/sql/work-instruction.sql \
   tests/sql/photo-requirements-fixture.sql supabase/staged/photo_requirements_control.sql tests/sql/photo-requirements.sql \
   tests/sql/work-photo-evidence-fixture.sql supabase/staged/work_photo_evidence.sql tests/sql/work-photo-evidence.sql \
-  tests/sql/attendance-payroll-fixture.sql supabase/staged/attendance_weekly_payroll.sql tests/sql/attendance-payroll.sql
+  tests/sql/attendance-payroll-fixture.sql supabase/staged/attendance_weekly_payroll.sql tests/sql/attendance-payroll.sql \
+  supabase/staged/brigade_pay.sql tests/sql/brigade-pay.sql
 run_suite sbuild_communications_test tests/sql/communications-setup.sql \
   supabase/migrations/20261127230500_scope_project_communications.sql \
   supabase/migrations/20261127230501_protect_telegram_contact_tokens.sql tests/sql/communications-assertions.sql \
