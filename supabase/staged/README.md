@@ -141,7 +141,7 @@ Apply `project_notification_queue.sql` after work assignments and the owner dail
 
 An active owner can explicitly enqueue one Kyiv-date digest via `sbuild_enqueue_owner_daily_digest()`. The payload is the existing owner-scoped summary, captured when scheduled. Repeating the call for the same owner and day returns the existing event. The private service-only claim function issues five-minute leases, and the service settles only with the current lease token. Failures use bounded backoff and the eighth failed or abandoned attempt leaves the active queue.
 
-No schedule, Telegram consumer, provider credentials, or external delivery is configured. Future consumers need to recheck recipient membership and routing before delivery and use the event ID to prevent duplicate external sends on a lease retry.
+A disabled-by-default Telegram consumer is prepared in `supabase/functions/sbuild-telegram-notifications`. Stage `telegram_notification_delivery.sql` after the outbox to enable its service-only reservation RPCs. They recheck membership and private chat consent before reserving each delivery. A lost reservation is marked uncertain to prevent duplicate sends. Schedule, provider credentials and external delivery require separate staging configuration.
 
 The disposable owner summary suite in `tests/sql/run-isolated.sh` checks transitions, transaction rollback, routing, owner-only deduplication, queue privileges, lease expiry, retries and terminal states.
 

@@ -76,10 +76,15 @@ declare
   event record;
 begin
   select * into strict event from second_notification_claim;
-  if exists (select 1 from public.sbuild_reserve_telegram_notification_delivery(event.event_id, event.lease_token))
-    or not public.sbuild_finish_telegram_notification_event(event.event_id, event.lease_token)
-    or (select state from sbuild_private.telegram_notification_deliveries where telegram_notification_deliveries.event_id = event.event_id) <> 'skipped' then
-    raise exception 'Revoked consent did not prevent delivery';
+  if exists (select 1 from public.sbuild_reserve_telegram_notification_delivery(event.event_id, event.lease_token)) then
+    raise exception 'Revoked consent still allowed a reservation';
+  end if;
+  if (select delivery.state from sbuild_private.telegram_notification_deliveries delivery
+      where delivery.event_id = event.event_id) is distinct from 'skipped' then
+    raise exception 'Revoking consent did not mark the pending delivery as skipped';
+  end if;
+  if not public.sbuild_finish_telegram_notification_event(event.event_id, event.lease_token) then
+    raise exception 'Event with a revoked delivery could not finalize';
   end if;
 end;
 $$;
