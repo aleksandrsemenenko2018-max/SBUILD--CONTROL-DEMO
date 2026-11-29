@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import test from 'node:test';
+import { handleTelegramNotifications } from '../supabase/functions/sbuild-telegram-notifications/handler.mjs';
+
+globalThis.crypto ??= webcrypto;
+const config = {
+  enabled: true, workerSecret: 'executor-secret', supabaseUrl: 'https://database.invalid',
+  serviceKey: 'test-server-key', botToken: '123:synthetic_token',
+};
+
+function request(secret = config.workerSecret) {
+  return new Request('https://edge.invalid', {
+    method: 'POST', headers: { 'x-sbuild-worker-secret': secret },
+  });
+}
+
+function simulate(provider, { version = 1, settles = true } = {}) {
+  const calls = [];
+  let reserved = false;
+  const fetcher = async (url, options) => {
+    const target = new URL(url);
+    const body = JSON.parse(options.body);
+    const operation = target.pathname.split('/').at(-1);
+    calls.push([operation, body]);
+    if (target.hostname === 'api.telegram.org') {
+      assert.equal(options.headers.Authorization, undefined);
+      return provider(body);
+    }
+    assert.equal(target.origin, config.supabaseUrl);
+    assert.equal(options.headers.Authorization, `Bearer ${config.serviceKey}`);
+    switch (operation) {
+      case 'sbuild_claim_telegram_notification_event':
+        return Response.json([{ event_id: 'event', lease_token: 'lease', entity_type: 'assignment', payload_version: version }]);
+      case 'sbuild_reserve_telegram_notification_delivery':
+        if (reserved) return Response.json([]);
+        reserved = true;
+        return Response.json([{ recipient_id: 'recipient', chat_id: '100000000000000001' }]);
+      case 'sbuild_settle_telegram_notification_delivery': return Response.json(settles);
+      case 'sbuild_finish_telegram_notification_event': return Response.json(true);
+      default: throw new Error('Unexpected request');
+    }
+  };
+  return { fetcher, calls };
+}
+
+test('unauthorized and disabled workers make no requests', async () => {
+  const fetcher = () => assert.fail('Unexpected network request');
+  assert.equal((await handleTelegramNotifications(request('wrong'), config, fetcher)).status, 401);
+  const disabled = await handleTelegramNotifications(request(), { ...config, enabled: false }, fetcher);
+  assert.deepEqual(await disabled.json(), { enabled: false });
+});
+
+test('worker sends only a fixed notice to an authorized reserved chat', async () => {
+  const { fetcher, calls } = simulate((body) => {
+    assert.deepEqual(body, { chat_id: '100000000000000001', text: 'Призначення на об’єкті оновлено.' });
+    return Response.json({ ok: true, result: { message_id: 7 } });
+  });
+  const response = await handleTelegramNotifications(request(), config, fetcher);
+  assert.deepEqual(await response.json(), { sent: 1, skipped: 0, retry: 0, uncertain: 0 });
+  assert.deepEqual(calls[3][1], {
+    p_event_id: 'event', p_lease_token: 'lease', p_recipient_id: 'recipient', p_result: 'sent', p_message_id: 7,
+  });
+});
+
+test('unknown payload versions are skipped without contacting the provider', async () => {
+  const { fetcher, calls } = simulate(() => assert.fail('Unexpected provider request'), { version: 2 });
+  const response = await handleTelegramNotifications(request(), config, fetcher);
+  assert.equal((await response.json()).skipped, 1);
+  assert.equal(calls.some(([operation]) => operation === 'sendMessage'), false);
+});
+
+test('rate limits defer retry, and indeterminate failures are never retried automatically', async () => {
+  for (const [result, provider] of [
+    ['retry', () => Response.json({ ok: false, error_code: 429 }, { status: 429 })],
+    ['uncertain', () => { throw new Error('Timeout'); }],
+    ['skipped', () => Response.json({ ok: false, error_code: 403 }, { status: 403 })],
+  ]) {
+    const { fetcher, calls } = simulate(provider);
+    const response = await handleTelegramNotifications(request(), config, fetcher);
+    assert.equal((await response.json())[result], 1);
+    assert.equal(calls[3][1].p_result, result);
+    assert.equal(calls.filter(([operation]) => operation === 'sendMessage').length, 1);
+    assert.equal(calls.at(-1)[0], 'sbuild_finish_telegram_notification_event');
+  }
+});
+
+test('lost settlement stops processing with a generic response', async () => {
+  const { fetcher, calls } = simulate(
+    () => Response.json({ ok: true, result: { message_id: 7 } }), { settles: false },
+  );
+  const response = await handleTelegramNotifications(request(), config, fetcher);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: 'worker_unavailable' });
+  assert.equal(calls.at(-1)[0], 'sbuild_settle_telegram_notification_delivery');
+});

@@ -144,3 +144,7 @@ An active owner can explicitly enqueue one Kyiv-date digest via `sbuild_enqueue_
 No schedule, Telegram consumer, provider credentials, or external delivery is configured. Future consumers need to recheck recipient membership and routing before delivery and use the event ID to prevent duplicate external sends on a lease retry.
 
 The disposable owner summary suite in `tests/sql/run-isolated.sh` checks transitions, transaction rollback, routing, owner-only deduplication, queue privileges, lease expiry, retries and terminal states.
+
+## Customer report receipt images
+
+Apply `client_report_receipts.sql` after `private_receipts.sql` in an isolated Supabase environment. Only an active owner can list private receipt images attached to expenses in a selected project and week. In the report builder an owner reviews each local raster, may cover sensitive parts with opaque blocks, and approves the resulting image for the PDF. Covering a new area cancels approval. Spreadsheet exports and automatic snapshots contain no receipt images or URLs. Existing PDF receipts are available through the separate private-copy workflow.

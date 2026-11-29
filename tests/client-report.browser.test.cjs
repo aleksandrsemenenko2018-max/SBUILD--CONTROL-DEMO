@@ -234,3 +234,98 @@ test('requires an explicit approval and exports a charges-only weekly report', a
     await browser.close();
   }
 });
+
+test('embeds only a reviewed and explicitly reapproved receipt raster without original metadata', async () => {
+  const browser = await launchBrowser();
+  const receiptPath = projectId + '/owner-receipt.png';
+  const original = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAAAH3RFWHRzZWNyZXQAUFJJVkFURV9SRUNFSVBUX01FVEFEQVRBKNlkCwAAACZJREFUeJztzTEBAAAIwzDAv+dhAr5UQNNJ6rN5vQMAAAAAAACctQu6Ay1eSwf9AAAAAElFTkSuQmCC', 'base64');
+  const receiptDownloads = [];
+  const flow = await openPage(browser, args => {
+    if (args.pathname.endsWith('/rpc/sbuild_client_report_receipt_candidates')) {
+      assert.equal(args.method, 'GET');
+      assert.equal(args.searchParams.get('p_project_id'), projectId);
+      assert.equal(args.searchParams.get('p_start'), '2026-11-23');
+      return { json: [
+        { receipt_id: 'one', receipt_date: '2026-11-27', storage_path: receiptPath },
+        { receipt_id: 'external', receipt_date: '2026-11-27', storage_path: 'https://example.invalid/receipt.png' },
+      ] };
+    }
+    if (args.pathname.startsWith('/storage/v1/object/sbuild-receipts/')) {
+      assert.equal(args.pathname, '/storage/v1/object/sbuild-receipts/' + receiptPath);
+      assert.equal(args.authorization, 'Bearer test-token');
+      receiptDownloads.push(args.pathname);
+      return { body: original, contentType: 'image/png' };
+    }
+    return mock(args);
+  });
+  try {
+    const { page } = flow;
+    await signIn(page);
+    await page.locator('[data-tab="reports"]').click();
+    await page.locator('#sbuildPhotos > summary').click();
+    await page.locator('#photoProject option').filter({ hasText: 'Тестовий об’єкт' }).waitFor({ state: 'attached' });
+    await page.locator('#clientWeek').fill('2026-11-23');
+    await page.locator('#clientReportBuild').click();
+    const panel = page.locator('#clientReportReceipts');
+    await panel.locator('summary').click();
+    const picture = panel.getByRole('button', { name: /Переглянути чек/ });
+    await picture.waitFor();
+    assert.equal(await picture.count(), 1);
+    assert.equal(receiptDownloads.length, 0);
+    await picture.click();
+    const confirmation = panel.getByRole('checkbox', { name: /Погоджую це зображення/ });
+    await confirmation.waitFor();
+    const result = page.locator('#clientReportResult img');
+    assert.equal(await result.count(), 0);
+    await confirmation.check();
+    await result.waitFor();
+
+    const canvas = panel.locator('canvas');
+    const bounds = await canvas.boundingBox();
+    await page.mouse.move(bounds.x + 2, bounds.y + 2);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + 14, bounds.y + 14);
+    await page.mouse.up();
+    assert.equal(await confirmation.isChecked(), false);
+    assert.equal(await result.count(), 0);
+    await confirmation.check();
+    await result.waitFor();
+    const pixels = await result.evaluate(async img => {
+      await img.decode();
+      const blob = await (await fetch(img.src)).blob();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      return {
+        bytes: await blob.text(), hidden: [...ctx.getImageData(5, 5, 1, 1).data],
+        visible: [...ctx.getImageData(20, 16, 1, 1).data],
+      };
+    });
+    assert.deepEqual(pixels.hidden, [0,0,0,255]);
+    assert.deepEqual(pixels.visible, [255,255,255,255]);
+    assert.doesNotMatch(pixels.bytes, /PRIVATE_RECEIPT_METADATA/);
+    assert.equal(receiptDownloads.length, 1);
+
+    const opened = page.waitForEvent('popup');
+    await page.locator('#clientReportPrint').click();
+    const preview = await opened;
+    await preview.getByRole('heading', { name: 'Погоджені зображення чеків' }).waitFor();
+    assert.equal(await preview.locator('img[alt^="Чек"]').count(), 1);
+    assert.doesNotMatch(await preview.locator('body').innerText(), /owner-receipt.png|PRIVATE_RECEIPT_METADATA/);
+    assert.equal((await preview.pdf({ format: 'A4' })).subarray(0, 4).toString(), '%PDF');
+    await preview.close();
+    const downloaded = page.waitForEvent('download');
+    await page.locator('#clientReportCsv').click();
+    const csv = await downloaded;
+    assert.doesNotMatch(await readFile(await csv.path(), 'utf8'), /Чек|blob:|owner-receipt/);
+    await page.locator('#clientWeek').fill('2026-11-30');
+    assert.equal(await result.count(), 0);
+    assert.equal(await panel.isVisible(), false);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

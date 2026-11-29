@@ -121,7 +121,7 @@ export function canAttachClientPhoto(projectId, photo) {
     /^[a-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(photo.storage_path.slice(prefix.length));
 }
 
-export function renderClientReport(doc, report, selectedPhotos = new Map()) {
+export function renderClientReport(doc, report, selectedPhotos = new Map(), selectedReceipts = []) {
   const make = (tag, text) => {
     const node = doc.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -169,6 +169,20 @@ export function renderClientReport(doc, report, selectedPhotos = new Map()) {
         row.description, amount.format(row.subtotal / 100)].join(' · ')));
     }
     section.append(make('strong', 'Разом додаткові позиції · ' + amount.format(report.chargeTotal / 100)));
+    fragment.append(section);
+  }
+  if (selectedReceipts.length) {
+    const section = make('section');
+    section.append(make('h2', 'Погоджені зображення чеків'));
+    for (const { src, caption } of selectedReceipts) {
+      if (typeof src !== 'string' || !src.startsWith('blob:')) continue;
+      const image = make('img');
+      image.src = src;
+      image.alt = caption;
+      const figure = make('figure');
+      figure.append(image, make('figcaption', caption));
+      section.append(figure);
+    }
     fragment.append(section);
   }
   return fragment;
