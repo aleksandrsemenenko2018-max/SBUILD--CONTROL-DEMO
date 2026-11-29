@@ -1,0 +1,86 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
+
+test('requires consent to stage calculator output and a separate submit for procurement', async () => {
+  const browser = await launchBrowser();
+  const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const project = { id: '00000000-0000-4000-8000-000000000010', name: 'Об’єкт QA', status: 'active' };
+  const zone = { id: '00000000-0000-4000-8000-000000000011', name: 'Кімната QA' };
+  const submissions = [];
+  const flow = await openPage(browser, ({ method, pathname, body }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (method === 'POST' && pathname === '/rest/v1/sbuild_material_requests') {
+      submissions.push(body);
+      return { status: 201, json: {} };
+    }
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA Owner', role: 'owner', active: true }] };
+      if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
+      if (pathname.endsWith('/sbuild_zones')) return { json: [zone] };
+      return { json: [] };
+    }
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('warehouse@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('[data-open="materials"]').click();
+    const request = page.locator('#matRequestForm');
+    const material = request.locator('[name="material"]');
+    const projectZone = page.locator('#matZone');
+    await projectZone.locator('option').filter({ hasText: zone.name }).waitFor({ state: 'attached' });
+    await projectZone.selectOption(zone.id);
+    await material.fill('Ручна чернетка');
+    await request.locator('[name="work"]').fill('Оздоблення');
+
+    await page.locator('#sbuildMaterialCalculator > summary').click();
+    const calculator = page.locator('#materialCalculatorForm');
+    await calculator.locator('[name="area"]').fill('10');
+    await calculator.locator('[name="thickness"]').fill('2');
+    await calculator.locator('[name="rate"]').fill('0.93');
+    await calculator.locator('[name="packageSize"]').fill('25');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    await page.locator('#materialCalculatorRequestMode').selectOption('packaged');
+
+    const transfer = calculator.getByRole('button', { name: 'Перенести в чернетку заявки' });
+    page.once('dialog', dialog => dialog.dismiss());
+    await transfer.click();
+    assert.equal(await material.inputValue(), 'Ручна чернетка');
+    assert.equal(await projectZone.inputValue(), zone.id);
+
+    let confirmation;
+    page.once('dialog', dialog => { confirmation = dialog.message(); return dialog.accept(); });
+    await transfer.click();
+    assert.match(confirmation, /Штукатурка · 1 міш\./);
+    assert.match(confirmation, /буде замінено/);
+    assert.equal(await material.inputValue(), 'Штукатурка');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '1');
+    assert.equal(await request.locator('[name="unit"]').inputValue(), 'міш.');
+    assert.equal(await request.locator('[name="work"]').inputValue(), 'Оздоблення');
+    assert.equal(await projectZone.inputValue(), '');
+    assert.equal(submissions.length, 0);
+    await page.locator('#matRequestDraftStatus').filter({ hasText: 'Чернетку заповнено' }).waitFor();
+
+    await calculator.locator('[name="thickness"]').fill('3');
+    await transfer.waitFor({ state: 'hidden' });
+    assert.equal(await material.inputValue(), 'Штукатурка');
+    await projectZone.selectOption(zone.id);
+    await request.getByRole('button', { name: 'Надіслати заявку' }).click();
+    await page.locator('#matStatus').filter({ hasText: 'Заявку створено' }).waitFor();
+    assert.deepEqual(submissions, [{
+      project_id: project.id, zone_id: zone.id, work_type: 'Оздоблення',
+      material_name: 'Штукатурка', unit: 'міш.', quantity: 1, requested_by: user.id, status: 'requested'
+    }]);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
