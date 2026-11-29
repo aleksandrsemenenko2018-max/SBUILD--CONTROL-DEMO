@@ -10,3 +10,5 @@ test('company defaults and independent business dates',()=>{
  assert.throws(()=>companySettings({currency:'ZZZ'}));
  assert.throws(()=>companySettings({locale:'!'}));
 });
+
+test('reject unassigned country codes',()=>{for(const country of ['ZZ','XX','UK','ua','',null]) assert.throws(()=>companySettings({country}));});
