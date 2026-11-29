@@ -13,6 +13,7 @@ export function mountOwnerDailySummary(supabase) {
   const refresh = document.getElementById('ownerDailySummaryRefresh');
   const status = document.getElementById('ownerDailySummaryStatus');
   const list = document.getElementById('ownerDailySummaryProjects');
+  const preferences = mountDigestPreferences(supabase);
   let allowed = false;
   let revision = 0;
 
@@ -22,6 +23,7 @@ export function mountOwnerDailySummary(supabase) {
     if (!allowed) {
       revision++;
       panel.open = false;
+      preferences.reset();
       list.replaceChildren();
       status.textContent = '';
       refresh.disabled = false;
@@ -72,4 +74,75 @@ export function mountOwnerDailySummary(supabase) {
   });
   refresh.addEventListener('click', reload);
   return { setAccess };
+}
+
+
+function mountDigestPreferences(supabase) {
+  const settings = document.getElementById('ownerDigestPreferences');
+  const form = document.getElementById('ownerDigestForm');
+  const enabled = document.getElementById('ownerDigestEnabled');
+  const hour = document.getElementById('ownerDigestHour');
+  const save = document.getElementById('ownerDigestSave');
+  const status = document.getElementById('ownerDigestStatus');
+  let revision = 0;
+  let chatReady = false;
+  let busy = false;
+
+  function syncControls() {
+    hour.disabled = !enabled.checked;
+    save.disabled = busy || (!chatReady && enabled.checked);
+  }
+
+  function reset() {
+    revision++;
+    settings.open = false;
+    form.hidden = true;
+    form.reset();
+    chatReady = false;
+    busy = false;
+    status.textContent = '';
+    syncControls();
+  }
+
+  async function update(operation, params, saved) {
+    const request = ++revision;
+    busy = true;
+    syncControls();
+    status.textContent = saved ? 'Зберігаємо…' : 'Завантажуємо налаштування…';
+    try {
+      const { data, error } = await supabase.rpc(operation, params);
+      if (request !== revision) return;
+      if (error) throw error;
+      const [preference] = data ?? [];
+      if (!preference) throw new Error('Missing preference');
+      chatReady = preference.chat_ready === true;
+      enabled.checked = preference.local_hour != null;
+      hour.value = preference.local_hour ?? 9;
+      form.hidden = false;
+      status.textContent = chatReady
+        ? (saved ? 'Налаштування збережено.' : '')
+        : 'Для сповіщень підтвердьте особистий чат Telegram.';
+    } catch (error) {
+      if (request !== revision) return;
+      status.textContent = error.code === 'PGRST202'
+        ? 'Налаштування стануть доступними після оновлення сервера.'
+        : 'Не вдалося оновити налаштування. Спробуйте ще раз.';
+    } finally {
+      if (request === revision) {
+        busy = false;
+        syncControls();
+      }
+    }
+  }
+
+  settings.addEventListener('toggle', () => {
+    if (settings.open) update('sbuild_get_owner_digest_preference', {}, false);
+  });
+  enabled.addEventListener('change', syncControls);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (save.disabled || form.hidden) return;
+    update('sbuild_set_owner_digest_preference', { p_local_hour: enabled.checked ? hour.valueAsNumber : null }, true);
+  });
+  return { reset };
 }

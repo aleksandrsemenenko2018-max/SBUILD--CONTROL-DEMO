@@ -43,7 +43,7 @@ test('loads the owner daily summary on demand and retries after a rejected reque
     await signIn(flow.page);
     assert.equal(requests, 0);
     const panel = flow.page.locator('#ownerDailySummary');
-    await panel.locator('summary').click();
+    await panel.locator(':scope > summary').click();
     await panel.getByRole('status').filter({ hasText: 'Спробуйте оновити.' }).waitFor();
     await panel.getByRole('button', { name: 'Оновити зведення' }).click();
     await panel.getByRole('status').filter({ hasText: '28.11.2026 · За київським часом' }).waitFor();
@@ -79,6 +79,56 @@ test('workers and inactive owners cannot open the summary or send requests', asy
     }
     assert.equal(requests, 0);
   } finally {
+    await browser.close();
+  }
+});
+
+test('owner sets an opt-in Kyiv hour and can turn off future notices', async () => {
+  const browser = await launchBrowser();
+  const writes = [];
+  let chatReady = false;
+  const base = backend({ full_name: 'QA Owner', role: 'owner', active: true }, () => ({ json: [] }));
+  const flow = await openPage(browser, (request) => {
+    const { method, pathname, body } = request;
+    if (method === 'POST' && pathname.endsWith('/rpc/sbuild_get_owner_digest_preference')) {
+      return { json: [{ local_hour: null, chat_ready: chatReady }] };
+    }
+    if (method === 'POST' && pathname.endsWith('/rpc/sbuild_set_owner_digest_preference')) {
+      writes.push(body);
+      return { json: [{ local_hour: body.p_local_hour, chat_ready: chatReady }] };
+    }
+    return base(request);
+  });
+  try {
+    const { page } = flow;
+    await signIn(page);
+    await page.locator('#ownerDailySummary > summary').click();
+    const settings = page.locator('#ownerDigestPreferences > summary');
+    await settings.click();
+    const status = page.locator('#ownerDigestStatus');
+    await status.filter({ hasText: 'підтвердьте особистий чат' }).waitFor();
+    const toggle = page.locator('#ownerDigestEnabled');
+    const save = page.locator('#ownerDigestSave');
+    await toggle.check();
+    assert.equal(await save.isDisabled(), true);
+    assert.deepEqual(writes, []);
+    chatReady = true;
+    await settings.click();
+    await settings.click();
+    await toggle.waitFor({ state: 'visible' });
+    await page.waitForFunction(() => document.querySelector('#ownerDigestStatus').textContent === '');
+    await toggle.check();
+    await page.locator('#ownerDigestHour').fill('18');
+    await save.click();
+    await status.filter({ hasText: 'Налаштування збережено' }).waitFor();
+    await toggle.uncheck();
+    assert.equal(await page.locator('#ownerDigestHour').isDisabled(), true);
+    await save.click();
+    await status.filter({ hasText: 'Налаштування збережено' }).waitFor();
+    assert.deepEqual(writes, [{ p_local_hour: 18 }, { p_local_hour: null }]);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
     await browser.close();
   }
 });
