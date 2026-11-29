@@ -18,8 +18,8 @@ function response(status, data, origin) {
   });
 }
 
-async function smallJson(request) {
-  const stream = request.body?.getReader();
+async function limitedJson(message, limit) {
+  const stream = message.body?.getReader();
   if (!stream) throw new Error('Empty request');
   const decoder = new TextDecoder('utf-8', { fatal: true });
   let length = 0;
@@ -29,7 +29,7 @@ async function smallJson(request) {
       const { done, value } = await stream.read();
       if (done) return JSON.parse(content + decoder.decode());
       length += value.byteLength;
-      if (length > bodyLimit) {
+      if (length > limit) {
         await stream.cancel();
         throw new Error('Body exceeds limit');
       }
@@ -57,7 +57,8 @@ function validatedInput(data) {
 export function sourceGroundedSuggestions(lines, output) {
   if (!output || !Array.isArray(output.items) || output.items.length > 120) throw new Error('Invalid model output');
   const used = new Set();
-  return output.items.flatMap(({ line, category }) => {
+  return output.items.flatMap(item => {
+    const { line, category } = item ?? {};
     if (!Number.isInteger(line) || line < 0 || line >= lines.length ||
         !categories.includes(category) || used.has(line)) return [];
     used.add(line);
@@ -68,6 +69,7 @@ export function sourceGroundedSuggestions(lines, output) {
 async function classify(fetcher, { apiKey, model }, lines) {
   const result = await fetcher('https://api.openai.com/v1/responses', {
     method: 'POST',
+    redirect: 'error',
     headers: { authorization: 'Bearer ' + apiKey, 'content-type': 'application/json' },
     body: JSON.stringify({
       model, store: false, max_output_tokens: 1800,
@@ -84,7 +86,7 @@ async function classify(fetcher, { apiKey, model }, lines) {
     signal: AbortSignal.timeout(25000)
   });
   if (!result.ok) throw new Error('Provider response failed');
-  const data = await result.json();
+  const data = await limitedJson(result, 64 * 1024);
   const json = data.output?.flatMap(record => record.content ?? []).find(part => part.type === 'output_text')?.text;
   return sourceGroundedSuggestions(lines, JSON.parse(json ?? 'null'));
 }
@@ -107,7 +109,7 @@ export function createPlanAnalysisHandler(config, fetcher = fetch) {
     if (!authorization?.startsWith('Bearer ')) return response(401, { error: 'Authentication required' }, allowedOrigin);
     let payload;
     try {
-      payload = validatedInput(await smallJson(request));
+      payload = validatedInput(await limitedJson(request, bodyLimit));
     } catch {
       return response(400, { error: 'Invalid plan source lines' }, allowedOrigin);
     }
@@ -115,13 +117,14 @@ export function createPlanAnalysisHandler(config, fetcher = fetch) {
     const supabaseHeaders = { authorization, apikey: config.publishableKey };
     try {
       const result = await fetcher(config.supabaseUrl + '/auth/v1/user', {
-        headers: supabaseHeaders, signal: AbortSignal.timeout(5000)
+        headers: supabaseHeaders, redirect: 'error', signal: AbortSignal.timeout(5000)
       });
       if (!result.ok) return response(401, { error: 'Authentication required' }, allowedOrigin);
       const user = await result.json();
       if (!uuidPattern.test(user?.id)) return response(401, { error: 'Authentication required' }, allowedOrigin);
       const claim = await fetcher(config.supabaseUrl + '/rest/v1/rpc/sbuild_claim_plan_analysis', {
         method: 'POST',
+        redirect: 'error',
         headers: { ...supabaseHeaders, 'content-type': 'application/json' },
         body: JSON.stringify({ p_project_id: payload.projectId }),
         signal: AbortSignal.timeout(5000)

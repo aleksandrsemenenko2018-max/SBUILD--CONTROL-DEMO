@@ -63,3 +63,5 @@ run_suite sbuild_private_receipts_test tests/sql/private-receipts-fixture.sql   
   supabase/staged/client_report_receipts.sql tests/sql/client-report-receipts.sql
 
 bash tests/sql/run-scheduler-activation.sh
+
+bash tests/sql/run-concurrency.sh
