@@ -34,7 +34,11 @@ async function notify(fetcher, botToken, chatId, message) {
       return { result: 'sent', messageId };
     }
     if (body?.ok === false && body.error_code === response.status) {
-      if (response.status === 429) return { result: 'retry' };
+      if (response.status === 429) {
+        const seconds = body.parameters?.retry_after;
+        return { result: 'retry', retryAfter: Number.isInteger(seconds) && seconds > 0 && seconds <= 2147483647
+          ? seconds : null };
+      }
       if ([400, 403].includes(response.status)) return { result: 'skipped' };
     }
   } catch {
@@ -83,6 +87,16 @@ export async function handleTelegramNotifications(request, config, fetcher = fet
       const delivery = message && /^[1-9]\d{0,18}$/.test(typeof recipient.chat_id === "string" ? recipient.chat_id : "")
         ? await notify(fetcher, config.botToken, recipient.chat_id, message)
         : { result: 'skipped' };
+      if (delivery.retryAfter != null) {
+        const deferred = await rpc('defer_telegram_notification', {
+          ...lease,
+          p_recipient_id: recipient.recipient_id,
+          p_wait_seconds: delivery.retryAfter,
+        });
+        if (deferred !== true) throw new Error('Delivery lease expired');
+        counts.retry += 1;
+        return reply(200, counts);
+      }
       const settled = await rpc('settle_telegram_notification_delivery', {
         ...lease,
         p_recipient_id: recipient.recipient_id,

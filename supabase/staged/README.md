@@ -163,3 +163,8 @@ owner-scoped code valid for ten minutes. The database stores its hash and the
 webhook redeems it only for a verified private user chat. Linking leaves the
 digest schedule off. Disconnecting removes the chat binding, any pending code,
 and the schedule. Test with synthetic data before enabling delivery.
+
+Apply `telegram_retry_after.sql` after notification delivery and before deploying
+the updated worker. A confirmed Telegram 429 with a positive `retry_after`
+atomically returns the delivery to the queue and defers re-claiming the event
+until both the provider delay and internal backoff have elapsed.
