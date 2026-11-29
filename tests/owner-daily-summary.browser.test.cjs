@@ -98,7 +98,7 @@ test('owner sets an opt-in Kyiv hour and can turn off future notices', async () 
       return { json: [{ local_hour: body.p_local_hour, chat_ready: chatReady }] };
     }
     return base(request);
-  });
+  }, { viewport: { width: 390, height: 844 } });
   try {
     const { page } = flow;
     await signIn(page);

@@ -89,7 +89,8 @@ function mountDigestPreferences(supabase) {
   let busy = false;
 
   function syncControls() {
-    hour.disabled = !enabled.checked;
+    enabled.disabled = busy;
+    hour.disabled = busy || !enabled.checked;
     save.disabled = busy || (!chatReady && enabled.checked);
   }
 
@@ -136,7 +137,7 @@ function mountDigestPreferences(supabase) {
   }
 
   settings.addEventListener('toggle', () => {
-    if (settings.open) update('sbuild_get_owner_digest_preference', {}, false);
+    if (settings.open && !busy) update('sbuild_get_owner_digest_preference', {}, false);
   });
   enabled.addEventListener('change', syncControls);
   form.addEventListener('submit', (event) => {

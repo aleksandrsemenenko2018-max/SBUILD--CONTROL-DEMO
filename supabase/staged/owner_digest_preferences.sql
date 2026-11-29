@@ -5,19 +5,19 @@ create function sbuild_private.get_owner_digest_preference()
 returns table (local_hour integer, chat_ready boolean)
 language plpgsql stable security definer set search_path = '' as $$
 declare
-  owner_id uuid := (select auth.uid());
+  actor_id uuid := (select auth.uid());
 begin
-  if owner_id is null or not exists (
+  if actor_id is null or not exists (
     select 1 from public.sbuild_profiles profile
-    where profile.user_id = owner_id and profile.role = 'owner' and profile.active
+    where profile.user_id = actor_id and profile.role = 'owner' and profile.active
   ) then
     raise insufficient_privilege using message = 'Only an active owner can read digest preferences';
   end if;
   return query select
     (select schedule.local_hour::integer from sbuild_private.owner_digest_schedule schedule
-      where schedule.owner_id = owner_id),
+      where schedule.owner_id = actor_id),
     exists (select 1 from sbuild_private.telegram_notification_bindings binding
-      where binding.user_id = owner_id and binding.enabled);
+      where binding.user_id = actor_id and binding.enabled);
 end;
 $$;
 
