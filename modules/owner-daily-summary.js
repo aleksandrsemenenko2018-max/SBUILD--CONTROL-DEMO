@@ -84,18 +84,36 @@ function mountDigestPreferences(supabase) {
   const hour = document.getElementById('ownerDigestHour');
   const save = document.getElementById('ownerDigestSave');
   const status = document.getElementById('ownerDigestStatus');
+  const links = document.getElementById('ownerDigestLinkControls');
+  const beginLink = document.getElementById('ownerDigestBeginLink');
+  const disconnect = document.getElementById('ownerDigestDisconnect');
+  const checkLink = document.getElementById('ownerDigestLinkRefresh');
+  const instructions = document.getElementById('ownerDigestLinkInstructions');
+  const code = document.getElementById('ownerDigestLinkCode');
+  const botLink = document.getElementById('ownerDigestBotLink');
   let revision = 0;
   let chatReady = false;
   let busy = false;
 
   function syncControls() {
     enabled.disabled = busy;
+    beginLink.hidden = chatReady;
+    disconnect.hidden = !chatReady;
+    beginLink.disabled = disconnect.disabled = checkLink.disabled = busy;
     hour.disabled = busy || !enabled.checked;
     save.disabled = busy || (!chatReady && enabled.checked);
   }
 
+  function clearCode() {
+    instructions.hidden = true;
+    code.textContent = '';
+    botLink.removeAttribute('href');
+  }
+
   function reset() {
     revision++;
+    clearCode();
+    links.hidden = true;
     settings.open = false;
     form.hidden = true;
     form.reset();
@@ -117,6 +135,8 @@ function mountDigestPreferences(supabase) {
       const [preference] = data ?? [];
       if (!preference) throw new Error('Missing preference');
       chatReady = preference.chat_ready === true;
+      if (chatReady) clearCode();
+      links.hidden = false;
       enabled.checked = preference.local_hour != null;
       hour.value = preference.local_hour ?? 9;
       form.hidden = false;
@@ -136,9 +156,50 @@ function mountDigestPreferences(supabase) {
     }
   }
 
+  async function changeLink(attach) {
+    if (busy || links.hidden) return;
+    const request = ++revision;
+    busy = true;
+    clearCode();
+    syncControls();
+    status.textContent = 'Оновлюємо прив’язку…';
+    try {
+      const { data, error } = await supabase.rpc(attach
+        ? 'sbuild_begin_owner_telegram_link' : 'sbuild_disconnect_owner_telegram', {});
+      if (request !== revision) return;
+      if (error) throw error;
+      if (attach) {
+        const token = data?.[0]?.code;
+        if (typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) throw new Error('Invalid link code');
+        const parameter = `sbuild_owner_${token}`;
+        code.textContent = `/start ${parameter}`;
+        botLink.href = `https://t.me/SBuildControlBot?start=${parameter}`;
+        instructions.hidden = false;
+        status.textContent = 'Код прив’язки створено.';
+      } else {
+        if (data !== true) throw new Error('Disconnect not confirmed');
+        chatReady = false;
+        form.reset();
+        status.textContent = 'Telegram від’єднано.';
+      }
+    } catch {
+      if (request === revision) status.textContent = 'Не вдалося оновити прив’язку. Спробуйте ще раз.';
+    } finally {
+      if (request === revision) {
+        busy = false;
+        syncControls();
+      }
+    }
+  }
+
   settings.addEventListener('toggle', () => {
     if (settings.open && !busy) update('sbuild_get_owner_digest_preference', {}, false);
   });
+  checkLink.addEventListener('click', () => {
+    if (!busy) update('sbuild_get_owner_digest_preference', {}, false);
+  });
+  beginLink.addEventListener('click', () => changeLink(true));
+  disconnect.addEventListener('click', () => changeLink(false));
   enabled.addEventListener('change', syncControls);
   form.addEventListener('submit', (event) => {
     event.preventDefault();

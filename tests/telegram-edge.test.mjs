@@ -166,3 +166,35 @@ test('provider client treats gateway errors as uncertain and limits streamed att
   }, 4);
   await assert.rejects(() => oversized.download('fake-file-id'), /too large/);
 });
+
+test('personal linking accepts only an authenticated private user update and sends no reply', async () => {
+  const { handle, gateway, calls } = fixture();
+  const code = 'a'.repeat(32);
+  const redemptions = [];
+  gateway.redeemOwnerLink = async (...arguments_) => {
+    redemptions.push(arguments_);
+    return false;
+  };
+  const valid = {
+    chat: { id: 12, type: 'private' },
+    from: { id: 12, is_bot: false },
+    message_id: 7,
+    text: '/start sbuild_owner_' + code,
+  };
+  const invalidSignature = await handle(request('', { message: valid }));
+  assert.equal(invalidSignature.status, 403);
+
+  for (const message of [
+    { ...valid, chat: { id: 12, type: 'group' } },
+    { ...valid, from: { id: 34, is_bot: false } },
+    { ...valid, from: { id: 12, is_bot: true } },
+    { ...valid, text: '/start sbuild_owner_bad-code' },
+    { ...valid, text: undefined, caption: valid.text },
+  ]) assert.equal((await handle(webhook(message))).status, 200);
+  assert.deepEqual(redemptions, []);
+
+  const response = await handle(webhook(valid));
+  assert.deepEqual(await response.json(), { ok: true });
+  assert.deepEqual(redemptions, [[code, '12']]);
+  assert.deepEqual(calls, []);
+});
