@@ -1,0 +1,36 @@
+import { findMaterialByBarcode, materialReference } from './material-reference.js';
+
+export function identifyMaterialLabel(source) {
+  const text = String(source).normalize('NFKC').toUpperCase().replace(/[‐‑–—]/gu, '-');
+  const codes = [...new Set(text.match(/(?<!\d)\d{13}(?!\d)/g) || [])];
+  const catalog = new Map(materialReference.map(item => [item.id, item]));
+  const matches = new Map();
+  for (const code of codes) {
+    const match = findMaterialByBarcode(code);
+    if (match) matches.set(match.product.id, { id: match.product.id, text: code, packageSize: match.packageSize });
+  }
+
+  const lines = text.split(/\r?\n/u).map(line => line.replace(/\s+/gu, ' ').trim()).filter(Boolean);
+  const patterns = [
+    ['rotband-finish', /^(?:KNAUF )?ROTBAND FINISH$/u, 'KNAUF'],
+    ['rotband', /^(?:KNAUF )?ROTBAND$/u, 'KNAUF'],
+    ['ct17', /^(?:CERESIT )?(?:CT|СТ)[ -]?17$/u, 'CERESIT'],
+    ['cl51', /^(?:CERESIT )?(?:CL|СL)[ -]?51 EXPRESS$/u, 'CERESIT'],
+    ['cl152', /^(?:CERESIT )?(?:CL|СL)[ -]?152$/u, 'CERESIT']
+  ];
+  for (const [id, pattern, brand] of patterns) {
+    for (const [index, line] of lines.entries()) {
+      if (!pattern.test(line) || !(line.startsWith(brand + ' ') || lines[index - 1] === brand)) continue;
+      // A separate adjacent variant word must not be silently ignored.
+      if (/^(?:SUPER|PRO|FINISH|СУПЕР|КОНЦЕНТРАТ|CONCENTRATE|AERO)$/u.test(lines[index + 1] || '')) continue;
+      if (!matches.has(id)) matches.set(id, { id, text: line });
+    }
+  }
+  if (matches.size !== 1) return { state: matches.size ? 'ambiguous' : 'unknown' };
+  const [match] = matches.values();
+  const product = catalog.get(match.id);
+  return {
+    state: 'matched', id: product.id, name: product.name, source: product.source,
+    evidence: match.text, ...(match.packageSize ? { packageSize: match.packageSize } : {})
+  };
+}
