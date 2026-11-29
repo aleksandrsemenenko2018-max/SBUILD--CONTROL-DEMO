@@ -88,4 +88,18 @@ begin
   end if;
 end;
 $$;
+-- A newly verified chat cannot receive an event queued for the previous chat.
+update sbuild_private.telegram_notification_bindings
+set private_chat_id = '3011', verified_at = clock_timestamp(), enabled = true
+where private_chat_id = '1011';
+do $$
+begin
+  if exists (
+    select 1 from second_notification_claim claim
+    cross join lateral sbuild_private.telegram_notification_recipients(claim.event_id)
+  ) then
+    raise exception 'Rebinding exposed an event created before chat verification';
+  end if;
+end;
+$$;
 rollback;

@@ -154,3 +154,12 @@ Apply `client_report_receipts.sql` after `private_receipts.sql` in an isolated S
 Apply `owner_digest_schedule.sql` after `telegram_notification_delivery.sql` in the isolated environment. Then apply `owner_digest_preferences.sql`. An active owner can set or remove their own schedule in the dashboard, after a verified private Telegram binding has been provisioned and enabled on the server. `local_hour` uses Europe/Kyiv time. Remove the schedule to stop future enqueueing. Disable the chat binding to prevent delivery of a previously queued message too. The hourly executor reuses the outbox's owner and Kyiv-date deduplication. The notification points to the owner dashboard and carries no project details.
 
 The separate `owner_digest_cron_activation.sql` registers the job when explicitly applied as the scheduler function owner on a UTC pg_cron installation. The existing weekly capture activation remains separate in `client_report_snapshot_schedule.sql`. Neither file is part of the automatic migration chain.
+
+## Personal Telegram linking for directors
+
+Apply `owner_telegram_link.sql` after digest preferences and deploy the updated
+`sbuild-telegram` webhook in an isolated environment. The dashboard creates an
+owner-scoped code valid for ten minutes. The database stores its hash and the
+webhook redeems it only for a verified private user chat. Linking leaves the
+digest schedule off. Disconnecting removes the chat binding, any pending code,
+and the schedule. Test with synthetic data before enabling delivery.

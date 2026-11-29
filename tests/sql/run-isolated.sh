@@ -49,7 +49,8 @@ run_suite sbuild_owner_daily_summary_test tests/sql/owner-daily-summary-fixture.
   tests/sql/project-notification-queue.sql \
   supabase/staged/telegram_notification_delivery.sql tests/sql/telegram-notification-delivery.sql \
   supabase/staged/owner_digest_schedule.sql tests/sql/owner-digest-schedule.sql \
-  supabase/staged/owner_digest_preferences.sql tests/sql/owner-digest-preferences.sql
+  supabase/staged/owner_digest_preferences.sql tests/sql/owner-digest-preferences.sql \
+  supabase/staged/owner_telegram_link.sql tests/sql/owner-telegram-link.sql
 
 run_suite sbuild_project_cost_plan_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/project_cost_plan.sql tests/sql/project-cost-plan.sql
