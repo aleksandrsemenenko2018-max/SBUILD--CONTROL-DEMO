@@ -1,3 +1,5 @@
+import { readDrawingScheduleHeader, readDrawingScheduleRow } from './drawing-schedule.js';
+
 const number = '[0-9]+(?:[.,][0-9]+)?';
 const unit = '(?:м²|м³|м2|м3|м|m²|m³|m2|m3|m|шт\\.?|pcs|кг|kg|т|л|l)';
 const quantityRow = new RegExp('^(.+?)\\s+(?:[|;]\\s*)?(' + number + ')\\s*(' + unit + ')$', 'iu');
@@ -63,12 +65,26 @@ export function estimateCandidates(pages) {
   const references = [];
   for (const { page, lines } of pages) {
     let layout = null;
+    let drawing = null;
     for (const source of lines) {
       const line = source.trim().replace(/\s+/g, ' ');
       const columns = line.split(/\s*[|;]\s*/);
+      const drawingHeader = columns.length >= 4 ? readDrawingScheduleHeader(columns) : null;
+      if (drawingHeader) {
+        drawing = drawingHeader;
+        layout = null;
+        continue;
+      }
       const header = columns.length >= 3 ? estimateColumns(columns) : null;
       if (header) {
         layout = header;
+        drawing = null;
+        continue;
+      }
+      if (drawing && columns.length === drawing.totalColumns) {
+        const value = readDrawingScheduleRow(columns, drawing);
+        if (value) candidates.push({ page, source, kind: 'work', ...value });
+        else references.push({ page, source });
         continue;
       }
       const rect = rectangleRow.exec(line);

@@ -67,7 +67,7 @@ function drawRows() {
       ['quantity', 'Обсяг', 'number'], ['unit', 'Одиниця', 'text'],
       ['workerRate', 'Розцінка виконавця', 'number'], ['customerRate', 'Розцінка замовника', 'number']
     ]) addField(key, label, type);
-    item.insertCell().textContent = row.page ? 'С. ' + row.page + ' · ' + row.source : row.source || 'Введено вручну';
+    item.insertCell().textContent = row.page ? 'С. ' + row.page + ' · ' + row.source + (row.calculation ? ' · Колонки: ' + row.calculation : '') : row.source || 'Введено вручну';
     output.append(item);
   }
   updateMaterialSources();

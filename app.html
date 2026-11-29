@@ -865,6 +865,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div class="grid"><button type="button" id="printPdfWorkerEstimate">Кошторис виконавця · PDF</button><button type="button" id="printPdfCustomerEstimate">Кошторис замовника · PDF</button></div>
 </details></section></div></main><script type="module">
 import {openPdfPreview,isStorageObjectPath,signedStorageUrl} from "./modules/upload-safety.js";
+import {describeRequestProgress} from "./modules/material-request-progress.js";
 import {appendReceiptActions,ownerExpenseSummary} from "./modules/private-receipts.js";
 import {fetchProjectContacts} from "./modules/project-contacts.js";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.119.2";
@@ -1476,19 +1477,24 @@ async function load(){
  fill("matProject",projects);const pid=e("matProject").value;
  const canReadExpenses=hasPrivateExpenseAccess();
  const skipped=Promise.resolve({data:null,error:null});
- const [z,r,inv,expenses,bal,budget]=await Promise.all([
+ const [z,r,inv,expenses,bal,budget,progress]=await Promise.all([
  sb.from("sbuild_zones").select("id,name").eq("project_id",pid),
  sb.from("sbuild_material_requests").select("id,material_name,quantity,unit,work_type,status,zone_id").eq("project_id",pid).order("created_at",{ascending:false}).limit(100),
  sb.from("sbuild_inventory_movements").select("material_name,unit,quantity,kind,created_at").eq("project_id",pid).order("created_at",{ascending:false}).limit(1000),
  canReadExpenses?ownerExpenseSummary(sb,pid):skipped,
  sb.from("sbuild_inventory_balances").select("material_name,unit,quantity").eq("project_id",pid),
- canReadExpenses?sb.from("sbuild_material_budgets").select("budget_amount").eq("project_id",pid).maybeSingle():skipped
+ canReadExpenses?sb.from("sbuild_material_budgets").select("budget_amount").eq("project_id",pid).maybeSingle():skipped,
+ sb.from("sbuild_material_request_progress").select("request_id,received_quantity,issued_quantity").eq("project_id",pid)
  ]);
  if(current!==version||actor!==user?.id||pid!==e("matProject").value)return;
  const bad=[z,r,inv,bal].find(v=>v.error);if(bad){m.textContent=bad.error.message;return}
  fill("matZone",z.data||[],"Оберіть зону");fill("matDest",projects.filter(p=>p.id!==pid),"Інший об'єкт");fill("matMoveRequest",(r.data||[]).filter(q=>["approved","ordered","delivered"].includes(q.status)).map(q=>({id:q.id,name:q.material_name+" · "+q.quantity+" "+q.unit+" ("+q.status+")"})),"Без заявки");
  const requests=e("matRequests");requests.replaceChildren();
+ const progressByRequest=new Map((progress.data||[]).map(row=>[row.request_id,row]));
  for(const q of r.data||[]){const line=document.createElement("div");line.className="item";const span=document.createElement("span");span.textContent=q.material_name+" · "+q.quantity+" "+q.unit+" · "+q.work_type+" · "+q.status;line.append(span);
+ const movement=describeRequestProgress(q,progressByRequest.get(q.id));
+ if(movement){const note=document.createElement("small");note.textContent=movement;line.append(note);}
+
  const owner=profile?.active&&profile.role==="owner";
  const manager=profile?.active&&["owner","foreman","technical_director"].includes(profile.role);
  const next=q.status==="requested"&&owner?"approved":manager?({approved:"ordered",ordered:"delivered"}[q.status]):null;

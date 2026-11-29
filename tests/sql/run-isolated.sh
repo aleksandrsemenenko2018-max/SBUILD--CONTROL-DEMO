@@ -17,7 +17,8 @@ run_suite() {
 
 run_suite sbuild_warehouse_test tests/sql/warehouse-fixture.sql \
   supabase/migrations/20261128003000_warehouse_operations.sql tests/sql/warehouse-operations.sql \
-  supabase/migrations/20261128003100_plan_analysis_quota.sql tests/sql/plan-analysis.sql
+  supabase/migrations/20261128003100_plan_analysis_quota.sql tests/sql/plan-analysis.sql \
+  supabase/staged/material_request_progress.sql tests/sql/material-request-progress.sql
 run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/work-assignments.sql \
   supabase/staged/zone_hierarchy.sql tests/sql/zone-hierarchy.sql \

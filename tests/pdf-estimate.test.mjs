@@ -60,3 +60,20 @@ test('reads labelled table columns without confusing rates and amounts with quan
   ]);
   assert.match(candidates[0].source, /1912,50/);
 });
+
+test('derives quantities only for explicitly rectangular schedules with written units', () => {
+  const { candidates, references } = estimateCandidates([{ page: 5, lines: [
+    'Назва | Розрахунок | Довжина (мм) | Ширина | Висота, м | Кількість',
+    'Панелі | Площа прямокутника | 2000 | 80 cm | — | 3',
+    'Краї | Периметр прямокутника | 2000 | 80 cm | — | 1',
+    'Блоки | Об’єм паралелепіпеда | 2500 | 2 m | 1.25 | 2',
+    'Схема без одиниці | Площа прямокутника | 2000 | 80 | — | 1',
+    'Непрямокутна деталь | Площа | 2000 | 80 cm | — | 1',
+    'Суперечність | Площа прямокутника | 2 м | 80 cm | — | 1'
+  ] }]);
+  assert.deepEqual(candidates.map(({ label, quantity, unit }) => [label, quantity, unit]), [
+    ['Панелі', 4.8, 'м²'], ['Краї', 5.6, 'м'], ['Блоки', 12.5, 'м³']
+  ]);
+  assert.match(candidates[0].calculation, /Довжина \(мм\)/);
+  assert.equal(references.length, 3);
+});
