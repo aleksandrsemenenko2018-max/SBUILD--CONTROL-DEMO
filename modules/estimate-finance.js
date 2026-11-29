@@ -1,8 +1,13 @@
 function number(value) {
- if(value===null || value===undefined || value==="") throw new Error("Missing numeric value");
+ if(value===null || value===undefined || (typeof value==="string" && !value.trim())) throw new Error("Missing numeric value");
+ if(typeof value!=="number" && typeof value!=="string") throw new Error("Invalid numeric value");
  const n=Number(value); if(!Number.isFinite(n)||n<0) throw new Error("Invalid numeric value"); return n;
 }
-const money=n=>Math.round((n+Number.EPSILON)*100)/100;
+const money=n=>{
+ const cents=Math.round((n+Number.EPSILON)*100);
+ if(!Number.isSafeInteger(cents)) throw new Error("Invalid monetary range");
+ return cents/100;
+};
 export function estimateLine(row){
  const quantity=number(row.quantity), workerRate=number(row.worker_rate), clientRate=number(row.client_rate);
  const laborCost=money(quantity*workerRate), revenue=money(quantity*clientRate);
@@ -28,7 +33,7 @@ export function plasterConsumption(area,thicknessMm,kgPerMmM2,bagKg,wastePercent
 }
 
 export function summarizeProjectFinance(approvedWork, expenseTotal, payoutRecords) {
- const safeMoney=value=>Number.isFinite(value)&&Number.isFinite(value*100)?money(value):null;
+ const safeMoney=value=>{try{return money(value);}catch{return null;}};
  const approved=approvedWork?.filter(row=>row.status==="owner_approved");
  function totalRate(rateKey) {
   if(!approved)return null;
