@@ -29,26 +29,96 @@ export const materialReference = [
     id: 'cl152', name: 'Ceresit CL 152', type: 'Гідроізоляційна стрічка',
     source: 'https://www.ceresit.ua/catalog/oblicjuvannja/hidroizolicijni-stricky/produkti.html/ceresit-cl-152/SAP_0201SMC013Q6.html',
     note: 'Стрічка для кутів, швів, примикань та проходів комунікацій. Довжину визначайте за фактичними розмірами та вимогами технічного листа.'
+  },
+  {
+    id: 'uniflott', name: 'Knauf Uniflott', type: 'Гіпсова шпаклівка для стиків',
+    source: 'https://knauf.com/uk-UA/p/produkt/shpaklivka-uniflott-10132_0150',
+    technicalSheet: 'https://knauf.com/api/download-center/v1/assets/c58091b3-1635-41d3-9cdc-5c8b31c4cf9c?country=ua&download=true&locale=uk-UA',
+    packageCodes: { '4003982245694': '5 кг', '4003982245687': '25 кг' },
+    note: 'Технологію шпаклювання визначають крайки плити. Приклади витрати нижче стосуються одношарової обшивки плитами КНАУФ HRAK 12,5 мм.',
+    consumptionExamples: [
+      { condition: 'Шви стелі', quantity: 0.3, unit: 'кг/м²' },
+      { condition: 'Шви стіни', quantity: 0.5, unit: 'кг/м²' },
+      { condition: 'Шви облицювання', quantity: 0.25, unit: 'кг/м²' }
+    ]
+  },
+  {
+    id: 'kurt', name: 'Knauf Kurt', type: 'Паперова армувальна стрічка',
+    source: 'https://knauf.com/uk-UA/p/produkt/strichka-kurt-10435_0150',
+    packageCodes: { '4003982200822': '25 м', '4003982200846': '75 м' },
+    note: 'Стрічка шириною 50 мм для армування стиків. Кількість визначайте за довжиною стиків, для яких проєкт або технічний лист передбачає армування.'
+  },
+  {
+    id: 'cn69', name: 'Ceresit CN 69 Nivel Super', type: 'Самовирівнювальна суміш',
+    source: 'https://www.ceresit.ua/catalog/pidlogi/materialy-dlja-vlastuvannja-pidloh-samovyrivnjuval-ni-sumisi/produkti.html/ceresit-cn-69/SAP_0201TAC013Z0.html',
+    technicalSheet: 'https://datasheets.tdx.henkel.com/CERESIT-CN-69-uk_UA.pdf',
+    note: 'Для міцної бетонної або цементно-піщаної основи перед підлоговим покриттям. Верхня межа шару 40 мм. Шар 2 мм допускається лише за умов технічного листа.',
+    consumptionExamples: [{ condition: 'Суха суміш, на кожен 1 мм товщини', quantity: 1.8, unit: 'кг/м²' }]
+  },
+  {
+    id: 'ce40', name: 'Ceresit CE 40 Aquastatic', type: 'Заповнювач плиткових швів',
+    source: 'https://www.ceresit.ua/catalog/oblicjuvannja/elastycni-zapovnjuvaci-sviv/produkti.html/ceresit-ce-40-aquastatic/SAP_0201SGC013M9.html',
+    technicalSheet: 'https://datasheets.tdx.henkel.com/CERESIT-CE-40-uk_UA.pdf',
+    note: 'Для швів 1–6 мм. Приклади витрати залежать від розміру плитки й ширини шва.',
+    consumptionExamples: [
+      { condition: 'Мозаїка 2 × 2 см, шов 2 мм', quantity: 0.6, unit: 'кг/м²' },
+      { condition: 'Мозаїка 5 × 5 см, шов 3 мм', quantity: 0.7, unit: 'кг/м²' },
+      { condition: 'Плитка 15 × 15 см, шов 3 мм', quantity: 0.4, unit: 'кг/м²' }
+    ]
+  },
+  {
+    id: 'ct190', name: 'Ceresit CT 190 MW Flex', type: 'Суміш для мінераловатного утеплення',
+    source: 'https://www.ceresit.ua/catalog/uteplennja-fasadiv/sumisi-dlja-priklejuvannja-ta-armuvannja/produkti.html/ceresit-ct-190/SAP_0201IAC014F9.html',
+    technicalSheet: 'https://datasheets.tdx.henkel.com/CERESIT-CT-190-uk_UA.pdf',
+    note: 'Передбачено окремі операції приклеювання плит та влаштування армованого шару. Витрату вибирайте за операцією та станом основи.',
+    consumptionExamples: [
+      { condition: 'Приклеювання мінераловатних плит', quantity: 6, unit: 'кг/м²' },
+      { condition: 'Армований захисний шар', quantity: 4, maximum: 6, unit: 'кг/м²' }
+    ]
+  },
+  {
+    id: 'ct325', name: 'Ceresit CT 325', type: 'Фасадна армувальна склосітка',
+    source: 'https://www.ceresit.ua/catalog/uteplennja-fasadiv/suputni-materialy/produkti.html/ceresit-ct-325/SAP_0201IJC014H2.html',
+    technicalSheet: 'https://datasheets.tdx.henkel.com/CERESIT-CT-325-uk_UA.pdf',
+    note: 'Для захисного шару систем Ceretherm. Під час підрахунку врахуйте перекриття смуг щонайменше 10 см і діагональне підсилення кутів прорізів.'
+  }
+];
+
+const productById = new Map(materialReference.map(product => [product.id, product]));
+const documentedPairs = [
+  {
+    products: ['ct17', 'cl51'],
+    text: 'Ceresit вказує CT 17 для підготовки основи перед нанесенням CL 51. Звірте основу й умови застосування з технічним описом CL 51.',
+    source: productById.get('cl51').source
+  },
+  {
+    products: ['cl152', 'cl51'],
+    text: 'Виробник вказує стрічку CL 152 для кутів, швів і проходів комунікацій у системі CL 51.',
+    source: productById.get('cl152').source
+  },
+  {
+    products: ['uniflott', 'kurt'],
+    text: 'Knauf наводить Kurt як армування для Uniflott на стиках плит з крайками AK, SFK або крайками різних типів. Схему для інших крайок визначайте за технічним листом системи.',
+    source: productById.get('uniflott').technicalSheet
+  },
+  {
+    products: ['ct17', 'cn69'],
+    text: 'Технічний лист CN 69 використовує CT 17 у схемі підготовки тріщин. Для їх заповнення лист окремо вказує CN 69 із добавкою CC 83.',
+    source: productById.get('cn69').technicalSheet
+  },
+  {
+    products: ['ct190', 'ct325'],
+    text: 'Ceresit наводить CT 190 MW Flex і CT 325 в одному виконаному фасадному утепленні з мінеральною ватою. Для нового об’єкта звірте склад системи та армування з проєктом.',
+    source: 'https://www.ceresit.ua/objects/tserkvi-kovcheg.html'
   }
 ];
 
 export function checkMaterialPair(first, second) {
   if (!first || !second || first === second) return { state: 'incomplete', text: 'Оберіть два різні матеріали.' };
-  if ([first, second].includes('ct17') && [first, second].includes('cl51')) {
-    return {
-      state: 'documented',
-      text: 'Ceresit вказує CT 17 для підготовки основи перед нанесенням CL 51. Звірте основу й умови застосування з технічним описом CL 51.',
-      source: materialReference.find(item => item.id === 'cl51').source
-    };
-  }
-  if ([first, second].includes('cl152') && [first, second].includes('cl51')) {
-    return {
-      state: 'documented',
-      text: 'Виробник вказує стрічку CL 152 для кутів, швів і проходів комунікацій у системі CL 51.',
-      source: materialReference.find(item => item.id === 'cl152').source
-    };
-  }
-  return { state: 'unknown', text: 'Для цієї пари підтвердження в довіднику немає. Перевірте технічні листи обох виробників.' };
+  const match = documentedPairs.find(({ products }) => products.includes(first) && products.includes(second));
+  return match
+    ? { state: 'documented', text: match.text, source: match.source }
+    : { state: 'unknown', text: 'Для цієї пари підтвердження в довіднику немає. Перевірте технічні листи обох виробників.' };
 }
 
 export function findMaterialByBarcode(value) {
@@ -104,6 +174,14 @@ export function renderMaterialReference(root) {
     if (product.consumption) {
       const { quantity, unit, thicknessMm } = product.consumption;
       add(section, 'p', 'Орієнтовна витрата: ' + quantity.toLocaleString('uk-UA') + ' ' + unit + ' при ' + thicknessMm + ' мм.');
+    }
+    if (product.consumptionExamples) {
+      add(section, 'h4', 'Орієнтовна витрата за технічним листом');
+      const examples = add(section, 'ul', '');
+      for (const { condition, quantity, maximum, unit } of product.consumptionExamples) {
+        const value = quantity.toLocaleString('uk-UA') + (maximum === undefined ? '' : '–' + maximum.toLocaleString('uk-UA'));
+        add(examples, 'li', condition + ' · ' + value + ' ' + unit);
+      }
     }
     link(section, 'Сторінка виробника', product.source);
     if (product.technicalSheet) {

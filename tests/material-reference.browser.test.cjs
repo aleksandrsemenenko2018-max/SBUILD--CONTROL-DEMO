@@ -1,0 +1,50 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
+
+test('shows a conditional manufacturer rate, compatibility, and a verified package locally', async () => {
+  const browser = await launchBrowser();
+  const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const flow = await openPage(browser, ({ method, pathname }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      return { json: pathname.endsWith('/sbuild_profiles') ? [{ full_name: 'QA', role: 'worker', active: true }] : [] };
+    }
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('guidance@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab="reports"]').click();
+    const catalog = page.locator('#materialReference');
+    await catalog.locator(':scope > summary').click();
+    await catalog.getByText('Армований захисний шар · 4–6 кг/м²').waitFor();
+    await catalog.getByText('Мозаїка 5 × 5 см, шов 3 мм · 0,7 кг/м²').waitFor();
+
+    const pair = catalog.locator('select');
+    await pair.nth(0).selectOption('uniflott');
+    await pair.nth(1).selectOption('kurt');
+    const answer = catalog.locator('[data-reference-result]');
+    assert.match(await answer.innerText(), /крайками AK, SFK/);
+    assert.match(await answer.getByRole('link').getAttribute('href'), /^https:\/\/knauf\.com\/api\/download-center/);
+    await pair.nth(1).selectOption('ct325');
+    assert.match(await answer.innerText(), /підтвердження в довіднику немає/);
+
+    const scan = catalog.locator('[data-reference-scan]');
+    await scan.locator(':scope > summary').click();
+    await scan.locator('[name="code"]').fill('4003982245694');
+    await scan.locator('form button').click();
+    assert.match(await scan.getByRole('status').innerText(), /Knauf Uniflott · 5 кг/);
+    assert.ok(!flow.seen.some(request => request.pathname.startsWith('/functions/')));
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

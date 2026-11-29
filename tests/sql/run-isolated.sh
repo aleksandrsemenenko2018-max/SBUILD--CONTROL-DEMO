@@ -38,6 +38,9 @@ run_suite sbuild_communications_test tests/sql/communications-setup.sql \
   supabase/migrations/20261127230500_scope_project_communications.sql \
   supabase/migrations/20261127230501_protect_telegram_contact_tokens.sql tests/sql/communications-assertions.sql \
   supabase/migrations/20261127231500_reconcile_telegram_delivery.sql tests/sql/telegram-delivery.sql
+run_suite sbuild_quality_defects_test tests/sql/work-assignments-fixture.sql \
+  supabase/staged/work_assignments.sql supabase/staged/quality_defects.sql tests/sql/quality-defects.sql
+
 run_suite sbuild_project_finance_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_finance_ledger.sql tests/sql/project-finance-ledger.sql
 run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.sql \
