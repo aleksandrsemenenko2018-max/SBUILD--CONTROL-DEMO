@@ -37,6 +37,7 @@ function simulate(provider, { version = 1, settles = true, entity = 'assignment'
         reserved = true;
         return Response.json([{ recipient_id: 'recipient', chat_id: '100000000000000001' }]);
       case 'sbuild_settle_telegram_notification_delivery': return Response.json(settles);
+      case 'sbuild_defer_telegram_notification': return Response.json(settles);
       case 'sbuild_finish_telegram_notification_event': return Response.json(true);
       default: throw new Error('Unexpected request');
     }
@@ -107,4 +108,16 @@ test('lost settlement stops processing with a generic response', async () => {
   assert.equal(response.status, 503);
   assert.deepEqual(await response.json(), { error: 'worker_unavailable' });
   assert.equal(calls.at(-1)[0], 'sbuild_settle_telegram_notification_delivery');
+});
+
+test('Telegram retry_after is persisted while releasing the current lease atomically', async () => {
+  const { fetcher, calls } = simulate(() => Response.json({
+    ok: false, error_code: 429, parameters: { retry_after: 720 },
+  }, { status: 429 }));
+  const response = await handleTelegramNotifications(request(), config, fetcher);
+  assert.deepEqual(await response.json(), { sent: 0, skipped: 0, retry: 1, uncertain: 0 });
+  assert.equal(calls.filter(([operation]) => operation === 'sendMessage').length, 1);
+  assert.deepEqual(calls.at(-1), ['sbuild_defer_telegram_notification', {
+    p_event_id: 'event', p_lease_token: 'lease', p_recipient_id: 'recipient', p_wait_seconds: 720,
+  }]);
 });

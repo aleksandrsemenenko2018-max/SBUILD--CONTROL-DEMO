@@ -77,3 +77,44 @@ test('records an advance once after an interrupted response and reverses it with
     await browser.close();
   }
 });
+
+test('owner can calculate a finance adjustment without writing to the ledger', async () => {
+  const browser = await launchBrowser();
+  const flow = await openPage(browser, ({ method, pathname }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA Owner', role: 'owner', active: true }] };
+      if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
+      return { json: [] };
+    }
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('finance@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('[data-open="finance"]').click();
+    const panel = page.locator('#financeAdjustmentPreview');
+    await panel.locator('summary').click();
+    await panel.locator('[name="direction"]').selectOption('cost_increase');
+    await panel.locator('[name="method"]').selectOption('percentage');
+    assert.equal(await panel.locator('[name="ratePercent"]').inputValue(), '');
+    assert.equal(await panel.locator('[name="fixedAmount"]').isDisabled(), true);
+    await panel.locator('[name="basisDescription"]').fill('Затверджена база прикладу');
+    await panel.locator('[name="sourceReference"]').fill('Тестовий документ');
+    await panel.locator('[name="basisAmount"]').fill('10,05');
+    await panel.locator('[name="ratePercent"]').fill('10');
+    await panel.getByRole('button').click();
+    await panel.getByRole('status').filter({ hasText: /1,01.*погодження директора/ }).waitFor();
+    assert.equal(flow.seen.some(request => request.pathname === recordEndpoint), false);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

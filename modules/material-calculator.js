@@ -88,3 +88,24 @@ export function calculateMaterial(kind, values) {
 
   return { quantity, unit: calculator.unit, packageCount, packageUnit: calculator.packageUnit ?? null };
 }
+
+export function materialRequestOptions(kind, calculation) {
+  const calculator = Object.hasOwn(materialCalculators, kind) ? materialCalculators[kind] : null;
+  if (!calculator || calculation.unit !== calculator.unit || !Number.isFinite(calculation.quantity) ||
+      calculation.quantity <= 0) throw new Error('Спочатку виконайте розрахунок матеріалу.');
+
+  const thousandths = roundUp(calculation.quantity * 1000);
+  const options = [];
+  if (Number.isSafeInteger(thousandths) && thousandths > 0) {
+    options.push({
+      id: 'measured', material: calculator.label, unit: calculator.unit, quantity: thousandths / 1000
+    });
+  }
+  if (calculator.packageUnit && Number.isSafeInteger(calculation.packageCount) && calculation.packageCount > 0) {
+    options.push({
+      id: 'packaged', material: calculator.label, unit: calculator.packageUnit, quantity: calculation.packageCount
+    });
+  }
+  if (!options.length) throw new Error('Кількість поза діапазоном заявки.');
+  return options;
+}
