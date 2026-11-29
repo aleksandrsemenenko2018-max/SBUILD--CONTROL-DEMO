@@ -1,5 +1,6 @@
 const { sheetXml } = require('./spreadsheet-fixture.cjs');
 const assert = require('node:assert/strict');
+const { join } = require('node:path');
 const { test } = require('node:test');
 const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
 
@@ -22,6 +23,18 @@ function fixture() {
   pdf += 'xref\n0 6\n0000000000 65535 f \n' + offsets.map(offset => String(offset).padStart(10, '0') + ' 00000 n \n').join('');
   pdf += 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + cross + '\n%%EOF\n';
   return Buffer.from(pdf);
+}
+
+async function openEstimate(page) {
+  await page.goto(siteOrigin + '/app.html');
+  await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+  await page.locator('#email').fill('pdf@example.invalid');
+  await page.locator('#password').fill('mock-password');
+  await page.locator('#login button').first().click();
+  await page.locator('#workspace:not(.hidden)').waitFor({ state: 'attached' });
+  await page.locator("#navMenu").click();
+  await page.locator('[data-tab="drawings"]:visible').first().click();
+  await page.getByText('Попередній кошторис із PDF').click();
 }
 
 test('extracts text from a real PDF and exports only reviewed customer rates', async () => {
@@ -48,15 +61,7 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
     });
     try {
       const { page } = flow;
-      await page.goto(siteOrigin + '/app.html');
-      await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
-      await page.locator('#email').fill('pdf@example.invalid');
-      await page.locator('#password').fill('mock-password');
-      await page.locator('#login button').first().click();
-      await page.locator('#workspace:not(.hidden)').waitFor({ state: 'attached' });
-      await page.locator("#navMenu").click();
-      await page.locator('[data-tab="drawings"]:visible').first().click();
-      await page.getByText('Попередній кошторис із PDF').click();
+      await openEstimate(page);
       await page.locator('#pdf').setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: fixture() });
       await page.locator('#analysePdf').click();
       await page.locator('#pdfEstimateStatus').filter({ hasText: 'Знайдено позицій: 1' }).waitFor({ timeout: 20000 });
@@ -109,6 +114,45 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
       assert.equal(await page.getByLabel('Обсяг · 2').inputValue(), '2.376');
       assert.equal(await page.getByLabel('Погодити позицію · 2').isChecked(), false);
 
+      flow.assertClean();
+    } finally {
+      await flow.context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('reads a sparse multi-column PDF without substituting prices for quantities', async () => {
+  const browser = await launchBrowser();
+  try {
+    const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+    const flow = await openPage(browser, ({ method, pathname }) => {
+      if (method === 'POST' && pathname === '/auth/v1/token') {
+        return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
+      }
+      if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+      if (method === 'GET' && pathname.startsWith('/rest/v1/')) return {
+        json: pathname.endsWith('/sbuild_profiles') ? [{ full_name: 'QA', role: 'owner', active: true }] : []
+      };
+    });
+    try {
+      const { page } = flow;
+      await openEstimate(page);
+      await page.locator('#pdf').setInputFiles(join(__dirname, 'fixtures', 'estimate-complex-table.pdf'));
+      await page.locator('#analysePdf').click();
+      await page.locator('#pdfEstimateStatus').filter({ hasText: 'Знайдено позицій: 3' }).waitFor({ timeout: 20000 });
+      const names = await page.locator('#pdfEstimateRows input[aria-label^="Назва"]').evaluateAll(inputs =>
+        inputs.map(input => input.value));
+      const quantities = await page.locator('#pdfEstimateRows input[aria-label^="Обсяг"]').evaluateAll(inputs =>
+        inputs.map(input => input.value));
+      assert.deepEqual(names, ['Wall plaster in the south service room', 'Cable route', 'Cleaning beyond table']);
+      assert.deepEqual(quantities, ['12.75', '14', '7']);
+      for (const name of ['Missing quantity', 'Missing unit', 'Subtotal', 'Conflicting values', 'Rate near the quantity boundary']) {
+        assert.match(await page.locator('#pdfEstimateReferences').textContent(), new RegExp(name));
+      }
+      assert.equal(await page.locator('#pdfEstimateRows input:checked').count(), 0);
+      assert.ok(!flow.seen.some(request => request.pathname.startsWith('/functions/')));
       flow.assertClean();
     } finally {
       await flow.context.close();

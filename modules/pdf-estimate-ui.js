@@ -1,4 +1,4 @@
-import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedLines } from './pdf-estimate.js';
+import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
 
 const endpoint = 'https://esm.sh/pdfjs-dist@4.10.38/legacy/build/';
@@ -112,7 +112,7 @@ analyse.addEventListener('click', async () => {
       const content = await (await document.getPage(page)).getTextContent();
       extractedItems += content.items.length;
       if (extractedItems > 60000) throw new Error('Забагато текстових елементів. Розділіть PDF на частини.');
-      pages.push({ page, lines: positionedLines(content.items) });
+      pages.push({ page, rows: positionedRows(content.items) });
     }
     if (current !== selection) return;
     const result = estimateCandidates(pages);
@@ -123,7 +123,7 @@ analyse.addEventListener('click', async () => {
     references.textContent = result.references.map(row => 'С. ' + row.page + ' · ' + row.source).join('\n');
     status.textContent = rows.length
       ? 'Знайдено позицій: ' + rows.length + '. Перевірте джерела та позначте погоджені рядки.'
-      : pages.some(page => page.lines.length)
+      : pages.some(page => page.rows.length)
         ? 'Однозначних обсягів не знайдено. Додайте підтверджені позиції вручну.'
         : 'У PDF немає текстового шару. Підготуйте скан локально командою npm run ocr:pdf або введіть обсяги вручну.';
   } catch (error) {
