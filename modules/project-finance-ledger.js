@@ -1,3 +1,4 @@
+import { todayInKyiv } from "./timekeeping-payroll.js";
 import { mountProjectFinanceChart } from "./project-finance-chart.js";
 
 const kindLabels = new Map([
@@ -36,9 +37,7 @@ function formatCents(cents) {
 }
 
 function today() {
-  const date = new Date();
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
-    String(date.getDate()).padStart(2, '0')].join('-');
+  return todayInKyiv();
 }
 
 export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
