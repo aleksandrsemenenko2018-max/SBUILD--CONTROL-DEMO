@@ -60,6 +60,8 @@ jobs:
       - name: Verify migrations in disposable databases
         shell: bash
         run: bash tests/sql/run-isolated.sh
+      - name: Verify real pg_cron job execution
+        run: bash tests/sql/run-pg-cron-integration.sh
 
   local-ocr:
     if: >-

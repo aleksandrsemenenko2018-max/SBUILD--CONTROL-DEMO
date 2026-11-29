@@ -10,7 +10,7 @@ unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGDATABASE
 database=sbuild_schedule_activation_test
 createdb --maintenance-db=postgres "$database"
 psql_test=(psql -X -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -d "$database")
-"${psql_test[@]}" -f tests/sql/scheduler-activation-fixture.sql
+"${psql_test[@]}" -f tests/sql/scheduler-activation-fixture.sql -f tests/sql/scheduler-callback-fixture.sql
 
 weekly=supabase/staged/client_report_snapshot_schedule.sql
 digest=supabase/staged/owner_digest_cron_activation.sql
