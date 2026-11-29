@@ -5,7 +5,7 @@ case "${PGHOST:-}" in
   127.0.0.1|localhost) ;;
   *) echo 'Set PGHOST to a disposable localhost PostgreSQL instance.' >&2; exit 1 ;;
 esac
-unset PGSERVICE PGSERVICEFILE PGDATABASE
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGDATABASE
 run_suite() {
   local db="$1"
   shift
@@ -28,7 +28,10 @@ run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-photo-evidence-fixture.sql supabase/staged/work_photo_evidence.sql tests/sql/work-photo-evidence.sql \
   supabase/staged/work_photo_rechecks.sql tests/sql/work-photo-rechecks.sql \
   tests/sql/attendance-payroll-fixture.sql supabase/staged/attendance_weekly_payroll.sql tests/sql/attendance-payroll.sql \
-  supabase/staged/brigade_pay.sql tests/sql/brigade-pay.sql
+  supabase/staged/brigade_pay.sql tests/sql/brigade-pay.sql \
+  tests/sql/staged-workflow-fixture.sql supabase/staged/owner_daily_summary.sql \
+  supabase/staged/project_notification_queue.sql supabase/staged/client_report_snapshots.sql \
+  supabase/staged/client_report_charges.sql tests/sql/staged-workflow.sql
 run_suite sbuild_communications_test tests/sql/communications-setup.sql \
   supabase/migrations/20261127230500_scope_project_communications.sql \
   supabase/migrations/20261127230501_protect_telegram_contact_tokens.sql tests/sql/communications-assertions.sql \
