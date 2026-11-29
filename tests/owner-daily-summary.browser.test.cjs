@@ -132,3 +132,63 @@ test('owner sets an opt-in Kyiv hour and can turn off future notices', async () 
     await browser.close();
   }
 });
+
+test('owner generates a manual Telegram link, refreshes the connection, and disconnects', async () => {
+  const browser = await launchBrowser();
+  const code = '0123456789abcdef0123456789abcdef';
+  const requests = [];
+  let chatReady = false;
+  const base = backend({ full_name: 'QA Owner', role: 'owner', active: true }, () => ({ json: [] }));
+  const flow = await openPage(browser, request => {
+    const { method, pathname } = request;
+    if (method === 'POST' && pathname.endsWith('/rpc/sbuild_get_owner_digest_preference')) {
+      return { json: [{ local_hour: null, chat_ready: chatReady }] };
+    }
+    if (method === 'POST' && pathname.endsWith('/rpc/sbuild_begin_owner_telegram_link')) {
+      requests.push('begin');
+      return { json: [{ code }] };
+    }
+    if (method === 'POST' && pathname.endsWith('/rpc/sbuild_disconnect_owner_telegram')) {
+      requests.push('disconnect');
+      chatReady = false;
+      return { json: true };
+    }
+    return base(request);
+  }, { viewport: { width: 390, height: 844 } });
+  try {
+    const { page } = flow;
+    await signIn(page);
+    await page.locator('#ownerDailySummary > summary').click();
+    const settings = page.locator('#ownerDigestPreferences > summary');
+    await settings.click();
+
+    const status = page.locator('#ownerDigestStatus');
+    const begin = page.locator('#ownerDigestBeginLink');
+    const disconnect = page.locator('#ownerDigestDisconnect');
+    const command = page.locator('#ownerDigestLinkCode');
+    await status.filter({ hasText: 'підтвердьте особистий чат' }).waitFor();
+    await begin.click();
+    await command.filter({ hasText: new RegExp('^/start sbuild_owner_' + code + '$') }).waitFor();
+    assert.deepEqual(requests, ['begin']);
+    assert.equal(flow.context.pages().length, 1, 'manual linking does not navigate to a provider');
+
+    chatReady = true;
+    await settings.click();
+    await settings.click();
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/rpc/sbuild_disconnect_owner_telegram') && response.ok()),
+      disconnect.click(),
+    ]);
+    assert.deepEqual(requests, ['begin', 'disconnect']);
+
+    await settings.click();
+    await settings.click();
+    await status.filter({ hasText: 'підтвердьте особистий чат' }).waitFor();
+    await command.waitFor({ state: 'hidden' });
+    assert.deepEqual(requests, ['begin', 'disconnect']);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

@@ -35,7 +35,7 @@ language sql stable security invoker set search_path = '' as $$
   from sbuild_private.project_notification_events event
   join public.sbuild_profiles profile on profile.active
   join sbuild_private.telegram_notification_bindings binding on binding.user_id = profile.user_id and binding.enabled
-  where event.id = eid and (
+  where event.id = eid and binding.verified_at <= event.created_at and (
     (event.entity_type = 'owner_digest' and profile.role = 'owner' and profile.user_id = event.recipient_id)
     or (event.project_id is not null and (
       (event.audience = 'direct' and profile.user_id = event.recipient_id and (

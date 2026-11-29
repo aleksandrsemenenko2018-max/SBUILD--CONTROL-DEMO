@@ -38,6 +38,13 @@ const gateway = {
     return !!claimed;
   },
 
+  async redeemOwnerLink(code: string, chatId: string) {
+    return checked(await service.rpc('sbuild_redeem_owner_telegram_link', {
+      p_code: code,
+      p_chat_id: chatId,
+    }));
+  },
+
   async question(questionId: string) {
     return checked(await service.from('sbuild_questions')
       .select('id,description,recipient_contact_id,project_id,status,kind').eq('id', questionId).maybeSingle());
