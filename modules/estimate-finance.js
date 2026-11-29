@@ -1,8 +1,16 @@
+import {parseMoney} from './multicurrency.js';
+import {companySettings} from './company-settings.js';
+import {reportingTotal} from './currency-reporting.js';
 function number(value) {
- if(value===null || value===undefined || value==="") throw new Error("Missing numeric value");
+ if(value===null || value===undefined || (typeof value==="string" && !value.trim())) throw new Error("Missing numeric value");
+ if(typeof value!=="number" && typeof value!=="string") throw new Error("Invalid numeric value");
  const n=Number(value); if(!Number.isFinite(n)||n<0) throw new Error("Invalid numeric value"); return n;
 }
-const money=n=>Math.round((n+Number.EPSILON)*100)/100;
+const money=n=>{
+ const cents=Math.round((n+Number.EPSILON)*100);
+ if(!Number.isSafeInteger(cents)) throw new Error("Invalid monetary range");
+ return cents/100;
+};
 export function estimateLine(row){
  const quantity=number(row.quantity), workerRate=number(row.worker_rate), clientRate=number(row.client_rate);
  const laborCost=money(quantity*workerRate), revenue=money(quantity*clientRate);
@@ -28,7 +36,7 @@ export function plasterConsumption(area,thicknessMm,kgPerMmM2,bagKg,wastePercent
 }
 
 export function summarizeProjectFinance(approvedWork, expenseTotal, payoutRecords) {
- const safeMoney=value=>Number.isFinite(value)&&Number.isFinite(value*100)?money(value):null;
+ const safeMoney=value=>{try{return money(value);}catch{return null;}};
  const approved=approvedWork?.filter(row=>row.status==="owner_approved");
  function totalRate(rateKey) {
   if(!approved)return null;
@@ -54,4 +62,33 @@ export function summarizeProjectFinance(approvedWork, expenseTotal, payoutRecord
  const ratio=denominator=>margin===null||!denominator?null:margin/denominator;
  return {revenue,laborCost,expenseCost,totalCost,margin,marginRate:ratio(revenue),costReturn:ratio(totalCost),
   paid:payoutTotal("paid"),planned:payoutTotal("planned")};
+}
+
+ // Exact currency-aware estimate calculation, without changing legacy UAH callers.
+export function estimateMoneyLine(row,settings={}){
+ const {currency:base}=companySettings(settings);
+ const currency=row.currency??'UAH';
+ const quantity=decimalRatio(row.quantity);
+ const cost=scaleRate(row.worker_rate,currency,quantity);
+ const revenue=scaleRate(row.client_rate,currency,quantity);
+ return {currency,laborCost:cost,revenue,margin:{currency,minor:revenue.minor-cost.minor},baseCurrency:base};
+}
+function decimalRatio(value){
+ const s=String(value);
+ if(!/^\d+(?:\.\d+)?$/.test(s))throw Error('Invalid quantity');
+ const [w,f='']=s.split('.');
+ return [BigInt(w+f),10n**BigInt(f.length)];
+}
+function scaleRate(rate,currency,[n,d]){
+ const p=parseMoney(String(rate),currency);
+ if(p.minor<0n)throw Error('Negative rate');
+ return {currency,minor:(2n*p.minor*n+d)/(2n*d)};
+}
+export function summarizeCurrencyEstimates(rows,statuses,settings={}){
+ if(!Array.isArray(statuses)||!statuses.length)throw Error('Explicit approved statuses required');
+ const base=companySettings(settings).currency;
+ const lines=rows.filter(r=>statuses.includes(r.status)).map(r=>({row:r,line:estimateMoneyLine(r,settings)}));
+ const total=key=>reportingTotal(lines.map(({row,line})=>({...line[key],rate:row.rate,rateDate:row.rateDate,rateSource:row.rateSource})),base);
+ const revenue=total('revenue'),laborCost=total('laborCost');
+ return {revenue,laborCost,margin:{currency:base,minor:revenue.minor-laborCost.minor}};
 }

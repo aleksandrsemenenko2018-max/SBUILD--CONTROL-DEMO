@@ -53,7 +53,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
     }
   }
 
-  function renderTeam(team, role, selected) {
+  function renderTeam(team, role, selected, start) {
     const card = document.createElement('article');
     card.className = 'item';
     const title = document.createElement('strong');
@@ -95,6 +95,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
     }
     allocation.addEventListener('submit', async event => {
       event.preventDefault();
+      if (!selected() || week.value !== start) return;
       const submitter = event.submitter;
       const parts = Object.fromEntries((team.members || []).map(member => [member.id, 0]));
       try {
@@ -105,7 +106,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
         }
         submitter.disabled = true;
         const { error } = await sb.rpc('sbuild_save_brigade_pay_split', {
-          p_team_id: team.id, p_week_start: week.value, p_allocations: parts,
+          p_team_id: team.id, p_week_start: start, p_allocations: parts,
           p_approve: submitter.value === 'approve',
         });
         if (!selected()) return;
@@ -167,7 +168,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
         renderMembers();
         form.classList.remove('hidden');
       }
-      list.append(...(context.data || []).map(team => renderTeam(team, profile.role, selected)));
+      list.append(...(context.data || []).map(team => renderTeam(team, profile.role, selected, start)));
       message.textContent = context.data?.length ? '' : 'На об’єкті немає ваших бригад.';
     } catch {
       if (selected()) message.textContent = 'Не вдалося завантажити розподіл.';
