@@ -148,3 +148,9 @@ The disposable owner summary suite in `tests/sql/run-isolated.sh` checks transit
 ## Customer report receipt images
 
 Apply `client_report_receipts.sql` after `private_receipts.sql` in an isolated Supabase environment. Only an active owner can list private receipt images attached to expenses in a selected project and week. In the report builder an owner reviews each local raster, may cover sensitive parts with opaque blocks, and approves the resulting image for the PDF. Covering a new area cancels approval. Spreadsheet exports and automatic snapshots contain no receipt images or URLs. Existing PDF receipts are available through the separate private-copy workflow.
+
+## Scheduled owner digest notification
+
+Apply `owner_digest_schedule.sql` after `telegram_notification_delivery.sql` in the isolated environment. A database administrator can add a schedule for an active owner whose verified private Telegram binding is enabled. `local_hour` uses Europe/Kyiv time. Remove the schedule to stop future enqueueing. Disable the chat binding to prevent delivery of a previously queued message too. The hourly executor reuses the outbox's owner and Kyiv-date deduplication. The notification points to the owner dashboard and carries no project details.
+
+The separate `owner_digest_cron_activation.sql` registers the job when explicitly applied as the scheduler function owner on a UTC pg_cron installation. The existing weekly capture activation remains separate in `client_report_snapshot_schedule.sql`. Neither file is part of the automatic migration chain.
