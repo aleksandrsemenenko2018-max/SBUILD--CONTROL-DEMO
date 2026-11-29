@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, positionedLines } from '../modules/pdf-estimate.js';
+import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, positionedLines, positionedRows } from '../modules/pdf-estimate.js';
 
 test('groups PDF text into positional table rows', () => {
   const at = (str, x, y, width) => ({ str, transform: [1, 0, 0, 1, x, y], width });
@@ -76,4 +76,26 @@ test('derives quantities only for explicitly rectangular schedules with written 
   ]);
   assert.match(candidates[0].calculation, /Довжина \(мм\)/);
   assert.equal(references.length, 3);
+});
+
+test('keeps sparse and right-aligned PDF table cells under their actual headers', () => {
+  const row = (y, cells) => cells.map(([x, width, str]) => ({ str, width, transform: [1, 0, 0, 1, x, y] }));
+  const items = [
+    ...row(110, [[20, 60, 'Description'], [240, 20, 'Unit'], [310, 48, 'Quantity'], [410, 22, 'Rate'], [500, 46, 'Amount']]),
+    ...row(90, [[20, 195, 'Plaster in the service room'], [247, 12, 'm2'], [336, 24, '12.75'], [530, 30, '1912.50']]),
+    ...row(76, [[20, 65, 'Missing quantity'], [247, 12, 'm2'], [430, 20, '263'], [515, 30, '7101']]),
+    ...row(62, [[20, 60, 'Missing unit'], [339, 18, '23'], [430, 20, '27']]),
+    ...row(50, [[20, 34, 'Total:'], [247, 12, 'm2'], [337, 26, '277']]),
+    ...row(38, [[20, 78, 'Ambiguous double'], [247, 12, 'm2'], [318, 10, '23'], [340, 10, '24']]),
+    ...row(26, [[20, 92, 'Price almost in column'], [247, 12, 'm2'], [382, 10, '25'], [515, 30, '1000']])
+  ];
+  const result = estimateCandidates([{ page: 3, rows: positionedRows(items) }]);
+  assert.deepEqual(result.candidates.map(row => [row.page, row.label, row.quantity, row.unit]), [
+    [3, 'Plaster in the service room', 12.75, 'м²']
+  ]);
+  assert.match(result.candidates[0].source, /^Description \| Unit \| Quantity.*1912\.50/);
+  assert.equal(result.references.length, 5);
+  assert.match(result.references[0].source, /Missing quantity.*263/);
+  assert.deepEqual(estimateCandidates([{ page: 5, rows: positionedRows(row(80, [[20, 120, 'Simple line 17 m2']])) }])
+    .candidates.map(row => row.quantity), [17]);
 });

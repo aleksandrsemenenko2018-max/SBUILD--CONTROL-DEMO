@@ -10,14 +10,15 @@ const decimal = value => Number(value.replace(',', '.'));
 const meters = (value, unit) => decimal(value) / ({ мм: 1000, mm: 1000, см: 100, cm: 100 }[unit.toLowerCase()] ?? 1);
 const finitePositive = value => Number.isFinite(value) && value > 0;
 
-export function positionedLines(items) {
+export function positionedRows(items) {
   const blocks = [];
   for (const item of items) {
     const text = item.str?.trim();
     if (!text || !item.transform) continue;
     const [, , , , x, y] = item.transform;
     if (Number.isFinite(x) && Number.isFinite(y)) {
-      blocks.push({ x, y, text, end: x + (item.width ?? 0) });
+      const width = Number.isFinite(item.width) && item.width > 0 ? item.width : 0;
+      blocks.push({ x, y, text, end: x + width });
     }
   }
   blocks.sort((left, right) => right.y - left.y || left.x - right.x);
@@ -30,9 +31,25 @@ export function positionedLines(items) {
     }
     row.blocks.push(block);
   }
-  return rows.map(row => row.blocks.sort((a, b) => a.x - b.x).map((block, index, ordered) => (
-    index > 0 ? (block.x - ordered[index - 1].end > 18 ? ' | ' : ' ') + block.text : block.text
-  )).join(''));
+  return rows.map(({ y, blocks }) => {
+    blocks.sort((left, right) => left.x - right.x);
+    const cells = [];
+    let cell;
+    for (const block of blocks) {
+      if (!cell || block.x - cell.end > 18) {
+        cell = { x: block.x, end: block.end, text: block.text };
+        cells.push(cell);
+      } else {
+        cell.end = Math.max(cell.end, block.end);
+        cell.text += ' ' + block.text;
+      }
+    }
+    return { y, blocks, cells, source: cells.map(cell => cell.text).join(' | ') };
+  });
+}
+
+export function positionedLines(items) {
+  return positionedRows(items).map(row => row.source);
 }
 
 const exactUnit = new RegExp('^' + unit + '$', 'iu');
@@ -60,48 +77,89 @@ function tableQuantity(columns, layout) {
   return exactQuantity.test(rawQuantity) && exactUnit.test(rawUnit) ? [null, label, rawQuantity, rawUnit] : null;
 }
 
+const aggregateLabel = /^(?:total|subtotal|grand total|sum|разом|усього|всього|підсумок|проміжний підсумок)\s*:?$/iu;
+
+function spatialQuantity(row, layout) {
+  const cells = Array.from({ length: layout.count }, () => []);
+  for (const block of row.blocks) {
+    const index = layout.boundaries.findIndex(boundary => block.x < boundary);
+    if (index < 0 || block.end > layout.boundaries[index]) return null;
+    cells[index].push(block);
+  }
+
+  // Counts and unit symbols must land close to their own title. A price in an
+  // otherwise empty row cannot shift into quantity merely by being next in order.
+  for (const index of [layout.unit, layout.quantity]) {
+    const title = layout.cells[index];
+    if (!cells[index].length || cells[index].some(cell => cell.end < title.x - 6 || cell.x > title.end + 12)) {
+      return null;
+    }
+  }
+  return tableQuantity(cells.map(items => items.map(item => item.text).join(' ')), layout);
+}
+
+function spatialLayout(row) {
+  if (row.cells.length < 3 || row.cells.length > 24) return null;
+  const header = estimateColumns(row.cells.map(cell => cell.text));
+  if (!header) return null;
+  const boundaries = row.cells.slice(1).map((cell, index) =>
+    cell.x - Math.min(14, (cell.x - row.cells[index].end) / 2));
+  boundaries.push(Infinity);
+  return { ...header, cells: row.cells, boundaries, y: row.y, source: row.source };
+}
+
 export function estimateCandidates(pages) {
   const candidates = [];
   const references = [];
-  for (const { page, lines } of pages) {
+  for (const { page, lines, rows } of pages) {
     let layout = null;
+    let coordinates = null;
     let drawing = null;
-    for (const source of lines) {
+    for (const row of rows ?? lines.map(source => ({ source }))) {
+      const { source } = row;
       const line = source.trim().replace(/\s+/g, ' ');
       const columns = line.split(/\s*[|;]\s*/);
       const drawingHeader = columns.length >= 4 ? readDrawingScheduleHeader(columns) : null;
       if (drawingHeader) {
         drawing = drawingHeader;
         layout = null;
+        coordinates = null;
         continue;
       }
-      const header = columns.length >= 3 ? estimateColumns(columns) : null;
+      const spatialHeader = row.blocks ? spatialLayout(row) : null;
+      const header = spatialHeader ?? (columns.length >= 3 ? estimateColumns(columns) : null);
       if (header) {
-        layout = header;
+        coordinates = spatialHeader;
+        layout = coordinates ? null : header;
         drawing = null;
         continue;
       }
+      if (coordinates && coordinates.y - row.y > 48) coordinates = null;
       if (drawing && columns.length === drawing.totalColumns) {
         const value = readDrawingScheduleRow(columns, drawing);
         if (value) candidates.push({ page, source, kind: 'work', ...value });
         else references.push({ page, source });
         continue;
       }
-      const rect = rectangleRow.exec(line);
-      const match = tableQuantity(columns, layout) ??
-        (layout && columns.length === layout.count ? null : quantityRow.exec(line.replace(/\s*\|\s*/g, ' ')));
+
+      const tableMatch = coordinates ? spatialQuantity(row, coordinates) : tableQuantity(columns, layout);
+      const match = tableMatch ??
+        (coordinates || (layout && columns.length === layout.count) ? null : quantityRow.exec(line.replace(/\s*\|\s*/g, ' ')));
+      const rect = coordinates ? null : rectangleRow.exec(line);
       const rectangle = rect && /^(площа|area)(?=\s|:)/iu.test(rect[1]);
       const label = (rectangle ? rect[1] : match?.[1])?.trim();
       const quantity = rectangle
         ? meters(rect[2], rect[3]) * meters(rect[4], rect[5])
         : match ? decimal(match[2]) : null;
+      const evidence = coordinates ? coordinates.source + ' · ' + source : source;
       if (label && finitePositive(quantity) && /\p{L}/u.test(label) &&
-          (rectangle || !dimension.test(label))) {
+          (!tableMatch || !aggregateLabel.test(label)) && (rectangle || !dimension.test(label))) {
         const candidateUnit = rectangle ? 'м²' : match[3].toLowerCase().replace(/[mм]2/gu, 'м²').replace(/[mм]3/gu, 'м³');
-        candidates.push({ page, source, label, quantity, unit: candidateUnit, kind: /^(матеріал|material)\s*:/iu.test(label) ? 'material' : 'work' });
-      } else if (dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
-        references.push({ page, source });
+        candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, kind: /^(матеріал|material)\s*:/iu.test(label) ? 'material' : 'work' });
+      } else if (coordinates || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
+        references.push({ page, source: evidence });
       }
+      if (coordinates) coordinates.y = row.y;
     }
   }
   return { candidates, references };
