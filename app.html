@@ -719,6 +719,23 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <form><label>Планова собівартість, грн<input name="amount" inputmode="decimal" required maxlength="17"></label><button type="submit" disabled>Записати бюджет</button></form>
 <p role="status"></p>
 </details>
+<details id="financeAdjustmentPreview" class="sbuild-department-fold" hidden>
+<summary>Чернетка податку або компенсації</summary>
+<form>
+<div class="grid">
+<label>Тип<select name="kind"><option value="tax">Податок</option><option value="compensation">Компенсація</option></select></label>
+<label>Вплив на витрати<select name="direction"><option value="" selected>Оберіть</option><option value="cost_increase">Збільшення</option><option value="cost_decrease">Зменшення</option></select></label>
+<label>Метод<select name="method"><option value="fixed">Фіксована сума</option><option value="percentage">Відсоток від бази</option></select></label>
+<label>Опис бази<input name="basisDescription" required maxlength="160"></label>
+<label>Підстава або документ<input name="sourceReference" required maxlength="160"></label>
+<label data-finance-method="fixed">Сума, грн<input name="fixedAmount" inputmode="decimal" maxlength="17"></label>
+<label data-finance-method="percentage" hidden>База, грн<input name="basisAmount" inputmode="decimal" maxlength="17"></label>
+<label data-finance-method="percentage" hidden>Ставка, %<input name="ratePercent" inputmode="decimal" maxlength="8"></label>
+</div>
+<button type="submit">Розрахувати чернетку</button>
+</form>
+<p role="status"></p>
+</details>
 <details id="projectLedger" class="sbuild-department-fold">
 <summary>Розрахунки із замовником і транспорт</summary>
 <div>
@@ -760,7 +777,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <ol id="projectLedgerHistory"></ol>
 <button id="projectLedgerMore" type="button" hidden>Показати ще</button>
 </div>
-</details></section></div></details><details id="sbuildPhotos"><summary>Фотофіксація робіт · приховані роботи · звіт замовнику</summary><div style="padding:12px"><label>Об'єкт<select id="photoProject"></select></label><label>Звіт про виконану роботу<select id="photoReport"></select></label><form id="photoUploadForm"><label>Етап<select name="stage"><option value="before">До початку</option><option value="during">У процесі</option><option value="after">Після завершення</option><option value="hidden_before_close">Прихована робота перед закриттям</option></select></label><label>Фото<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required></label><input name="note" placeholder="Коментар до фото"><button>Додати фото</button></form><h3>Вимоги до фотозвіту</h3><form id="photoRulesForm" class="hidden"><label><input name="before" type="checkbox" checked> Фото «до» обов'язкове</label><label><input name="after" type="checkbox" checked> Фото «після» обов'язкове</label><label><input name="hidden" type="checkbox"> Приховані роботи — фото перед закриттям</label><label><input name="recheck" type="checkbox"> Повторне фото наступного спеціаліста</label><button>Зберегти вимоги</button></form><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><div id="photoGallery"></div><section id="workPhotoRecheckManager" hidden></section>
+</details></section></div></details><details id="sbuildPhotos"><summary>Фотофіксація робіт · приховані роботи · звіт замовнику</summary><div style="padding:12px"><label>Об'єкт<select id="photoProject"></select></label><label>Звіт про виконану роботу<select id="photoReport"></select></label><form id="photoUploadForm"><label>Етап<select name="stage"><option value="before">До початку</option><option value="during">У процесі</option><option value="after">Після завершення</option><option value="hidden_before_close">Прихована робота перед закриттям</option></select></label><label>Фото<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required></label><input name="note" placeholder="Коментар до фото"><button>Додати фото</button></form><h3>Вимоги до фотозвіту</h3><form id="photoRulesForm" class="hidden"><label><input name="before" type="checkbox" checked> Фото «до» обов'язкове</label><label><input name="during" type="checkbox" disabled> Фото «у процесі» обов'язкове</label><label><input name="after" type="checkbox" checked> Фото «після» обов'язкове</label><label><input name="hidden" type="checkbox"> Приховані роботи — фото перед закриттям</label><label><input name="recheck" type="checkbox"> Повторне фото наступного спеціаліста</label><button>Зберегти вимоги</button></form><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><div id="photoGallery"></div><section id="workPhotoRecheckManager" hidden></section>
 <details id="workPhotoRecheckQueue" class="sbuild-department-fold">
 <summary>Мої повторні перевірки</summary>
 <div><button type="button" data-recheck-refresh>Оновити повторні перевірки</button><div data-recheck-rows></div></div>
@@ -898,6 +915,7 @@ import { summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
 import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
 import { mountProjectLedger } from "./modules/project-finance-ledger.js";
+import { mountFinanceAdjustment } from "./modules/finance-adjustment-ui.js";
 import {createInventoryOperation} from "./modules/inventory-operation.js";
 import {templates as specialtyTemplates} from "./modules/quality-templates.js";
 import {mountZoneHierarchy} from "./modules/zone-hierarchy.js";
@@ -1705,13 +1723,17 @@ async function loadPhotos(){
  const selected=reports.find(report=>report.id===rid);
  ruleForm.classList.toggle("hidden",!selected||selected.status==="owner_approved"||!["owner","foreman"].includes(profile?.role));
  ruleForm.elements.before.checked=req.data?.required_before??true;
+ ruleForm.elements.during.disabled=typeof req.data?.required_during!=="boolean";
+ ruleForm.elements.during.checked=req.data?.required_during===true;
  ruleForm.elements.after.checked=req.data?.required_after??true;
  ruleForm.elements.hidden.checked=req.data?.hidden_work??false;
  ruleForm.elements.recheck.checked=req.data?.requires_recheck??false;
  updateRecheck();
  photoRows=p.data||[];
  const stages=new Set(photoRows.map(x=>x.stage));
- msg.textContent="Фото: "+(p.data||[]).length+" · До: "+(stages.has("before")?"так":"ні")+" · Після: "+(stages.has("after")?"так":"ні")+" · Приховані: "+(stages.has("hidden_before_close")?"так":"ні");
+ msg.textContent="Фото: "+photoRows.length+" · До: "+(stages.has("before")?"так":"ні")+" · У процесі: "+
+  (stages.has("during")?"так":req.data?.required_during?"обов’язкове, ще немає":"ні")+
+  " · Після: "+(stages.has("after")?"так":"ні")+" · Приховані: "+(stages.has("hidden_before_close")?"так":"ні");
  for(const photo of photoRows){const div=document.createElement("div");div.className="item";const label=document.createElement("span");label.textContent=(photo.stage==="hidden_recheck"?"Повторне фото":photo.stage)+" · "+(photo.note||"");div.append(label);
  const b=document.createElement("button");b.type="button";b.textContent="Переглянути";b.onclick=async()=>{const x=await sb.storage.from("sbuild-work-photos").createSignedUrl(photo.storage_path,120);const url=signedStorageUrl(x.data?.signedUrl,sbuildStorageOrigin,"sbuild-work-photos");if(url)window.open(url,"_blank","noopener,noreferrer");else msg.textContent=x.error?.message||"Посилання на фото недоступне"};div.append(b);gal.append(div)}
  await rechecks.loadManager(selected,req.data?.requires_recheck===true);
@@ -1766,10 +1788,12 @@ ruleForm.onsubmit=async ev=>{
  const button=ruleForm.querySelector("button"),data=new FormData(ruleForm);
  button.disabled=true;
  try{
-  const {error}=await sb.rpc("sbuild_set_work_photo_requirements",{
+  const flags={
    p_report_id:rid,p_required_before:data.has("before"),p_required_after:data.has("after"),
    p_hidden_work:data.has("hidden"),p_requires_recheck:data.has("recheck")
-  });
+  };
+  if(!ruleForm.elements.during.disabled)flags.p_required_during=data.has("during");
+  const {error}=await sb.rpc("sbuild_set_work_photo_requirements",flags);
   if(actor!==user?.id||pid!==e("photoProject").value||rid!==e("photoReport").value)return;
   if(error){msg.textContent=error.message;return}
   await loadPhotos();
@@ -2097,6 +2121,7 @@ return ()=>{
 (function(){
 const e=id=>document.getElementById(id),message=e("controlStatus");
 const finance=e("controlFinance"),financeSection=e("controlFinanceSection");
+const adjustment=mountFinanceAdjustment(e("financeAdjustmentPreview"));
 const ledger=mountProjectLedger(sb,()=>Boolean(user&&profile?.active&&profile.role==="owner"),()=>e("controlProject").value);
 const costPlan=mountProjectCostPlan(sb,e("projectCostPlan"),()=>({
  actor:user?.id,project:e("controlProject").value,owner:profile?.active===true&&profile.role==="owner"
@@ -2107,6 +2132,7 @@ let analyticsVersion=0;
 e("logout").addEventListener("click",()=>{
  analyticsVersion++;
  ledger.clear();
+ adjustment.setScope(null, null);
  costPlan.reset();
  finance.textContent="";
  financeSection.hidden=true;
@@ -2132,9 +2158,10 @@ async function load(){
  const owner=Boolean(user&&profile?.active&&profile.role==="owner");
  financeSection.hidden=!owner;
  finance.textContent="";
- if(!user||!projects.length){if(owner)finance.textContent="Немає об’єктів.";return}
+ if(!user||!projects.length){adjustment.setScope(null,null);if(owner)finance.textContent="Немає об’єктів.";return}
  if(owner)finance.textContent="Завантаження…";
  fill("controlProject",projects);const pid=e("controlProject").value;
+ adjustment.setScope(owner?actor:null,pid);
  if(e("projectLedger").open)void ledger.load();
  availableQualityReports.clear();
  form.querySelector("button").disabled=true;

@@ -168,3 +168,11 @@ Apply `telegram_retry_after.sql` after notification delivery and before deployin
 the updated worker. A confirmed Telegram 429 with a positive `retry_after`
 atomically returns the delivery to the queue and defers re-claiming the event
 until both the provider delay and internal backoff have elapsed.
+
+### Фото в процесі роботи
+
+`work_photo_during_requirement.sql` додає вимогу фото «у процесі» для
+нових звітів. Вимоги старих звітів зберігаються. Керівник об’єкта може
+змінити вимогу до остаточного затвердження, а система фіксує зміну в
+журналі. Сервер блокує остаточне затвердження, поки потрібний знімок
+не зареєстровано. Цю перевірку підключено до ізольованого SQL-тесту.

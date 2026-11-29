@@ -31,7 +31,9 @@ run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/brigade_pay.sql tests/sql/brigade-pay.sql \
   tests/sql/staged-workflow-fixture.sql supabase/staged/owner_daily_summary.sql \
   supabase/staged/project_notification_queue.sql supabase/staged/client_report_snapshots.sql \
-  supabase/staged/client_report_charges.sql tests/sql/staged-workflow.sql
+  supabase/staged/client_report_charges.sql tests/sql/staged-workflow.sql \
+  tests/sql/work-photo-during-fixture.sql supabase/staged/work_photo_during_requirement.sql \
+  tests/sql/work-photo-during.sql
 run_suite sbuild_communications_test tests/sql/communications-setup.sql \
   supabase/migrations/20261127230500_scope_project_communications.sql \
   supabase/migrations/20261127230501_protect_telegram_contact_tokens.sql tests/sql/communications-assertions.sql \

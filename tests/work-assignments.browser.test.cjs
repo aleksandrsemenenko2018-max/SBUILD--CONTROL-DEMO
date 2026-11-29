@@ -366,6 +366,38 @@ test('foreman updates the default photo requirements through the scoped RPC', as
   }, photoPanel);
 });
 
+test('foreman can change the audited during-work photo requirement on an upgraded schema', async () => {
+  let required = true;
+  const settings = [];
+  await openRolePanel('foreman', request => {
+    const { method, pathname, body } = request;
+    if (method === 'GET' && pathname === photoRulesPath) {
+      return { json: [{ ...defaultPhotoRules, required_during: required }] };
+    }
+    if (method === 'POST' && pathname === photoRpcPath) {
+      settings.push(body);
+      required = body.p_required_during;
+      return { json: null };
+    }
+    return photoReportMock(request);
+  }, async panel => {
+    await panel.locator('#photoReport').selectOption(reportId);
+    const form = panel.locator('#photoRulesForm');
+    const during = form.getByRole('checkbox', { name: /Фото «у процесі»/ });
+    await during.waitFor();
+    assert.equal(await during.isChecked(), true);
+    await panel.getByText(/У процесі: обов’язкове, ще немає/).waitFor();
+    await during.uncheck();
+    await form.getByRole('button', { name: 'Зберегти вимоги' }).click();
+    await panel.getByText(/Вимоги збережено/).waitFor();
+    assert.deepEqual(settings, [{
+      p_report_id: reportId, p_required_before: true, p_required_after: true,
+      p_hidden_work: false, p_requires_recheck: false, p_required_during: false,
+    }]);
+    await panel.getByText(/У процесі: ні/).waitFor();
+  }, photoPanel);
+});
+
 test('worker can view report photos and cannot change their approval requirements', async () => {
   await openRolePanel('worker', request => {
     if (request.method === 'GET' && request.pathname === photoRulesPath) {
