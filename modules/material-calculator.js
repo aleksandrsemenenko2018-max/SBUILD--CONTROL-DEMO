@@ -18,14 +18,14 @@ export const materialCalculators = {
   plaster: { ...coating, label: 'Штукатурка' },
   putty: { ...coating, label: 'Шпаклівка' },
   profiles: {
-    label: 'Профілі',
+    label: 'Профілі (орієнтовно, без карти розкрою)',
     fields: [
       area,
       { name: 'rate', label: 'Довжина профілю за схемою монтажу, м/м²' },
       { name: 'packageSize', label: 'Довжина одного профілю, м' }
     ],
     unit: 'м',
-    packageUnit: 'шт.',
+    packageUnit: 'шт. (мінімум за сумарною довжиною)',
     measure: ({ area, rate, multiplier }) => area * rate * multiplier
   },
   fasteners: {
