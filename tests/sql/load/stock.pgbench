@@ -1,0 +1,4 @@
+begin;
+set local role authenticated;
+select sbuild_test_load.issue_stock(:level, :client_id);
+commit;

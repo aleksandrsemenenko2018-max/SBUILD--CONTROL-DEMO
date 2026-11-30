@@ -82,3 +82,21 @@ jobs:
       - run: npm run test:ocr
         env:
           SBUILD_OCR_REQUIRE_UKR: '1'
+
+
+  synthetic-load:
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/work') ||
+      (github.event_name == 'pull_request' && github.head_ref == 'codex/load-acceptance' &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Run isolated synthetic load acceptance
+        env:
+          SBUILD_LOAD_LEVELS: ${{ github.ref == 'refs/heads/work' && '20' || 'all' }}
+        run: |
+          docker pull postgres:17-bookworm
+          bash tests/sql/run-synthetic-load.sh
