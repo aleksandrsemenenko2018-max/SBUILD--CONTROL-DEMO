@@ -48,8 +48,8 @@ for level in "${levels[@]}"; do
 
   echo "Synthetic stage: $level PostgreSQL sessions, $repetitions transactions per session"
   timeout 90s docker exec "$container" /usr/lib/postgresql/17/bin/pgbench \
-    -U postgres --no-vacuum --clients="$level" --jobs=4 --transactions="$repetitions" \
-    --define="level=$level" --file=/suite/tests/sql/load/stock.pgbench \
+    -U postgres --no-vacuum -c "$level" -j 4 -t "$repetitions" \
+    -D "level=$level" -f /suite/tests/sql/load/stock.pgbench \
     --log --log-prefix="/tmp/sbuild-stock-$level" "$database"
 
   "${psql_test[@]}" -v level="$level" -v repetitions="$repetitions" -v stock="$stock" \
