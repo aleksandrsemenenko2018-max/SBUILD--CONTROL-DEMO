@@ -92,3 +92,28 @@ export function summarizeCurrencyEstimates(rows,statuses,settings={}){
  const revenue=total('revenue'),laborCost=total('laborCost');
  return {revenue,laborCost,margin:{currency:base,minor:revenue.minor-laborCost.minor}};
 }
+
+// Projection uses only explicitly scheduled cash movements in integer minor units.
+export function projectCashFlow(openingCents, movements) {
+ const cents = value => {
+  if (!Number.isSafeInteger(value)) throw new RangeError('Cash amounts must use integer minor units.');
+  return BigInt(value);
+ };
+ const byDate = new Map();
+ let balance = cents(openingCents);
+ for (const { date, direction, amountCents } of movements) {
+  const parsed = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(date) : null;
+  if (!parsed || !Number.isFinite(+parsed) || parsed.toISOString().slice(0, 10) !== date) {
+   throw new RangeError('A valid scheduled date is required.');
+  }
+  const amount = cents(amountCents);
+  if (amount <= 0n || !['inflow', 'outflow'].includes(direction)) throw new RangeError('Invalid cash movement.');
+  const day = byDate.get(date) ?? { inflow: 0n, outflow: 0n };
+  day[direction] += amount;
+  byDate.set(date, day);
+ }
+ return [...byDate].sort(([left], [right]) => left.localeCompare(right)).map(([date, day]) => {
+  balance += day.inflow - day.outflow;
+  return { date, ...day, balance };
+ });
+}

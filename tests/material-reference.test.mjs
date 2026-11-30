@@ -50,3 +50,37 @@ test('detects a catalog package without uploading the photo and rejects unclear 
   await assert.rejects(readMaterialPhoto(file, MoreThanOne, async () => pixels), /кілька/);
   assert.equal(closed, 2);
 });
+
+test('preserves application conditions, rate ranges, and verified packaging identifiers', () => {
+  const products = new Map(materialReference.map(product => [product.id, product]));
+  assert.deepEqual(products.get('ct190').consumptionExamples, [
+    { condition: 'Приклеювання мінераловатних плит', quantity: 6, unit: 'кг/м²' },
+    { condition: 'Армований захисний шар', quantity: 4, maximum: 6, unit: 'кг/м²' }
+  ]);
+  assert.equal(products.get('cn69').consumptionExamples[0].quantity, 1.8);
+  assert.match(products.get('cn69').consumptionExamples[0].condition, /кожен 1 мм/);
+  assert.match(products.get('cn69').note, /Шар 2 мм допускається лише/);
+  assert.deepEqual(products.get('ce40').consumptionExamples[1],
+    { condition: 'Мозаїка 5 × 5 см, шов 3 мм', quantity: 0.7, unit: 'кг/м²' });
+  assert.match(products.get('uniflott').note, /HRAK 12,5 мм/);
+  assert.deepEqual(products.get('uniflott').consumptionExamples.map(item => item.quantity), [0.3, 0.5, 0.25]);
+  assert.equal(findMaterialByBarcode('4003982245687').packageSize, '25 кг');
+  assert.equal(findMaterialByBarcode('4003982200846').packageSize, '75 м');
+  assert.equal(findMaterialByBarcode('4003982245681'), null);
+});
+
+test('returns specific documented compatibility for both selection orders only', () => {
+  for (const [first, second, condition, source] of [
+    ['uniflott', 'kurt', /AK, SFK/, /c58091b3/],
+    ['ct17', 'cn69', /підготовки тріщин.*CC 83/, /CN-69-uk_UA/],
+    ['ct190', 'ct325', /виконаному фасадному утепленні/, /objects\/tserkvi-kovcheg/]
+  ]) {
+    const result = checkMaterialPair(first, second);
+    assert.equal(result.state, 'documented');
+    assert.match(result.text, condition);
+    assert.match(result.source, source);
+    assert.deepEqual(checkMaterialPair(second, first), result);
+  }
+  assert.equal(checkMaterialPair('ct190-pro', 'ct325').state, 'unknown');
+  assert.equal(checkMaterialPair('cl51', 'ce40').state, 'unknown');
+});
