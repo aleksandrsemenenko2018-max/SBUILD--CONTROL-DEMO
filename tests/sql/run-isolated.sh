@@ -45,10 +45,15 @@ run_suite sbuild_payroll_review_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/photo-requirements-fixture.sql \
   tests/sql/attendance-payroll-fixture.sql supabase/staged/attendance_weekly_payroll.sql \
   supabase/staged/brigade_pay.sql tests/sql/payroll-review-fixture.sql \
-  supabase/staged/weekly_payroll_review.sql tests/sql/weekly-payroll-review.sql
+  supabase/staged/weekly_payroll_review.sql tests/sql/weekly-payroll-review.sql \
+  supabase/staged/payroll_corrections.sql tests/sql/payroll-corrections.sql
 
 run_suite sbuild_finance_rule_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/finance_adjustment_rules.sql tests/sql/finance-adjustment-rules.sql
+
+run_suite sbuild_report_delegation_test tests/sql/work-assignments-fixture.sql \
+  tests/sql/work-report-final-delegation-fixture.sql supabase/staged/work_report_final_delegation.sql \
+  tests/sql/work-report-final-delegation.sql
 
 run_suite sbuild_project_finance_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_finance_ledger.sql tests/sql/project-finance-ledger.sql

@@ -1,0 +1,43 @@
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { basename, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const config = JSON.parse(await readFile(resolve(root, 'sbuild-config.json'), 'utf8'));
+const productionRef = config.supabase_project;
+const productionKey = (await readFile(resolve(root, 'index.html'), 'utf8')).match(/sb_publishable_[a-zA-Z0-9_-]+/)?.[0];
+const [destination, stagingUrl, stagingKey] = process.argv.slice(2);
+try {
+  const url = new URL(stagingUrl);
+  const match = /^([a-z0-9]{20})\.supabase\.co$/.exec(url.hostname);
+  if (!destination || !productionKey || !match || url.href !== `https://${url.hostname}/` ||
+      url.username || url.password || match[1] === productionRef ||
+      !/^sb_publishable_[a-zA-Z0-9_-]{16,}$/.test(stagingKey ?? '') ||
+      stagingKey === productionKey) {
+    throw new Error('Specify a new output directory, a distinct Supabase HTTPS project URL and its publishable key.');
+  }
+  const output = resolve(destination);
+  const pages = ['index.html', 'app.html', 'director.html', 'premium-dashboard.html', 'portfolio.html'];
+  const modules = (await readdir(resolve(root, 'modules'))).filter(name => /^[\w.-]+\.js$/.test(name));
+  const inputs = [...pages, ...modules.map(name => `modules/${name}`)];
+  const files = await Promise.all(inputs.map(async path => {
+    const source = await readFile(resolve(root, path), 'utf8');
+    const staged = source
+      .replaceAll(productionRef, match[1])
+      .replaceAll(productionKey, stagingKey)
+      .replaceAll('https://t.me/SBuildControlBot', 'https://example.invalid/telegram-disabled');
+    if (staged.includes(productionRef) || staged.includes(productionKey) ||
+        [...staged.matchAll(/sb_publishable_[a-zA-Z0-9_-]+/g)].some(key => key[0] !== stagingKey)) {
+      throw new Error('Unsafe Supabase configuration in ' + basename(path));
+    }
+    return [path, staged];
+  }));
+  await mkdir(output);
+  await mkdir(resolve(output, 'modules'));
+  await Promise.all(files.map(([path, data]) => writeFile(resolve(output, path), data)));
+  await writeFile(resolve(output, 'sbuild-config.json'), JSON.stringify({ ...config, supabase_project: match[1] }, null, 2) + '\n');
+  console.log('Staging preview built in ' + output);
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

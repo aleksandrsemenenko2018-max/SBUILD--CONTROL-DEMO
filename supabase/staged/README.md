@@ -194,3 +194,17 @@ explicit inputs and evidence. Drafts can be returned, approved or retired
 with a versioned audit trail. Withholding rules reduce payout estimates.
 Rule approval records configuration only. It does not apply jurisdiction
 defaults, change payroll or post ledger movements.
+
+## Final report delegation
+
+Stage `work_report_final_delegation.sql` after the existing report approval,
+photo, checklist and defect gates. Delegations cover one project and a
+finite period. Directors grant and revoke access, and delegates use the
+finalization RPC. The report UPDATE still runs all underlying evidence
+gates. Finalization records an audit entry in the same transaction.
+
+## Payroll corrections
+
+Stage `payroll_corrections.sql` after weekly payroll review. Accountants
+propose corrections in signed minor currency units. A separate approver
+decides the proposal. The original paid record remains intact.

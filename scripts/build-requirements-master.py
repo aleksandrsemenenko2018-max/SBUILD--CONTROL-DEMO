@@ -32,7 +32,9 @@ def cells(line):
 def blob(path):
     if not (ROOT / path).is_file():
         raise ValueError(f"Broken evidence path: {path}")
-    revision = "work" if path in {"modules/portfolio.js", "tests/portfolio.browser.test.cjs"} else COMMIT
+    revision = "work" if path in {"modules/portfolio.js", "tests/portfolio.browser.test.cjs", "modules/report-delegation.js",
+                                   "tests/report-delegation.browser.test.cjs", "modules/material-request-draft.js",
+                                   "supabase/staged/payroll_corrections.sql", "tests/sql/payroll-corrections.sql"} else COMMIT
     return f"{GITHUB}/blob/{revision}/{quote(path, safe='/')}"
 
 
@@ -93,7 +95,7 @@ def build_rows():
         duplicate_of = first.setdefault(key, ident)
         index_link = f"{blob('docs/requirements-inventory.md')}#L{number}"
         rows.append((ident, "", block, requirement, f"{source} · {index_link}", date, status, code_links(paths),
-                     code_links(tests), "Див. браузерний сценарій портфоліо цього етапу" if ident == "H06-05" else (
+                     code_links(tests), "Див. тести відповідного етапу через посилання у цьому рядку" if ident in {"H06-05", "A14-07", "APDF-06", "P02-02"} else (
                          f"Є зіставлені перевірки; межі у карті CI · {CI}" if tests else "Окремий результат не підтверджено"),
                      note, kind, duplicate_of if duplicate_of != ident else ""))
     owner_source = DOCS / "owner-dependencies.md"

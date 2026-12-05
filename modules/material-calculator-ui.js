@@ -1,4 +1,5 @@
 import { calculateMaterial, materialCalculators, materialRequestOptions } from './material-calculator.js';
+import { stageMaterialRequestDraft } from './material-request-draft.js';
 
 export function mountMaterialCalculator() {
   const form = document.getElementById('materialCalculatorForm');
@@ -76,18 +77,7 @@ export function mountMaterialCalculator() {
   transfer.addEventListener('click', () => {
     const draft = draftOptions.find(option => option.id === mode.value);
     if (!draft) return;
-    const { material, unit, qty } = request.elements;
-    const replace = [material, unit, qty].some(input => input.value.trim())
-      ? ' Матеріал, кількість та одиницю в поточній чернетці буде замінено.' : '';
-    if (!window.confirm('Перенести в чернетку: ' + draft.material + ' · ' + draftQuantity(draft) + '?' + replace)) return;
-
-    material.value = draft.material;
-    unit.value = draft.unit;
-    qty.value = String(draft.quantity);
-    zone.value = '';
-    document.getElementById('sbuildMaterials').open = true;
-    draftStatus.textContent = 'Чернетку заповнено. Уточніть матеріал, перевірте об’єкт, оберіть зону та вкажіть вид робіт перед надсиланням.';
-    material.focus();
+    stageMaterialRequestDraft(draft);
   });
 
   request.addEventListener('reset', () => { draftStatus.textContent = ''; });

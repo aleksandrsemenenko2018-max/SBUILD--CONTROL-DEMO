@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { calculateMaterial, materialRequestOptions } from '../modules/material-calculator.js';
+import { estimateMaterialDraft } from '../modules/material-request-draft.js';
 
 test('calculates plaster and putty from the manufacturer rate, reserve and bag size', () => {
   const inputs = { area: '20', thickness: '2', rate: '1.25', packageSize: '10', reserve: '10' };
@@ -90,4 +91,15 @@ test('converts uniform concrete thickness in mm to wet-mix cubic metres', () => 
     { id: 'measured', material: 'Бетонна суміш', unit: 'м³', quantity: 1.717 }
   ]);
   assert.throws(() => calculateMaterial('concrete', { area: 20.24, thickness: 0 }), /товщина/i);
+});
+
+
+test('stages only an approved material line with a valid unit and rounds without copying prices', () => {
+  const row = { kind: 'material', approved: true, label: ' Фарба ', unit: ' л ', quantity: '2.3764',
+    source: 'Vendor note', workerRate: 120, customerRate: 180 };
+  assert.deepEqual(estimateMaterialDraft(row), { material: 'Фарба', unit: 'л', quantity: 2.377 });
+  for (const change of [{ kind: 'work' }, { approved: false }, { unit: ' ' }, { label: 1 },
+    { quantity: true }, { quantity: 0 }, { quantity: Infinity }, { quantity: Number.MAX_VALUE }]) {
+    assert.equal(estimateMaterialDraft({ ...row, ...change }), null);
+  }
 });
