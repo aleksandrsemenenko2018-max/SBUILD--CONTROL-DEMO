@@ -32,7 +32,8 @@ def cells(line):
 def blob(path):
     if not (ROOT / path).is_file():
         raise ValueError(f"Broken evidence path: {path}")
-    return f"{GITHUB}/blob/{COMMIT}/{quote(path, safe='/')}"
+    revision = "work" if path in {"modules/portfolio.js", "tests/portfolio.browser.test.cjs"} else COMMIT
+    return f"{GITHUB}/blob/{revision}/{quote(path, safe='/')}"
 
 
 def code_links(paths):
@@ -92,7 +93,8 @@ def build_rows():
         duplicate_of = first.setdefault(key, ident)
         index_link = f"{blob('docs/requirements-inventory.md')}#L{number}"
         rows.append((ident, "", block, requirement, f"{source} · {index_link}", date, status, code_links(paths),
-                     code_links(tests), f"Є зіставлені перевірки; межі у карті CI · {CI}" if tests else "Окремий результат не підтверджено",
+                     code_links(tests), "Див. браузерний сценарій портфоліо цього етапу" if ident == "H06-05" else (
+                         f"Є зіставлені перевірки; межі у карті CI · {CI}" if tests else "Окремий результат не підтверджено"),
                      note, kind, duplicate_of if duplicate_of != ident else ""))
     owner_source = DOCS / "owner-dependencies.md"
     for number, line in enumerate(owner_source.read_text().splitlines(), 1):
