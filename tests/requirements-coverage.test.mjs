@@ -57,3 +57,15 @@ test('requirement evidence names a current source row and executable tests', () 
     }
   }
 });
+
+test('master register preserves every indexed source row and owner decision', () => {
+  const master = read('docs/requirements-master.md');
+  const csv = read('docs/requirements-master.csv');
+  const decisions = [...read('docs/owner-dependencies.md').matchAll(/^\| (V0[1-9]) \|/gm)].map(match => match[1]);
+  const expected = [...documentedIds, ...decisions];
+  const markdownIds = [...master.matchAll(/^\| ([A-Z0-9]+-\d+|V0[1-9]) \|/gm)].map(match => match[1]);
+  const csvIds = [...csv.matchAll(/^([A-Z0-9]+-\d+|V0[1-9]),/gm)].map(match => match[1]);
+  assert.deepEqual(markdownIds, expected);
+  assert.deepEqual(csvIds, expected);
+  assert.match(master, /Підтверджені пронумеровані оригінали \| 0 із 383/);
+});
