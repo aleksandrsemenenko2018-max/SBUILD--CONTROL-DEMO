@@ -117,3 +117,25 @@ export function projectCashFlow(openingCents, movements) {
   return { date, ...day, balance };
  });
 }
+
+export function summarizeCashFlow(openingCents, dailyRows, period) {
+ if (!Number.isSafeInteger(openingCents) || !['day', 'month', 'year'].includes(period)) {
+  throw new RangeError('Invalid forecast opening balance or period.');
+ }
+ const length = { day: 10, month: 7, year: 4 }[period];
+ const groups = new Map();
+ let previousBalance = BigInt(openingCents);
+ for (const row of dailyRows) {
+  const date = row.date.slice(0, length);
+  const summary = groups.get(date) ?? {
+   date, inflow: 0n, outflow: 0n, balance: previousBalance, minimumClosing: row.balance,
+  };
+  summary.inflow += row.inflow;
+  summary.outflow += row.outflow;
+  summary.balance = row.balance;
+  if (row.balance < summary.minimumClosing) summary.minimumClosing = row.balance;
+  groups.set(date, summary);
+  previousBalance = row.balance;
+ }
+ return [...groups.values()];
+}

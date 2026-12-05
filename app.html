@@ -732,10 +732,10 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p role="status"></p>
 </details>
 <details id="financeAdjustmentPreview" class="sbuild-department-fold" hidden>
-<summary>Чернетка податку або компенсації</summary>
+<summary>Чернетка податку, утримання або компенсації</summary>
 <form>
 <div class="grid">
-<label>Тип<select name="kind"><option value="tax">Податок</option><option value="compensation">Компенсація</option></select></label>
+<label>Тип<select name="kind"><option value="tax">Податок</option><option value="withholding">Утримання</option><option value="compensation">Компенсація</option></select></label>
 <label>Вплив на витрати<select name="direction"><option value="" selected>Оберіть</option><option value="cost_increase">Збільшення</option><option value="cost_decrease">Зменшення</option></select></label>
 <label>Метод<select name="method"><option value="fixed">Фіксована сума</option><option value="percentage">Відсоток від бази</option></select></label>
 <label>Опис бази<input name="basisDescription" required maxlength="160"></label>
@@ -748,6 +748,23 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </form>
 <p role="status"></p>
 </details>
+<details id="financeAdjustmentRules" class="sbuild-department-fold" hidden>
+<summary>Правила податків, утримань і компенсацій</summary>
+<form>
+<label>Тип<select name="kind"><option value="tax">Податок</option><option value="withholding">Утримання</option><option value="compensation">Компенсація</option></select></label>
+<label>Вплив<select name="direction" required><option value="">Оберіть</option><option value="cost_increase">Збільшення витрат</option><option value="cost_decrease">Зменшення витрат</option><option value="payout_increase">Збільшення виплати</option><option value="payout_decrease">Зменшення виплати</option></select></label>
+<label>Метод<select name="method"><option value="fixed">Фіксована сума</option><option value="percentage">Відсоток</option></select></label>
+<label>Опис бази<input name="basisDescription" required maxlength="240"></label>
+<label>Підстава<input name="sourceReference" required maxlength="240"></label>
+<label data-rule-method="fixed">Сума, грн<input name="fixedAmount" inputmode="decimal" maxlength="17"></label>
+<label data-rule-method="percentage">База, грн<input name="basisAmount" inputmode="decimal" maxlength="17"></label>
+<label data-rule-method="percentage">Ставка, %<input name="ratePercent" inputmode="decimal" maxlength="9"></label>
+<button type="submit">Зберегти правило</button>
+<button data-new-rule type="button">Нова чернетка</button>
+</form>
+<p role="status"></p>
+<div data-finance-rules></div>
+</details>
 <details id="financeCashProjection" class="sbuild-department-fold" hidden>
 <summary>Чернетка руху коштів</summary>
 <form>
@@ -758,6 +775,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="submit">Додати в прогноз</button>
 <button type="button" data-clear>Очистити прогноз</button>
 </form>
+<label>Групувати за<select data-cash-period><option value="day">Днями</option><option value="month">Місяцями</option><option value="year">Роками</option></select></label>
 <p role="status"></p>
 <ol></ol>
 </details>
@@ -860,6 +878,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <summary>Калькулятор матеріалів</summary>
 <form id="materialCalculatorForm" style="padding:12px">
 <label>Матеріал<select name="kind"></select></label>
+<p id="materialCalculatorGuidance" hidden></p>
 <div class="grid" id="materialCalculatorFields"></div>
 <label>Запас, %<input name="reserve" type="number" min="0" step="any" value="0" required></label>
 <button type="submit">Розрахувати</button>
@@ -901,7 +920,17 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div id="brigadePayList"></div>
 </div>
 </details>
-<details id="sbuildWeeklyFinance" class="sbuild-department-fold" style="margin:14px 0"><summary>Тижневі нарахування · виплати</summary><div style="padding:12px"><div class="grid"><label>Тиждень від<input id="weeklyFinanceDate" type="date"></label><label>Об'єкт<select id="weeklyFinanceProject"></select></label></div><button id="weeklyFinanceRefresh" type="button">Розрахувати</button><p id="weeklyFinanceMessage" role="status"></p><div id="weeklyFinanceTable" style="overflow-x:auto"></div><p style="font-size:12px">Нарахування враховують остаточно затверджені роботи. Директор фіксує здійснену виплату після закриття тижня.</p></div></details><details id="sbuildAttendance" class="sbuild-department-fold" style="margin:14px 0"><summary>Відвідуваність · людино-дні</summary><div style="padding:12px"><label>Об’єкт<select id="attendanceProject" required></select></label><form id="sbuildAttendanceForm" class="hidden"><div class="grid"><label>Дата<input id="attendanceDate" type="date" required></label><label>Працівник<select id="attendanceWorker" required></select></label><label>Статус<select id="attendancePresent"><option value="true">Був на об'єкті</option><option value="false">Відсутній</option></select></label></div><label>Примітка<input id="attendanceNotes" maxlength="1000" placeholder="За потреби"></label><button type="submit">Зберегти день</button></form><p id="attendanceFeedback" role="status"></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label>Тиждень від <input id="attendanceWeek" type="date"></label><button type="button" id="attendanceReload">Оновити</button></div><div id="attendanceSummary" style="overflow-x:auto"></div></div></details><form id="reportForm"><label>Об'єкт<select id="reportProject" required></select></label><label>Вид роботи<input name="description" required maxlength="150"></label><label>Зона / приміщення<select id="reportZone"><option value="">Без зони</option></select></label><label>Розцінка працівнику, грн за одиницю<input name="worker_rate" type="number" min="0" step=".01" placeholder="За погодженням"></label><label>Розцінка замовнику, грн за одиницю<input name="client_rate" type="number" min="0" step=".01" placeholder="За погодженням"></label><div class="measure-heading">Обсяги виконаних робіт <span>Можна додати декілька одиниць до одного виду робіт</span></div><div class="report-measures" id="reportMeasures"><div class="measure-row"><label>Одиниця<select name="unit"><option>м²</option><option>м.п.</option><option>м³</option><option>шт</option></select></label><label>Кількість<input name="quantity" type="number" min=".01" step=".01" required placeholder="0,00"></label></div></div><button type="button" id="addMeasure" class="add-measure">＋ Додати іншу одиницю</button><button>Надіслати звіт на погодження</button></form><div id="reportList"></div></section><section id="invite" class="hidden"><h2>Запросити співробітника</h2><form id="inviteForm"><label>Роль<select name="role"><option value="worker">Працівник</option><option value="brigadier">Бригадир</option><option value="foreman">Виконроб</option><option value="accountant">Бухгалтер</option><option value="technical_director">Технічний директор</option><option value="commercial_director">Комерційний директор</option></select></label><label>Об'єкт<select id="inviteProject"><option value="">Без об'єкта</option></select></label><button>Згенерувати запрошення</button></form><div id="inviteResult"></div><div id="inviteShare" class="hidden"><label>Посилання для працівника<input id="inviteLink" readonly></label><button type="button" id="copyInvite">Скопіювати посилання</button> <button type="button" id="sendTelegram">Надіслати в Telegram</button></div><h3>Заявки на підключення</h3><button type="button" id="loadApprovals">Оновити заявки</button><div id="approvalList"></div><h3>Приєднатися за кодом</h3><form id="redeemForm"><label>Код<input name="code" required></label><label>Ім'я<input name="name" required></label><button>Надіслати заявку</button></form></section><section id="drawings" class="hidden"><h2>Креслення PDF</h2><p class="muted">Локальний перегляд сторінки; завантаження у хмарне сховище ще в розробці.</p><label>PDF<input id="pdf" type="file" accept="application/pdf"></label><label>Номер сторінки<input id="page" type="number" value="1" min="1"></label><button id="openPdf">Відкрити сторінку</button><details class="sbuild-department-fold">
+<details id="sbuildWeeklyFinance" class="sbuild-department-fold" style="margin:14px 0"><summary>Тижневі нарахування · виплати</summary><div style="padding:12px"><div class="grid"><label>Тиждень від<input id="weeklyFinanceDate" type="date"></label><label>Об'єкт<select id="weeklyFinanceProject"></select></label></div><button id="weeklyFinanceRefresh" type="button">Розрахувати</button><p id="weeklyFinanceMessage" role="status"></p><div id="weeklyFinanceTable" style="overflow-x:auto"></div><details id="weeklyPayrollReview">
+<summary>Перевірка та погодження відомості</summary>
+<form hidden>
+<label>Учасник об’єкта<select name="member" required></select></label>
+<label>Повноваження<select name="duty"><option value="accountant">Перевіряє як бухгалтер</option><option value="approver">Остаточно погоджує</option><option value="">Відкликати</option></select></label>
+<button type="submit">Змінити повноваження</button>
+</form>
+<button data-payroll-review-refresh type="button">Оновити відомість</button>
+<p role="status"></p>
+<div data-payroll-review-rows></div>
+</details><p style="font-size:12px">Нарахування враховують остаточно затверджені роботи. Директор фіксує здійснену виплату після закриття тижня.</p></div></details><details id="sbuildAttendance" class="sbuild-department-fold" style="margin:14px 0"><summary>Відвідуваність · людино-дні</summary><div style="padding:12px"><label>Об’єкт<select id="attendanceProject" required></select></label><form id="sbuildAttendanceForm" class="hidden"><div class="grid"><label>Дата<input id="attendanceDate" type="date" required></label><label>Працівник<select id="attendanceWorker" required></select></label><label>Статус<select id="attendancePresent"><option value="true">Був на об'єкті</option><option value="false">Відсутній</option></select></label></div><label>Примітка<input id="attendanceNotes" maxlength="1000" placeholder="За потреби"></label><button type="submit">Зберегти день</button></form><p id="attendanceFeedback" role="status"></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label>Тиждень від <input id="attendanceWeek" type="date"></label><button type="button" id="attendanceReload">Оновити</button></div><div id="attendanceSummary" style="overflow-x:auto"></div></div></details><form id="reportForm"><label>Об'єкт<select id="reportProject" required></select></label><label>Вид роботи<input name="description" required maxlength="150"></label><label>Зона / приміщення<select id="reportZone"><option value="">Без зони</option></select></label><label>Розцінка працівнику, грн за одиницю<input name="worker_rate" type="number" min="0" step=".01" placeholder="За погодженням"></label><label>Розцінка замовнику, грн за одиницю<input name="client_rate" type="number" min="0" step=".01" placeholder="За погодженням"></label><div class="measure-heading">Обсяги виконаних робіт <span>Можна додати декілька одиниць до одного виду робіт</span></div><div class="report-measures" id="reportMeasures"><div class="measure-row"><label>Одиниця<select name="unit"><option>м²</option><option>м.п.</option><option>м³</option><option>шт</option></select></label><label>Кількість<input name="quantity" type="number" min=".01" step=".01" required placeholder="0,00"></label></div></div><button type="button" id="addMeasure" class="add-measure">＋ Додати іншу одиницю</button><button>Надіслати звіт на погодження</button></form><div id="reportList"></div></section><section id="invite" class="hidden"><h2>Запросити співробітника</h2><form id="inviteForm"><label>Роль<select name="role"><option value="worker">Працівник</option><option value="brigadier">Бригадир</option><option value="foreman">Виконроб</option><option value="accountant">Бухгалтер</option><option value="technical_director">Технічний директор</option><option value="commercial_director">Комерційний директор</option></select></label><label>Об'єкт<select id="inviteProject"><option value="">Без об'єкта</option></select></label><button>Згенерувати запрошення</button></form><div id="inviteResult"></div><div id="inviteShare" class="hidden"><label>Посилання для працівника<input id="inviteLink" readonly></label><button type="button" id="copyInvite">Скопіювати посилання</button> <button type="button" id="sendTelegram">Надіслати в Telegram</button></div><h3>Заявки на підключення</h3><button type="button" id="loadApprovals">Оновити заявки</button><div id="approvalList"></div><h3>Приєднатися за кодом</h3><form id="redeemForm"><label>Код<input name="code" required></label><label>Ім'я<input name="name" required></label><button>Надіслати заявку</button></form></section><section id="drawings" class="hidden"><h2>Креслення PDF</h2><p class="muted">Локальний перегляд сторінки; завантаження у хмарне сховище ще в розробці.</p><label>PDF<input id="pdf" type="file" accept="application/pdf"></label><label>Номер сторінки<input id="page" type="number" value="1" min="1"></label><button id="openPdf">Відкрити сторінку</button><details class="sbuild-department-fold">
 <summary>Попередній кошторис із PDF</summary>
 <p class="muted">Текст і таблиці обробляються в браузері. Перевірте обсяги за кресленням, введіть розцінки та погодьте потрібні рядки.</p>
 <div class="grid"><button type="button" id="analysePdf">Прочитати PDF</button><button type="button" id="addPdfEstimateRow">Додати позицію</button></div>
@@ -946,6 +975,7 @@ import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
 import { mountProjectLedger } from "./modules/project-finance-ledger.js";
 import { mountCashProjection } from "./modules/cash-projection-ui.js";
 import { mountQualityDefects } from "./modules/quality-defects.js";
+import { mountFinanceRules } from "./modules/finance-rules-ui.js";
 import { mountFinanceAdjustment } from "./modules/finance-adjustment-ui.js";
 import {createInventoryOperation} from "./modules/inventory-operation.js";
 import {templates as specialtyTemplates} from "./modules/quality-templates.js";
@@ -2156,6 +2186,7 @@ return ()=>{
 const e=id=>document.getElementById(id),message=e("controlStatus");
 const finance=e("controlFinance"),financeSection=e("controlFinanceSection");
 const adjustment=mountFinanceAdjustment(e("financeAdjustmentPreview"));
+const adjustmentRules=mountFinanceRules(sb,e("financeAdjustmentRules"));
 const defects=mountQualityDefects(sb,e("qualityDefects"));
 const cashProjection=mountCashProjection(e("financeCashProjection"));
 const ledger=mountProjectLedger(sb,()=>Boolean(user&&profile?.active&&profile.role==="owner"),()=>e("controlProject").value);
@@ -2169,6 +2200,7 @@ e("logout").addEventListener("click",()=>{
  analyticsVersion++;
  ledger.clear();
  adjustment.setScope(null, null);
+ adjustmentRules.setScope(null, null);
  cashProjection.setScope(null, null);
  defects.setScope(null,null,null);
  costPlan.reset();
@@ -2196,10 +2228,11 @@ async function load(){
  const owner=Boolean(user&&profile?.active&&profile.role==="owner");
  financeSection.hidden=!owner;
  finance.textContent="";
- if(!user||!projects.length){adjustment.setScope(null,null);cashProjection.setScope(null,null);defects.setScope(null,null,null);if(owner)finance.textContent="Немає об’єктів.";return}
+ if(!user||!projects.length){adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);defects.setScope(null,null,null);if(owner)finance.textContent="Немає об’єктів.";return}
  if(owner)finance.textContent="Завантаження…";
  fill("controlProject",projects);const pid=e("controlProject").value;
  adjustment.setScope(owner?actor:null,pid);
+ adjustmentRules.setScope(owner?actor:null,pid);
  cashProjection.setScope(owner?actor:null,pid);
  defects.setScope(profile?.active?actor:null,pid,profile?.role);
  if(e("projectLedger").open)void ledger.load();

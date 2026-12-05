@@ -1,3 +1,5 @@
+import { mountPayrollReview } from "./payroll-review-ui.js";
+
 const kyivDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit', day: '2-digit',
 });
@@ -183,6 +185,10 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
   const week = panel.querySelector('#weeklyFinanceDate');
   const message = panel.querySelector('#weeklyFinanceMessage');
   const output = panel.querySelector('#weeklyFinanceTable');
+  const review = mountPayrollReview(sb, panel.querySelector('#weeklyPayrollReview'), () => ({
+    actor: getState().user?.id, project: project.value, week: week.value,
+    active: getState().profile?.active,
+  }));
   let generation = 0;
 
   function reset() {
@@ -192,6 +198,7 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
     output.replaceChildren();
     message.textContent = '';
     week.value = mondayOf(todayInKyiv());
+    review.reset();
   }
 
   async function load() {
@@ -205,6 +212,7 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
     fill(project, projects);
     const projectId = project.value;
     const start = week.value;
+    review.refreshIfOpen();
     if (!isMonday(start)) {
       message.textContent = 'Оберіть понеділок як початок тижня.';
       return;

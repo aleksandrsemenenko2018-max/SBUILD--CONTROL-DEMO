@@ -1,4 +1,4 @@
-import { projectCashFlow } from './estimate-finance.js';
+import { projectCashFlow, summarizeCashFlow } from './estimate-finance.js';
 import { parseLedgerAmount } from './project-finance-ledger.js';
 
 function openingBalance(raw) {
@@ -18,6 +18,7 @@ export function mountCashProjection(panel) {
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
   const list = panel.querySelector('ol');
+  const period = panel.querySelector('[data-cash-period]');
   let actor;
   let project;
   const movements = [];
@@ -26,9 +27,24 @@ export function mountCashProjection(panel) {
     movements.length = 0;
     form.reset();
     form.elements.opening.readOnly = false;
+    period.value = 'day';
     list.replaceChildren();
     status.textContent = '';
   }
+
+  function render(rows) {
+    const summary = summarizeCashFlow(openingBalance(form.elements.opening.value), rows, period.value);
+    list.replaceChildren(...summary.map(({ date, inflow, outflow, balance, minimumClosing }) => {
+      const row = document.createElement('li');
+      const shortage = minimumClosing < 0n ? ` · мінімальний залишок ${format(minimumClosing)}` : '';
+      row.textContent = `${date} · +${format(inflow)} · −${format(outflow)} · залишок ${format(balance)}${shortage}`;
+      return row;
+    }));
+  }
+
+  period.addEventListener('change', () => {
+    if (movements.length) render(projectCashFlow(openingBalance(form.elements.opening.value), movements));
+  });
 
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -44,11 +60,7 @@ export function mountCashProjection(panel) {
       movements.push(movement);
       form.elements.opening.readOnly = true;
       form.elements.amount.value = '';
-      list.replaceChildren(...rows.map(({ date, inflow, outflow, balance }) => {
-        const row = document.createElement('li');
-        row.textContent = `${date} · +${format(inflow)} · −${format(outflow)} · залишок ${format(balance)}`;
-        return row;
-      }));
+      render(rows);
       status.textContent = 'Локальна чернетка.';
     } catch (error) {
       status.textContent = error instanceof RangeError ? 'Перевірте дату й суму.' : error.message;

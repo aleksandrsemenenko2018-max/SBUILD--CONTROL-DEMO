@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { test } from 'node:test';
+
+const root = new URL('../', import.meta.url);
+const read = path => readFileSync(new URL(path, root), 'utf8');
+const inventory = read('docs/requirements-inventory.md');
+const coverage = read('docs/requirements-coverage.md');
+
+const documentedIds = [...inventory.matchAll(/^\| ([A-Z0-9]+-\d+) \|/gm)].map(match => match[1]);
+const rows = coverage.split('\n')
+  .filter(line => /^\| [A-Z0-9]+-\d+\b/.test(line))
+  .map(line => line.split('|').slice(1, -1).map(cell => cell.trim()));
+
+function linkedPaths(cell) {
+  return [...cell.matchAll(/\[[^\]]+\]\((\.\.\/[^)]+)\)/g)].map(match => match[1].slice(3));
+}
+
+const npmChecks = JSON.parse(read('package.json')).scripts;
+const sqlEntrypoints = [
+  'tests/sql/run-isolated.sh',
+  'tests/sql/run-concurrency.sh',
+  'tests/sql/run-pg-cron-integration.sh',
+  'tests/sql/run-scheduler-activation.sh',
+  'tests/sql/run-synthetic-load.sh',
+];
+const sqlHarnesses = sqlEntrypoints.map(read);
+
+function isScheduledTest(path) {
+  if (/^tests\/[^/]+\.test\.(?:mjs|cjs)$/.test(path)) {
+    return npmChecks.test.includes('tests/*.test.' + path.split('.').at(-1));
+  }
+  if (/^tests\/[^/]+\.integration\.mjs$/.test(path)) {
+    return npmChecks['test:ocr'].includes(path);
+  }
+  return sqlEntrypoints.includes(path) || sqlHarnesses.some(text => text.includes(path));
+}
+
+test('requirement evidence names a current source row and executable tests', () => {
+  assert.equal(new Set(documentedIds).size, documentedIds.length, 'source IDs are unique identifiers');
+  assert.ok(rows.length > 0, 'evidence map contains scenarios');
+  for (const row of rows) {
+    assert.equal(row.length, 5, 'expected evidence columns');
+    const [labels, , implementation, verification] = row;
+    for (const id of labels.split(',').map(value => value.trim())) {
+      assert.ok(documentedIds.includes(id), 'Missing requirement ' + id);
+    }
+    const code = linkedPaths(implementation);
+    const checks = linkedPaths(verification);
+    assert.ok(code.length && checks.length, 'Missing implementation or verification links: ' + labels);
+    for (const path of [...code, ...checks]) {
+      assert.ok(existsSync(fileURLToPath(new URL(path, root))), 'Missing evidence file: ' + path);
+    }
+    for (const path of checks) {
+      assert.ok(isScheduledTest(path), 'No test entry point for ' + path);
+    }
+  }
+});

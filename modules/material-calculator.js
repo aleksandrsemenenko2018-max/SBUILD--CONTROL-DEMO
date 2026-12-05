@@ -40,6 +40,43 @@ export const materialCalculators = {
     whole: true,
     measure: ({ area, rate, multiplier }) => area * rate * multiplier
   },
+  tile: {
+    label: 'Облицювальна плитка',
+    guidance: 'Орієнтир за чистою площею. Запас введіть за схемою укладання та картою підрізок.',
+    fields: [
+      { name: 'area', label: 'Чиста площа облицювання, м²' },
+      { name: 'tileLength', label: 'Фактична довжина плитки, мм' },
+      { name: 'tileWidth', label: 'Фактична ширина плитки, мм' },
+      { name: 'packageSize', label: 'Плиток у коробці, шт.', whole: true }
+    ],
+    unit: 'шт.',
+    packageUnit: 'кор.',
+    whole: true,
+    measure: ({ area, tileLength, tileWidth, multiplier }) =>
+      area / ((tileLength / 1000) * (tileWidth / 1000)) * multiplier
+  },
+  grout: {
+    label: 'Затирка для плитки',
+    guidance: 'Візьміть норму витрати з технічного листа для вашого формату плитки й розмірів шва.',
+    fields: [
+      { name: 'area', label: 'Площа облицювання, м²' },
+      { name: 'rate', label: 'Витрата сухої суміші за технічним листом, кг/м²' },
+      { name: 'packageSize', label: 'Маса паковання, кг' }
+    ],
+    unit: 'кг',
+    packageUnit: 'пак.',
+    measure: ({ area, rate, multiplier }) => area * rate * multiplier
+  },
+  concrete: {
+    label: 'Бетонна суміш',
+    guidance: 'Для ділянки з рівномірною товщиною за проєктом. Результат показує обʼєм готової суміші.',
+    fields: [
+      { name: 'area', label: 'Площа бетонування, м²' },
+      { name: 'thickness', label: 'Проєктна товщина, мм' }
+    ],
+    unit: 'м³',
+    measure: ({ area, thickness, multiplier }) => area * (thickness / 1000) * multiplier
+  },
   cable: {
     label: 'Кабель',
     fields: [routeLength, { name: 'runs', label: 'Кількість кабелів на трасі', whole: true }],

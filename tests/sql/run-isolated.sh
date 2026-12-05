@@ -33,13 +33,22 @@ run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_notification_queue.sql supabase/staged/client_report_snapshots.sql \
   supabase/staged/client_report_charges.sql tests/sql/staged-workflow.sql \
   tests/sql/work-photo-during-fixture.sql supabase/staged/work_photo_during_requirement.sql \
-  tests/sql/work-photo-during.sql
+  tests/sql/work-photo-during.sql tests/sql/role-acceptance-matrix.sql
 run_suite sbuild_communications_test tests/sql/communications-setup.sql \
   supabase/migrations/20261127230500_scope_project_communications.sql \
   supabase/migrations/20261127230501_protect_telegram_contact_tokens.sql tests/sql/communications-assertions.sql \
   supabase/migrations/20261127231500_reconcile_telegram_delivery.sql tests/sql/telegram-delivery.sql
 run_suite sbuild_quality_defects_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql supabase/staged/quality_defects.sql tests/sql/quality-defects.sql
+
+run_suite sbuild_payroll_review_test tests/sql/work-assignments-fixture.sql \
+  supabase/staged/work_assignments.sql tests/sql/photo-requirements-fixture.sql \
+  tests/sql/attendance-payroll-fixture.sql supabase/staged/attendance_weekly_payroll.sql \
+  supabase/staged/brigade_pay.sql tests/sql/payroll-review-fixture.sql \
+  supabase/staged/weekly_payroll_review.sql tests/sql/weekly-payroll-review.sql
+
+run_suite sbuild_finance_rule_test tests/sql/work-assignments-fixture.sql \
+  supabase/staged/finance_adjustment_rules.sql tests/sql/finance-adjustment-rules.sql
 
 run_suite sbuild_project_finance_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_finance_ledger.sql tests/sql/project-finance-ledger.sql
