@@ -15,7 +15,7 @@ create table sbuild_private.payroll_reviews (
   week_start date not null,
   revision integer not null check (revision > 0),
   state text not null check (state in ('reviewed', 'returned', 'approved')),
-  amount numeric not null check (amount > 0),
+  amount numeric not null check (amount > 0 and amount <= 1000000000000 and amount = trunc(amount, 2)),
   reviewed_by uuid not null references public.sbuild_profiles(user_id),
   decided_by uuid references public.sbuild_profiles(user_id),
   unique (project_id, worker_id, week_start),
@@ -182,7 +182,8 @@ begin
   if decision <> 'return' then
     select totals.earned_amount, totals.missing_rate_count into payable, missing_rates
     from sbuild_private.work_week_totals(pid, start_day, worker) totals;
-    if not found or missing_rates > 0 or payable <= 0 then
+    if not found or missing_rates > 0 or payable <= 0 or payable > 1000000000000
+      or payable <> trunc(payable, 2) then
       raise check_violation using message = 'Approved work with complete payable rates is required';
     end if;
   end if;

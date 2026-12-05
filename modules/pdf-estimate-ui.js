@@ -1,5 +1,6 @@
 import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
+import { estimateMaterialDraft, stageMaterialRequestDraft } from './material-request-draft.js';
 
 const endpoint = 'https://esm.sh/pdfjs-dist@4.10.38/legacy/build/';
 const pdfInput = document.getElementById('pdf');
@@ -10,6 +11,8 @@ const references = document.getElementById('pdfEstimateReferences');
 const rows = [];
 const materialForm = document.getElementById('pdfEstimateMaterialForm');
 const materialWork = materialForm.elements.work;
+const procurement = document.getElementById('pdfEstimateProcurement');
+const openProcurement = document.getElementById('pdfEstimateProcurementDraft');
 let selection = 0;
 let sourceReferences = [];
 
@@ -28,16 +31,29 @@ function field(type, value, label, update) {
   return input;
 }
 
-function updateMaterialSources() {
+function updateEstimateChoices() {
   const prior = materialWork.value;
+  const priorProcurement = procurement.value;
+  procurement.replaceChildren(new Option('Оберіть погоджений матеріал', ''));
   materialWork.replaceChildren(new Option('Оберіть погоджену роботу', ''));
   for (const [index, row] of rows.entries()) {
     if (row.approved && row.kind === 'work') {
       materialWork.append(new Option(row.label + ' · ' + row.quantity + ' ' + row.unit, String(index)));
     }
+    const draft = estimateMaterialDraft(row);
+    if (draft) procurement.add(new Option(draft.material + ' · ' + draft.quantity + ' ' + draft.unit, String(index)));
   }
   if (Array.from(materialWork.options).some(option => option.value === prior)) materialWork.value = prior;
+  if (Array.from(procurement.options).some(option => option.value === priorProcurement)) procurement.value = priorProcurement;
+  openProcurement.disabled = procurement.value === '';
 }
+
+procurement.addEventListener('change', () => { openProcurement.disabled = procurement.value === ''; });
+openProcurement.addEventListener('click', () => {
+  if (procurement.value === '') return;
+  const draft = estimateMaterialDraft(rows[Number(procurement.value)]);
+  if (draft) stageMaterialRequestDraft(draft);
+});
 
 materialForm.addEventListener('submit', event => {
   event.preventDefault();
@@ -59,7 +75,11 @@ function drawRows() {
       const cell = item.insertCell();
       cell.append(field(type, row[key], label + ' · ' + (index + 1), value => {
         row[key] = value;
-        if (['approved', 'label', 'quantity', 'unit'].includes(key)) updateMaterialSources();
+        if (['label', 'quantity', 'unit'].includes(key) && row.approved) {
+          row.approved = false;
+          item.querySelector('input[type="checkbox"]').checked = false;
+        }
+        if (['approved', 'label', 'quantity', 'unit'].includes(key)) updateEstimateChoices();
       }));
     };
     for (const [key, label, type] of [
@@ -70,7 +90,7 @@ function drawRows() {
     item.insertCell().textContent = row.page ? 'С. ' + row.page + ' · ' + row.source + (row.calculation ? ' · Колонки: ' + row.calculation : '') : row.source || 'Введено вручну';
     output.append(item);
   }
-  updateMaterialSources();
+  updateEstimateChoices();
 }
 
 export function resetPdfEstimate() {

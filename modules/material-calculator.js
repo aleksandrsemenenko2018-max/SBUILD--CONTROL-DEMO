@@ -1,4 +1,5 @@
 import { plasterConsumption } from './estimate-finance.js';
+import { procurementQuantity, roundUpQuantity } from './material-request-draft.js';
 
 const area = { name: 'area', label: 'Площа, м²' };
 const thickness = { name: 'thickness', label: 'Товщина шару, мм' };
@@ -85,12 +86,6 @@ export const materialCalculators = {
   }
 };
 
-function roundUp(quantity) {
-  const nearest = Math.round(quantity);
-  const tolerance = Number.EPSILON * Math.max(1, quantity) * 2;
-  return nearest > 0 && Math.abs(quantity - nearest) <= tolerance ? nearest : Math.ceil(quantity);
-}
-
 export function calculateMaterial(kind, values) {
   if (!Object.hasOwn(materialCalculators, kind)) {
     throw new Error('Виберіть матеріал.');
@@ -116,8 +111,8 @@ export function calculateMaterial(kind, values) {
   inputs.multiplier = 1 + reserve / 100;
 
   const measured = calculator.measure(inputs);
-  const quantity = calculator.whole ? roundUp(measured) : measured;
-  const packageCount = calculator.packageUnit ? roundUp(quantity / inputs.packageSize) : null;
+  const quantity = calculator.whole ? roundUpQuantity(measured) : measured;
+  const packageCount = calculator.packageUnit ? roundUpQuantity(quantity / inputs.packageSize) : null;
   if (!Number.isFinite(quantity) || quantity <= 0 || (calculator.whole && !Number.isSafeInteger(quantity)) ||
       (packageCount !== null && (!Number.isSafeInteger(packageCount) || packageCount <= 0))) {
     throw new Error('Перевірте діапазон введених значень.');
@@ -131,11 +126,11 @@ export function materialRequestOptions(kind, calculation) {
   if (!calculator || calculation.unit !== calculator.unit || !Number.isFinite(calculation.quantity) ||
       calculation.quantity <= 0) throw new Error('Спочатку виконайте розрахунок матеріалу.');
 
-  const thousandths = roundUp(calculation.quantity * 1000);
+  const measured = procurementQuantity(calculation.quantity);
   const options = [];
-  if (Number.isSafeInteger(thousandths) && thousandths > 0) {
+  if (measured !== null) {
     options.push({
-      id: 'measured', material: calculator.label, unit: calculator.unit, quantity: thousandths / 1000
+      id: 'measured', material: calculator.label, unit: calculator.unit, quantity: measured
     });
   }
   if (calculator.packageUnit && Number.isSafeInteger(calculation.packageCount) && calculation.packageCount > 0) {

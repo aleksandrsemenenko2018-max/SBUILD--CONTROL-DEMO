@@ -161,3 +161,71 @@ test('reads a sparse multi-column PDF without substituting prices for quantities
     await browser.close();
   }
 });
+
+test('requires current material approval and confirmation before filling a procurement draft', async () => {
+  const browser = await launchBrowser();
+  const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const project = { id: '00000000-0000-4000-8000-000000000010', name: 'Об’єкт QA', status: 'active' };
+  const flow = await openPage(browser, ({ method, pathname }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) return {
+      json: pathname.endsWith('/sbuild_profiles')
+        ? [{ full_name: 'QA', role: 'owner', active: true }]
+        : pathname.endsWith('/sbuild_projects') ? [project] : []
+    };
+  });
+  try {
+    const { page } = flow;
+    await openEstimate(page);
+    await page.locator('#pdf').setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: fixture() });
+    await page.locator('#analysePdf').click();
+    await page.locator('#pdfEstimateStatus').filter({ hasText: 'Знайдено позицій: 1' }).waitFor({ timeout: 20000 });
+    const candidates = page.locator('#pdfEstimateProcurement');
+    const transfer = page.locator('#pdfEstimateProcurementDraft');
+    await page.getByLabel('Погодити позицію · 1').check();
+    assert.equal(await candidates.locator('option').count(), 1);
+    assert.ok(await transfer.isDisabled());
+
+    await page.getByText('Розрахувати потребу в матеріалі').click();
+    const materialForm = page.locator('#pdfEstimateMaterialForm');
+    await materialForm.locator('[name="work"]').selectOption('0');
+    await materialForm.locator('[name="name"]').fill('Фарба для стін');
+    await materialForm.locator('[name="unit"]').fill('л');
+    await materialForm.locator('[name="rate"]').fill('0.4');
+    await materialForm.getByRole('button').click();
+    assert.equal(await candidates.locator('option').count(), 1);
+
+    const approve = page.getByLabel('Погодити позицію · 2');
+    await approve.check();
+    await candidates.selectOption('1');
+    await page.getByLabel('Обсяг · 2').fill('4.8009');
+    assert.ok(!(await approve.isChecked()));
+    assert.ok(await transfer.isDisabled());
+    await approve.check();
+    await candidates.selectOption('1');
+
+    page.once('dialog', dialog => dialog.dismiss());
+    await transfer.click();
+    assert.ok(await page.locator('#drawings').isVisible());
+    assert.equal(await page.locator('#matRequestForm input[name="material"]').inputValue(), '');
+
+    page.once('dialog', dialog => dialog.accept());
+    await transfer.click();
+    const request = page.locator('#matRequestForm');
+    assert.ok(await request.isVisible());
+    assert.equal(await request.locator('[name="material"]').inputValue(), 'Фарба для стін');
+    assert.equal(await request.locator('[name="unit"]').inputValue(), 'л');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '4.801');
+    assert.equal(await request.locator('[name="work"]').inputValue(), '');
+    assert.equal(await page.locator('#matZone').inputValue(), '');
+    assert.ok(!flow.seen.some(({ pathname, method }) =>
+      pathname === '/rest/v1/sbuild_material_requests' && method !== 'GET'));
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
