@@ -51,6 +51,10 @@ run_suite sbuild_payroll_review_test tests/sql/work-assignments-fixture.sql \
 run_suite sbuild_finance_rule_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/finance_adjustment_rules.sql tests/sql/finance-adjustment-rules.sql
 
+run_suite sbuild_report_delegation_test tests/sql/work-assignments-fixture.sql \
+  tests/sql/work-report-final-delegation-fixture.sql supabase/staged/work_report_final_delegation.sql \
+  tests/sql/work-report-final-delegation.sql
+
 run_suite sbuild_project_finance_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_finance_ledger.sql tests/sql/project-finance-ledger.sql
 run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.sql \
