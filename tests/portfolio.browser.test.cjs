@@ -22,6 +22,7 @@ test('portfolio keeps original bytes and rejects a disguised file locally', asyn
       page.waitForEvent('download'), page.getByRole('button', { name: 'Завантажити портфоліо' }).click(),
     ]);
     const html = await readFile(await file.path(), 'utf8');
+    assert.match(html, /<meta charset="utf-8">/);
     assert.match(html, /Об’єкт &lt;script&gt;/);
     assert.match(html, /work&lt;&amp;&gt;\.png/);
     const embedded = /data:image\/png;base64,([A-Za-z0-9+/=]+)/.exec(html);

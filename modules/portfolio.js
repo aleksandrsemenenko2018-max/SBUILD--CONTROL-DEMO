@@ -24,7 +24,9 @@ export function portfolioDocument(title, images) {
   const policy = doc.createElement('meta');
   policy.httpEquiv = 'Content-Security-Policy';
   policy.content = "default-src 'none'; img-src data:; style-src 'unsafe-inline'";
-  doc.head.prepend(policy);
+  const charset = doc.createElement('meta');
+  charset.setAttribute('charset', 'utf-8');
+  doc.head.prepend(charset, policy);
   const style = doc.createElement('style');
   style.textContent = 'body{margin:2rem auto;max-width:74rem;padding:0 1rem;font:1rem system-ui;color:#182a31}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem}figure{margin:0}img{width:100%;height:auto;display:block}figcaption{padding:.4rem 0;overflow-wrap:anywhere}@media print{figure{break-inside:avoid}}';
   doc.head.append(style);
