@@ -54,3 +54,40 @@ test('offers measured quantity and whole packages without rounding demand downwa
   assert.throws(() => materialRequestOptions('cable', { unit: 'кг', quantity: 12 }), /розрахунок/);
   assert.throws(() => materialRequestOptions('cable', { unit: 'м', quantity: 1e20 }), /діапазоном/);
 });
+
+test('calculates tile pieces using actual dimensions and rounds both pieces and cartons up', () => {
+  const result = calculateMaterial('tile', {
+    area: 18.1, tileLength: 600, tileWidth: 300, packageSize: 6, reserve: 8
+  });
+  assert.deepEqual(result, { quantity: 109, unit: 'шт.', packageCount: 19, packageUnit: 'кор.' });
+  assert.deepEqual(materialRequestOptions('tile', result), [
+    { id: 'measured', material: 'Облицювальна плитка', unit: 'шт.', quantity: 109 },
+    { id: 'packaged', material: 'Облицювальна плитка', unit: 'кор.', quantity: 19 }
+  ]);
+  assert.equal(calculateMaterial('tile', {
+    area: 0.18, tileLength: 600, tileWidth: 300, packageSize: 1
+  }).quantity, 1);
+  assert.throws(() => calculateMaterial('tile', {
+    area: 18.1, tileLength: 600, tileWidth: 300, packageSize: 1.5
+  }), /коробці/);
+});
+
+test('calculates grout by the stated dry consumption and packs', () => {
+  const values = { area: 18.1, rate: 0.4, packageSize: 2, reserve: 8 };
+  const result = calculateMaterial('grout', values);
+  assert.ok(Math.abs(result.quantity - 7.8192) < 1e-10);
+  assert.equal(result.packageCount, 4);
+  assert.deepEqual(materialRequestOptions('grout', result).map(option => [option.quantity, option.unit]),
+    [[7.82, 'кг'], [4, 'пак.']]);
+  assert.throws(() => calculateMaterial('grout', { ...values, rate: '' }), /технічним листом/);
+});
+
+test('converts uniform concrete thickness in mm to wet-mix cubic metres', () => {
+  const result = calculateMaterial('concrete', { area: 20.24, thickness: 80, reserve: 6 });
+  assert.ok(Math.abs(result.quantity - 1.716352) < 1e-10);
+  assert.equal(result.packageCount, null);
+  assert.deepEqual(materialRequestOptions('concrete', result), [
+    { id: 'measured', material: 'Бетонна суміш', unit: 'м³', quantity: 1.717 }
+  ]);
+  assert.throws(() => calculateMaterial('concrete', { area: 20.24, thickness: 0 }), /товщина/i);
+});

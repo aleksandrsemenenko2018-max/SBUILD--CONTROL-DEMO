@@ -47,6 +47,9 @@ run_suite sbuild_payroll_review_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/brigade_pay.sql tests/sql/payroll-review-fixture.sql \
   supabase/staged/weekly_payroll_review.sql tests/sql/weekly-payroll-review.sql
 
+run_suite sbuild_finance_rule_test tests/sql/work-assignments-fixture.sql \
+  supabase/staged/finance_adjustment_rules.sql tests/sql/finance-adjustment-rules.sql
+
 run_suite sbuild_project_finance_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_finance_ledger.sql tests/sql/project-finance-ledger.sql
 run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.sql \

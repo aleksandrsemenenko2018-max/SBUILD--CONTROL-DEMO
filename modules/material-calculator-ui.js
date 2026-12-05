@@ -4,6 +4,7 @@ export function mountMaterialCalculator() {
   const form = document.getElementById('materialCalculatorForm');
   const fields = document.getElementById('materialCalculatorFields');
   const result = document.getElementById('materialCalculatorResult');
+  const guidance = document.getElementById('materialCalculatorGuidance');
   const choices = document.getElementById('materialCalculatorRequestChoices');
   const mode = document.getElementById('materialCalculatorRequestMode');
   const transfer = document.getElementById('materialCalculatorTransfer');
@@ -29,7 +30,10 @@ export function mountMaterialCalculator() {
   function renderFields() {
     fields.replaceChildren();
     clearResult();
-    for (const { name, label, whole } of materialCalculators[kind.value].fields) {
+    const calculator = materialCalculators[kind.value];
+    guidance.textContent = calculator.guidance ?? '';
+    guidance.hidden = !calculator.guidance;
+    for (const { name, label, whole } of calculator.fields) {
       const container = document.createElement('label');
       const input = document.createElement('input');
       input.name = name;

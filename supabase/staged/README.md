@@ -176,3 +176,21 @@ until both the provider delay and internal backoff have elapsed.
 змінити вимогу до остаточного затвердження, а система фіксує зміну в
 журналі. Сервер блокує остаточне затвердження, поки потрібний знімок
 не зареєстровано. Цю перевірку підключено до ізольованого SQL-тесту.
+
+## Accountant review and payroll approval
+
+Apply `weekly_payroll_review.sql` after weekly attendance/payroll and brigade
+pay. Active directors grant scoped accountant or approver duties to active
+project members. A distinct accountant reviews the computed amount before a
+director or delegate can approve it. This approval is separate from recording
+an already completed payout. The latter requires an unchanged approved amount
+and remains director-only. Existing paid rows are preserved. Use the tested
+isolated suite before rolling out the migration.
+
+## Director finance adjustment rules
+
+Apply `finance_adjustment_rules.sql` in the staged environment. Rules use
+explicit inputs and evidence. Drafts can be returned, approved or retired
+with a versioned audit trail. Withholding rules reduce payout estimates.
+Rule approval records configuration only. It does not apply jurisdiction
+defaults, change payroll or post ledger movements.

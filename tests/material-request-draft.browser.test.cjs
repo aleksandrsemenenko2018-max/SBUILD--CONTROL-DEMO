@@ -78,6 +78,44 @@ test('requires consent to stage calculator output and a separate submit for proc
       project_id: project.id, zone_id: zone.id, work_type: 'Оздоблення',
       material_name: 'Штукатурка', unit: 'міш.', quantity: 1, requested_by: user.id, status: 'requested'
     }]);
+    const kind = calculator.locator('[name="kind"]');
+    const mode = page.locator('#materialCalculatorRequestMode');
+    const result = page.locator('#materialCalculatorResult');
+    await kind.selectOption('tile');
+    await calculator.locator('[name="area"]').fill('18.1');
+    await calculator.locator('[name="tileLength"]').fill('600');
+    await calculator.locator('[name="tileWidth"]').fill('300');
+    await calculator.locator('[name="packageSize"]').fill('6');
+    await calculator.locator('[name="reserve"]').fill('8');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /109 шт\..*19 кор\./);
+    await mode.selectOption('packaged');
+    page.once('dialog', dialog => dialog.accept());
+    await transfer.click();
+    assert.equal(await material.inputValue(), 'Облицювальна плитка');
+    assert.equal(await request.locator('[name="unit"]').inputValue(), 'кор.');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '19');
+
+    await kind.selectOption('grout');
+    await calculator.locator('[name="area"]').fill('18.1');
+    await calculator.locator('[name="rate"]').fill('0.4');
+    await calculator.locator('[name="packageSize"]').fill('2');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /7,8192 кг.*4 пак\./);
+
+    await kind.selectOption('concrete');
+    await calculator.locator('[name="area"]').fill('20.24');
+    await calculator.locator('[name="thickness"]').fill('80');
+    await calculator.locator('[name="reserve"]').fill('6');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /1,716352 м³/);
+    assert.equal(await mode.locator('option').count(), 1);
+    page.once('dialog', dialog => dialog.accept());
+    await transfer.click();
+    assert.equal(await material.inputValue(), 'Бетонна суміш');
+    assert.equal(await request.locator('[name="unit"]').inputValue(), 'м³');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '1.717');
+    assert.equal(submissions.length, 1);
     flow.assertClean();
   } finally {
     await flow.context.close();
