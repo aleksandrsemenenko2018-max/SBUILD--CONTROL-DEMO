@@ -78,7 +78,7 @@ test('records an advance once after an interrupted response and reverses it with
   }
 });
 
-test('owner can calculate a finance adjustment without writing to the ledger', async () => {
+test('owner can preview finance adjustments and cash forecasts without writing to the ledger', async () => {
   const browser = await launchBrowser();
   const flow = await openPage(browser, ({ method, pathname }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
@@ -111,6 +111,21 @@ test('owner can calculate a finance adjustment without writing to the ledger', a
     await panel.locator('[name="ratePercent"]').fill('10');
     await panel.getByRole('button').click();
     await panel.getByRole('status').filter({ hasText: /1,01.*погодження директора/ }).waitFor();
+    const forecast = page.locator('#financeCashProjection');
+    await forecast.locator('summary').click();
+    await forecast.locator('[name=opening]').fill('1,00');
+    await forecast.locator('[name=date]').fill('2026-12-08');
+    await forecast.locator('[name=direction]').selectOption('outflow');
+    await forecast.locator('[name=amount]').fill('1,50');
+    const add = forecast.getByRole('button', { name: 'Додати в прогноз' });
+    await add.click();
+    await forecast.locator('[name=date]').fill('2026-12-31');
+    await forecast.locator('[name=direction]').selectOption('inflow');
+    await forecast.locator('[name=amount]').fill('0,80');
+    await add.click();
+    await forecast.locator('[data-cash-period]').selectOption('month');
+    await forecast.locator('li').filter({ hasText: /2026-12.*залишок 0,30.*мінімальний залишок −0,50/ }).waitFor();
+
     assert.equal(flow.seen.some(request => request.pathname === recordEndpoint), false);
     flow.assertClean();
   } finally {

@@ -38,7 +38,7 @@ export function previewFinanceAdjustment(input) {
     kind, direction, method, basisDescription, sourceReference,
     basisAmount, ratePercent, fixedAmount,
   } = input ?? {};
-  if (!['tax', 'compensation'].includes(kind)) throw new Error('Оберіть податок або компенсацію.');
+  if (!['tax', 'withholding', 'compensation'].includes(kind)) throw new Error('Оберіть податок, утримання або компенсацію.');
   if (!['cost_increase', 'cost_decrease'].includes(direction)) {
     throw new Error('Оберіть, як правило впливає на витрати.');
   }
