@@ -103,3 +103,32 @@ test('stages only an approved material line with a valid unit and rounds without
     assert.equal(estimateMaterialDraft({ ...row, ...change }), null);
   }
 });
+
+test('calculates liquid paint from millilitres per square metre for each specified layer', () => {
+  const input = { area: 50, coats: 2, rate: 140, packageSize: 5, reserve: 10 };
+  const result = calculateMaterial('paintVolume', input);
+  assert.ok(Math.abs(result.quantity - 15.4) < 1e-10);
+  assert.deepEqual(materialRequestOptions('paintVolume', result), [
+    { id: 'measured', material: 'Фарба', unit: 'л', quantity: 15.4 },
+    { id: 'packaged', material: 'Фарба', unit: 'пак.', quantity: 4 }
+  ]);
+  assert.throws(() => calculateMaterial('paintVolume', { ...input, coats: 1.5 }), /шарів/);
+});
+
+test('keeps kilograms and coverage per kilogram separate from litres', () => {
+  const input = { area: 50, coats: 2, rate: 8, packageSize: 7, reserve: 4 };
+  const result = calculateMaterial('paintMass', input);
+  assert.equal(result.quantity, 13);
+  assert.equal(result.unit, 'кг');
+  assert.equal(result.packageCount, 2);
+  assert.throws(() => calculateMaterial('paintMass', { ...input, rate: '' }), /кіло/);
+});
+
+test('uses total ready-to-use primer consumption without inferring extra layers', () => {
+  const result = calculateMaterial('primer', { area: 38, rate: 0.15, packageSize: 5, reserve: 10 });
+  assert.ok(Math.abs(result.quantity - 6.27) < 1e-10);
+  assert.deepEqual(materialRequestOptions('primer', result), [
+    { id: 'measured', material: 'Ґрунтівка', unit: 'л', quantity: 6.27 },
+    { id: 'packaged', material: 'Ґрунтівка', unit: 'пак.', quantity: 2 }
+  ]);
+});

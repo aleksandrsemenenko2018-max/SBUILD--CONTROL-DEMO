@@ -115,6 +115,41 @@ test('requires consent to stage calculator output and a separate submit for proc
     assert.equal(await material.inputValue(), 'Бетонна суміш');
     assert.equal(await request.locator('[name="unit"]').inputValue(), 'м³');
     assert.equal(await request.locator('[name="qty"]').inputValue(), '1.717');
+    const guidance = page.locator('#materialCalculatorGuidance');
+    await kind.selectOption('paintVolume');
+    await calculator.locator('[name="area"]').fill('50');
+    await calculator.locator('[name="coats"]').fill('2');
+    await calculator.locator('[name="rate"]').fill('140');
+    await calculator.locator('[name="packageSize"]').fill('5');
+    await calculator.locator('[name="reserve"]').fill('10');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /15,4 л.*4 пак[.]/);
+    assert.match(await guidance.getByRole('link').getAttribute('href'), /^https:\/\/www[.]caparol[.]ua\//);
+
+    await kind.selectOption('paintMass');
+    await calculator.locator('[name="area"]').fill('50');
+    await calculator.locator('[name="coats"]').fill('2');
+    await calculator.locator('[name="rate"]').fill('8');
+    await calculator.locator('[name="packageSize"]').fill('7');
+    await calculator.locator('[name="reserve"]').fill('4');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /13 кг.*2 пак[.]/);
+    assert.match(await guidance.getByRole('link').getAttribute('href'), /^https:\/\/www[.]sniezka[.]ua\//);
+
+    await kind.selectOption('primer');
+    assert.equal(await calculator.locator('[name="coats"]').count(), 0);
+    await calculator.locator('[name="area"]').fill('38');
+    await calculator.locator('[name="rate"]').fill('0.15');
+    await calculator.locator('[name="packageSize"]').fill('5');
+    await calculator.locator('[name="reserve"]').fill('10');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /6,27 л.*2 пак[.]/);
+    assert.match(await guidance.getByRole('link').getAttribute('href'), /CERESIT-CT-17-uk_UA[.]pdf$/);
+    page.once('dialog', dialog => dialog.accept());
+    await transfer.click();
+    assert.equal(await material.inputValue(), 'Ґрунтівка');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '6.27');
+    assert.equal(await request.locator('[name="unit"]').inputValue(), 'л');
     assert.equal(submissions.length, 1);
     flow.assertClean();
   } finally {
