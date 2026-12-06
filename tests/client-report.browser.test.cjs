@@ -329,3 +329,46 @@ test('embeds only a reviewed and explicitly reapproved receipt raster without or
     await browser.close();
   }
 });
+
+test('cancels a pending print when a reviewed work photo is deselected', async () => {
+  const browser = await launchBrowser();
+  const flow = await openPage(browser, mock);
+  try {
+    const { page } = flow;
+    await page.addInitScript(() => {
+      const open = window.open;
+      window.open = (...args) => {
+        const preview = open(...args);
+        if (!preview) return preview;
+        preview.HTMLImageElement.prototype.decode = () => new Promise(resolve => {
+          window.resumeReportPrint = resolve;
+        });
+        preview.print = () => { window.reportWasPrinted = true; };
+        return preview;
+      };
+    });
+    await signIn(page);
+    await page.locator('[data-tab="reports"]').click();
+    await page.locator('#sbuildPhotos > summary').click();
+    await page.locator('#photoProject option').filter({ hasText: 'Тестовий об’єкт' }).waitFor({ state: 'attached' });
+    await page.locator('#clientWeek').fill('2026-11-23');
+    await page.locator('#clientReportBuild').click();
+    await page.locator('#clientReportPhotos button').filter({ hasText: 'До початку' }).click();
+    const approvedPhoto = page.getByRole('checkbox', { name: /Додати фото до звіту.*До початку/ });
+    await approvedPhoto.check();
+
+    const opened = page.waitForEvent('popup');
+    await page.locator('#clientReportPrint').click();
+    const preview = await opened;
+    await page.waitForFunction(() => typeof window.resumeReportPrint === 'function');
+    await approvedPhoto.uncheck();
+    const closed = preview.waitForEvent('close');
+    await page.evaluate(() => window.resumeReportPrint());
+    await closed;
+    assert.equal(await page.evaluate(() => window.reportWasPrinted), undefined);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
