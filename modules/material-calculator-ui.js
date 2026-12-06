@@ -33,6 +33,14 @@ export function mountMaterialCalculator() {
     clearResult();
     const calculator = materialCalculators[kind.value];
     guidance.textContent = calculator.guidance ?? '';
+    if (calculator.source) {
+      const source = document.createElement('a');
+      source.href = calculator.source;
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      source.textContent = 'Дані виробника';
+      guidance.append(' ', source);
+    }
     guidance.hidden = !calculator.guidance;
     for (const { name, label, whole } of calculator.fields) {
       const container = document.createElement('label');

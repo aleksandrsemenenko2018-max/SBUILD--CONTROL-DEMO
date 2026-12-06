@@ -69,3 +69,14 @@ test('master register preserves every indexed source row and owner decision', ()
   assert.deepEqual(csvIds, expected);
   assert.match(master, /Підтверджені пронумеровані оригінали \| 0 із 383/);
 });
+
+test('readiness keeps all 229 technical IDs and the 207 threshold from the baseline', () => {
+  const baseline = JSON.parse(read('docs/readiness-baseline.json'));
+  const decisions = [...read('docs/owner-dependencies.md').matchAll(/^\| (V0[1-9]) \|/gm)].map(match => match[1]);
+  assert.equal(baseline.technicalIds.length, 229);
+  assert.equal(baseline.ownerIds.length, 17);
+  assert.equal(baseline.target, Math.ceil(229 * 0.9));
+  const baselineIds = [...baseline.technicalIds, ...baseline.ownerIds];
+  assert.equal(new Set(baselineIds).size, 246);
+  for (const id of baselineIds) assert.ok([...documentedIds, ...decisions].includes(id), id + ' left the register');
+});

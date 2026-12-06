@@ -34,7 +34,10 @@ def blob(path):
         raise ValueError(f"Broken evidence path: {path}")
     revision = "work" if path in {"modules/portfolio.js", "tests/portfolio.browser.test.cjs", "modules/report-delegation.js",
                                    "tests/report-delegation.browser.test.cjs", "modules/material-request-draft.js",
-                                   "supabase/staged/payroll_corrections.sql", "tests/sql/payroll-corrections.sql"} else COMMIT
+                                   "supabase/staged/payroll_corrections.sql", "tests/sql/payroll-corrections.sql",
+                                   "modules/report-draft.js", "tests/report-draft.browser.test.cjs",
+                                   "supabase/staged/quality_checklist_review.sql", "tests/sql/quality-checklist-review.sql",
+                                   "tests/sql/delegated-payroll-chain.sql"} else COMMIT
     return f"{GITHUB}/blob/{revision}/{quote(path, safe='/')}"
 
 
@@ -95,7 +98,7 @@ def build_rows():
         duplicate_of = first.setdefault(key, ident)
         index_link = f"{blob('docs/requirements-inventory.md')}#L{number}"
         rows.append((ident, "", block, requirement, f"{source} · {index_link}", date, status, code_links(paths),
-                     code_links(tests), "Див. тести відповідного етапу через посилання у цьому рядку" if ident in {"H06-05", "A14-07", "APDF-06", "P02-02"} else (
+                     code_links(tests), "Див. тести відповідного етапу через посилання у цьому рядку" if ident in {"H06-05", "A14-07", "APDF-06", "P02-02", "A14-05", "A15-02", "AMOB-04", "ATEST-09"} else (
                          f"Є зіставлені перевірки; межі у карті CI · {CI}" if tests else "Окремий результат не підтверджено"),
                      note, kind, duplicate_of if duplicate_of != ident else ""))
     owner_source = DOCS / "owner-dependencies.md"

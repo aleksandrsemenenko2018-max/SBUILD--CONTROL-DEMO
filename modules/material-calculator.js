@@ -5,6 +5,9 @@ const area = { name: 'area', label: 'Площа, м²' };
 const thickness = { name: 'thickness', label: 'Товщина шару, мм' };
 const consumption = { name: 'rate', label: 'Витрата за даними виробника, кг/м² на 1 мм' };
 const bagWeight = { name: 'packageSize', label: 'Маса мішка, кг' };
+const netSurface = { name: 'area', label: 'Чиста площа покриття, м²' };
+const layers = { name: 'coats', label: 'Кількість шарів', whole: true };
+const volumePackage = { name: 'packageSize', label: 'Об’єм одного паковання, л' };
 const routeLength = { name: 'length', label: 'Довжина траси, м' };
 
 const coating = {
@@ -39,6 +42,43 @@ export const materialCalculators = {
     unit: 'шт.',
     packageUnit: 'пак.',
     whole: true,
+    measure: ({ area, rate, multiplier }) => area * rate * multiplier
+  },
+  paintVolume: {
+    label: 'Фарба · об’єм',
+    requestMaterial: 'Фарба',
+    guidance: 'Приклад виробника для CapaSilan: приблизно 140 мл/м² на один шар по гладкій поверхні. Введіть норму для вашої основи й фарби.',
+    source: 'https://www.caparol.ua/produkti/farbi/interjerni-farbi/interjerni-farbi-ekstra-klasu/capasilan',
+    fields: [
+      netSurface, layers, { name: 'rate', label: 'Витрата фарби на один шар, мл/м²' }, volumePackage
+    ],
+    unit: 'л',
+    packageUnit: 'пак.',
+    measure: ({ area, coats, rate, multiplier }) => area * coats * (rate / 1000) * multiplier
+  },
+  paintMass: {
+    label: 'Фарба · маса',
+    requestMaterial: 'Фарба',
+    guidance: 'Приклад виробника для Śnieżka EKO: 7–9 м²/кг за один шар залежно від основи. Введіть покривну здатність для вашого матеріалу.',
+    source: 'https://www.sniezka.ua/produkt/sniezka-eko',
+    fields: [
+      netSurface, layers, { name: 'rate', label: 'Площа покриття одним кілограмом за один шар, м²/кг' },
+      { name: 'packageSize', label: 'Маса одного паковання, кг' }
+    ],
+    unit: 'кг',
+    packageUnit: 'пак.',
+    measure: ({ area, coats, rate, multiplier }) => (area * coats / rate) * multiplier
+  },
+  primer: {
+    label: 'Ґрунтівка готова до застосування',
+    requestMaterial: 'Ґрунтівка',
+    guidance: 'Для готової Ceresit CT 17 технічний лист наводить 0,1–0,2 л/м² і визначає кількість шарів за станом основи. Введіть перевірену сумарну витрату для вашої поверхні.',
+    source: 'https://datasheets.tdx.henkel.com/CERESIT-CT-17-uk_UA.pdf',
+    fields: [
+      netSurface, { name: 'rate', label: 'Сумарна витрата готової ґрунтівки, л/м²' }, volumePackage
+    ],
+    unit: 'л',
+    packageUnit: 'пак.',
     measure: ({ area, rate, multiplier }) => area * rate * multiplier
   },
   tile: {
@@ -127,15 +167,16 @@ export function materialRequestOptions(kind, calculation) {
       calculation.quantity <= 0) throw new Error('Спочатку виконайте розрахунок матеріалу.');
 
   const measured = procurementQuantity(calculation.quantity);
+  const material = calculator.requestMaterial ?? calculator.label;
   const options = [];
   if (measured !== null) {
     options.push({
-      id: 'measured', material: calculator.label, unit: calculator.unit, quantity: measured
+      id: 'measured', material, unit: calculator.unit, quantity: measured
     });
   }
   if (calculator.packageUnit && Number.isSafeInteger(calculation.packageCount) && calculation.packageCount > 0) {
     options.push({
-      id: 'packaged', material: calculator.label, unit: calculator.packageUnit, quantity: calculation.packageCount
+      id: 'packaged', material, unit: calculator.packageUnit, quantity: calculation.packageCount
     });
   }
   if (!options.length) throw new Error('Кількість поза діапазоном заявки.');

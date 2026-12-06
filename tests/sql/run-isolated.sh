@@ -34,6 +34,13 @@ run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/client_report_charges.sql tests/sql/staged-workflow.sql \
   tests/sql/work-photo-during-fixture.sql supabase/staged/work_photo_during_requirement.sql \
   tests/sql/work-photo-during.sql tests/sql/role-acceptance-matrix.sql
+# Clone the migrated fixture so the integrated gates do not change the base suite's later concurrency checks.
+createdb --maintenance-db=postgres --template=sbuild_work_assignment_test sbuild_delegated_payroll_chain_test
+psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
+  -f tests/sql/delegated-payroll-chain-fixture.sql -f supabase/staged/work_report_final_delegation.sql \
+  -f supabase/staged/weekly_payroll_review.sql -f supabase/staged/payroll_corrections.sql \
+  -f tests/sql/delegated-payroll-chain.sql
+
 run_suite sbuild_communications_test tests/sql/communications-setup.sql \
   supabase/migrations/20261127230500_scope_project_communications.sql \
   supabase/migrations/20261127230501_protect_telegram_contact_tokens.sql tests/sql/communications-assertions.sql \
@@ -54,6 +61,10 @@ run_suite sbuild_finance_rule_test tests/sql/work-assignments-fixture.sql \
 run_suite sbuild_report_delegation_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-report-final-delegation-fixture.sql supabase/staged/work_report_final_delegation.sql \
   tests/sql/work-report-final-delegation.sql
+
+run_suite sbuild_quality_checklist_independent_test tests/sql/work-assignments-fixture.sql \
+  supabase/staged/work_assignments.sql tests/sql/quality-report-link-fixture.sql \
+  supabase/staged/quality_report_link.sql supabase/staged/quality_checklist_review.sql tests/sql/quality-checklist-review.sql
 
 run_suite sbuild_project_finance_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_finance_ledger.sql tests/sql/project-finance-ledger.sql

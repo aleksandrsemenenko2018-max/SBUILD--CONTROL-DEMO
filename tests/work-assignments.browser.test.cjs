@@ -246,7 +246,7 @@ test('worker links a specialty checklist to their report and inherits its zone',
   let saved;
   await openRolePanel('worker', ({ method, pathname, searchParams, body }) => {
     if (pathname === '/rest/v1/sbuild_work_reports' &&
-        method === 'GET' && searchParams.get('select') === 'id,description,zone_id,status,work_date') {
+        method === 'GET' && searchParams.get('select') === 'id,description,zone_id,status,work_date,worker_id') {
       assert.equal(searchParams.get('project_id'), 'eq.' + projectId);
       return { json: [
         { ...report, status: 'submitted' },
