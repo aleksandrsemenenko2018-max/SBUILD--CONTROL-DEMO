@@ -35,8 +35,8 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
     status.textContent = message;
   }
 
-  function complete(scope = project.value) {
-    const id = key(scope);
+  function complete() {
+    const id = key();
     if (!id) return;
     try {
       sessionStorage.removeItem(id);
@@ -44,6 +44,49 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
     } catch {
       sync('Автоматичне очищення не вдалося. Видаліть чернетку вручну.');
     }
+  }
+
+  function resetFields(scope = '') {
+    form.reset();
+    project.value = scope;
+    zone.value = '';
+    measureBox.querySelectorAll('.measure-row:not(:first-child)').forEach(row => row.remove());
+  }
+
+  function fingerprint() {
+    return JSON.stringify([...new FormData(form)]);
+  }
+
+  function beginSubmission() {
+    const id = key();
+    if (!id) return null;
+    let saved = null;
+    try { saved = sessionStorage.getItem(id); } catch {}
+    return { id, scope: project.value, revision, saved, fields: fingerprint() };
+  }
+
+  function isCurrentSubmission(ticket) {
+    return key() === ticket.id && revision === ticket.revision && fingerprint() === ticket.fields;
+  }
+
+  function finishSubmission(ticket) {
+    if (key(ticket.scope) !== ticket.id) return false;
+    const current = isCurrentSubmission(ticket);
+    let message = '';
+    try {
+      if (ticket.saved !== null && sessionStorage.getItem(ticket.id) === ticket.saved) sessionStorage.removeItem(ticket.id);
+    } catch {
+      message = 'Автоматичне очищення не вдалося. Видаліть чернетку вручну.';
+    }
+    if (current) {
+      revision++;
+      resetFields(ticket.scope);
+      sync(message);
+    } else if (key() === ticket.id) {
+      const exists = Boolean(read());
+      restore.hidden = remove.hidden = !exists;
+    }
+    return current;
   }
 
   save.onclick = () => {
@@ -59,6 +102,7 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
     }
     try {
       sessionStorage.setItem(id, JSON.stringify({ description: description.value, zone: zone.value, measures }));
+      revision++;
       sync('Чернетку збережено в цій вкладці без розцінок і файлів.');
     } catch {
       sync('Браузер не дозволив зберегти чернетку.');
@@ -88,12 +132,18 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
       : 'Чернетку відновлено. Перевірте дані перед поданням.');
   };
 
-  remove.onclick = () => complete();
-  project.addEventListener('change', () => { revision++; sync(); });
+  remove.onclick = () => { revision++; complete(); };
+  form.addEventListener('input', () => { revision++; });
+  project.addEventListener('change', () => {
+    const scope = project.value;
+    revision++;
+    resetFields(scope);
+    sync();
+  });
   sync();
 
   return {
-    complete,
+    beginSubmission, isCurrentSubmission, finishSubmission,
     setActor(id) {
       actor = id;
       revision++;
@@ -113,8 +163,7 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
       }
       actor = null;
       revision++;
-      form.reset();
-      measureBox.querySelectorAll('.measure-row:not(:first-child)').forEach(row => row.remove());
+      resetFields();
       sync(failed ? 'Не вдалося очистити чернетку. Закрийте вкладку.' : '');
     },
   };

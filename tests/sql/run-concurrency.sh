@@ -21,7 +21,7 @@ run_clients() {
   "${db[@]}" -f "$prefix-setup.sql"
   gate=$("${db[@]}" -qAt -c "select clock_timestamp() + interval '2 seconds'")
   for client in {1..8}; do
-    "${db[@]}" -v start_at="$gate" -f "$prefix-client.sql" > "$logs/$scenario-$client" 2>&1 &
+    "${db[@]}" -v start_at="$gate" -v client_id="$client" -f "$prefix-client.sql" > "$logs/$scenario-$client" 2>&1 &
     client_pids+=("$!")
   done
   for pid in "${client_pids[@]}"; do
@@ -38,3 +38,5 @@ run_clients() {
 run_clients stock sbuild_warehouse_test
 run_clients payout sbuild_work_assignment_test
 run_clients notifications sbuild_owner_daily_summary_test
+
+run_clients estimate sbuild_work_estimate_test

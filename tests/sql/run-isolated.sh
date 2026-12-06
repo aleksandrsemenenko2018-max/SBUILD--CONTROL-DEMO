@@ -66,6 +66,10 @@ run_suite sbuild_report_delegation_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-report-final-delegation-fixture.sql supabase/staged/work_report_final_delegation.sql \
   tests/sql/work-report-final-delegation.sql
 
+run_suite sbuild_work_estimate_test tests/sql/work-assignments-fixture.sql \
+  tests/sql/work-report-final-delegation-fixture.sql supabase/staged/work_report_final_delegation.sql \
+  tests/sql/work-report-estimate-fixture.sql supabase/staged/work_report_estimate_limits.sql
+
 run_suite sbuild_quality_checklist_independent_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/quality-report-link-fixture.sql \
   supabase/staged/quality_report_link.sql supabase/staged/quality_checklist_review.sql tests/sql/quality-checklist-review.sql

@@ -1,0 +1,66 @@
+export function mountReportEstimateLink(db, panel, getScope) {
+  const loadButton = panel.querySelector('[data-load-estimate-items]');
+  const field = panel.querySelector('[data-estimate-item-field]');
+  const select = panel.querySelector('[data-estimate-item]');
+  const status = panel.querySelector('[data-estimate-item-status]');
+  let revision = 0;
+  let loaded;
+  let items = new Map();
+
+  function reset() {
+    revision++;
+    loaded = null;
+    items.clear();
+    field.hidden = true;
+    loadButton.disabled = false;
+    select.replaceChildren();
+    status.textContent = '';
+  }
+
+  function matches(earlier) {
+    const now = getScope();
+    return earlier?.actor && earlier.actor === now.actor && earlier.project === now.project && earlier.zone === now.zone;
+  }
+
+  loadButton.onclick = async () => {
+    reset();
+    const scoped = getScope();
+    if (!scoped.actor || !scoped.project) {
+      status.textContent = 'Спочатку оберіть об’єкт.';
+      return;
+    }
+    const request = revision;
+    loadButton.disabled = true;
+    status.textContent = 'Завантажуємо кошторис…';
+    try {
+      const { data, error } = await db.rpc('sbuild_list_report_estimate_items', {
+        p_project_id: scoped.project, p_zone_id: scoped.zone,
+      });
+      if (request !== revision) return;
+      if (!matches(scoped)) { reset(); return; }
+      if (error || !Array.isArray(data)) throw new Error('Estimate lines unavailable');
+      loaded = scoped;
+      items = new Map(data.map(item => [item.id, item]));
+      select.replaceChildren(new Option('Без прив’язки', ''), ...data.map(item =>
+        new Option(`${item.description} · ${item.unit} · ${item.id.slice(-8)}`, item.id)));
+      field.hidden = !data.length;
+      status.textContent = data.length ? '' : 'Для цієї зони немає доступних позицій.';
+    } catch {
+      if (request === revision) status.textContent = 'Не вдалося завантажити позиції кошторису.';
+    } finally {
+      if (request === revision) loadButton.disabled = false;
+    }
+  };
+
+  function dataFor(units) {
+    if (!select.value) return {};
+    const chosen = items.get(select.value);
+    if (!chosen || !matches(loaded)) throw new Error('Оновіть позиції кошторису для поточної зони.');
+    if (units.length !== 1 || units[0] !== chosen.unit) {
+      throw new Error('Для вибраної позиції подайте один обсяг з її одиницею виміру.');
+    }
+    return { estimate_item_id: chosen.id, catalog_id: chosen.catalog_id };
+  }
+
+  return { reset, dataFor };
+}

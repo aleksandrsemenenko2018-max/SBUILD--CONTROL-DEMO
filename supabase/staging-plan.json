@@ -6,6 +6,7 @@
       "Supabase authentication (auth.uid()), anon/authenticated/service_role, private helper schema",
       "Existing profiles, projects, memberships, zones, and scoped project access/management functions",
       "Work reports, approval stamps, photo requirements and evidence, and quality checklists",
+      "Canonical estimate items and work-report catalog IDs",
       "Attendance, weekly payout storage and work-report rate columns",
       "Material requests, warehouse movements and the existing inventory RPC",
       "Project contacts, questions, replies, Telegram deliveries, setup tokens and private file buckets",
@@ -104,6 +105,12 @@
         "staged/quality_defects.sql",
         "staged/work_photo_rechecks.sql",
         "staged/work_photo_during_requirement.sql"
+      ]
+    },
+    {
+      "file": "staged/work_report_estimate_limits.sql",
+      "after": [
+        "staged/work_report_final_delegation.sql"
       ]
     },
     {

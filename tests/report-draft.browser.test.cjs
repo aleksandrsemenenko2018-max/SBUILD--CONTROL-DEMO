@@ -63,3 +63,116 @@ test('a worker restores project draft after reload without restoring rates or po
     await browser.close();
   }
 });
+
+test('late zone loads and report completion cannot overwrite another project draft', async () => {
+  const browser = await launchBrowser();
+  const actor = { id: '20000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const first = { id: '20000000-0000-4000-8000-000000000002', name: 'Проєкт А' };
+  const second = { id: '20000000-0000-4000-8000-000000000003', name: 'Проєкт Б' };
+  const firstZone = { id: '20000000-0000-4000-8000-000000000004', name: 'Кімната А' };
+  const secondZone = { id: '20000000-0000-4000-8000-000000000005', name: 'Кімната Б' };
+  let releaseZones, releaseSubmission, didRequestZones, didSubmit;
+  const pendingZones = new Promise(resolve => { releaseZones = resolve; });
+  const pendingSubmission = new Promise(resolve => { releaseSubmission = resolve; });
+  const zoneRequest = new Promise(resolve => { didRequestZones = resolve; });
+  const reportRequest = new Promise(resolve => { didSubmit = resolve; });
+  const posted = [];
+  let holdFirstZones = true;
+  const flow = await openPage(browser, async ({ method, pathname, searchParams, body }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
+      access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, user: actor,
+    } };
+    if (method === 'POST' && pathname.endsWith('/sbuild_work_reports')) {
+      posted.push(body);
+      didSubmit();
+      await pendingSubmission;
+      return { status: 201, json: [] };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: actor };
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA', role: 'worker', active: true }] };
+      if (pathname.endsWith('/sbuild_projects')) return { json: [first, second] };
+      if (pathname.endsWith('/sbuild_zones') && searchParams.get('project_id') === 'eq.' + first.id) {
+        if (holdFirstZones) {
+          holdFirstZones = false;
+          didRequestZones();
+          await pendingZones;
+        }
+        return { json: [firstZone] };
+      }
+      if (pathname.endsWith('/sbuild_zones') && searchParams.get('project_id') === 'eq.' + second.id) {
+        return { json: [secondZone] };
+      }
+      return { json: [] };
+    }
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('qa@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    await page.getByText('＋ Новий звіт', { exact: true }).click();
+    const form = page.locator('#reportForm');
+    const project = form.locator('#reportProject');
+    const zone = form.locator('#reportZone');
+    const description = form.locator('[name=description]');
+    const quantity = form.locator('[name=quantity]');
+    const saved = form.locator('#reportDraftSave');
+    const restore = form.locator('#reportDraftRestore');
+
+    await project.selectOption(first.id);
+    await zoneRequest;
+    await project.selectOption(second.id);
+    await zone.locator('option').filter({ hasText: secondZone.name }).waitFor({ state: 'attached' });
+    const oldZones = page.waitForResponse(response => response.url().includes('/sbuild_zones?') &&
+      new URL(response.url()).searchParams.get('project_id') === 'eq.' + first.id);
+    releaseZones();
+    await (await oldZones).finished();
+    assert.deepEqual(await zone.locator('option').allTextContents(), ['Без зони', secondZone.name]);
+
+    await project.selectOption(first.id);
+    await zone.selectOption(firstZone.id);
+    await description.fill('Перший звіт');
+    await quantity.fill('2');
+    await saved.click();
+    await form.getByRole('button', { name: 'Надіслати звіт на погодження' }).click();
+    await reportRequest;
+
+    await project.selectOption(second.id);
+    assert.equal(await description.inputValue(), '');
+    await project.selectOption(first.id);
+    await description.fill('Нова чернетка для проєкту А');
+    await quantity.fill('3');
+    await saved.click();
+    await project.selectOption(second.id);
+    await zone.selectOption(secondZone.id);
+    await description.fill('Чернетка для проєкту Б');
+    await quantity.fill('4');
+    await saved.click();
+
+    const reloaded = page.waitForResponse(response => response.request().method() === 'GET' &&
+      new URL(response.url()).pathname.endsWith('/sbuild_work_reports'));
+    releaseSubmission();
+    await reloaded;
+    assert.equal(await description.inputValue(), 'Чернетка для проєкту Б');
+    assert.equal(await quantity.inputValue(), '4');
+    assert.equal(await project.inputValue(), second.id);
+    assert.equal(await zone.inputValue(), secondZone.id);
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0][0].project_id, first.id);
+    await project.selectOption(first.id);
+    await restore.click();
+    await form.getByRole('status').getByText(/відновлено/).waitFor();
+    assert.equal(await description.inputValue(), 'Нова чернетка для проєкту А');
+    assert.equal(await quantity.inputValue(), '3');
+    flow.assertClean();
+  } finally {
+    releaseZones();
+    releaseSubmission();
+    await flow.context.close();
+    await browser.close();
+  }
+});

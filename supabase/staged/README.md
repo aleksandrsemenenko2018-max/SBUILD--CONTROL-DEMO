@@ -214,3 +214,14 @@ to newly created reports.
 Stage `payroll_corrections.sql` after weekly payroll review. Accountants
 propose corrections in signed minor currency units. A separate approver
 decides the proposal. The original paid record remains intact.
+
+## Work report quantities against a named estimate line
+
+Stage `work_report_estimate_limits.sql` after `work_report_final_delegation.sql`.
+Submitting a single measurement with a selected estimate line validates the
+project, zone, catalog identifier and unit. Final approval reserves capacity
+against that line's exact ID. Two equal labels remain distinct. The project
+can still submit unlinked work; legacy and other unlinked reports do not count
+toward this specific line guard. Historic allocation requires a separate
+reviewed import. The database serializes confirmations for one line and
+rejects approvals above its plan, including concurrent attempts.

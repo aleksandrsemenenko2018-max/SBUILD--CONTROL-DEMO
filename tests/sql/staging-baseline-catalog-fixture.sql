@@ -7,6 +7,11 @@ do $$ begin
     raise exception 'Use the disposable staged-workflow clone';
   end if;
 end $$;
+alter table public.sbuild_work_reports add column catalog_id uuid;
+create table public.sbuild_estimate_items (
+  id uuid primary key, project_id uuid, zone_id uuid, catalog_id uuid,
+  description text, unit text, quantity numeric(14,3)
+);
 create table public.sbuild_expenses (
   id uuid primary key,
   project_id uuid,
