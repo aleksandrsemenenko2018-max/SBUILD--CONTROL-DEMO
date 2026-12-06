@@ -29,10 +29,10 @@ async function openPage(browser, mockSupabase, contextOptions = {}) {
     const method = request.method();
     const { origin, hostname, pathname, searchParams } = url;
 
-    if (origin === siteOrigin && method === 'GET' && /^\/(?:[\w-]+\.html|modules\/[\w-]+\.js|sbuild-config\.json)$/.test(pathname)) {
-      const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json' };
+    if (origin === siteOrigin && method === 'GET' && /^\/(?:[\w-]+\.html|modules\/[\w-]+\.js|sbuild-config\.json|manifest\.webmanifest|icons\/sbuild-(?:192|512)\.png)$/.test(pathname)) {
+      const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
       const body = await readFile(resolve(projectRoot, '.' + pathname)).catch(() => null);
-      return route.fulfill(body ? { contentType: types[extname(pathname)] + '; charset=utf-8', body } : { status: 404 });
+      return route.fulfill(body ? { contentType: types[extname(pathname)], body } : { status: 404 });
     }
     if (origin === 'https://esm.sh' && method === 'GET') return route.continue();
     if (origin === 'https://images.unsplash.com' && request.resourceType() === 'image') return route.abort();
