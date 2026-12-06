@@ -152,3 +152,16 @@ test('respects exact overlap boundaries and counts reserve capacity in whole cut
   assert.equal(calculateMaterial('roofMembrane', { ...input, spanWidth: 2851, reserve: 10 }).quantity, 2);
   assert.equal(calculateMaterial('roofMembrane', { ...input, spanWidth: 100, stripLength: 18000 }).quantity, 1);
 });
+
+test('calculates dry CN 69 mass and manufacturer bag count and checks the application thickness', () => {
+  const result = calculateMaterial('cn69Screed', { area: 12, thickness: 5, reserve: 10 });
+  assert.ok(Math.abs(result.quantity - 118.8) < 1e-10);
+  assert.deepEqual(materialRequestOptions('cn69Screed', result), [
+    { id: 'measured', material: 'Ceresit CN 69 Nivel Super', unit: 'кг', quantity: 118.8 },
+    { id: 'packaged', material: 'Ceresit CN 69 Nivel Super', unit: 'міш.', quantity: 5 }
+  ]);
+  assert.equal(calculateMaterial('cn69Screed', { area: 1, thickness: 40 }).quantity, 72);
+  for (const thickness of [1.9, 2, 40.001]) {
+    assert.throws(() => calculateMaterial('cn69Screed', { area: 1, thickness }), /понад 2 мм і до 40 мм/);
+  }
+});

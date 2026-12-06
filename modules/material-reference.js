@@ -1,3 +1,5 @@
+import { cn69 } from './cn69-specification.js';
+
 export const materialReference = [
   {
     id: 'rotband', name: 'Knauf Rotband', type: 'Гіпсова штукатурка',
@@ -49,11 +51,11 @@ export const materialReference = [
     note: 'Стрічка шириною 50 мм для армування стиків. Кількість визначайте за довжиною стиків, для яких проєкт або технічний лист передбачає армування.'
   },
   {
-    id: 'cn69', name: 'Ceresit CN 69 Nivel Super', type: 'Самовирівнювальна суміш',
+    id: 'cn69', name: cn69.name, type: 'Самовирівнювальна суміш',
     source: 'https://www.ceresit.ua/catalog/pidlogi/materialy-dlja-vlastuvannja-pidloh-samovyrivnjuval-ni-sumisi/produkti.html/ceresit-cn-69/SAP_0201TAC013Z0.html',
-    technicalSheet: 'https://datasheets.tdx.henkel.com/CERESIT-CN-69-uk_UA.pdf',
+    technicalSheet: cn69.technicalSheet,
     note: 'Для міцної бетонної або цементно-піщаної основи перед підлоговим покриттям. Верхня межа шару 40 мм. Шар 2 мм допускається лише за умов технічного листа.',
-    consumptionExamples: [{ condition: 'Суха суміш, на кожен 1 мм товщини', quantity: 1.8, unit: 'кг/м²' }]
+    consumptionExamples: [{ condition: 'Суха суміш, на кожен 1 мм товщини', quantity: cn69.dryKgPerSquareMetrePerMm, unit: 'кг/м²' }]
   },
   {
     id: 'ce40', name: 'Ceresit CE 40 Aquastatic', type: 'Заповнювач плиткових швів',

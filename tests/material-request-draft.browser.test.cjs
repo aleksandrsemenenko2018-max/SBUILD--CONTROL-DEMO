@@ -164,6 +164,24 @@ test('requires consent to stage calculator output and a separate submit for proc
     assert.equal(await material.inputValue(), 'Покрівельна мембрана');
     assert.equal(await request.locator('[name="qty"]').inputValue(), '3');
     assert.equal(await request.locator('[name="unit"]').inputValue(), 'рул.');
+    await kind.selectOption('cn69Screed');
+    await calculator.locator('[name="area"]').fill('12');
+    await calculator.locator('[name="thickness"]').fill('2');
+    await calculator.locator('[name="reserve"]').fill('10');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /понад 2 мм і до 40 мм/);
+    assert.ok(await transfer.isHidden());
+
+    await calculator.locator('[name="thickness"]').fill('5');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /118,8 кг.*5 міш[.]/);
+    assert.match(await guidance.getByRole('link').getAttribute('href'), /CERESIT-CN-69-uk_UA[.]pdf$/);
+    await mode.selectOption('packaged');
+    page.once('dialog', dialog => dialog.accept());
+    await transfer.click();
+    assert.equal(await material.inputValue(), 'Ceresit CN 69 Nivel Super');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '5');
+    assert.equal(await request.locator('[name="unit"]').inputValue(), 'міш.');
     assert.equal(submissions.length, 1);
     flow.assertClean();
   } finally {
