@@ -28,6 +28,7 @@ test('a worker restores project draft after reload without restoring rates or po
     await page.locator('#password').fill('mock-password');
     await page.locator('#login button').first().click();
     await page.locator('nav [data-tab=reports]').click();
+    await page.getByText('＋ Новий звіт', { exact: true }).click();
     const form = page.locator('#reportForm');
     const project = form.locator('#reportProject');
     await project.selectOption(projects[0].id);
@@ -42,6 +43,7 @@ test('a worker restores project draft after reload without restoring rates or po
 
     await page.reload();
     await page.locator('nav [data-tab=reports]').click();
+    await page.getByText('＋ Новий звіт', { exact: true }).click();
     await project.selectOption(projects[1].id);
     assert.equal(await form.locator('#reportDraftRestore').isVisible(), false);
     await project.selectOption(projects[0].id);
