@@ -36,3 +36,23 @@
    містять лише підтверджені матеріали, занесені до [майстер-реєстру](requirements-master.md).
 
 [Порада Supabase щодо RLS](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy) · [Порада щодо прав функцій](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable) · [Перевірка паролів](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
+
+
+## Докази після прийняття Issue №21
+
+Мета релізу — опрацювати 383 вихідні вимоги та всі погоджені доповнення.
+Контрольний зріз на 246 джерельних рядків і 229 технічних ID збережено як
+історичну базу. Файл `SBUILD_383_Звірка.csv` залишається недоступним для імпорту.
+Поточні статуси реконструйованого реєстру збережено до поелементної звірки.
+
+| Обсяг | Доказ у `work` | Межі приймання |
+| --- | --- | --- |
+| Історична класифікація 246 джерельних рядків | [PR №22](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/pull/22) · [CI](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/47620476380) | Перевіряється склад груп ID. Оригінальні номери досі очікують джерела. |
+| Інтерфейс, AMOB-01 і AMOB-05 | [PR №23](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/pull/23) · [CI](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/47620772417) | PWA має маніфест, іконки й офлайн-сторінку без кешування даних кабінету. Фізичні Android та iOS ще потребують приймання. |
+| Фінанси, рішення V09 | [PR №24](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/pull/24) · [CI](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/47620555404) | Бухгалтер повторно перевіряє змінену суму, а директор або делегат погоджує коригування окремо від первинної виплати. |
+| Калькулятори, покрівля | [PR №25](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/pull/25) · [CI](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/47620566592) | Визначено кількість цілих смуг, рулонів і запас для прямокутної ділянки. Результат передається в локальну чернетку закупівлі. |
+| Наскрізний сценарій, ATEST-09 | [PR №26](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/pull/26) · [CI](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/47620567988) | Ізольований SQL поєднав призначення, погодження закупівлі, склад, звіт, фото, чекліст, виплату і клієнтський знімок. Повний 27-кроковий сценарій на Supabase-стенді ще попереду. |
+
+Наступний рубіж — відтворювана базова схема і повторення виробничого циклу
+на HTTPS-стенді з синтетичними ролями. Результати CI слід доповнити окремими
+доказами відновлення, повного навантаження і зовнішніх інтеграцій.
