@@ -95,7 +95,7 @@ jobs:
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/work') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/work' && inputs.warehouse_load != 'off') ||
-      (github.event_name == 'pull_request' && github.head_ref == 'codex/load-acceptance' &&
+      (github.event_name == 'pull_request' && contains(fromJSON('["codex/load-acceptance","codex/issue21-load-controls"]'), github.head_ref) &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
     runs-on: ubuntu-24.04
