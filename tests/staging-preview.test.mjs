@@ -27,6 +27,14 @@ test('staging preview cannot use the production project and rewrites all public 
       assert.ok(!html.includes(production) && !html.includes(productionKey));
       assert.ok(!html.includes('t.me/SBuildControlBot'));
     }
+    const manifest = JSON.parse(await readFile(join(output, 'manifest.webmanifest'), 'utf8'));
+    for (const icon of manifest.icons) {
+      const published = await readFile(join(output, icon.src));
+      assert.deepEqual(published, await readFile(new URL('../' + icon.src, import.meta.url)));
+    }
+    for (const path of ['service-worker.js', 'modules/pwa.js']) {
+      assert.ok((await readFile(join(output, path), 'utf8')).length);
+    }
     assert.throws(() => run(testUrl, testKey));
   } finally {
     await rm(parent, { recursive: true, force: true });

@@ -1,0 +1,50 @@
+const scope = new URL(self.registration.scope);
+const legacyCachePrefix = `sbuild-offline:${scope.pathname}:`;
+const appPages = new Set(['', 'index.html', 'app.html', 'director.html', 'premium-dashboard.html', 'portfolio.html']
+  .map(page => new URL(page, scope).pathname));
+
+// Keep this document in the worker. Hosting may require authentication or redirect a response.
+const offlineDocument = `<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>S-BUILD Control · Немає з’єднання</title>
+<style>
+:root { color-scheme: dark; background: #152331; color: #f4e8d4; font: 1rem system-ui; }
+main { max-width: 28rem; margin: 15vh auto; padding: 1.5rem; }
+a { display: inline-block; color: #efce94; padding: .75rem 0; }
+</style>
+<main>
+  <h1>Немає з’єднання</h1>
+  <p>Перевірте доступ до інтернету й повторно відкрийте кабінет.</p>
+  <a href="./app.html">Відкрити кабінет</a>
+</main>
+</html>`;
+
+self.addEventListener('install', event => {
+  event.waitUntil(self.skipWaiting());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys().catch(() => []);
+    await Promise.allSettled(keys.filter(key => key.startsWith(legacyCachePrefix)).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.mode !== 'navigate' || request.method !== 'GET' ||
+      url.origin !== scope.origin || !appPages.has(url.pathname)) return;
+  event.respondWith(fetch(request, { cache: 'no-store' }).catch(() => new Response(offlineDocument, {
+    status: 503,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      'X-Content-Type-Options': 'nosniff'
+    }
+  })));
+});

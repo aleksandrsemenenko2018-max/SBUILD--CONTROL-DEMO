@@ -18,8 +18,10 @@ try {
   }
   const output = resolve(destination);
   const pages = ['index.html', 'app.html', 'director.html', 'premium-dashboard.html', 'portfolio.html'];
+  const pwaFiles = ['manifest.webmanifest', 'service-worker.js'];
+  const icons = ['icons/sbuild-192.png', 'icons/sbuild-512.png'];
   const modules = (await readdir(resolve(root, 'modules'))).filter(name => /^[\w.-]+\.js$/.test(name));
-  const inputs = [...pages, ...modules.map(name => `modules/${name}`)];
+  const inputs = [...pages, ...pwaFiles, ...modules.map(name => `modules/${name}`)];
   const files = await Promise.all(inputs.map(async path => {
     const source = await readFile(resolve(root, path), 'utf8');
     const staged = source
@@ -34,7 +36,11 @@ try {
   }));
   await mkdir(output);
   await mkdir(resolve(output, 'modules'));
-  await Promise.all(files.map(([path, data]) => writeFile(resolve(output, path), data)));
+  await mkdir(resolve(output, 'icons'));
+  await Promise.all([
+    ...files.map(([path, data]) => writeFile(resolve(output, path), data)),
+    ...icons.map(async path => writeFile(resolve(output, path), await readFile(resolve(root, path))))
+  ]);
   await writeFile(resolve(output, 'sbuild-config.json'), JSON.stringify({ ...config, supabase_project: match[1] }, null, 2) + '\n');
   console.log('Staging preview built in ' + output);
 } catch (error) {
