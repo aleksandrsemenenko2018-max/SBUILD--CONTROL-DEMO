@@ -68,9 +68,14 @@ export function mountMaterialCalculator() {
     clearResult();
     try {
       const calculation = calculateMaterial(kind.value, Object.fromEntries(new FormData(form)));
-      const { quantity, unit, packageCount, packageUnit } = calculation;
+      const { quantity, unit, packageCount, packageUnit, cutPlan } = calculation;
       const packages = packageCount === null ? '' : '. До закупівлі: ' + format.format(packageCount) + ' ' + packageUnit;
       result.textContent = 'Потрібно: ' + format.format(quantity) + ' ' + unit + packages;
+      if (cutPlan) {
+        result.textContent += '. Основні смуги: ' + format.format(cutPlan.strips) +
+          '. Смуги із запасом: ' + format.format(cutPlan.stripsWithReserve) +
+          '. Цілі смуги з рулону: ' + format.format(cutPlan.cutsPerRoll) + '.';
+      }
       draftOptions = materialRequestOptions(kind.value, calculation);
       for (const option of draftOptions) {
         const basis = option.id === 'packaged' ? 'Цілі пакування' : 'Розрахована потреба';

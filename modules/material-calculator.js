@@ -1,4 +1,5 @@
 import { plasterConsumption } from './estimate-finance.js';
+import { membraneCutPlan } from './membrane-cut-plan.js';
 import { procurementQuantity, roundUpQuantity } from './material-request-draft.js';
 
 const area = { name: 'area', label: 'Площа, м²' };
@@ -108,6 +109,24 @@ export const materialCalculators = {
     packageUnit: 'пак.',
     measure: ({ area, rate, multiplier }) => area * rate * multiplier
   },
+  roofMembrane: {
+    label: 'Покрівельна мембрана',
+    guidance: 'Одна прямокутна ділянка, цілі паралельні смуги. Припуски додайте до відповідних розмірів. Боковий нахлест звірте з технічним листом і схемою монтажу. Запас додається цілими смугами.',
+    source: 'https://www2.proclima.com/products/external-sealing/solitex-mento-plus/application-guide/photo-gallery-installation-108',
+    fields: [
+      { name: 'spanWidth', label: 'Розмір ділянки поперек смуг, мм', whole: true },
+      { name: 'stripLength', label: 'Довжина смуги з припусками, мм', whole: true },
+      { name: 'rollWidth', label: 'Ширина рулону, мм', whole: true },
+      { name: 'rollLength', label: 'Довжина рулону, мм', whole: true },
+      { name: 'sideOverlap', label: 'Боковий нахлест за проєктом, мм', whole: true }
+    ],
+    unit: 'рул.',
+    whole: true,
+    measure: inputs => {
+      const plan = membraneCutPlan(inputs);
+      return { measured: plan.rolls, cutPlan: plan };
+    }
+  },
   concrete: {
     label: 'Бетонна суміш',
     guidance: 'Для ділянки з рівномірною товщиною за проєктом. Результат показує обʼєм готової суміші.',
@@ -150,7 +169,8 @@ export function calculateMaterial(kind, values) {
   inputs.reserve = reserve;
   inputs.multiplier = 1 + reserve / 100;
 
-  const measured = calculator.measure(inputs);
+  const result = calculator.measure(inputs);
+  const { measured, cutPlan } = typeof result === 'number' ? { measured: result } : result;
   const quantity = calculator.whole ? roundUpQuantity(measured) : measured;
   const packageCount = calculator.packageUnit ? roundUpQuantity(quantity / inputs.packageSize) : null;
   if (!Number.isFinite(quantity) || quantity <= 0 || (calculator.whole && !Number.isSafeInteger(quantity)) ||
@@ -158,7 +178,8 @@ export function calculateMaterial(kind, values) {
     throw new Error('Перевірте діапазон введених значень.');
   }
 
-  return { quantity, unit: calculator.unit, packageCount, packageUnit: calculator.packageUnit ?? null };
+  return { quantity, unit: calculator.unit, packageCount, packageUnit: calculator.packageUnit ?? null,
+    ...(cutPlan ? { cutPlan } : {}) };
 }
 
 export function materialRequestOptions(kind, calculation) {

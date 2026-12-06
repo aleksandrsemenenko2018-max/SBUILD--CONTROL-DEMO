@@ -132,3 +132,23 @@ test('uses total ready-to-use primer consumption without inferring extra layers'
     { id: 'packaged', material: 'Ґрунтівка', unit: 'пак.', quantity: 2 }
   ]);
 });
+
+test('counts continuous roof membrane strips and does not combine roll offcuts', () => {
+  const input = { spanWidth: 3800, stripLength: 6000, rollWidth: 1500, rollLength: 10000, sideOverlap: 150 };
+  const result = calculateMaterial('roofMembrane', input);
+  assert.deepEqual(result, {
+    quantity: 3, unit: 'рул.', packageCount: null, packageUnit: null,
+    cutPlan: { strips: 3, stripsWithReserve: 3, cutsPerRoll: 1, rolls: 3 }
+  });
+  assert.equal(materialRequestOptions('roofMembrane', result)[0].quantity, 3);
+  assert.throws(() => calculateMaterial('roofMembrane', { ...input, stripLength: 10001 }), /довший рулон/);
+  assert.throws(() => calculateMaterial('roofMembrane', { ...input, sideOverlap: 1500 }), /ширину рулону/);
+});
+
+test('respects exact overlap boundaries and counts reserve capacity in whole cuts', () => {
+  const input = { spanWidth: 2850, stripLength: 6000, rollWidth: 1500, rollLength: 18000, sideOverlap: 150 };
+  assert.deepEqual(calculateMaterial('roofMembrane', { ...input, reserve: 10 }).cutPlan,
+    { strips: 2, stripsWithReserve: 3, cutsPerRoll: 3, rolls: 1 });
+  assert.equal(calculateMaterial('roofMembrane', { ...input, spanWidth: 2851, reserve: 10 }).quantity, 2);
+  assert.equal(calculateMaterial('roofMembrane', { ...input, spanWidth: 100, stripLength: 18000 }).quantity, 1);
+});
