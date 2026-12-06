@@ -82,7 +82,7 @@ function fixture() {
   };
 }
 
-async function openPhotoPanel(page, user) {
+async function openPhotoPanel(page, user, afterOpen = () => {}) {
   await page.goto(siteOrigin + '/app.html');
   await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
   await page.locator('#email').fill(user.email);
@@ -90,7 +90,8 @@ async function openPhotoPanel(page, user) {
   await page.locator('#login button').first().click();
   await page.locator('[data-tab="reports"]:visible').first().click();
   await page.locator('#sbuildPhotos > summary').click();
-  await page.locator('#photoProject option').getByText('Тестовий об’єкт').waitFor({ state: 'attached' });
+  await afterOpen();
+  await page.locator('#photoProject option[value="' + projectId + '"]').waitFor({ state: 'attached' });
 }
 
 test('a manager assigns a successor, the successor retries photo registration, and the manager accepts only the retake', async () => {
@@ -98,7 +99,12 @@ test('a manager assigns a successor, the successor retries photo registration, a
   try {
     const fake = fixture();
     const director = await openPage(browser, fake.mock(owner));
-    const successor = await openPage(browser, fake.mock(worker));
+    const { promise: projectsReady, resolve: releaseProjects } = Promise.withResolvers();
+    const mockWorker = fake.mock(worker);
+    const successor = await openPage(browser, async request => {
+      if (request.pathname === '/rest/v1/sbuild_projects') await projectsReady;
+      return mockWorker(request);
+    });
     await openPhotoPanel(director.page, owner);
     const report = director.page.locator('#photoReport');
     const selectReport = async () => {
@@ -112,7 +118,13 @@ test('a manager assigns a successor, the successor retries photo registration, a
     await manager.getByRole('button', { name: 'Призначити повторну перевірку' }).click();
     await manager.getByText('Очікуємо фото наступного спеціаліста.').waitFor();
 
-    await openPhotoPanel(successor.page, worker);
+    await openPhotoPanel(successor.page, worker, async () => {
+      try {
+        assert.equal(await successor.page.locator('#photoProject option').count(), 0);
+      } finally {
+        releaseProjects();
+      }
+    });
     const queue = successor.page.locator('#workPhotoRecheckQueue');
     await queue.locator('summary').getByText(/Мої повторні перевірки · 1/).click();
     const choosePhoto = note => Promise.all([
