@@ -193,7 +193,9 @@ begin
     end if;
     next_state := 'reviewed';
   else
-    if prior.state is distinct from 'reviewed' or prior.reviewed_by = actor then
+    if prior.reviewed_by = actor or prior.state is null
+      or (decision = 'approve' and prior.state <> 'reviewed')
+      or (decision = 'return' and prior.state not in ('reviewed', 'approved')) then
       raise check_violation using message = 'Independent accountant review is required';
     end if;
     if decision = 'approve' and prior.amount is distinct from payable then
