@@ -111,6 +111,7 @@ test('director enables direct approval for new reports using the project route f
       return !form.hidden && form.elements.route.value === 'direct' && !form.elements.routeReason.value;
     });
     assert.deepEqual(writes, [{ p_project_id: project.id, p_route: 'direct', p_reason: 'Рішення директора' }]);
+    await page.locator('#reports summary').filter({ hasText: /^Звіти та погодження$/ }).click();
     const list = page.locator('#reportList');
     const direct = list.getByRole('button', { name: 'Остаточно погодити напряму' });
     await direct.waitFor();
