@@ -1,3 +1,5 @@
+import { mountPayrollCorrectionJournal } from './payroll-correction-ui.js';
+
 const money = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
 const labels = {
   pending: 'Очікує перевірки', reviewed: 'Перевірено бухгалтером', returned: 'Повернено',
@@ -6,7 +8,7 @@ const labels = {
 
 export function mountPayrollReview(supabase, panel, getScope) {
   const rosterForm = panel.querySelector('form');
-  const status = panel.querySelector('[role=status]');
+  const status = panel.querySelector(':scope > [role=status]');
   const rows = panel.querySelector('[data-payroll-review-rows]');
   let revision = 0;
   let busy = false;
@@ -18,10 +20,13 @@ export function mountPayrollReview(supabase, panel, getScope) {
     return now.active && now.actor === scope.actor && now.project === scope.project && now.week === scope.week;
   };
 
+  const journal = mountPayrollCorrectionJournal(supabase, panel, current);
+
   function reset() {
     revision++;
     busy = false;
     sheetScope = null;
+    journal.reset();
     panel.open = false;
     rosterForm.hidden = true;
     rosterForm.elements.member.replaceChildren();
@@ -34,6 +39,7 @@ export function mountPayrollReview(supabase, panel, getScope) {
     if (busy || !scope.active || !scope.project || !scope.week) return;
     const generation = ++revision;
     sheetScope = null;
+    journal.reset();
     rosterForm.hidden = true;
     rows.replaceChildren();
     status.textContent = 'Завантажуємо відомість…';
@@ -55,6 +61,7 @@ export function mountPayrollReview(supabase, panel, getScope) {
         rosterForm.hidden = !!roster.error;
       }
       sheetScope = scope;
+      journal.enable(scope);
       rows.replaceChildren(...data.items.map(item => render(item, data.duty)));
       status.textContent = data.items.length ? '' : 'За цей тиждень немає рядків.';
     } catch {
@@ -88,8 +95,12 @@ export function mountPayrollReview(supabase, panel, getScope) {
     heading.textContent = [item.full_name, money.format(item.earned_amount), labels[item.state]].join(' · ');
     section.append(heading);
     const decisions = [];
-    if (duty === 'accountant' && ['pending', 'returned'].includes(item.state) && !Number(item.missing_rate_count)) {
-      decisions.push(['account_review', 'Підтвердити перевірку']);
+    const payable = Number(item.earned_amount);
+    const changed = ['reviewed', 'approved'].includes(item.state)
+      && item.reviewed_amount != null && Number(item.reviewed_amount) !== payable;
+    if (duty === 'accountant' && (['pending', 'returned'].includes(item.state) || changed)
+      && payable > 0 && Number(item.missing_rate_count) === 0) {
+      decisions.push(['account_review', changed ? 'Повторно перевірити' : 'Підтвердити перевірку']);
     }
     if (['director', 'approver'].includes(duty) && item.state === 'reviewed') {
       decisions.push(['approve', 'Погодити'], ['return', 'Повернути бухгалтеру']);
