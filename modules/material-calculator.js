@@ -1,4 +1,5 @@
 import { plasterConsumption } from './estimate-finance.js';
+import { cn69 } from './cn69-specification.js';
 import { membraneCutPlan } from './membrane-cut-plan.js';
 import { procurementQuantity, roundUpQuantity } from './material-request-draft.js';
 
@@ -127,6 +128,21 @@ export const materialCalculators = {
       return { measured: plan.rolls, cutPlan: plan };
     }
   },
+  cn69Screed: {
+    label: cn69.name,
+    guidance: 'Розрахунок сухої суміші за рівномірним шаром. Орієнтир виробника — 1,8 кг/м² на 1 мм, мішок 25 кг. Шар 2 мм передбачений лише для окремих умов із технічного листа.',
+    source: cn69.technicalSheet,
+    fields: [netSurface, { name: 'thickness', label: 'Товщина шару, понад 2 і до 40 мм включно' }],
+    unit: 'кг',
+    packageUnit: 'міш.',
+    packageSize: cn69.bagKg,
+    measure: ({ area, thickness, reserve }) => {
+      if (thickness <= cn69.conditionalThicknessMm || thickness > cn69.maxThicknessMm) {
+        throw new Error('Для розрахунку CN 69 виберіть шар понад 2 мм і до 40 мм включно. Звірте проєкт із технічним листом.');
+      }
+      return plasterConsumption(area, thickness, cn69.dryKgPerSquareMetrePerMm, cn69.bagKg, reserve).kg;
+    }
+  },
   concrete: {
     label: 'Бетонна суміш',
     guidance: 'Для ділянки з рівномірною товщиною за проєктом. Результат показує обʼєм готової суміші.',
@@ -172,7 +188,8 @@ export function calculateMaterial(kind, values) {
   const result = calculator.measure(inputs);
   const { measured, cutPlan } = typeof result === 'number' ? { measured: result } : result;
   const quantity = calculator.whole ? roundUpQuantity(measured) : measured;
-  const packageCount = calculator.packageUnit ? roundUpQuantity(quantity / inputs.packageSize) : null;
+  const packageSize = calculator.packageSize ?? inputs.packageSize;
+  const packageCount = calculator.packageUnit ? roundUpQuantity(quantity / packageSize) : null;
   if (!Number.isFinite(quantity) || quantity <= 0 || (calculator.whole && !Number.isSafeInteger(quantity)) ||
       (packageCount !== null && (!Number.isSafeInteger(packageCount) || packageCount <= 0))) {
     throw new Error('Перевірте діапазон введених значень.');
