@@ -39,7 +39,9 @@ createdb --maintenance-db=postgres --template=sbuild_work_assignment_test sbuild
 psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
   -f tests/sql/delegated-payroll-chain-fixture.sql -f supabase/staged/work_report_final_delegation.sql \
   -f supabase/staged/weekly_payroll_review.sql -f supabase/staged/payroll_corrections.sql \
-  -f tests/sql/delegated-payroll-chain.sql
+  -f tests/sql/warehouse-tables-fixture.sql -f tests/sql/staged-procurement-fixture.sql \
+  -f supabase/migrations/20261128003000_warehouse_operations.sql -f supabase/staged/material_request_progress.sql \
+  -f supabase/staged/quality_checklist_review.sql -f tests/sql/delegated-payroll-chain.sql
 
 run_suite sbuild_communications_test tests/sql/communications-setup.sql \
   supabase/migrations/20261127230500_scope_project_communications.sql \
