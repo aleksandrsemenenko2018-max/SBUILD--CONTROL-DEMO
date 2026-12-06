@@ -1,0 +1,234 @@
+{
+  "version": 1,
+  "baseline": {
+    "available": false,
+    "requiredFamilies": [
+      "Supabase authentication (auth.uid()), anon/authenticated/service_role, private helper schema",
+      "Existing profiles, projects, memberships, zones, and scoped project access/management functions",
+      "Work reports, approval stamps, photo requirements and evidence, and quality checklists",
+      "Attendance, weekly payout storage and work-report rate columns",
+      "Material requests, warehouse movements and the existing inventory RPC",
+      "Project contacts, questions, replies, Telegram deliveries, setup tokens and private file buckets",
+      "Project issues, expenses, audit log and Storage metadata and policies"
+    ]
+  },
+  "schema": [
+    {
+      "file": "migrations/20261127230500_scope_project_communications.sql",
+      "after": []
+    },
+    {
+      "file": "migrations/20261127230501_protect_telegram_contact_tokens.sql",
+      "after": [
+        "migrations/20261127230500_scope_project_communications.sql"
+      ]
+    },
+    {
+      "file": "migrations/20261127231500_reconcile_telegram_delivery.sql",
+      "after": [
+        "migrations/20261127230500_scope_project_communications.sql",
+        "migrations/20261127230501_protect_telegram_contact_tokens.sql"
+      ]
+    },
+    {
+      "file": "migrations/20261128003000_warehouse_operations.sql",
+      "after": []
+    },
+    {
+      "file": "migrations/20261128003100_plan_analysis_quota.sql",
+      "after": []
+    },
+    {
+      "file": "staged/work_assignments.sql",
+      "after": []
+    },
+    {
+      "file": "staged/zone_hierarchy.sql",
+      "after": []
+    },
+    {
+      "file": "staged/work_instruction_acknowledgement.sql",
+      "after": [
+        "staged/work_assignments.sql"
+      ]
+    },
+    {
+      "file": "staged/quality_report_link.sql",
+      "after": [
+        "staged/work_assignments.sql",
+        "staged/zone_hierarchy.sql"
+      ]
+    },
+    {
+      "file": "staged/quality_checklist_review.sql",
+      "after": [
+        "staged/quality_report_link.sql"
+      ]
+    },
+    {
+      "file": "staged/quality_defects.sql",
+      "after": [
+        "staged/work_assignments.sql",
+        "staged/quality_report_link.sql"
+      ]
+    },
+    {
+      "file": "staged/photo_requirements_control.sql",
+      "after": []
+    },
+    {
+      "file": "staged/work_photo_evidence.sql",
+      "after": [
+        "staged/photo_requirements_control.sql"
+      ]
+    },
+    {
+      "file": "staged/work_photo_rechecks.sql",
+      "after": [
+        "staged/work_assignments.sql",
+        "staged/photo_requirements_control.sql",
+        "staged/work_photo_evidence.sql"
+      ]
+    },
+    {
+      "file": "staged/work_photo_during_requirement.sql",
+      "after": [
+        "staged/photo_requirements_control.sql",
+        "staged/work_photo_evidence.sql"
+      ]
+    },
+    {
+      "file": "staged/work_report_final_delegation.sql",
+      "after": [
+        "staged/quality_checklist_review.sql",
+        "staged/quality_defects.sql",
+        "staged/work_photo_rechecks.sql",
+        "staged/work_photo_during_requirement.sql"
+      ]
+    },
+    {
+      "file": "staged/attendance_weekly_payroll.sql",
+      "after": []
+    },
+    {
+      "file": "staged/brigade_pay.sql",
+      "after": [
+        "staged/attendance_weekly_payroll.sql"
+      ]
+    },
+    {
+      "file": "staged/weekly_payroll_review.sql",
+      "after": [
+        "staged/attendance_weekly_payroll.sql",
+        "staged/brigade_pay.sql"
+      ]
+    },
+    {
+      "file": "staged/payroll_corrections.sql",
+      "after": [
+        "staged/weekly_payroll_review.sql"
+      ]
+    },
+    {
+      "file": "staged/finance_adjustment_rules.sql",
+      "after": []
+    },
+    {
+      "file": "staged/project_finance_ledger.sql",
+      "after": []
+    },
+    {
+      "file": "staged/project_cost_plan.sql",
+      "after": []
+    },
+    {
+      "file": "staged/material_request_progress.sql",
+      "after": [
+        "migrations/20261128003000_warehouse_operations.sql"
+      ]
+    },
+    {
+      "file": "staged/private_receipts.sql",
+      "after": []
+    },
+    {
+      "file": "staged/client_report_snapshots.sql",
+      "after": [
+        "staged/work_report_final_delegation.sql",
+        "staged/zone_hierarchy.sql"
+      ]
+    },
+    {
+      "file": "staged/client_report_charges.sql",
+      "after": [
+        "staged/client_report_snapshots.sql"
+      ]
+    },
+    {
+      "file": "staged/client_report_receipts.sql",
+      "after": [
+        "staged/private_receipts.sql"
+      ]
+    },
+    {
+      "file": "staged/owner_daily_summary.sql",
+      "after": [
+        "staged/work_assignments.sql",
+        "migrations/20261127230500_scope_project_communications.sql",
+        "migrations/20261127230501_protect_telegram_contact_tokens.sql"
+      ]
+    },
+    {
+      "file": "staged/project_notification_queue.sql",
+      "after": [
+        "staged/work_assignments.sql",
+        "staged/owner_daily_summary.sql"
+      ]
+    },
+    {
+      "file": "staged/telegram_notification_delivery.sql",
+      "after": [
+        "staged/project_notification_queue.sql"
+      ]
+    },
+    {
+      "file": "staged/telegram_retry_after.sql",
+      "after": [
+        "staged/telegram_notification_delivery.sql"
+      ]
+    },
+    {
+      "file": "staged/owner_digest_schedule.sql",
+      "after": [
+        "staged/telegram_notification_delivery.sql"
+      ]
+    },
+    {
+      "file": "staged/owner_digest_preferences.sql",
+      "after": [
+        "staged/owner_digest_schedule.sql"
+      ]
+    },
+    {
+      "file": "staged/owner_telegram_link.sql",
+      "after": [
+        "staged/owner_digest_preferences.sql"
+      ]
+    }
+  ],
+  "activation": [
+    {
+      "file": "staged/client_report_snapshot_schedule.sql",
+      "after": [
+        "staged/client_report_charges.sql"
+      ]
+    },
+    {
+      "file": "staged/owner_digest_cron_activation.sql",
+      "after": [
+        "staged/owner_telegram_link.sql",
+        "staged/telegram_retry_after.sql"
+      ]
+    }
+  ]
+}
