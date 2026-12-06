@@ -1906,6 +1906,7 @@ const clientHasRows=()=>Boolean(clientReport?.groups.length||clientReport?.charg
 const pendingClientCharges=new Map();
 let clientVersion=0,clientReport=null;
 const selectedPhotos=new Map();
+let clientPhotoVersion=0;
 const clientPhotoUrls=new Set();
 let selectedClientReceipts=[];
 const clientReceiptSelection=mountClientReportReceipts(e("clientReportReceipts"),{
@@ -2005,6 +2006,7 @@ function addClientPhoto(photo,work,caption,version){
     const previous=selectedPhotos.get(work.id)||[];
     const next=include.checked?[...previous,{src,caption}]:previous.filter(x=>x.src!==src);
     selectedPhotos.set(work.id,next);
+    clientPhotoVersion++;
     renderClientPreview();
    };
    include.disabled=false;
@@ -2178,7 +2180,7 @@ clientXlsx.onclick=async()=>{
 
 clientPrint.onclick=async()=>{
  if(!clientReport||!clientIsOwner())return;
- const version=clientVersion,receiptSelection=selectedClientReceipts;
+ const version=clientVersion,photoVersion=clientPhotoVersion,receiptSelection=selectedClientReceipts;
  const preview=window.open("","_blank");
  if(!preview){clientStatus.textContent="Дозвольте відкрити вікно попереднього перегляду.";return}
  preview.opener=null;
@@ -2191,7 +2193,7 @@ clientPrint.onclick=async()=>{
  doc.body.replaceChildren(renderClientReport(doc,clientReport,selectedPhotos,receiptSelection));
  await Promise.all([...doc.images].map(image=>image.decode().catch(()=>{})));
  if(preview.closed)return;
- if(version!==clientVersion||!clientIsOwner()||receiptSelection!==selectedClientReceipts){preview.close();return}
+ if(version!==clientVersion||photoVersion!==clientPhotoVersion||!clientIsOwner()||receiptSelection!==selectedClientReceipts){preview.close();return}
  preview.focus();preview.print();
 };
 return ()=>{
