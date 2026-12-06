@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -78,5 +79,15 @@ test('readiness keeps all 229 technical IDs and the 207 threshold from the basel
   assert.equal(baseline.target, Math.ceil(229 * 0.9));
   const baselineIds = [...baseline.technicalIds, ...baseline.ownerIds];
   assert.equal(new Set(baselineIds).size, 246);
-  for (const id of baselineIds) assert.ok([...documentedIds, ...decisions].includes(id), id + ' left the register');
+  const currentIds = new Set([...documentedIds, ...decisions]);
+  for (const id of baselineIds) assert.ok(currentIds.has(id), id + ' left the register');
+
+  assert.equal(baseline.revision, '0acab1579f8edbb3b6ac9f6d8861657b0e948160');
+  const classifiedIds = [
+    ...baseline.technicalIds.map(id => 'technical:' + id),
+    ...baseline.ownerIds.map(id => 'owner:' + id),
+  ].sort().join('\n');
+  assert.equal(createHash('sha256').update(classifiedIds).digest('hex'),
+    '83ddc681f26584e796125d98e91b46c1f521be9da2be041ee66f861f4b17d42e',
+    'the original technical and owner exclusions must stay in their respective groups');
 });
