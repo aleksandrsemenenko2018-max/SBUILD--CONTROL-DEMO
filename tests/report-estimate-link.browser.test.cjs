@@ -49,7 +49,7 @@ test('worker explicitly links one compatible measurement to a scoped estimate ID
     assert.equal(submitted.length, 0);
     await form.locator('[name=unit]').selectOption('м²');
     await Promise.all([
-      page.waitForResponse(response => response.url().endsWith('/sbuild_work_reports') && response.request().method() === 'POST'),
+      page.waitForResponse(response => new URL(response.url()).pathname === '/rest/v1/sbuild_work_reports' && response.request().method() === 'POST'),
       form.getByRole('button', { name: 'Надіслати звіт на погодження' }).click(),
     ]);
     assert.equal(submitted[0][0].estimate_item_id, item.id);
