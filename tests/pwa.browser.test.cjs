@@ -4,22 +4,29 @@ const { once } = require('node:events');
 const { readFile } = require('node:fs/promises');
 const { resolve } = require('node:path');
 const { test } = require('node:test');
-const { launchBrowser } = require('./browser-fixture.cjs');
+const { chromium } = require('playwright');
 
 test('the installed shell has an offline fallback without caching account pages', async t => {
   const assets = new Map([
     ['app.html', 'text/html'],
     ['manifest.webmanifest', 'application/manifest+json'],
-    ['offline.html', 'text/html'],
     ['service-worker.js', 'text/javascript'],
     ['modules/pwa.js', 'text/javascript'],
     ['icons/sbuild-192.png', 'image/png'],
     ['icons/sbuild-512.png', 'image/png']
   ]);
   const prefix = '/SBUILD--CONTROL-DEMO/';
+  const appCookies = [];
+  const fallbackRequests = [];
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, 'http://localhost').pathname;
     const file = path.startsWith(prefix) && path.slice(prefix.length);
+    if (file === 'bootstrap.html') return res.writeHead(200, { 'Content-Type': 'text/html' }).end('<title>Setup</title>');
+    if (file === 'offline.html') {
+      fallbackRequests.push(req.headers.cookie);
+      return res.writeHead(302, { Location: './app.html' }).end();
+    }
+    if (file === 'app.html') appCookies.push(req.headers.cookie);
     const type = assets.get(file);
     if (!type) return res.writeHead(404).end();
     try {
@@ -33,13 +40,20 @@ test('the installed shell has an offline fallback without caching account pages'
   await once(server, 'listening');
   t.after(() => server.close());
   const origin = 'http://127.0.0.1:' + server.address().port;
-  const browser = await launchBrowser();
+  const browser = await chromium.launch({ executablePath: process.env.BROWSER_TEST_CHROMIUM });
   t.after(() => browser.close());
   const context = await browser.newContext();
   // Block external requests including any Supabase traffic. The worker handles only local navigation.
   await context.route(url => url.origin !== origin, route => route.abort());
   const page = await context.newPage();
   const appUrl = origin + prefix + 'app.html';
+  await page.goto(origin + prefix + 'bootstrap.html');
+  await page.evaluate(async () => {
+    const old = await caches.open('sbuild-offline:/SBUILD--CONTROL-DEMO/:1');
+    await old.put('offline.html', new Response('Expired local fallback'));
+    await caches.open('different-app-cache');
+  });
+  await context.addCookies([{ name: 'preview-session', value: 'synthetic', url: origin }]);
   await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
@@ -55,12 +69,16 @@ test('the installed shell has an offline fallback without caching account pages'
     assert.equal(body.readUInt32BE(16), width);
     assert.equal(body.readUInt32BE(20), height);
   }
-  const cached = await page.evaluate(async () => (await Promise.all((await caches.keys())
-    .map(async key => (await (await caches.open(key)).keys()).map(request => request.url)))).flat());
-  assert.deepEqual(cached, [origin + prefix + 'offline.html']);
+  assert.deepEqual(await page.evaluate(() => caches.keys()), ['different-app-cache']);
+  assert.deepEqual(fallbackRequests, []);
+  await page.goto(appUrl, { waitUntil: 'domcontentloaded' });
+  assert.match(appCookies.at(-1), /preview-session=synthetic/);
   await context.setOffline(true);
-  await page.goto(appUrl + '?invite=synthetic', { waitUntil: 'domcontentloaded' });
+  const offline = await page.goto(appUrl + '?invite=synthetic', { waitUntil: 'domcontentloaded' });
+  assert.equal(offline.status(), 503);
   assert.equal(await page.locator('h1').textContent(), 'Немає з’єднання');
+  assert.deepEqual(await page.evaluate(() => caches.keys()), ['different-app-cache']);
+  assert.deepEqual(fallbackRequests, []);
   await context.setOffline(false);
   await page.getByRole('link', { name: 'Відкрити кабінет' }).click();
   assert.equal(page.url(), appUrl);

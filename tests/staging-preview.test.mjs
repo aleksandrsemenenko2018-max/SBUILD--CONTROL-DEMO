@@ -32,7 +32,7 @@ test('staging preview cannot use the production project and rewrites all public 
       const published = await readFile(join(output, icon.src));
       assert.deepEqual(published, await readFile(new URL('../' + icon.src, import.meta.url)));
     }
-    for (const path of ['offline.html', 'service-worker.js', 'modules/pwa.js']) {
+    for (const path of ['service-worker.js', 'modules/pwa.js']) {
       assert.ok((await readFile(join(output, path), 'utf8')).length);
     }
     assert.throws(() => run(testUrl, testKey));

@@ -18,7 +18,7 @@ try {
   }
   const output = resolve(destination);
   const pages = ['index.html', 'app.html', 'director.html', 'premium-dashboard.html', 'portfolio.html'];
-  const pwaFiles = ['manifest.webmanifest', 'offline.html', 'service-worker.js'];
+  const pwaFiles = ['manifest.webmanifest', 'service-worker.js'];
   const icons = ['icons/sbuild-192.png', 'icons/sbuild-512.png'];
   const modules = (await readdir(resolve(root, 'modules'))).filter(name => /^[\w.-]+\.js$/.test(name));
   const inputs = [...pages, ...pwaFiles, ...modules.map(name => `modules/${name}`)];
