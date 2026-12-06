@@ -102,6 +102,35 @@ begin
   end if;
 end
 $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000007203', true);
+do $$
+declare
+  pid constant uuid := '00000000-0000-4000-8000-000000007101';
+  worker constant uuid := '00000000-0000-4000-8000-000000007204';
+begin
+  if public.sbuild_review_weekly_payroll(pid, worker, '2025-06-09', 4, 'return', 'Supporting documents need review') <> 5 then
+    raise exception 'Approved but unrecorded payout could not be returned';
+  end if;
+end
+$$;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000007201', true);
+do $$
+begin
+  begin
+    perform public.sbuild_record_weekly_payout('00000000-0000-4000-8000-000000007101',
+      '00000000-0000-4000-8000-000000007204','2025-06-09');
+    raise exception 'Returned approval could still be recorded';
+  exception when check_violation then null; end;
+end
+$$;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000007202', true);
+select public.sbuild_review_weekly_payroll('00000000-0000-4000-8000-000000007101',
+  '00000000-0000-4000-8000-000000007204','2025-06-09',5,'account_review','Supporting documents reviewed again');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000007203', true);
+select public.sbuild_review_weekly_payroll('00000000-0000-4000-8000-000000007101',
+  '00000000-0000-4000-8000-000000007204','2025-06-09',6,'approve','Reapproved unchanged amount');
+reset role;
 update public.sbuild_work_reports set worker_rate = 80 where id = '00000000-0000-4000-8000-000000007301';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000007201', true);
@@ -116,10 +145,10 @@ end
 $$;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000007202', true);
 select public.sbuild_review_weekly_payroll('00000000-0000-4000-8000-000000007101',
-  '00000000-0000-4000-8000-000000007204','2025-06-09',4,'account_review','Checked updated amount');
+  '00000000-0000-4000-8000-000000007204','2025-06-09',7,'account_review','Checked updated amount');
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000007201', true);
 select public.sbuild_review_weekly_payroll('00000000-0000-4000-8000-000000007101',
-  '00000000-0000-4000-8000-000000007204','2025-06-09',5,'approve','Director approval');
+  '00000000-0000-4000-8000-000000007204','2025-06-09',8,'approve','Director approval');
 do $$
 declare
   pid constant uuid := '00000000-0000-4000-8000-000000007101';
@@ -130,6 +159,10 @@ begin
   if first_id is null or public.sbuild_record_weekly_payout(pid, worker, '2025-06-09') is distinct from first_id then
     raise exception 'Replay of the recorded payout was not idempotent';
   end if;
+  begin
+    perform public.sbuild_review_weekly_payroll(pid, worker, '2025-06-09', 9, 'return', 'Attempt to reopen paid row');
+    raise exception 'Recorded payout could be returned';
+  exception when check_violation then null; end;
   perform public.sbuild_set_payroll_project_access(pid,'00000000-0000-4000-8000-000000007203',null);
 end
 $$;
@@ -147,7 +180,7 @@ do $$
 begin
   if (select count(*) from public.sbuild_weekly_payouts where amount = 320 and status = 'paid') <> 1
     or (select count(*) from public.sbuild_audit_log where entity_table = 'sbuild_weekly_payouts') <> 1
-    or (select count(*) from sbuild_private.payroll_review_audit where entity_table = 'sbuild_payroll_reviews') <> 6
+    or (select count(*) from sbuild_private.payroll_review_audit where entity_table = 'sbuild_payroll_reviews') <> 9
     or (select count(*) from sbuild_private.payroll_review_audit where entity_table = 'sbuild_payroll_project_access') <> 3 then
     raise exception 'Incorrect paid ledger or immutable review history';
   end if;

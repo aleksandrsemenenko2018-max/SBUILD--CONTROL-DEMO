@@ -102,8 +102,10 @@ export function mountPayrollReview(supabase, panel, getScope) {
       && payable > 0 && Number(item.missing_rate_count) === 0) {
       decisions.push(['account_review', changed ? 'Повторно перевірити' : 'Підтвердити перевірку']);
     }
-    if (['director', 'approver'].includes(duty) && item.state === 'reviewed') {
-      decisions.push(['approve', 'Погодити'], ['return', 'Повернути бухгалтеру']);
+    if (['director', 'approver'].includes(duty) && ['reviewed', 'approved'].includes(item.state)
+      && item.reviewed_by !== sheetScope.actor && item.worker_id !== sheetScope.actor) {
+      if (item.state === 'reviewed') decisions.push(['approve', 'Погодити']);
+      decisions.push(['return', 'Повернути бухгалтеру']);
     }
     if (!decisions.length) return section;
     const form = document.createElement('form');
