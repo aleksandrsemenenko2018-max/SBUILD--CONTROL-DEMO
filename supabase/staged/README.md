@@ -203,6 +203,12 @@ finite period. Directors grant and revoke access, and delegates use the
 finalization RPC. The report UPDATE still runs all underlying evidence
 gates. Finalization records an audit entry in the same transaction.
 
+The director selects a route per project in the report delegation panel. The
+default requires first-stage review and a different authorized final reviewer.
+Direct approval starts after submission by the worker and uses the same final
+evidence gates and authority checks. Route changes are audited and apply only
+to newly created reports.
+
 ## Payroll corrections
 
 Stage `payroll_corrections.sql` after weekly payroll review. Accountants

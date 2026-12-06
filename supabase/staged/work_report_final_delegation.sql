@@ -20,11 +20,36 @@ create table public.sbuild_final_approval_delegations (
 create index sbuild_final_approval_delegation_scope_idx
   on public.sbuild_final_approval_delegations(project_id,delegate_id,starts_at,ends_at) where revoked_at is null;
 
+-- Existing reports keep the legacy two-stage route.
+alter table public.sbuild_work_reports
+  add column approval_route text not null default 'two_stage' check (approval_route in ('two_stage','direct'));
+
+create table sbuild_private.work_approval_route_events (
+  id bigint generated always as identity primary key,
+  project_id uuid not null references public.sbuild_projects(id),
+  route text not null check (route in ('two_stage','direct')),
+  changed_by uuid not null references public.sbuild_profiles(user_id),
+  reason text not null check (char_length(reason) between 1 and 500),
+  changed_at timestamptz not null default clock_timestamp()
+);
+create index sbuild_work_approval_route_events_project_idx
+  on sbuild_private.work_approval_route_events(project_id,id desc);
+alter table sbuild_private.work_approval_route_events enable row level security;
+revoke all on sbuild_private.work_approval_route_events from public,anon,authenticated;
+
+create function sbuild_private.current_work_approval_route(pid uuid)
+returns text language sql stable security invoker set search_path = '' as $$
+  select coalesce((select event.route from sbuild_private.work_approval_route_events event
+    where event.project_id = pid order by event.id desc limit 1),'two_stage')
+$$;
+revoke execute on function sbuild_private.current_work_approval_route(uuid) from public,anon,authenticated;
+
 create table public.sbuild_work_report_final_approvals (
   report_id uuid primary key references public.sbuild_work_reports(id),
   project_id uuid not null references public.sbuild_projects(id),
   approved_by uuid not null references public.sbuild_profiles(user_id),
   delegation_id uuid references public.sbuild_final_approval_delegations(id),
+  approval_route text not null check (approval_route in ('two_stage','direct')),
   approved_at timestamptz not null default clock_timestamp()
 );
 alter table public.sbuild_final_approval_delegations enable row level security;
@@ -47,6 +72,33 @@ create policy final_approval_delegation_read on public.sbuild_final_approval_del
 create policy final_approval_audit_read on public.sbuild_work_report_final_approvals for select to authenticated
   using (sbuild_private.final_approval_owner(project_id)
     or (approved_by = (select auth.uid()) and sbuild_private.can_access_project(project_id)));
+
+create function sbuild_private.get_work_approval_route(pid uuid)
+returns text language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not sbuild_private.final_approval_owner(pid) then raise insufficient_privilege; end if;
+  return sbuild_private.current_work_approval_route(pid);
+end;
+$$;
+
+create function sbuild_private.set_work_approval_route(pid uuid, new_route text, explanation text)
+returns boolean language plpgsql security definer set search_path = '' as $$
+declare
+  actor uuid := (select auth.uid());
+  reason text := btrim(coalesce(explanation,''));
+begin
+  if not sbuild_private.final_approval_owner(pid) then raise insufficient_privilege; end if;
+  if pid is null or new_route is null or new_route not in ('two_stage','direct')
+    or char_length(reason) not between 1 and 500 then
+    raise invalid_parameter_value using message = 'Choose a valid report approval route and reason';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('work-approval-route:' || pid,0));
+  if sbuild_private.current_work_approval_route(pid) = new_route then return true; end if;
+  insert into sbuild_private.work_approval_route_events(project_id,route,changed_by,reason)
+    values (pid,new_route,actor,reason);
+  return true;
+end;
+$$;
 
 create function sbuild_private.grant_final_approval_delegation(p_delegation_id uuid,p_project_id uuid,
   p_delegate_id uuid,p_starts_at timestamptz,p_ends_at timestamptz,p_reason text)
@@ -112,7 +164,7 @@ begin
 end;
 $$;
 
-create function sbuild_private.final_approval_authority(pid uuid,worker uuid,first_reviewer uuid,p_lock boolean)
+create function sbuild_private.final_approval_authority(pid uuid,worker uuid,first_reviewer uuid,direct_route boolean,p_lock boolean)
 returns table (delegation_id uuid)
 language plpgsql security invoker set search_path = '' as $$
 declare
@@ -120,7 +172,8 @@ declare
   reviewer_role text;
   match_id uuid;
 begin
-  if actor is null or actor = worker then return; end if;
+  if actor is null or actor = worker
+    or (not direct_route and (first_reviewer is null or actor = first_reviewer)) then return; end if;
   if p_lock then
     select p.role into reviewer_role from public.sbuild_profiles p where p.user_id = actor and p.active for share;
   else
@@ -130,8 +183,7 @@ begin
     return query select null::uuid;
     return;
   end if;
-  if reviewer_role is null or reviewer_role not in ('foreman','technical_director')
-    or first_reviewer is null or actor = first_reviewer then return; end if;
+  if reviewer_role is null or reviewer_role not in ('foreman','technical_director') then return; end if;
 
   if p_lock then
     perform 1 from public.sbuild_project_members m where m.project_id = pid and m.user_id = actor for share;
@@ -153,7 +205,7 @@ begin
   if match_id is not null then return query select match_id; end if;
 end;
 $$;
-revoke execute on function sbuild_private.final_approval_authority(uuid,uuid,uuid,boolean) from public,anon,authenticated;
+revoke execute on function sbuild_private.final_approval_authority(uuid,uuid,uuid,boolean,boolean) from public,anon,authenticated;
 
 create function sbuild_private.enforce_work_report_final_delegation()
 returns trigger language plpgsql security definer set search_path = '' as $$
@@ -169,11 +221,16 @@ begin
     if actor is not null and new.worker_id is distinct from actor then
       raise insufficient_privilege using message = 'Register reports under their actual author';
     end if;
+    if new.project_id is not null then
+      perform pg_advisory_xact_lock(hashtextextended('work-approval-route:' || new.project_id,0));
+    end if;
+    new.approval_route := sbuild_private.current_work_approval_route(new.project_id);
     return new;
   end if;
 
-  if row(new.project_id,new.worker_id) is distinct from row(old.project_id,old.worker_id) then
-    raise check_violation using message = 'Report author and project are immutable';
+  if row(new.project_id,new.worker_id,new.approval_route)
+    is distinct from row(old.project_id,old.worker_id,old.approval_route) then
+    raise check_violation using message = 'Report author, project and approval route are immutable';
   end if;
   if old.status = 'owner_approved' then
     if (to_jsonb(new) - 'updated_at') is distinct from (to_jsonb(old) - 'updated_at') then
@@ -183,22 +240,23 @@ begin
   end if;
 
   if new.status = 'owner_approved' then
-    if old.status is distinct from 'foreman_approved' then
-      raise check_violation using message = 'First-stage approval is required';
+    if not (old.approval_route = 'direct' and old.status is not distinct from 'submitted'
+        or old.approval_route = 'two_stage' and old.status is not distinct from 'foreman_approved') then
+      raise check_violation using message = 'The report has not reached its final approval stage';
     end if;
     if (to_jsonb(new) - array['status','owner_approved_by','updated_at'])
       is distinct from (to_jsonb(old) - array['status','owner_approved_by','updated_at']) then
       raise check_violation using message = 'Final approval cannot change the reviewed report';
     end if;
     select authority.delegation_id into grant_id
-      from sbuild_private.final_approval_authority(old.project_id,old.worker_id,old.foreman_approved_by,true) authority;
+      from sbuild_private.final_approval_authority(old.project_id,old.worker_id,old.foreman_approved_by,old.approval_route = 'direct',true) authority;
     if not found or new.owner_approved_by is distinct from actor then
       raise insufficient_privilege using message = 'An independent authorized final reviewer is required';
     end if;
-    insert into public.sbuild_work_report_final_approvals (report_id,project_id,approved_by,delegation_id)
-      values (old.id,old.project_id,actor,grant_id);
+    insert into public.sbuild_work_report_final_approvals (report_id,project_id,approved_by,delegation_id,approval_route)
+      values (old.id,old.project_id,actor,grant_id,old.approval_route);
   elsif new.status = 'foreman_approved' and old.status is distinct from new.status then
-    if old.status is distinct from 'submitted' or actor = old.worker_id or new.foreman_approved_by is distinct from actor
+    if old.approval_route <> 'two_stage' or old.status is distinct from 'submitted' or actor = old.worker_id or new.foreman_approved_by is distinct from actor
       or actor is null or sbuild_private.can_manage_project(old.project_id) is distinct from true then
       raise insufficient_privilege using message = 'An independent project manager must record first-stage review';
     end if;
@@ -223,9 +281,11 @@ create trigger enforce_work_report_final_delegation before insert or update on p
 create function sbuild_private.can_finalize_work_report(p_report_id uuid)
 returns boolean language sql security definer set search_path = '' as $$
   select exists (
-    select 1 from public.sbuild_work_reports report where report.id = p_report_id and report.status = 'foreman_approved'
+    select 1 from public.sbuild_work_reports report where report.id = p_report_id
+      and ((report.approval_route = 'direct' and report.status = 'submitted')
+        or (report.approval_route = 'two_stage' and report.status = 'foreman_approved'))
       and exists (select 1 from sbuild_private.final_approval_authority(
-        report.project_id,report.worker_id,report.foreman_approved_by,false))
+        report.project_id,report.worker_id,report.foreman_approved_by,report.approval_route = 'direct',false))
   )
 $$;
 
@@ -233,7 +293,7 @@ create function sbuild_private.finalize_work_report(p_report_id uuid)
 returns boolean language plpgsql security definer set search_path = '' as $$
 begin
   update public.sbuild_work_reports report set status = 'owner_approved',owner_approved_by = (select auth.uid())
-  where report.id = p_report_id and report.status = 'foreman_approved' and sbuild_private.can_finalize_work_report(report.id);
+  where report.id = p_report_id and sbuild_private.can_finalize_work_report(report.id);
   if found then return true; end if;
   if exists (select 1 from public.sbuild_work_report_final_approvals approval
     where approval.report_id = p_report_id and approval.approved_by = (select auth.uid())
@@ -241,6 +301,13 @@ begin
   raise insufficient_privilege using message = 'An eligible report and current final approval authority are required';
 end;
 $$;
+
+create function public.sbuild_get_work_approval_route(p_project_id uuid)
+returns text language sql stable security invoker set search_path = ''
+as $$ select sbuild_private.get_work_approval_route(p_project_id) $$;
+create function public.sbuild_set_work_approval_route(p_project_id uuid,p_route text,p_reason text)
+returns boolean language sql security invoker set search_path = ''
+as $$ select sbuild_private.set_work_approval_route(p_project_id,p_route,p_reason) $$;
 
 create function public.sbuild_grant_final_approval_delegation(p_delegation_id uuid,p_project_id uuid,
   p_delegate_id uuid,p_starts_at timestamptz,p_ends_at timestamptz,p_reason text)
@@ -257,6 +324,8 @@ returns boolean language sql security invoker set search_path = ''
 as $$ select sbuild_private.finalize_work_report(p_report_id) $$;
 
 revoke execute on function
+  sbuild_private.get_work_approval_route(uuid),sbuild_private.set_work_approval_route(uuid,text,text),
+  public.sbuild_get_work_approval_route(uuid),public.sbuild_set_work_approval_route(uuid,text,text),
   sbuild_private.grant_final_approval_delegation(uuid,uuid,uuid,timestamptz,timestamptz,text),
   sbuild_private.revoke_final_approval_delegation(uuid,text),sbuild_private.can_finalize_work_report(uuid),
   sbuild_private.finalize_work_report(uuid),
@@ -264,6 +333,8 @@ revoke execute on function
   public.sbuild_revoke_final_approval_delegation(uuid,text),public.sbuild_can_finalize_work_report(uuid),
   public.sbuild_finalize_work_report(uuid) from public,anon;
 grant execute on function
+  sbuild_private.get_work_approval_route(uuid),sbuild_private.set_work_approval_route(uuid,text,text),
+  public.sbuild_get_work_approval_route(uuid),public.sbuild_set_work_approval_route(uuid,text,text),
   sbuild_private.grant_final_approval_delegation(uuid,uuid,uuid,timestamptz,timestamptz,text),
   sbuild_private.revoke_final_approval_delegation(uuid,text),sbuild_private.can_finalize_work_report(uuid),
   sbuild_private.finalize_work_report(uuid),
@@ -274,9 +345,12 @@ grant execute on function
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    revoke all on public.sbuild_final_approval_delegations,public.sbuild_work_report_final_approvals from service_role;
-    revoke execute on function sbuild_private.final_approval_owner(uuid),
-      sbuild_private.final_approval_authority(uuid,uuid,uuid,boolean),sbuild_private.enforce_work_report_final_delegation(),
+    revoke all on public.sbuild_final_approval_delegations,public.sbuild_work_report_final_approvals,
+      sbuild_private.work_approval_route_events from service_role;
+    revoke execute on function sbuild_private.final_approval_owner(uuid),sbuild_private.current_work_approval_route(uuid),
+      sbuild_private.final_approval_authority(uuid,uuid,uuid,boolean,boolean),sbuild_private.enforce_work_report_final_delegation(),
+      sbuild_private.get_work_approval_route(uuid),sbuild_private.set_work_approval_route(uuid,text,text),
+      public.sbuild_get_work_approval_route(uuid),public.sbuild_set_work_approval_route(uuid,text,text),
       sbuild_private.grant_final_approval_delegation(uuid,uuid,uuid,timestamptz,timestamptz,text),
       sbuild_private.revoke_final_approval_delegation(uuid,text),sbuild_private.can_finalize_work_report(uuid),
       sbuild_private.finalize_work_report(uuid),

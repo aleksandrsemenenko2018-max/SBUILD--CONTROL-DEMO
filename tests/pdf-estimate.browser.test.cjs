@@ -88,13 +88,14 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
       const stream = await download.createReadStream();
       const chunks = [];
       for await (const chunk of stream) chunks.push(chunk);
-      assert.match(Buffer.concat(chunks).toString('utf8'), /"Painting";"м²";"12";"15";"180";"1"/);
+      assert.match(Buffer.concat(chunks).toString('utf8'), /"Painting";"м²";"12";"15";"180";"1";"Обсяг у PDF: 12 m2"/);
       const [xlsx] = await Promise.all([
         page.waitForEvent('download'), page.locator('#exportPdfCustomerXlsx').click()
       ]);
       assert.equal(xlsx.suggestedFilename(), 'sbuild-estimate-customer.xlsx');
       const sheet = await sheetXml(xlsx);
       assert.match(sheet, /<v>180<\/v>/);
+      assert.match(sheet, /Обсяг у PDF: 12 m2/);
       assert.doesNotMatch(sheet, /<v>3<\/v>/);
       const [preview] = await Promise.all([
         page.waitForEvent('popup'), page.locator('#printPdfCustomerEstimate').click()
@@ -102,6 +103,7 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
       await preview.getByRole('heading', { name: 'Кошторис замовника' }).waitFor();
       assert.equal((await preview.pdf()).subarray(0, 4).toString(), '%PDF');
       assert.match(await preview.locator('table').innerText(), /Painting.*180/s);
+      assert.match(await preview.locator('table').innerText(), /Обсяг у PDF: 12 m2/);
       await preview.close();
       await page.getByText('Розрахувати потребу в матеріалі', { exact: true }).click();
       const material = page.locator('#pdfEstimateMaterialForm');

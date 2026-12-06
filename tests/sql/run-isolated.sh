@@ -43,6 +43,8 @@ psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
   -f supabase/migrations/20261128003000_warehouse_operations.sql -f supabase/staged/material_request_progress.sql \
   -f supabase/staged/quality_checklist_review.sql -f tests/sql/delegated-payroll-chain.sql
 
+bash tests/sql/run-staging-baseline-catalog.sh
+
 run_suite sbuild_communications_test tests/sql/communications-setup.sql \
   supabase/migrations/20261127230500_scope_project_communications.sql \
   supabase/migrations/20261127230501_protect_telegram_contact_tokens.sql tests/sql/communications-assertions.sql \

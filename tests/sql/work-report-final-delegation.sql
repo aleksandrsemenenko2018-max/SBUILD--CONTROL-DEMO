@@ -148,4 +148,91 @@ begin
     and report_id = '00000000-0000-4000-8000-000000000027');
 end
 $$;
+-- An explicit project route affects new reports only.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
+do $$
+begin
+  begin
+    perform public.sbuild_set_work_approval_route('00000000-0000-4000-8000-000000000001','direct','Unauthorized');
+    raise exception 'Foreman changed the project route';
+  exception when insufficient_privilege then null;
+  end;
+end
+$$;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000010',true);
+do $$
+declare
+  project constant uuid := '00000000-0000-4000-8000-000000000001';
+  other constant uuid := '00000000-0000-4000-8000-000000000002';
+begin
+  assert public.sbuild_get_work_approval_route(project) = 'two_stage';
+  assert public.sbuild_set_work_approval_route(project,'direct','Director reviews new jobs directly');
+  assert public.sbuild_get_work_approval_route(project) = 'direct';
+  assert public.sbuild_get_work_approval_route(other) = 'two_stage';
+end
+$$;
+select public.sbuild_grant_final_approval_delegation(
+  '00000000-0000-4000-8000-000000000054','00000000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-000000000011',now() - interval '10 minutes',now() + interval '10 minutes','Direct coverage');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000013',true);
+insert into public.sbuild_work_reports (id,project_id,worker_id,status,fixture_gate_open,approval_route) values
+  ('00000000-0000-4000-8000-000000000029','00000000-0000-4000-8000-000000000001',auth.uid(),'submitted',true,'two_stage'),
+  ('00000000-0000-4000-8000-000000000030','00000000-0000-4000-8000-000000000001',auth.uid(),'submitted',false,'two_stage'),
+  ('00000000-0000-4000-8000-000000000031','00000000-0000-4000-8000-000000000001',auth.uid(),'submitted',true,'direct');
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000010',true);
+select public.sbuild_set_work_approval_route('00000000-0000-4000-8000-000000000001','two_stage','Restore two-stage defaults');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000013',true);
+insert into public.sbuild_work_reports (id,project_id,worker_id,status,approval_route) values
+  ('00000000-0000-4000-8000-000000000032','00000000-0000-4000-8000-000000000001',auth.uid(),'submitted','direct');
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
+do $$
+declare
+  direct_report constant uuid := '00000000-0000-4000-8000-000000000029';
+  blocked_report constant uuid := '00000000-0000-4000-8000-000000000030';
+  staged_report constant uuid := '00000000-0000-4000-8000-000000000032';
+begin
+  assert (select approval_route from public.sbuild_work_reports where id = direct_report) = 'direct';
+  assert (select approval_route from public.sbuild_work_reports where id = staged_report) = 'two_stage';
+  assert not public.sbuild_can_finalize_work_report(staged_report);
+  begin
+    update public.sbuild_work_reports set approval_route = 'direct' where id = staged_report;
+    raise exception 'User rewrote an existing approval route';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.sbuild_work_reports set status = 'foreman_approved',foreman_approved_by = auth.uid() where id = direct_report;
+    raise exception 'Direct report entered first-stage review';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.sbuild_finalize_work_report(blocked_report);
+    raise exception 'Direct route bypassed existing evidence gates';
+  exception when check_violation then null;
+  end;
+  assert not exists (select 1 from public.sbuild_work_report_final_approvals where report_id = blocked_report);
+  assert public.sbuild_finalize_work_report(direct_report);
+  assert (select approval_route = 'direct' and delegation_id = '00000000-0000-4000-8000-000000000054'
+    from public.sbuild_work_report_final_approvals where report_id = direct_report);
+end
+$$;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000010',true);
+do $$
+begin
+  assert public.sbuild_finalize_work_report('00000000-0000-4000-8000-000000000031');
+  assert not public.sbuild_can_finalize_work_report('00000000-0000-4000-8000-000000000032');
+  update public.sbuild_work_reports set status = 'foreman_approved',foreman_approved_by = auth.uid()
+    where id = '00000000-0000-4000-8000-000000000032';
+  assert not public.sbuild_can_finalize_work_report('00000000-0000-4000-8000-000000000032'), 'same director cannot review both stages';
+end
+$$;
+reset role;
+do $$
+begin
+  assert (select count(*) from sbuild_private.work_approval_route_events) = 2;
+  assert (select count(*) from public.sbuild_work_report_final_approvals where approval_route = 'direct') = 2;
+end
+$$;
 rollback;

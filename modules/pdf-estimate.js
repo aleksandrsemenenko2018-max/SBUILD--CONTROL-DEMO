@@ -1,7 +1,7 @@
 import { readDrawingScheduleHeader, readDrawingScheduleRow } from './drawing-schedule.js';
 
 const number = '[0-9]+(?:[.,][0-9]+)?';
-const unit = '(?:м²|м³|м2|м3|м|m²|m³|m2|m3|m|шт\\.?|pcs|кг|kg|т|л|l)';
+const unit = '(?:м²|м³|м2|м3|м|m²|m³|m2|m3|m|шт\\.?|pcs|кг|kg|т|t|л|l)';
 const quantityRow = new RegExp('^(.+?)\\s+(?:[|;]\\s*)?(' + number + ')\\s*(' + unit + ')$', 'iu');
 const rectangleRow = new RegExp('^(.+?)\\s*[|;]\\s*(' + number + ')\\s*(м|m|см|cm|мм|mm)\\s*[×xх]\\s*(' + number + ')\\s*(м|m|см|cm|мм|mm)$', 'iu');
 const dimension = new RegExp('(?:^|\\s)' + number + '\\s*(?:мм|mm|см|cm|м|m)(?=\\s|$|[×xх])', 'iu');
@@ -9,6 +9,22 @@ const dimension = new RegExp('(?:^|\\s)' + number + '\\s*(?:мм|mm|см|cm|м|m
 const decimal = value => Number(value.replace(',', '.'));
 const meters = (value, unit) => decimal(value) / ({ мм: 1000, mm: 1000, см: 100, cm: 100 }[unit.toLowerCase()] ?? 1);
 const finitePositive = value => Number.isFinite(value) && value > 0;
+
+const canonicalUnits = new Map([
+  ['m', 'м'], ['m²', 'м²'], ['m2', 'м²'], ['м2', 'м²'],
+  ['m³', 'м³'], ['m3', 'м³'], ['м3', 'м³'],
+  ['kg', 'кг'], ['t', 'т'], ['l', 'л'], ['pcs', 'шт.'], ['шт', 'шт.']
+]);
+
+function sourceBasis(label, quantity, unit, description) {
+  return { label, quantity, unit, description };
+}
+
+function reviewedBasis(row, label, quantity, unit) {
+  if (!row.basis) return 'Ручне введення';
+  const changed = row.basis.label !== label || row.basis.quantity !== quantity || row.basis.unit !== unit;
+  return (changed ? 'Скориговано під час перевірки. ' : '') + row.basis.description;
+}
 
 export function positionedRows(items) {
   const blocks = [];
@@ -137,8 +153,11 @@ export function estimateCandidates(pages) {
       if (coordinates && coordinates.y - row.y > 48) coordinates = null;
       if (drawing && columns.length === drawing.totalColumns) {
         const value = readDrawingScheduleRow(columns, drawing);
-        if (value) candidates.push({ page, source, kind: 'work', ...value });
-        else references.push({ page, source });
+        if (value) {
+          const { operands, ...result } = value;
+          const basis = sourceBasis(result.label, result.quantity, result.unit, 'Розрахунок за розмірами PDF: ' + operands);
+          candidates.push({ page, source, kind: 'work', ...result, basis });
+        } else references.push({ page, source });
         continue;
       }
 
@@ -154,8 +173,14 @@ export function estimateCandidates(pages) {
       const evidence = coordinates ? coordinates.source + ' · ' + source : source;
       if (label && finitePositive(quantity) && /\p{L}/u.test(label) &&
           (!tableMatch || !aggregateLabel.test(label)) && (rectangle || !dimension.test(label))) {
-        const candidateUnit = rectangle ? 'м²' : match[3].toLowerCase().replace(/[mм]2/gu, 'м²').replace(/[mм]3/gu, 'м³');
-        candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, kind: /^(матеріал|material)\s*:/iu.test(label) ? 'material' : 'work' });
+        const normalized = rectangle ? 'м²' : match[3].toLowerCase();
+        const candidateUnit = canonicalUnits.get(normalized) ?? normalized;
+        const description = rectangle
+          ? 'Розрахунок площі за розмірами PDF: ' + rect[2] + ' ' + rect[3] + ' × ' + rect[4] + ' ' + rect[5]
+          : 'Обсяг у PDF: ' + match[2] + ' ' + match[3];
+        const basis = sourceBasis(label, quantity, candidateUnit, description);
+        candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, basis,
+          kind: /^(матеріал|material)\s*:/iu.test(label) ? 'material' : 'work' });
       } else if (coordinates || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
         references.push({ page, source: evidence });
       }
@@ -179,7 +204,8 @@ export function buildReviewedEstimate(candidates, audience) {
     }
     const amount = rate === null ? null : Math.round(quantity * rate * 100) / 100;
     if (amount !== null && !Number.isFinite(amount)) throw new Error('Сума поза допустимим діапазоном.');
-    return { label, unit, quantity, rate, amount, page: row.page, kind: row.kind };
+    return { label, unit, quantity, rate, amount, page: row.page, kind: row.kind,
+      basis: reviewedBasis(row, label, quantity, unit) };
   });
 }
 
@@ -193,8 +219,8 @@ export function estimateCsv(rows) {
 }
 
 export function estimateRows(rows) {
-  const header = ['Позиція', 'Одиниця', 'Обсяг', 'Розцінка', 'Сума', 'Сторінка'];
-  return [header, ...rows.map(row => [row.label, row.unit, row.quantity, row.rate, row.amount, row.page])];
+  const header = ['Позиція', 'Одиниця', 'Обсяг', 'Розцінка', 'Сума', 'Сторінка', 'Підстава обсягу'];
+  return [header, ...rows.map(row => [row.label, row.unit, row.quantity, row.rate, row.amount, row.page, row.basis])];
 }
 
 export function estimateMaterialRequirement(work, input) {
@@ -211,7 +237,9 @@ export function estimateMaterialRequirement(work, input) {
   const quantity = Math.round(basis * rate * (1 + reserve / 100) * 1e6) / 1e6;
   if (!finitePositive(quantity) || quantity > 1e12) throw new Error('Потреба в матеріалі поза допустимим діапазоном.');
   return {
-    label: name, unit, quantity, kind: 'material', approved: false, page: null, workerRate: '', customerRate: '',
+    label: name, unit, quantity, kind: 'material', approved: false,
+    page: Number.isSafeInteger(work.page) && work.page > 0 ? work.page : null, workerRate: '', customerRate: '',
+    basis: sourceBasis(name, quantity, unit, 'Розрахунок потреби за погодженим обсягом роботи'),
     source: work.label + ' · ' + basis + ' ' + work.unit + ' × ' + rate + ' ' + unit + '/' + work.unit +
       (reserve ? ' · запас ' + reserve + ' %' : '')
   };

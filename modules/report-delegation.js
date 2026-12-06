@@ -1,6 +1,7 @@
 export function mountReportDelegation(db, panel, getState, refreshReports) {
   const project = panel.querySelector('[data-delegation-project]');
   const form = panel.querySelector('[data-delegation-grant]');
+  const routeForm = panel.querySelector('[data-approval-route]');
   const list = panel.querySelector('[data-delegation-current]');
   const reports = panel.querySelector('[data-delegation-reports]');
   const status = panel.querySelector('[role=status]');
@@ -16,6 +17,8 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
     panel.open = false;
     form.hidden = true;
     form.reset();
+    routeForm.hidden = true;
+    routeForm.reset();
     project.disabled = false;
     project.replaceChildren();
     list.replaceChildren();
@@ -80,19 +83,32 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
     const pid = project.value;
     const owner = profile.role === 'owner';
     status.textContent = 'Перевіряємо повноваження…';
+    routeForm.hidden = true;
     list.replaceChildren();
     reports.replaceChildren();
     try {
-      const [rows, roster, grants] = await Promise.all([
-        db.from('sbuild_work_reports').select('id,description').eq('project_id', pid).eq('status', 'foreman_approved').limit(50),
+      const candidates = async () => {
+        const fetchRows = () => db.from('sbuild_work_reports').select('id,description').eq('project_id', pid);
+        const result = await fetchRows()
+          .or('and(status.eq.submitted,approval_route.eq.direct),and(status.eq.foreman_approved,approval_route.eq.two_stage)')
+          .limit(50);
+        return result.error?.code === '42703' ? fetchRows().eq('status', 'foreman_approved').limit(50) : result;
+      };
+      const [rows, roster, grants, route] = await Promise.all([
+        candidates(),
         owner ? db.rpc('sbuild_work_assignment_roster', { p_project_id: pid }) : { data: [] },
         owner ? db.from('sbuild_final_approval_delegations')
           .select('id,delegate_id,starts_at,ends_at,revoked_at').eq('project_id', pid)
           .order('starts_at', { ascending: false }).limit(100) : { data: [] },
+        owner ? db.rpc('sbuild_get_work_approval_route', { p_project_id: pid }) : { data: null },
       ]);
       if (request !== revision) return;
       if (rows.error || roster.error || grants.error) throw new Error('Load failed');
       if (owner) {
+        if (!route.error && ['direct', 'two_stage'].includes(route.data)) {
+          routeForm.elements.route.value = route.data;
+          routeForm.hidden = false;
+        }
         form.elements.delegate.replaceChildren(new Option('Оберіть учасника', ''),
           ...roster.data.map(item => new Option(item.full_name || 'Працівник', item.user_id)));
         form.hidden = false;
@@ -116,6 +132,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
     } catch {
       if (request === revision) {
         form.hidden = true;
+        routeForm.hidden = true;
         status.textContent = 'Делегування недоступне. Перевірте стан сервера.';
       }
     }
@@ -142,6 +159,16 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
     } catch {
       status.textContent = 'Вкажіть підставу й правильний період.';
     }
+  };
+  routeForm.onsubmit = event => {
+    event.preventDefault();
+    const reason = routeForm.elements.routeReason.value.trim();
+    if (busy || routeForm.hidden || !project.value || !reason) return;
+    change('sbuild_set_work_approval_route', {
+      p_project_id: project.value,
+      p_route: routeForm.elements.route.value,
+      p_reason: reason,
+    }, () => { routeForm.elements.routeReason.value = ''; });
   };
   project.onchange = load;
   panel.ontoggle = () => { if (panel.open) { sync(); load(); } };

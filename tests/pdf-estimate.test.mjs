@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, positionedLines, positionedRows } from '../modules/pdf-estimate.js';
+import { workbookParts } from '../modules/spreadsheet.js';
+import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedLines, positionedRows } from '../modules/pdf-estimate.js';
 
 test('groups PDF text into positional table rows', () => {
   const at = (str, x, y, width) => ({ str, transform: [1, 0, 0, 1, x, y], width });
@@ -98,4 +99,41 @@ test('keeps sparse and right-aligned PDF table cells under their actual headers'
   assert.match(result.references[0].source, /Missing quantity.*263/);
   assert.deepEqual(estimateCandidates([{ page: 5, rows: positionedRows(row(80, [[20, 120, 'Simple line 17 m2']])) }])
     .candidates.map(row => row.quantity), [17]);
+});
+
+test('normalizes equivalent source units without changing amounts or exposing private table columns', () => {
+  const result = estimateCandidates([{ page: 2, lines: [
+    'Покриття 7.25 m²', 'Засипка 2.7 m³', 'Матеріал: фарба 12 L', 'Матеріал: суміш 13 KG',
+    'Матеріал: плитка 15 pcs', 'Матеріал: сипуча суміш 2 t',
+    'Назва | Unit | Quantity | Price',
+    'Робота | m2 | 12,75 | PRIVATE RATE 987654'
+  ] }]);
+  assert.deepEqual(result.candidates.map(({ quantity, unit }) => [quantity, unit]),
+    [[7.25, 'м²'], [2.7, 'м³'], [12, 'л'], [13, 'кг'], [15, 'шт.'], [2, 'т'], [12.75, 'м²']]);
+  const work = { ...result.candidates.at(-1), approved: true };
+  const report = buildReviewedEstimate([work, { ...work, quantity: 13 }], 'customer');
+  assert.equal(report[0].basis, 'Обсяг у PDF: 12,75 m2');
+  assert.equal(report[1].basis, 'Скориговано під час перевірки. Обсяг у PDF: 12,75 m2');
+  assert.ok(!Object.hasOwn(report[0], 'source'));
+  const exported = estimateCsv(report);
+  assert.match(exported, /Підстава обсягу/);
+  assert.doesNotMatch(exported, /PRIVATE RATE|987654/);
+  const worksheet = workbookParts(estimateRows(report))['xl/worksheets/sheet1.xml'];
+  assert.match(worksheet, /<c r="C2"><v>12[.]75<\/v><\/c>/);
+  assert.match(worksheet, /Обсяг у PDF: 12,75 m2/);
+  assert.doesNotMatch(worksheet, /PRIVATE RATE|987654/);
+});
+
+test('preserves the drawing measurements and page through calculated lines', () => {
+  const { candidates: [work] } = estimateCandidates([{ page: 5, lines: [
+    'Назва | Розрахунок | Довжина (мм) | Ширина | Кількість',
+    'Панелі | Площа прямокутника | 2000 | 80 cm | 3'
+  ] }]);
+  const reviewedWork = { ...work, approved: true };
+  const material = estimateMaterialRequirement(reviewedWork, { name: 'Фарба', unit: 'л', rate: 0.25, reserve: 0 });
+  assert.equal(material.page, 5);
+  const reviewed = buildReviewedEstimate([reviewedWork, { ...material, approved: true }], 'customer');
+  assert.equal(reviewed[0].basis, 'Розрахунок за розмірами PDF: 2000 мм × 80 cm · кількість 3');
+  assert.equal(reviewed[1].basis, 'Розрахунок потреби за погодженим обсягом роботи');
+  assert.deepEqual(reviewed.map(row => row.page), [5, 5]);
 });

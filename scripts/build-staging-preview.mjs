@@ -3,11 +3,11 @@ import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const config = JSON.parse(await readFile(resolve(root, 'sbuild-config.json'), 'utf8'));
-const productionRef = config.supabase_project;
-const productionKey = (await readFile(resolve(root, 'index.html'), 'utf8')).match(/sb_publishable_[a-zA-Z0-9_-]+/)?.[0];
-const [destination, stagingUrl, stagingKey] = process.argv.slice(2);
-try {
+
+export async function buildStagingPreview(destination, stagingUrl, stagingKey) {
+  const config = JSON.parse(await readFile(resolve(root, 'sbuild-config.json'), 'utf8'));
+  const productionRef = config.supabase_project;
+  const productionKey = (await readFile(resolve(root, 'index.html'), 'utf8')).match(/sb_publishable_[a-zA-Z0-9_-]+/)?.[0];
   const url = new URL(stagingUrl);
   const match = /^([a-z0-9]{20})\.supabase\.co$/.exec(url.hostname);
   if (!destination || !productionKey || !match || url.href !== `https://${url.hostname}/` ||
@@ -42,8 +42,15 @@ try {
     ...icons.map(async path => writeFile(resolve(output, path), await readFile(resolve(root, path))))
   ]);
   await writeFile(resolve(output, 'sbuild-config.json'), JSON.stringify({ ...config, supabase_project: match[1] }, null, 2) + '\n');
-  console.log('Staging preview built in ' + output);
-} catch (error) {
-  console.error(error.message);
-  process.exitCode = 1;
+  return output;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  try {
+    const output = await buildStagingPreview(...process.argv.slice(2));
+    console.log('Staging preview built in ' + output);
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }
