@@ -38,10 +38,15 @@ function mock({ method, pathname, searchParams }, role = "owner") {
     knownTotal: 25000, unpricedCount: 0
   } }] };
   if (pathname === '/rest/v1/sbuild_work_reports') {
-    if (searchParams.has('work_date')) {
+    assert.doesNotMatch(searchParams.get('select') ?? '', /client_rate/);
+    return { json: [] };
+  }
+  if (pathname === '/rest/v1/rpc/sbuild_owner_work_report_rates') {
+    assert.equal(role,'owner');
+    if (searchParams.has('p_start')) {
       return { json: [approved, { ...approved, id: draftId, status: 'submitted', description: 'PRIVATE DRAFT' }] };
     }
-    return { json: searchParams.has('status') ? [{ ...approved, worker_rate: 50 }] : [] };
+    return { json: [{ ...approved, worker_rate: 50 }] };
   }
   if (pathname === '/rest/v1/sbuild_zones') return { json: [{ id: 'zone', name: 'Поверх 2', parent_id: null }] };
   if (pathname === '/rest/v1/sbuild_work_photos') {
@@ -159,7 +164,8 @@ test('shows private finance summary only for an active owner', async () => {
     await worker.page.locator('#controlMaterial').filter({ hasText: 'Ліміти матеріалів не встановлено.' }).waitFor();
     assert.ok(await worker.page.locator('#controlFinanceSection').isHidden());
     assert.ok(!worker.seen.some(({ pathname }) =>
-      pathname === '/rest/v1/sbuild_weekly_payouts' || pathname === '/rest/v1/rpc/sbuild_owner_expense_summary'));
+      pathname === '/rest/v1/sbuild_weekly_payouts' || pathname === '/rest/v1/rpc/sbuild_owner_expense_summary' ||
+      pathname === '/rest/v1/rpc/sbuild_owner_work_report_rates'));
     worker.assertClean();
   } finally {
     await browser.close();
@@ -185,7 +191,7 @@ test('requires an explicit approval and exports a charges-only weekly report', a
         approvedCharges.splice(index, 1);
         return { status: 204 };
       }
-      if (pathname === '/rest/v1/sbuild_work_reports' && searchParams.has('work_date')) return { json: [] };
+      if (pathname === '/rest/v1/rpc/sbuild_owner_work_report_rates' && searchParams.has('p_start')) return { json: [] };
       return mock(request);
     });
     await signIn(page);

@@ -92,6 +92,10 @@ run_suite sbuild_owner_daily_summary_test tests/sql/owner-daily-summary-fixture.
   supabase/staged/owner_telegram_link.sql tests/sql/owner-telegram-link.sql \
   tests/sql/owner-telegram-prelaunch.sql
 
+run_suite sbuild_report_client_rates_test tests/sql/work-assignments-fixture.sql \
+  tests/sql/client-report-snapshot-fixture.sql tests/sql/work-report-client-rates-fixture.sql \
+  supabase/staged/client_report_snapshots.sql supabase/staged/work_report_client_rates.sql tests/sql/work-report-client-rates.sql
+
 run_suite sbuild_project_cost_plan_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/project_cost_plan.sql tests/sql/project-cost-plan.sql
 

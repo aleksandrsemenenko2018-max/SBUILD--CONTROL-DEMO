@@ -225,3 +225,9 @@ can still submit unlinked work; legacy and other unlinked reports do not count
 toward this specific line guard. Historic allocation requires a separate
 reviewed import. The database serializes confirmations for one line and
 rejects approvals above its plan, including concurrent attempts.
+
+## Work-report customer rates
+
+Deploy the owner-only rate readers in `app.html` and `index.html` before staging `work_report_client_rates.sql`. The migration preserves existing readable work-report columns and moves customer-rate reads to `sbuild_owner_work_report_rates`, which checks active director and project access and has bounded cursor pages. It fails if a broader inherited grant would still expose `client_rate`. Ordinary reports, photo lists, and payroll keep their existing scopes. Snapshot generation keeps its scheduler-owned calculation. This change addresses read access only.
+
+Run the disposable SQL suite in this order: `work-assignments-fixture.sql`, `client-report-snapshot-fixture.sql`, `work-report-client-rates-fixture.sql`, `supabase/staged/client_report_snapshots.sql`, `supabase/staged/work_report_client_rates.sql`, `work-report-client-rates.sql`. Fixture and assertion files reside in `tests/sql/`.

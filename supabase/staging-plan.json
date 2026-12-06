@@ -166,6 +166,12 @@
       ]
     },
     {
+      "file": "staged/work_report_client_rates.sql",
+      "after": [
+        "staged/client_report_snapshots.sql"
+      ]
+    },
+    {
       "file": "staged/client_report_charges.sql",
       "after": [
         "staged/client_report_snapshots.sql"
