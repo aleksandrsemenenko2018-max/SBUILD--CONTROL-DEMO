@@ -150,6 +150,20 @@ test('requires consent to stage calculator output and a separate submit for proc
     assert.equal(await material.inputValue(), 'Ґрунтівка');
     assert.equal(await request.locator('[name="qty"]').inputValue(), '6.27');
     assert.equal(await request.locator('[name="unit"]').inputValue(), 'л');
+    await kind.selectOption('roofMembrane');
+    for (const [name, value] of Object.entries({
+      spanWidth: '3800', stripLength: '6000', rollWidth: '1500', rollLength: '10000', sideOverlap: '150', reserve: '0'
+    })) {
+      await calculator.locator('[name="' + name + '"]').fill(value);
+    }
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /3 рул[.].*Основні смуги: 3.*Цілі смуги з рулону: 1/);
+    assert.match(await guidance.getByRole('link').getAttribute('href'), /proclima[.]com/);
+    page.once('dialog', dialog => dialog.accept());
+    await transfer.click();
+    assert.equal(await material.inputValue(), 'Покрівельна мембрана');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '3');
+    assert.equal(await request.locator('[name="unit"]').inputValue(), 'рул.');
     assert.equal(submissions.length, 1);
     flow.assertClean();
   } finally {
