@@ -51,7 +51,7 @@ test('the ledger preserves original numbering, wording and blocks for received s
       assert.ok(note);
       assert.ok(['ще треба реалізувати', 'працює ізольовано', 'прийнято на стенді'].includes(status));
       for (const link of [code, tests].filter(Boolean).flatMap(value => value.split(' ; '))) {
-        assert.match(link, /^https:\/\/github\.com\/aleksandrsemenenko2018-max\/SBUILD--CONTROL-DEMO\/blob\/17092c5dadc814c21bf24522f416b0d755ef23b5\/[\w./-]+$/);
+        assert.match(link, /^https:\/\/github\.com\/aleksandrsemenenko2018-max\/SBUILD--CONTROL-DEMO\/blob\/(?:17092c5dadc814c21bf24522f416b0d755ef23b5|19159e7294506738af92e814f4bcc91372438b01)\/[\w./-]+$/);
       }
       if (status === 'працює ізольовано') assert.ok(code && tests);
       if (status === 'прийнято на стенді') assert.ok(acceptance);
