@@ -155,7 +155,9 @@ test('worker starts an assignment and attaches their submitted report', async ()
     await reportForm.locator('#reportDraftSave').click();
     await reportForm.getByText(/збережено/).waitFor();
 
+    const previousRow = await panel.locator('#assignmentList').getByText(title, { exact: true }).elementHandle();
     await panel.locator('summary').first().click();
+    await page.waitForFunction(row => !row.isConnected, previousRow);
     await createReport.waitFor();
     holdZones = true;
     try {
