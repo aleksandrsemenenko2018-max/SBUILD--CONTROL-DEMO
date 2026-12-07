@@ -61,12 +61,14 @@ begin
 end
 $$;
 -- The same worker still submits factual work on the other project.
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000008010',true);
+select public.sbuild_set_work_approval_route('00000000-0000-4000-8000-000000008002','direct','Factual work');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000008012',true);
 insert into public.sbuild_work_reports
   (id,project_id,worker_id,status,unit,quantity,work_date,worker_rate)
 values ('00000000-0000-4000-8000-000000008290','00000000-0000-4000-8000-000000008002',
   auth.uid(),'submitted','м²',125,'2025-06-09',10);
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000008010',true);
-select public.sbuild_set_work_approval_route('00000000-0000-4000-8000-000000008002','direct','Factual work');
 do $$
 begin
   assert public.sbuild_finalize_work_report('00000000-0000-4000-8000-000000008290');
