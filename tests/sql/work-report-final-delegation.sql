@@ -152,19 +152,19 @@ $$;
 -- for a legacy finalized report that has no row in the new approval audit.
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000013',true);
 insert into public.sbuild_work_reports (id,project_id,worker_id,status)
-values ('00000000-0000-4000-8000-000000000029',
+values ('00000000-0000-4000-8000-000000000033',
   '00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000013','submitted');
 -- Reproduce the historical state that predates deployment of this migration.
 alter table public.sbuild_work_reports disable trigger enforce_work_report_final_delegation;
 update public.sbuild_work_reports set status = 'owner_approved'
-where id = '00000000-0000-4000-8000-000000000029';
+where id = '00000000-0000-4000-8000-000000000033';
 alter table public.sbuild_work_reports enable trigger enforce_work_report_final_delegation;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000010',true);
 do $$
 declare
-  finalized constant uuid := '00000000-0000-4000-8000-000000000029';
-  draft constant uuid := '00000000-0000-4000-8000-000000000030';
+  finalized constant uuid := '00000000-0000-4000-8000-000000000033';
+  draft constant uuid := '00000000-0000-4000-8000-000000000034';
 begin
   assert not exists (select 1 from public.sbuild_work_report_final_approvals where report_id = finalized);
   begin
