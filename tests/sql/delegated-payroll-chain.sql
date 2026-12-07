@@ -246,4 +246,5 @@ do $$ begin
     raise exception 'The staged assignment, review or procurement audit chain lost its trace';
   end if;
 end $$;
+\ir direct-payroll-chain.sql
 rollback;

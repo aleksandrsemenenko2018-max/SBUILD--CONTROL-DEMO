@@ -68,9 +68,11 @@ export function mountMaterialCalculator() {
     clearResult();
     try {
       const calculation = calculateMaterial(kind.value, Object.fromEntries(new FormData(form)));
-      const { quantity, unit, packageCount, packageUnit, cutPlan } = calculation;
+      const { quantity, unit, packageCount, packageUnit, cutPlan, coveragePerBag } = calculation;
       const packages = packageCount === null ? '' : '. До закупівлі: ' + format.format(packageCount) + ' ' + packageUnit;
-      result.textContent = 'Потрібно: ' + format.format(quantity) + ' ' + unit + packages;
+      const coverage = coveragePerBag === undefined ? ''
+        : '. Покриття одним мішком без запасу: ' + format.format(coveragePerBag) + ' м²';
+      result.textContent = 'Потрібно: ' + format.format(quantity) + ' ' + unit + packages + coverage;
       if (cutPlan) {
         result.textContent += '. Основні смуги: ' + format.format(cutPlan.strips) +
           '. Смуги із запасом: ' + format.format(cutPlan.stripsWithReserve) +

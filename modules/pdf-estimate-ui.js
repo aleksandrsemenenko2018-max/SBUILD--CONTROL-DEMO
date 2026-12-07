@@ -1,10 +1,13 @@
 import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
+import { maxEstimateCsvBytes, readEstimateCsv } from './estimate-csv-import.js';
 import { estimateMaterialDraft, stageMaterialRequestDraft } from './material-request-draft.js';
 
 const endpoint = 'https://esm.sh/pdfjs-dist@4.10.38/legacy/build/';
 const pdfInput = document.getElementById('pdf');
 const analyse = document.getElementById('analysePdf');
+const csvInput = document.getElementById('estimateCsvFile');
+const csvImport = document.getElementById('readEstimateCsv');
 const output = document.getElementById('pdfEstimateRows');
 const status = document.getElementById('pdfEstimateStatus');
 const references = document.getElementById('pdfEstimateReferences');
@@ -14,6 +17,7 @@ const materialWork = materialForm.elements.work;
 const procurement = document.getElementById('pdfEstimateProcurement');
 const openProcurement = document.getElementById('pdfEstimateProcurementDraft');
 let selection = 0;
+let csvVersion = 0;
 let sourceReferences = [];
 
 function field(type, value, label, update) {
@@ -87,6 +91,22 @@ function drawRows() {
       ['quantity', 'Обсяг', 'number'], ['unit', 'Одиниця', 'text'],
       ['workerRate', 'Розцінка виконавця', 'number'], ['customerRate', 'Розцінка замовника', 'number']
     ]) addField(key, label, type);
+    const approval = item.querySelector('input[type="checkbox"]');
+    const kind = document.createElement('select');
+    kind.setAttribute('aria-label', 'Тип · ' + (index + 1));
+    kind.add(new Option('Оберіть тип', ''));
+    kind.add(new Option('Робота', 'work'));
+    kind.add(new Option('Матеріал', 'material'));
+    kind.value = row.kind;
+    approval.disabled = !kind.value;
+    kind.onchange = () => {
+      row.kind = kind.value;
+      row.approved = false;
+      approval.checked = false;
+      approval.disabled = !kind.value;
+      updateEstimateChoices();
+    };
+    item.insertCell().append(kind);
     item.insertCell().textContent = row.page ? 'С. ' + row.page + ' · ' + row.source + (row.calculation ? ' · Колонки: ' + row.calculation : '') : row.source || 'Введено вручну';
     output.append(item);
   }
@@ -94,6 +114,9 @@ function drawRows() {
 }
 
 export function resetPdfEstimate() {
+  csvVersion++;
+  csvInput.value = '';
+  csvImport.disabled = false;
   pdfInput.value = '';
   pdfInput.dispatchEvent(new Event('change'));
 }
@@ -106,6 +129,43 @@ pdfInput.addEventListener('change', () => {
   drawRows();
   references.replaceChildren();
   status.textContent = '';
+});
+
+csvInput.addEventListener('change', () => {
+  csvVersion++;
+  csvImport.disabled = false;
+});
+
+csvImport.addEventListener('click', async () => {
+  const file = csvInput.files[0];
+  if (!file || file.size > maxEstimateCsvBytes) {
+    status.textContent = 'Оберіть CSV до 2 МБ.';
+    return;
+  }
+  const current = ++csvVersion;
+  const priorSelection = selection;
+  csvImport.disabled = true;
+  try {
+    const bytes = await file.arrayBuffer();
+    if (current !== csvVersion || priorSelection !== selection) return;
+    let text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { throw new Error('Збережіть CSV у кодуванні UTF-8.'); }
+    const imported = readEstimateCsv(text);
+    if (!imported.rows.length) throw new Error('У CSV немає придатних позицій.');
+    if (rows.length && !window.confirm('Замінити відкритий кошторис рядками з CSV?')) return;
+
+    resetPdfEstimate();
+    rows.push(...imported.rows);
+    drawRows();
+    const skipped = imported.issues.length
+      ? ' Пропущено записів: ' + imported.issues.length + ' (№ ' + imported.issues.slice(0, 12).join(', ') + ').' : '';
+    status.textContent = 'Імпортовано позицій: ' + imported.rows.length + '. Перевірте типи, обсяги й погодження.' + skipped;
+  } catch (error) {
+    if (current === csvVersion && priorSelection === selection) status.textContent = error.message;
+  } finally {
+    if (current === csvVersion) csvImport.disabled = false;
+  }
 });
 
 analyse.addEventListener('click', async () => {

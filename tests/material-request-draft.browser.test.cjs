@@ -47,6 +47,9 @@ test('requires consent to stage calculator output and a separate submit for proc
     await calculator.locator('[name="rate"]').fill('0.93');
     await calculator.locator('[name="packageSize"]').fill('25');
     await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    await page.locator('#materialCalculatorResult').filter({
+      hasText: 'Покриття одним мішком без запасу: 13,44086022 м²'
+    }).waitFor();
     await page.locator('#materialCalculatorRequestMode').selectOption('packaged');
 
     const transfer = calculator.getByRole('button', { name: 'Перенести в чернетку заявки' });

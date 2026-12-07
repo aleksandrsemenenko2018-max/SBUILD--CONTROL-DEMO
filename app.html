@@ -972,8 +972,14 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <summary>Попередній кошторис із PDF</summary>
 <p class="muted">Текст і таблиці обробляються в браузері. Перевірте обсяги за кресленням, введіть розцінки та погодьте потрібні рядки.</p>
 <div class="grid"><button type="button" id="analysePdf">Прочитати PDF</button><button type="button" id="addPdfEstimateRow">Додати позицію</button></div>
+<details id="estimateCsvImport">
+<summary>Імпортувати кошторис CSV</summary>
+<label>Файл CSV у UTF-8<input id="estimateCsvFile" type="file" accept=".csv,text/csv"></label>
+<button id="readEstimateCsv" type="button">Прочитати CSV</button>
+<p>Потрібні стовпці назви, одиниці та обсягу. Виберіть тип, якщо його немає у файлі, і погодьте позиції.</p>
+</details>
 <p id="pdfEstimateStatus" role="status"></p>
-<div style="overflow-x:auto"><table><thead><tr><th>Погоджено</th><th>Позиція</th><th>Обсяг</th><th>Одиниця</th><th>Виконавець</th><th>Замовник</th><th>Джерело</th></tr></thead><tbody id="pdfEstimateRows"></tbody></table></div>
+<div style="overflow-x:auto"><table><thead><tr><th>Погоджено</th><th>Позиція</th><th>Обсяг</th><th>Одиниця</th><th>Виконавець</th><th>Замовник</th><th>Тип</th><th>Джерело</th></tr></thead><tbody id="pdfEstimateRows"></tbody></table></div>
 <details>
 <summary>Розрахувати потребу в матеріалі</summary>
 <form id="pdfEstimateMaterialForm">
@@ -1010,7 +1016,7 @@ import {fetchProjectContacts} from "./modules/project-contacts.js";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { clientChargeLabels, reportChargeInput } from "./modules/client-report-charges.js";
 import { mountWorkPhotoRechecks } from "./modules/work-photo-rechecks.js";
-import { buildClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportRows, readClientReportSnapshot, renderClientReport, reportWeek } from "./modules/client-report.js";
+import { buildClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, readClientReportSnapshot, renderClientReport, reportWeek } from "./modules/client-report.js";
 import { summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
 import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
@@ -1122,7 +1128,10 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{$("navMore").c
 $("projectForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {error}=await sb.from("sbuild_projects").insert({name:String(f.get("name")),address:String(f.get("address")),created_by:user.id});if(error)return err(error);e.target.reset();await loadProjects();status("Об'єкт створено")};
 $("addMeasure").onclick=()=>{const row=document.createElement("div");row.className="measure-row";row.innerHTML='<label>Одиниця<select name="unit"><option>м²</option><option>м.п.</option><option>м³</option><option>шт</option></select></label><label>Кількість<input name="quantity" type="number" min=".01" step=".01" required placeholder="0,00"></label><button type="button" class="remove-measure" aria-label="Видалити одиницю">×</button>';row.querySelector(".remove-measure").onclick=()=>row.remove();$("reportMeasures").append(row)};
 async function sbuildLoadReportZones(){const request=++reportZoneRequest,actor=user?.id,projectId=$("reportProject").value,select=$("reportZone");select.replaceChildren(new Option("Без зони",""));if(!actor||!projectId)return;const {data,error}=await sb.from("sbuild_zones").select("id,name,parent_id").eq("project_id",projectId).order("name");if(request!==reportZoneRequest||actor!==user?.id||projectId!==$("reportProject").value)return;if(error){console.warn("Zones",error);return}const map=new Map((data||[]).map(z=>[z.id,z]));const label=z=>{const names=[z.name],visited=new Set([z.id]);let p=map.get(z.parent_id);while(p&&!visited.has(p.id)){names.unshift(p.name);visited.add(p.id);p=map.get(p.parent_id)}return names.join(" / ")};for(const z of data||[])select.add(new Option(label(z),z.id))}
-$("reportProject").addEventListener("change",()=>sbuildLoadReportZones().catch(console.warn));
+let pendingReportZones;
+$("reportProject").addEventListener("change",()=>{
+  pendingReportZones=sbuildLoadReportZones().catch(console.warn);
+});
 const sbuildOriginalLoadProjectsForZones=loadProjects;
 loadProjects=async function(){await sbuildOriginalLoadProjectsForZones();await sbuildLoadReportZones()};
 const reportDraft=mountReportDraft({
@@ -2205,7 +2214,7 @@ clientXlsx.onclick=async()=>{
  const version=clientVersion,report=clientReport;
  clientXlsx.disabled=true;
  try{
-  const file=await spreadsheetBlob(clientReportRows(report));
+  const file=await spreadsheetBlob(clientReportXlsxRows(report));
   if(version===clientVersion)downloadSpreadsheet(file,"sbuild-zvit-"+report.period.start);
  }catch(error){if(version===clientVersion)clientStatus.textContent=error.message}
  finally{if(version===clientVersion)clientXlsx.disabled=false}
@@ -2426,9 +2435,15 @@ const workAssignments=mountWorkAssignments({
     const actor=user?.id;
     const assignments=$("sbuildAssignments");
     const form=$("reportForm");
-    $("reportProject").value=task.project_id;
-    await sbuildLoadReportZones();
-    if(actor!==user?.id||!assignments.open||$("reports").classList.contains("hidden"))return;
+    const project=$("reportProject");
+    if(![...project.options].some(option=>option.value===task.project_id))throw Error("Об’єкт завдання недоступний");
+    project.value=task.project_id;
+    project.dispatchEvent(new Event("change"));
+    const request=reportZoneRequest;
+    const draftRevision=reportDraft.revision;
+    await pendingReportZones;
+    if(actor!==user?.id||request!==reportZoneRequest||draftRevision!==reportDraft.revision||
+      project.value!==task.project_id||!assignments.open||$("reports").classList.contains("hidden"))return;
     $("reportZone").value=task.zone_id;
     if($("reportZone").value!==task.zone_id)throw Error("Зона завдання недоступна");
     form.elements.description.value=task.title;

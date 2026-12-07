@@ -1,4 +1,5 @@
 import { chargeLines, clientChargeLabels } from './client-report-charges.js';
+import { spreadsheetSum } from './spreadsheet.js';
 
 const amount = new Intl.NumberFormat('uk-UA', {
   style: 'currency',
@@ -204,28 +205,36 @@ function csvCell(value) {
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 
-export function clientReportRows(report) {
+export function clientReportRows(report, subtotalCell = value => value) {
   const rows = [['Об’єкт', 'Початок тижня', 'Кінець тижня', 'Зона', 'Дата роботи',
     'Опис роботи', 'Кількість', 'Одиниця', 'Вартість, UAH', 'Підсумок, UAH']];
-  const addSubtotal = (zone, { label, cents }) => rows.push([
-    report.project, report.period.start, report.period.end, zone, '', label, '', '', '', cents / 100
+  const addSubtotal = (zone, { label, cents }, startRow) => rows.push([
+    report.project, report.period.start, report.period.end, zone, '', label, '', '', '', subtotalCell(cents / 100, startRow, rows.length)
   ]);
+  const firstWorkRow = rows.length + 1;
   for (const [zone, work] of report.groups) {
+    const firstZoneRow = rows.length + 1;
     for (const row of work) {
       rows.push([report.project, report.period.start, report.period.end, zone, row.date,
         row.description, row.quantity, row.unit, row.subtotal === null ? '' : row.subtotal / 100, '']);
     }
-    addSubtotal(zone, sectionSubtotal(work, 'Підсумок зони'));
+    addSubtotal(zone, sectionSubtotal(work, 'Підсумок зони'), firstZoneRow);
   }
   if (report.groups.length) addSubtotal('', {
     label: report.unpricedCount ? 'Сума робіт із зазначеною ціною' : 'Разом роботи', cents: report.knownTotal
-  });
+  }, firstWorkRow);
+  const firstChargeRow = rows.length + 1;
   for (const row of report.charges ?? []) {
     rows.push([report.project, report.period.start, report.period.end, '', row.date,
       clientChargeLabels.get(row.kind) + ' · ' + row.description, '', '', row.subtotal / 100, '']);
   }
-  if (report.charges?.length) addSubtotal('', { label: 'Разом додаткові позиції', cents: report.chargeTotal });
+  if (report.charges?.length) addSubtotal('', { label: 'Разом додаткові позиції', cents: report.chargeTotal }, firstChargeRow);
   return rows;
+}
+
+export function clientReportXlsxRows(report) {
+  return clientReportRows(report, (value, firstRow, lastRow) =>
+    firstRow > lastRow ? value : spreadsheetSum('I', firstRow, lastRow, value));
 }
 
 export function clientReportCsv(report) {

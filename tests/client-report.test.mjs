@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportRows, readClientReportSnapshot, reportWeek } from '../modules/client-report.js';
+import { buildClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportRows, clientReportXlsxRows, readClientReportSnapshot, reportWeek } from '../modules/client-report.js';
+
+import { workbookParts } from '../modules/spreadsheet.js';
 
 const period = reportWeek('2024-02-27');
 
@@ -124,4 +126,39 @@ test('exports exact zonal and section subtotals without pricing unknown work', (
   assert.match(clientReportCsv(report), /Сума робіт із зазначеною ціною","","","","7\.01"/);
   assert.equal(rows.filter(row => row[3] === 'A' && row[4])[1][8], '');
   assert.equal(rows.slice(1).reduce((total, row) => total + Math.round(Number(row[8]) * 100), 0), 1935);
+});
+
+test('Excel recalculates zone, work and charge subtotals from customer amounts only', () => {
+  const approved = { id: 'approved', status: 'owner_approved', work_date: '2024-02-29',
+    zone_id: 'one', description: '=SUM(J1:J2)', quantity: 3, unit: 'шт', client_rate: 0.335, worker_rate: 9999 };
+  const report = buildClientReport('Об’єкт', period, [
+    approved,
+    { ...approved, id: 'unpriced', client_rate: null },
+    { ...approved, id: 'other-zone', zone_id: 'two', quantity: 1, client_rate: 5 }
+  ], [{ id: 'one', name: 'Зона А' }, { id: 'two', name: 'Зона Б' }], [
+    { date: '2024-03-01', kind: 'material', description: 'Матеріали', subtotal: 249 },
+    { date: '2024-03-02', kind: 'other', description: 'Сервіс', subtotal: 1101 }
+  ]);
+  const sheet = workbookParts(clientReportXlsxRows(report))['xl/worksheets/sheet1.xml'];
+  const totals = [...sheet.matchAll(/<c r="(J\d+)"><f>([^<]+)<\/f><v>([^<]+)<\/v><\/c>/g)]
+    .map(([, cell, formula, cached]) => [cell, formula, Number(cached)]);
+  const expected = [
+    ['J4', 'ROUND(SUM(I2:I3),2)', 1.01],
+    ['J6', 'ROUND(SUM(I5:I5),2)', 5],
+    ['J7', 'ROUND(SUM(I2:I6),2)', 6.01],
+    ['J10', 'ROUND(SUM(I8:I9),2)', 13.5]
+  ];
+  assert.deepEqual(totals, expected);
+  for (const [cell, formula, cached] of totals) {
+    const [, first, last] = /I(\d+):I(\d+)/.exec(formula);
+    const rows = clientReportRows(report);
+    const sum = rows.slice(Number(first) - 1, Number(last))
+      .reduce((cents, row) => cents + Math.round(Number(row[8] || 0) * 100), 0);
+    assert.equal(sum / 100, cached);
+    assert.equal(cached, rows[Number(cell.slice(1)) - 1][9]);
+  }
+  assert.match(sheet, /<c r="I3"\/>/);
+  assert.match(sheet, /<c r="F2" t="inlineStr">.*=SUM\(J1:J2\)/);
+  assert.doesNotMatch(sheet, /9999|<f>=SUM/);
+  assert.doesNotMatch(clientReportCsv(report), /ROUND\(SUM/);
 });

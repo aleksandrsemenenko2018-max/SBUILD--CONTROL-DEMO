@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 
 const columns = [
@@ -51,6 +51,11 @@ test('the ledger preserves original numbering, wording and blocks for received s
       assert.ok(note);
       assert.ok(['ще треба реалізувати', 'працює ізольовано', 'прийнято на стенді'].includes(status));
       for (const link of [code, tests].filter(Boolean).flatMap(value => value.split(' ; '))) {
+        if (/^(?:[\w-]+[.]html|(?:modules|tests|docs|supabase|scripts)\/[\w./-]+)$/.test(link)) {
+          assert.ok(!link.split('/').some(segment => segment === '..' || segment === '.'));
+          assert.ok(statSync(new URL('../' + link, import.meta.url)).isFile());
+          continue;
+        }
         assert.match(link, /^https:\/\/github\.com\/aleksandrsemenenko2018-max\/SBUILD--CONTROL-DEMO\/blob\/(?:17092c5dadc814c21bf24522f416b0d755ef23b5|19159e7294506738af92e814f4bcc91372438b01)\/[\w./-]+$/);
       }
       if (status === 'працює ізольовано') assert.ok(code && tests);

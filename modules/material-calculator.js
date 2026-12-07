@@ -16,6 +16,7 @@ const coating = {
   fields: [area, thickness, consumption, bagWeight],
   unit: 'кг',
   packageUnit: 'міш.',
+  coverage: ({ thickness, rate, packageSize }) => packageSize / (thickness * rate),
   measure: ({ area, thickness, rate, packageSize, reserve }) =>
     plasterConsumption(area, thickness, rate, packageSize, reserve).kg
 };
@@ -190,12 +191,15 @@ export function calculateMaterial(kind, values) {
   const quantity = calculator.whole ? roundUpQuantity(measured) : measured;
   const packageSize = calculator.packageSize ?? inputs.packageSize;
   const packageCount = calculator.packageUnit ? roundUpQuantity(quantity / packageSize) : null;
-  if (!Number.isFinite(quantity) || quantity <= 0 || (calculator.whole && !Number.isSafeInteger(quantity)) ||
+  const coveragePerBag = calculator.coverage?.(inputs);
+  if ((coveragePerBag !== undefined && (!Number.isFinite(coveragePerBag) || coveragePerBag <= 0)) ||
+      !Number.isFinite(quantity) || quantity <= 0 || (calculator.whole && !Number.isSafeInteger(quantity)) ||
       (packageCount !== null && (!Number.isSafeInteger(packageCount) || packageCount <= 0))) {
     throw new Error('Перевірте діапазон введених значень.');
   }
 
   return { quantity, unit: calculator.unit, packageCount, packageUnit: calculator.packageUnit ?? null,
+    ...(coveragePerBag !== undefined ? { coveragePerBag } : {}),
     ...(cutPlan ? { cutPlan } : {}) };
 }
 

@@ -10,6 +10,9 @@ test('calculates plaster and putty from the manufacturer rate, reserve and bag s
     assert.ok(Math.abs(result.quantity - 55) < 1e-10);
     assert.equal(result.unit, 'кг');
     assert.equal(result.packageCount, 6);
+    assert.equal(result.coveragePerBag, 4);
+    assert.equal(calculateMaterial(kind, { ...inputs, area: 5, reserve: 0 }).coveragePerBag, 4);
+    assert.equal(calculateMaterial(kind, { ...inputs, thickness: 4 }).coveragePerBag, 2);
   }
 });
 
@@ -42,6 +45,7 @@ test('rejects invalid rates, ranges, package sizes, and non-integer cable runs',
   assert.throws(() => calculateMaterial('cable', { length: 10, runs: 1, reserve: -1 }), /відсоток запасу/);
   assert.throws(() => calculateMaterial('cable', { length: Number.MAX_VALUE, runs: 2 }), /діапазон/);
   assert.throws(() => calculateMaterial('plaster', { area: 1, thickness: 1, rate: 0, packageSize: 1 }), /Витрата/);
+  assert.throws(() => calculateMaterial('putty', { area: 1, thickness: 1, rate: 1, packageSize: 0 }), /Маса мішка/);
   assert.throws(() => calculateMaterial('fasteners', { area: 1, rate: 1, packageSize: 0 }), /Кількість у пакованні/);
 });
 

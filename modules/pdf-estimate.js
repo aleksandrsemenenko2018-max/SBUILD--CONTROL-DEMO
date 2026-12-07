@@ -16,6 +16,13 @@ const canonicalUnits = new Map([
   ['kg', 'кг'], ['t', 'т'], ['l', 'л'], ['pcs', 'шт.'], ['шт', 'шт.']
 ]);
 
+export function canonicalEstimateUnit(value) {
+  const raw = value.trim();
+  const normalized = raw.toLowerCase();
+  return canonicalUnits.get(normalized) ??
+    (['м', 'м²', 'м³', 'кг', 'т', 'л', 'шт.'].includes(normalized) ? normalized : raw);
+}
+
 function sourceBasis(label, quantity, unit, description) {
   return { label, quantity, unit, description };
 }
@@ -173,8 +180,7 @@ export function estimateCandidates(pages) {
       const evidence = coordinates ? coordinates.source + ' · ' + source : source;
       if (label && finitePositive(quantity) && /\p{L}/u.test(label) &&
           (!tableMatch || !aggregateLabel.test(label)) && (rectangle || !dimension.test(label))) {
-        const normalized = rectangle ? 'м²' : match[3].toLowerCase();
-        const candidateUnit = canonicalUnits.get(normalized) ?? normalized;
+        const candidateUnit = rectangle ? 'м²' : canonicalEstimateUnit(match[3]);
         const description = rectangle
           ? 'Розрахунок площі за розмірами PDF: ' + rect[2] + ' ' + rect[3] + ' × ' + rect[4] + ' ' + rect[5]
           : 'Обсяг у PDF: ' + match[2] + ' ' + match[3];
@@ -199,7 +205,7 @@ export function buildReviewedEstimate(candidates, audience) {
     const quantity = Number(row.quantity);
     const enteredRate = row[rateName];
     const rate = enteredRate === '' || enteredRate == null ? null : Number(enteredRate);
-    if (!label || !unit || !finitePositive(quantity) || (rate !== null && (!Number.isFinite(rate) || rate < 0))) {
+    if (!['work', 'material'].includes(row.kind) || !label || !unit || !finitePositive(quantity) || (rate !== null && (!Number.isFinite(rate) || rate < 0))) {
       throw new Error('Перевірте назву, обсяг, одиницю та розцінку погодженого рядка.');
     }
     const amount = rate === null ? null : Math.round(quantity * rate * 100) / 100;
@@ -219,8 +225,8 @@ export function estimateCsv(rows) {
 }
 
 export function estimateRows(rows) {
-  const header = ['Позиція', 'Одиниця', 'Обсяг', 'Розцінка', 'Сума', 'Сторінка', 'Підстава обсягу'];
-  return [header, ...rows.map(row => [row.label, row.unit, row.quantity, row.rate, row.amount, row.page, row.basis])];
+  const header = ['Позиція', 'Одиниця', 'Обсяг', 'Розцінка', 'Сума', 'Сторінка', 'Підстава обсягу', 'Тип'];
+  return [header, ...rows.map(row => [row.label, row.unit, row.quantity, row.rate, row.amount, row.page, row.basis, row.kind === "material" ? "Матеріал" : "Робота"])];
 }
 
 export function estimateMaterialRequirement(work, input) {

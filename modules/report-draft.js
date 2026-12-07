@@ -143,6 +143,7 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
   sync();
 
   return {
+    get revision() { return revision; },
     beginSubmission, isCurrentSubmission, finishSubmission,
     setActor(id) {
       actor = id;

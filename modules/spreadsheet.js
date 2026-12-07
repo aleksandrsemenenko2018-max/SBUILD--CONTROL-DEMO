@@ -12,6 +12,16 @@ function xml(value) {
     })[symbol]);
 }
 
+const sumFormula = Symbol('spreadsheetSum');
+
+export function spreadsheetSum(column, firstRow, lastRow, value) {
+  if (!/^[A-Z]$/.test(column) || !Number.isInteger(firstRow) || !Number.isInteger(lastRow) ||
+      firstRow < 1 || lastRow < firstRow || lastRow > 1048576 || !Number.isFinite(value)) {
+    throw new Error('Некоректний діапазон підсумку Excel.');
+  }
+  return { [sumFormula]: `ROUND(SUM(${column}${firstRow}:${column}${lastRow}),2)`, value };
+}
+
 export function workbookParts(rows) {
   if (rows.length > 1048576 || rows.some(row => row.length > 16384)) {
     throw new Error('Рядки або стовпці перевищують ліміт Excel.');
@@ -24,6 +34,7 @@ export function workbookParts(rows) {
       }
       const position = ' r="' + column + (index + 1) + '"';
       if (typeof value === 'number' && Number.isFinite(value)) return '<c' + position + '><v>' + value + '</v></c>';
+      if (value?.[sumFormula]) return '<c' + position + '><f>' + value[sumFormula] + '</f><v>' + value.value + '</v></c>';
       if (value == null || value === '') return '<c' + position + '/>';
       return '<c' + position + ' t="inlineStr"><is><t xml:space="preserve">' + xml(value) + '</t></is></c>';
     }).join('');

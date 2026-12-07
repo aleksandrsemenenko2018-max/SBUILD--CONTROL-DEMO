@@ -122,7 +122,9 @@ test('prints only approved client work and explicitly selected photos', async ()
     assert.equal(workbook.suggestedFilename(), 'sbuild-zvit-2026-11-23.xlsx');
     const sheet = await sheetXml(workbook);
     assert.match(sheet, /&lt;strong&gt;Оздоблення&lt;\/strong&gt;/);
-    assert.match(sheet, /<v>250<\/v>/);
+    assert.match(sheet, /<c r="I2"><v>250<\/v><\/c>/);
+    assert.match(sheet, /<c r="J3"><f>ROUND\(SUM\(I2:I2\),2\)<\/f><v>250<\/v><\/c>/);
+    assert.match(sheet, /<c r="J4"><f>ROUND\(SUM\(I2:I3\),2\)<\/f><v>250<\/v><\/c>/);
     assert.doesNotMatch(sheet, /PRIVATE|9999|before\.png/);
 
     assert.ok(!seen.some(item => item.pathname === '/rest/v1/sbuild_expenses'));

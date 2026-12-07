@@ -111,7 +111,23 @@ test('foreman creates an assignment using the project roster and full zone path'
 test('worker starts an assignment and attaches their submitted report', async () => {
   let task = { ...assignment };
   const updates = [];
+  const otherProjectId = '00000000-0000-4000-8000-000000000110';
+  let holdZones = false;
+  let markLoad, releaseLoad;
+  const loadingZones = new Promise(resolve => { markLoad = resolve; });
+  const heldZones = new Promise(resolve => { releaseLoad = resolve; });
   await openRolePanel('worker', ({ method, pathname, body, searchParams }) => {
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_projects') {
+      return { json: [{ id: projectId, name: 'Тестовий об’єкт' }, { id: otherProjectId, name: 'Інший об’єкт' }] };
+    }
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_zones') {
+      if (searchParams.get('project_id') === 'eq.' + otherProjectId) return { json: [] };
+      if (holdZones) {
+        holdZones = false;
+        markLoad();
+        return heldZones.then(() => ({ json: zones }));
+      }
+    }
     if (pathname !== assignmentPath) return;
     if (method === 'GET') return { json: [task] };
     if (method === 'PATCH') {
@@ -126,8 +142,46 @@ test('worker starts an assignment and attaches their submitted report', async ()
     await panel.getByRole('button', { name: 'Почати роботу' }).click();
     assert.equal(await panel.locator('form').isVisible(), false);
     assert.equal(await panel.getByRole('button', { name: 'Скасувати завдання' }).count(), 0);
-    await panel.getByRole('button', { name: 'Створити звіт' }).click();
+    await page.getByText('＋ Новий звіт', { exact: true }).click();
     const reportForm = page.locator('#reportForm');
+    const reportProject = reportForm.locator('#reportProject');
+    const description = reportForm.locator('[name=description]');
+    const quantity = reportForm.locator('[name=quantity]');
+    const createReport = panel.getByRole('button', { name: 'Створити звіт' });
+    await reportProject.selectOption(otherProjectId);
+    await description.fill('Чернетка іншого об’єкта');
+    await quantity.fill('12');
+    await reportForm.locator('[name=worker_rate]').fill('25');
+    await reportForm.locator('#reportDraftSave').click();
+    await reportForm.getByText(/збережено/).waitFor();
+
+    holdZones = true;
+    try {
+      await createReport.click();
+      await loadingZones;
+      assert.equal(await quantity.inputValue(), '');
+      assert.equal(await reportForm.locator('[name=worker_rate]').inputValue(), '');
+      await reportProject.selectOption(otherProjectId);
+      await description.fill('Новий текст іншого об’єкта');
+      await quantity.fill('8');
+    } finally {
+      releaseLoad();
+    }
+    await page.waitForFunction(() => {
+      const button = [...document.querySelectorAll('#assignmentList button')]
+        .find(button => button.textContent === 'Створити звіт');
+      return button && !button.disabled;
+    });
+    assert.equal(await description.inputValue(), 'Новий текст іншого об’єкта');
+    assert.equal(await quantity.inputValue(), '8');
+    assert.equal(await reportProject.inputValue(), otherProjectId);
+    await reportForm.locator('#reportDraftRestore').click();
+    await reportForm.getByText(/Чернетку відновлено/).waitFor();
+    assert.equal(await description.inputValue(), 'Чернетка іншого об’єкта');
+    assert.equal(await quantity.inputValue(), '12');
+
+    await createReport.click();
+    await page.waitForFunction(expected => document.querySelector('#reportForm [name=description]').value === expected, title);
     await reportForm.waitFor({ state: 'visible' });
     assert.equal(await reportForm.locator('#reportProject').inputValue(), projectId);
     assert.equal(await reportForm.locator('#reportZone').inputValue(), roomZone);
