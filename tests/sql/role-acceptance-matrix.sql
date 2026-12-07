@@ -139,6 +139,49 @@ begin
   end loop;
 end;
 $$;
+-- Preserve a single worker identity while granting and withdrawing access to
+-- one of two assigned sites. Existing assignment history follows the scope.
+reset role;
+insert into public.sbuild_project_members (project_id,user_id) values
+ ('00000000-0000-4000-8000-000000007102','00000000-0000-4000-8000-000000007123');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000007121',true);
+insert into public.sbuild_work_assignments (project_id,zone_id,assigned_to,title,instruction_text)
+values ('00000000-0000-4000-8000-000000007102','00000000-0000-4000-8000-000000007112',
+ '00000000-0000-4000-8000-000000007123','Second site assignment','Follow the documented acceptance steps.');
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000007123',true);
+do $$
+declare
+  sites constant uuid[] := array['00000000-0000-4000-8000-000000007101'::uuid,
+    '00000000-0000-4000-8000-000000007102'::uuid];
+begin
+  assert (select count(distinct project_id) from public.sbuild_work_assignments
+    where project_id = any(sites) and assigned_to = auth.uid()) = 2;
+  assert (select count(distinct assignment_id) from public.sbuild_work_assignment_events e
+    join public.sbuild_work_assignments t on e.assignment_id = t.id
+    where t.project_id = any(sites)) = 2;
+  assert not exists (select 1 from public.sbuild_work_assignments
+    where project_id = sites[2] and assigned_to <> auth.uid());
+end
+$$;
+reset role;
+delete from public.sbuild_project_members
+where project_id = '00000000-0000-4000-8000-000000007102'
+  and user_id = '00000000-0000-4000-8000-000000007123';
+set local role authenticated;
+do $$
+declare
+  home constant uuid := '00000000-0000-4000-8000-000000007101';
+  other constant uuid := '00000000-0000-4000-8000-000000007102';
+begin
+  assert auth.uid() = '00000000-0000-4000-8000-000000007123'::uuid;
+  assert exists (select 1 from public.sbuild_work_assignments where project_id = home);
+  assert not exists (select 1 from public.sbuild_work_assignments where project_id = other);
+  assert (select count(distinct assignment_id) from public.sbuild_work_assignment_events e
+    join public.sbuild_work_assignments t on e.assignment_id = t.id
+    where t.project_id in (home,other)) = 1;
+end
+$$;
 set local role anon;
 do $$ begin
   begin

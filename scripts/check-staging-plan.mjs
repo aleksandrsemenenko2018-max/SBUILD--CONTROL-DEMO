@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../supabase/', import.meta.url));
 const directories = ['migrations', 'staged'];
 const filePattern = /^(?:migrations|staged)\/[A-Za-z0-9_-]+\.sql$/;
-const activationPattern = /\b(?:cron\s*\.\s*(?:schedule|schedule_in_database)|net\s*\.\s*http_(?:get|post|delete))\s*\(/i;
+export const activationPattern = /\b(?:cron\s*\.\s*(?:schedule|schedule_in_database)|net\s*\.\s*http_(?:get|post|delete))\s*\(/i;
 
 export function validateStagingPlan(plan, sources) {
   if (plan?.version !== 1 || plan.baseline?.available !== false ||
@@ -45,7 +45,7 @@ export function validateStagingPlan(plan, sources) {
   return { schemaFiles: schema.size, manualActivations: plan.activation.length, baselineAvailable: false };
 }
 
-export async function checkStagingPlan() {
+export async function readStagingPlan() {
   const plan = JSON.parse(await readFile(resolve(root, 'staging-plan.json'), 'utf8'));
   const sources = new Map();
   for (const directory of directories) {
@@ -56,6 +56,11 @@ export async function checkStagingPlan() {
       sources.set(file, await readFile(resolve(root, file), 'utf8'));
     }
   }
+  return { plan, sources };
+}
+
+export async function checkStagingPlan() {
+  const { plan, sources } = await readStagingPlan();
   return validateStagingPlan(plan, sources);
 }
 

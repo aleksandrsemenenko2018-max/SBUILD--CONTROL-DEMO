@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, readClientReportSnapshot, reportWeek } from '../modules/client-report.js';
+import { buildClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportRows, readClientReportSnapshot, reportWeek } from '../modules/client-report.js';
 
 const period = reportWeek('2024-02-27');
 
@@ -70,7 +70,7 @@ test('quotes CSV cells and neutralizes formula-like values from project data', (
   const csv = clientReportCsv(report);
   assert.equal(csv.charCodeAt(0), 0xFEFF);
   assert.ok(csv.includes(`"'=1+1","2024-02-27","2024-03-04"`));
-  assert.ok(csv.includes(`"'  +HYPERLINK(""https://example.invalid"")","3","м²","46.50"\r\n`));
+  assert.ok(csv.includes(`"'  +HYPERLINK(""https://example.invalid"")","3","м²","46.50",""\r\n`));
 });
 
 test('loads a stored report with exact totals and ignores private snapshot keys', async () => {
@@ -103,4 +103,25 @@ test('exports separate customer-approved material and service lines and ignores 
   assert.throws(() => buildClientReport('Об’єкт', period, [], [], [
     { ...charge, date: '2024-02-30' }
   ]), /додаткова позиція/);
+});
+
+test('exports exact zonal and section subtotals without pricing unknown work', () => {
+  const work = { status: 'owner_approved', work_date: period.start, quantity: '3', unit: 'м²', client_rate: 0.335 };
+  const report = buildClientReport('Об’єкт', period, [
+    { ...work, id: 'a', zone_id: 'a' },
+    { ...work, id: 'unpriced', zone_id: 'a', client_rate: null },
+    { ...work, id: 'b', zone_id: 'b', client_rate: 2 }
+  ], [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], [
+    { date: period.start, kind: 'material', description: 'Фарба', subtotal: 1234 }
+  ]);
+  const rows = clientReportRows(report);
+  assert.deepEqual(rows.filter(row => !row[4]).map(row => [row[3], row[5], row[9]]), [
+    ['A', 'Підсумок зони (позиції із зазначеною ціною)', 1.01],
+    ['B', 'Підсумок зони', 6],
+    ['', 'Сума робіт із зазначеною ціною', 7.01],
+    ['', 'Разом додаткові позиції', 12.34]
+  ]);
+  assert.match(clientReportCsv(report), /Сума робіт із зазначеною ціною","","","","7\.01"/);
+  assert.equal(rows.filter(row => row[3] === 'A' && row[4])[1][8], '');
+  assert.equal(rows.slice(1).reduce((total, row) => total + Math.round(Number(row[8]) * 100), 0), 1935);
 });

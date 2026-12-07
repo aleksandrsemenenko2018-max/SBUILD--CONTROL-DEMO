@@ -3,12 +3,15 @@ alter table public.sbuild_work_reports add column if not exists foreman_approved
 alter table public.sbuild_work_reports add column if not exists owner_approved_by uuid;
 alter table public.sbuild_work_reports add column fixture_gate_open boolean not null default true;
 alter table public.sbuild_work_reports enable row level security;
-grant select,insert,update on public.sbuild_work_reports to authenticated;
+-- Give managers a fixture DELETE path so the approval guard itself must stop deletion.
+grant select,insert,update,delete on public.sbuild_work_reports to authenticated;
 create policy fixture_report_read on public.sbuild_work_reports for select to authenticated
   using (sbuild_private.can_access_project(project_id));
 create policy fixture_report_write on public.sbuild_work_reports for update to authenticated
   using (sbuild_private.can_manage_project(project_id))
   with check (sbuild_private.can_manage_project(project_id));
+create policy fixture_report_delete on public.sbuild_work_reports for delete to authenticated
+  using (sbuild_private.can_manage_project(project_id));
 create policy fixture_report_insert on public.sbuild_work_reports for insert to authenticated
   with check (sbuild_private.can_access_project(project_id));
 

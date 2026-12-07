@@ -95,6 +95,25 @@ begin
   end;
 end;
 $$;
+-- Deactivation must take effect with the same JWT subject and on both reads.
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000003102', true);
+do $$
+begin
+  assert exists (select 1 from public.sbuild_work_photos);
+  assert exists (select 1 from storage.objects where bucket_id = 'sbuild-work-photos');
+end
+$$;
+reset role;
+update public.sbuild_profiles set active = false
+where user_id = '00000000-0000-4000-8000-000000003102';
+set local role authenticated;
+do $$
+begin
+  assert auth.uid() = '00000000-0000-4000-8000-000000003102'::uuid;
+  assert not exists (select 1 from public.sbuild_work_photos);
+  assert not exists (select 1 from storage.objects where bucket_id = 'sbuild-work-photos');
+end
+$$;
 set local role anon;
 select set_config('request.jwt.claim.sub', '', true);
 do $$

@@ -148,6 +148,45 @@ begin
     and report_id = '00000000-0000-4000-8000-000000000027');
 end
 $$;
+-- This fixture has no estimate relation. Exercise the approval invariant even
+-- for a legacy finalized report that has no row in the new approval audit.
+insert into public.sbuild_work_reports (id,project_id,worker_id,status)
+values ('00000000-0000-4000-8000-000000000029',
+  '00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000013','submitted');
+-- Reproduce the historical state that predates deployment of this migration.
+alter table public.sbuild_work_reports disable trigger enforce_work_report_final_delegation;
+update public.sbuild_work_reports set status = 'owner_approved'
+where id = '00000000-0000-4000-8000-000000000029';
+alter table public.sbuild_work_reports enable trigger enforce_work_report_final_delegation;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000010',true);
+do $$
+declare
+  finalized constant uuid := '00000000-0000-4000-8000-000000000029';
+  draft constant uuid := '00000000-0000-4000-8000-000000000030';
+begin
+  assert not exists (select 1 from public.sbuild_work_report_final_approvals where report_id = finalized);
+  begin
+    update public.sbuild_work_reports set fixture_gate_open = false where id = finalized;
+    raise exception 'Director changed a finalized report without an estimate';
+  exception when check_violation then
+    assert sqlerrm = 'Finalized work reports are immutable';
+  end;
+  begin
+    delete from public.sbuild_work_reports where id = finalized;
+    raise exception 'Director deleted a legacy finalized report without an estimate';
+  exception when check_violation then
+    assert sqlerrm = 'Finalized work reports cannot be deleted';
+  end;
+  assert (select status from public.sbuild_work_reports where id = finalized) = 'owner_approved';
+  insert into public.sbuild_work_reports (id,project_id,worker_id,status)
+  values (draft,'00000000-0000-4000-8000-000000000001',auth.uid(),'submitted');
+  delete from public.sbuild_work_reports where id = draft;
+  assert found, 'The guard must preserve allowed deletion of an unfinalized report';
+end
+$$;
+reset role;
+
 -- An explicit project route affects new reports only.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);

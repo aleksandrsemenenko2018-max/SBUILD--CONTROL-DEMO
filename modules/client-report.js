@@ -121,6 +121,14 @@ export function canAttachClientPhoto(projectId, photo) {
     /^[a-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(photo.storage_path.slice(prefix.length));
 }
 
+function sectionSubtotal(rows, label) {
+  const hasUnknown = rows.some(row => row.subtotal === null);
+  return {
+    label: hasUnknown ? label + ' (позиції із зазначеною ціною)' : label,
+    cents: rows.reduce((total, row) => total + (row.subtotal ?? 0), 0)
+  };
+}
+
 export function renderClientReport(doc, report, selectedPhotos = new Map(), selectedReceipts = []) {
   const make = (tag, text) => {
     const node = doc.createElement(tag);
@@ -154,6 +162,8 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
       }
       section.append(work);
     }
+    const subtotal = sectionSubtotal(rows, 'Підсумок зони');
+    section.append(make('strong', subtotal.label + ' · ' + amount.format(subtotal.cents / 100)));
     fragment.append(section);
   }
   if (report.groups.length) {
@@ -196,22 +206,30 @@ function csvCell(value) {
 
 export function clientReportRows(report) {
   const rows = [['Об’єкт', 'Початок тижня', 'Кінець тижня', 'Зона', 'Дата роботи',
-    'Опис роботи', 'Кількість', 'Одиниця', 'Вартість, UAH']];
+    'Опис роботи', 'Кількість', 'Одиниця', 'Вартість, UAH', 'Підсумок, UAH']];
+  const addSubtotal = (zone, { label, cents }) => rows.push([
+    report.project, report.period.start, report.period.end, zone, '', label, '', '', '', cents / 100
+  ]);
   for (const [zone, work] of report.groups) {
     for (const row of work) {
       rows.push([report.project, report.period.start, report.period.end, zone, row.date,
-        row.description, row.quantity, row.unit, row.subtotal === null ? '' : row.subtotal / 100]);
+        row.description, row.quantity, row.unit, row.subtotal === null ? '' : row.subtotal / 100, '']);
     }
+    addSubtotal(zone, sectionSubtotal(work, 'Підсумок зони'));
   }
+  if (report.groups.length) addSubtotal('', {
+    label: report.unpricedCount ? 'Сума робіт із зазначеною ціною' : 'Разом роботи', cents: report.knownTotal
+  });
   for (const row of report.charges ?? []) {
     rows.push([report.project, report.period.start, report.period.end, '', row.date,
-      clientChargeLabels.get(row.kind) + ' · ' + row.description, '', '', row.subtotal / 100]);
+      clientChargeLabels.get(row.kind) + ' · ' + row.description, '', '', row.subtotal / 100, '']);
   }
+  if (report.charges?.length) addSubtotal('', { label: 'Разом додаткові позиції', cents: report.chargeTotal });
   return rows;
 }
 
 export function clientReportCsv(report) {
   return '\uFEFF' + clientReportRows(report).map((row, index) => row.map((value, col) =>
-    csvCell(index && col === 8 && typeof value === 'number' ? value.toFixed(2) : value)
+    csvCell(index && col >= 8 && typeof value === 'number' ? value.toFixed(2) : value)
   ).join(',')).join('\r\n') + '\r\n';
 }

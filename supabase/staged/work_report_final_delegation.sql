@@ -213,6 +213,13 @@ declare
   actor uuid := (select auth.uid());
   grant_id uuid;
 begin
+  if tg_op = 'DELETE' then
+    if old.status = 'owner_approved' then
+      raise check_violation using message = 'Finalized work reports cannot be deleted';
+    end if;
+    return old;
+  end if;
+
   if tg_op = 'INSERT' then
     if new.status in ('foreman_approved','owner_approved') or new.foreman_approved_by is not null
       or new.owner_approved_by is not null then
@@ -275,7 +282,7 @@ begin
 end;
 $$;
 revoke execute on function sbuild_private.enforce_work_report_final_delegation() from public,anon,authenticated;
-create trigger enforce_work_report_final_delegation before insert or update on public.sbuild_work_reports
+create trigger enforce_work_report_final_delegation before insert or update or delete on public.sbuild_work_reports
   for each row execute function sbuild_private.enforce_work_report_final_delegation();
 
 create function sbuild_private.can_finalize_work_report(p_report_id uuid)
