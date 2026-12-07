@@ -21,3 +21,11 @@ create table public.sbuild_estimate_items (
 );
 alter table public.sbuild_work_reports
   add column catalog_id uuid, add column unit text;
+create table public.sbuild_audit_log (
+  id bigint generated always as identity primary key,
+  actor_id uuid not null,
+  entity_table text not null,
+  entity_id uuid not null,
+  action text not null,
+  details jsonb not null
+);
