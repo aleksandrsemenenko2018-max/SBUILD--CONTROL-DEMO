@@ -250,7 +250,7 @@ test('imports an existing CSV estimate locally and requires type review before a
     const importer = page.locator('#estimateCsvImport');
     await importer.locator(':scope > summary').click();
     await importer.locator('input[type="file"]').setInputFiles(join(__dirname, 'fixtures', 'existing-estimate.csv'));
-    await importer.getByRole('button', { name: 'Прочитати CSV' }).click();
+    await importer.getByRole('button', { name: 'Прочитати файл' }).click();
     const status = page.locator('#pdfEstimateStatus');
     await status.filter({ hasText: 'Імпортовано позицій: 2' }).waitFor();
     assert.match(await status.innerText(), /Пропущено записів: 1/);
@@ -269,6 +269,46 @@ test('imports an existing CSV estimate locally and requires type review before a
     const text = Buffer.concat(chunks).toString('utf8');
     assert.match(text, /"Панель";"шт[.]";"3";"";"";"";"Запис CSV №3: 3 шт";"Робота"/);
     assert.doesNotMatch(text, /987654|765432|матова/);
+    assert.ok(!flow.seen.some(({ pathname }) => pathname.startsWith('/functions/')));
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
+
+test('opens a real XLSX estimate with sparse and invalid values under local review', async () => {
+  const browser = await launchBrowser();
+  const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const flow = await openPage(browser, ({ method, pathname }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      return { json: pathname.endsWith('/sbuild_profiles') ? [{ full_name: 'QA', role: 'owner', active: true }] : [] };
+    }
+  });
+  try {
+    const { page } = flow;
+    await openEstimate(page);
+    const importer = page.locator('#estimateCsvImport');
+    await importer.locator(':scope > summary').click();
+    await importer.locator('input[type="file"]').setInputFiles(join(__dirname, 'fixtures', 'existing-estimate.xlsx'));
+    await importer.getByRole('button', { name: 'Прочитати файл' }).click();
+    const status = page.locator('#pdfEstimateStatus');
+    await status.filter({ hasText: 'Імпортовано позицій: 2' }).waitFor();
+    assert.match(await status.innerText(), /Пропущено записів: 2.*№ 3, 5/);
+    assert.equal(await page.getByLabel('Назва · 1').inputValue(), 'Суміш суха');
+    assert.equal(await page.getByLabel('Одиниця · 1').inputValue(), 'кг');
+    assert.equal(await page.getByLabel('Обсяг · 1').inputValue(), '12.75');
+    assert.equal(await page.getByLabel('Назва · 2').inputValue(), 'Монтаж панелі');
+    assert.equal(await page.getByLabel('Розцінка замовника · 1').inputValue(), '');
+    assert.ok(!(await page.getByLabel('Погодити позицію · 1').isChecked()));
+    assert.ok(await page.getByLabel('Погодити позицію · 2').isDisabled());
+    await page.getByLabel('Тип · 2').selectOption('work');
+    await page.getByLabel('Погодити позицію · 2').check();
+    assert.match(await page.locator('#pdfEstimateRows').innerText(), /Запис XLSX №8: 6,25 m2/);
     assert.ok(!flow.seen.some(({ pathname }) => pathname.startsWith('/functions/')));
     flow.assertClean();
   } finally {

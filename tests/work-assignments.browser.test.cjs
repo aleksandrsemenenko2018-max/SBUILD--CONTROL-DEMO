@@ -342,6 +342,38 @@ test('worker links a specialty checklist to their report and inherits its zone',
   }, { panelSelector: '#sbuildControlAnalytics' });
 });
 
+test('floor and facade checklists persist their trade-specific inspection items', async () => {
+  const qualityPath = '/rest/v1/sbuild_quality_checklists';
+  const saved = [];
+  await openRolePanel('worker', ({ method, pathname, body }) => {
+    if (pathname !== qualityPath) return;
+    if (method === 'GET') return { json: saved };
+    if (method === 'POST') {
+      saved.push({ ...body, id: 'trade-checklist-' + saved.length });
+      return { status: 201, json: null };
+    }
+  }, async panel => {
+    const form = panel.locator('#controlQualityForm');
+    const result = panel.locator('#controlQuality');
+    for (const [specialty, title, inspection] of [
+      ['flooring', 'Контроль підлоги', /деформаційні й крайові шви/],
+      ['facade', 'Контроль фасаду', /армування кутів і прорізів/]
+    ]) {
+      await form.getByLabel('Спеціальність').selectOption(specialty);
+      await form.getByLabel('Назва перевірки').fill(title);
+      await form.getByRole('button', { name: 'Створити чекліст' }).click();
+      await result.getByText(title + ' · draft', { exact: true }).waitFor();
+      const checklist = saved.find(item => item.specialty === specialty);
+      assert.equal(checklist.project_id, projectId);
+      assert.equal(checklist.created_by, workerId);
+      assert.equal(checklist.status, 'draft');
+      assert.ok(checklist.items.every(item => item.done === false));
+      assert.ok(checklist.items.some(item => inspection.test(item.text)));
+      await result.getByText(inspection).waitFor();
+    }
+  }, { panelSelector: '#sbuildControlAnalytics' });
+});
+
 test('assignee must acknowledge the issued instruction before starting work', async () => {
   let task = { ...assignment, instruction_text: instruction };
   let acknowledgementCount = 0;

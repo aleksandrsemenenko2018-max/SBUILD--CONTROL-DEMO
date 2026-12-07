@@ -1,6 +1,7 @@
 import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
 import { maxEstimateCsvBytes, readEstimateCsv } from './estimate-csv-import.js';
+import { readEstimateXlsx } from './estimate-xlsx-import.js';
 import { estimateMaterialDraft, stageMaterialRequestDraft } from './material-request-draft.js';
 
 const endpoint = 'https://esm.sh/pdfjs-dist@4.10.38/legacy/build/';
@@ -139,7 +140,7 @@ csvInput.addEventListener('change', () => {
 csvImport.addEventListener('click', async () => {
   const file = csvInput.files[0];
   if (!file || file.size > maxEstimateCsvBytes) {
-    status.textContent = 'Оберіть CSV до 2 МБ.';
+    status.textContent = 'Оберіть CSV або XLSX до 2 МБ.';
     return;
   }
   const current = ++csvVersion;
@@ -148,12 +149,18 @@ csvImport.addEventListener('click', async () => {
   try {
     const bytes = await file.arrayBuffer();
     if (current !== csvVersion || priorSelection !== selection) return;
-    let text;
-    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
-    catch { throw new Error('Збережіть CSV у кодуванні UTF-8.'); }
-    const imported = readEstimateCsv(text);
-    if (!imported.rows.length) throw new Error('У CSV немає придатних позицій.');
-    if (rows.length && !window.confirm('Замінити відкритий кошторис рядками з CSV?')) return;
+    let imported;
+    if (file.name.toLowerCase().endsWith('.xlsx')) {
+      imported = await readEstimateXlsx(new Uint8Array(bytes));
+    } else if (file.name.toLowerCase().endsWith('.csv')) {
+      let text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+      catch { throw new Error('Збережіть CSV у кодуванні UTF-8.'); }
+      imported = readEstimateCsv(text);
+    } else throw new Error('Підтримуються файли CSV та XLSX.');
+    if (current !== csvVersion || priorSelection !== selection) return;
+    if (!imported.rows.length) throw new Error('У файлі немає придатних позицій.');
+    if (rows.length && !window.confirm('Замінити відкритий кошторис імпортованими рядками?')) return;
 
     resetPdfEstimate();
     rows.push(...imported.rows);

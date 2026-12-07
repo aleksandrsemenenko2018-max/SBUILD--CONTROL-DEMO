@@ -73,24 +73,32 @@ export function readEstimateCsv(source) {
     } catch (error) { syntaxError ??= error; }
   }
   if (!mapping) throw syntaxError ?? new Error('У CSV потрібні окремі стовпці назви, одиниці та обсягу.');
+  return reviewEstimateRecords(records.map((cells, index) => ({ cells, position: index + 1 })), mapping, 'CSV');
+}
 
+export function readEstimateWorksheet(records) {
+  const mapping = columnMap(records[0]?.cells || []);
+  if (!mapping) throw new Error('У першому заповненому рядку XLSX потрібні стовпці назви, одиниці та обсягу.');
+  return reviewEstimateRecords(records, mapping, 'XLSX');
+}
+
+function reviewEstimateRecords(records, mapping, format) {
   const rows = [];
   const issues = [];
   const kindValues = new Map([['робота', 'work'], ['work', 'work'], ['матеріал', 'material'], ['material', 'material']]);
-  records.slice(1).forEach((record, index) => {
-    const position = index + 2;
+  records.slice(1).forEach(({ cells: record, position }) => {
     const label = record[mapping.label]?.trim();
     const rawUnit = record[mapping.unit]?.trim();
     const rawQuantity = record[mapping.quantity]?.trim();
     const rawKind = record[mapping.kind]?.trim().toLowerCase() || '';
     const quantity = /^\d+(?:[.,]\d+)?$/u.test(rawQuantity ?? '') ? Number(rawQuantity.replace(',', '.')) : NaN;
-    if (record.length !== records[0].length || !label || label.length > 120 || !rawUnit || rawUnit.length > 24 || /[\x00-\x1F\x7F]/u.test(rawUnit) ||
+    if ((format === 'CSV' && record.length !== records[0].cells.length) || !label || label.length > 120 || !rawUnit || rawUnit.length > 24 || /[\x00-\x1F\x7F]/u.test(rawUnit) ||
       !Number.isFinite(quantity) || quantity <= 0 || quantity > 1e12 || (rawKind && !kindValues.has(rawKind))) {
       issues.push(position);
       return;
     }
     const unit = canonicalEstimateUnit(rawUnit);
-    const basis = { label, quantity, unit, description: 'Запис CSV №' + position + ': ' + rawQuantity + ' ' + rawUnit };
+    const basis = { label, quantity, unit, description: 'Запис ' + format + ' №' + position + ': ' + rawQuantity + ' ' + rawUnit };
     rows.push({ label, quantity, unit, kind: kindValues.get(rawKind) ?? '', approved: false, page: null,
       workerRate: '', customerRate: '', source: basis.description, basis });
   });

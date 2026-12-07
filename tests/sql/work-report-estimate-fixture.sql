@@ -20,4 +20,4 @@ create table public.sbuild_estimate_items (
   created_at timestamptz not null default now()
 );
 alter table public.sbuild_work_reports
-  add column catalog_id uuid, add column unit text, add column quantity numeric(14,3);
+  add column catalog_id uuid, add column unit text;

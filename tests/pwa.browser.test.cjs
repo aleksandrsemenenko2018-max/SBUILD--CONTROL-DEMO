@@ -6,7 +6,7 @@ const { resolve } = require('node:path');
 const { test } = require('node:test');
 const { chromium } = require('playwright');
 
-test('the installed shell has an offline fallback without caching account pages', async t => {
+test('the installed shell works offline and updates without losing the draft', async t => {
   const assets = new Map([
     ['app.html', 'text/html'],
     ['manifest.webmanifest', 'application/manifest+json'],
@@ -18,6 +18,7 @@ test('the installed shell has an offline fallback without caching account pages'
   const prefix = '/SBUILD--CONTROL-DEMO/';
   const appCookies = [];
   const fallbackRequests = [];
+  let workerVersion = 1;
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, 'http://localhost').pathname;
     const file = path.startsWith(prefix) && path.slice(prefix.length);
@@ -30,7 +31,8 @@ test('the installed shell has an offline fallback without caching account pages'
     const type = assets.get(file);
     if (!type) return res.writeHead(404).end();
     try {
-      const body = await readFile(resolve(__dirname, '..', file));
+      const source = await readFile(resolve(__dirname, '..', file));
+      const body = file === 'service-worker.js' ? source.toString() + '\n// Version ' + workerVersion : source;
       res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' }).end(body);
     } catch {
       res.writeHead(500).end();
@@ -45,6 +47,17 @@ test('the installed shell has an offline fallback without caching account pages'
   const context = await browser.newContext();
   // Block external requests including any Supabase traffic. The worker handles only local navigation.
   await context.route(url => url.origin !== origin, route => route.abort());
+  await context.addInitScript(() => {
+    const realNow = Date.now;
+    Date.now = () => realNow() + (window.foregroundClockAdvance ?? 0);
+    const serviceWorker = navigator.serviceWorker;
+    const register = serviceWorker.register.bind(serviceWorker);
+    serviceWorker.register = async (...args) => {
+      const registration = await register(...args);
+      window.pwaRegistered = true;
+      return registration;
+    };
+  });
   const page = await context.newPage();
   const appUrl = origin + prefix + 'app.html';
   await page.goto(origin + prefix + 'bootstrap.html');
@@ -83,4 +96,24 @@ test('the installed shell has an offline fallback without caching account pages'
   await page.getByRole('link', { name: 'Відкрити кабінет' }).click();
   assert.equal(page.url(), appUrl);
   assert.match(await page.title(), /Кабінет/);
+
+  // Publish a changed worker while the cabinet remains open.
+  await page.waitForFunction(() => window.pwaRegistered && Boolean(navigator.serviceWorker.controller));
+  workerVersion = 2;
+  await page.evaluate(() => {
+    const draftKey = 'sbuild:report-draft:v1:synthetic-worker:synthetic-project';
+    sessionStorage.setItem(draftKey, 'Чернетка до оновлення');
+    window.workerBeforeForeground = navigator.serviceWorker.controller;
+    window.foregroundClockAdvance = 300_001;
+  });
+  await page.waitForFunction(() => {
+    if (!window.workerBeforeForeground) return false;
+    const controller = navigator.serviceWorker.controller;
+    if (controller && controller !== window.workerBeforeForeground) return true;
+    document.dispatchEvent(new Event('visibilitychange'));
+    return false;
+  });
+  assert.equal(await page.evaluate(() =>
+    sessionStorage.getItem('sbuild:report-draft:v1:synthetic-worker:synthetic-project')), 'Чернетка до оновлення');
+  assert.equal(page.url(), appUrl);
 });
