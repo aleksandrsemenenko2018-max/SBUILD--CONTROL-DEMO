@@ -150,6 +150,7 @@ end
 $$;
 -- This fixture has no estimate relation. Exercise the approval invariant even
 -- for a legacy finalized report that has no row in the new approval audit.
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000013',true);
 insert into public.sbuild_work_reports (id,project_id,worker_id,status)
 values ('00000000-0000-4000-8000-000000000029',
   '00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000013','submitted');
