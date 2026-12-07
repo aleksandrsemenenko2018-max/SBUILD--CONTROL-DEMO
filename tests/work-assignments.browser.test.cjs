@@ -156,6 +156,7 @@ test('worker starts an assignment and attaches their submitted report', async ()
     await reportForm.getByText(/збережено/).waitFor();
 
     await panel.locator('summary').first().click();
+    await createReport.waitFor();
     holdZones = true;
     try {
       await createReport.click();
