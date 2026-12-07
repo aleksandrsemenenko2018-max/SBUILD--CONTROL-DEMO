@@ -155,12 +155,14 @@ test('worker starts an assignment and attaches their submitted report', async ()
     await reportForm.locator('#reportDraftSave').click();
     await reportForm.getByText(/збережено/).waitFor();
 
+    await panel.locator('summary').first().click();
     holdZones = true;
     try {
       await createReport.click();
       await loadingZones;
       assert.equal(await quantity.inputValue(), '');
       assert.equal(await reportForm.locator('[name=worker_rate]').inputValue(), '');
+      await page.getByText('＋ Новий звіт', { exact: true }).click();
       await reportProject.selectOption(otherProjectId);
       await description.fill('Новий текст іншого об’єкта');
       await quantity.fill('8');
@@ -180,6 +182,7 @@ test('worker starts an assignment and attaches their submitted report', async ()
     assert.equal(await description.inputValue(), 'Чернетка іншого об’єкта');
     assert.equal(await quantity.inputValue(), '12');
 
+    await panel.locator('summary').first().click();
     await createReport.click();
     await page.waitForFunction(expected => document.querySelector('#reportForm [name=description]').value === expected, title);
     await reportForm.waitFor({ state: 'visible' });
