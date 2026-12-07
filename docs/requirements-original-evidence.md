@@ -2,6 +2,8 @@
 
 [CSV исходных позиций](requirements-original-positions.csv) содержит 383 порядковых места для будущей сверки. Поле `position` служит для сортировки и поиска при сверке. Исходный номер записывается отдельно в `original_id` после подтверждения первоисточником. Получены дословные исходные строки **№1–383 из 383**. [Полный CSV исходных формулировок](requirements-original-383.csv) собран из 18 сообщений владельца. [Текст №1–40](requirements-source-owner-001-040.txt) · [Текст №41–66](requirements-source-owner-041-066.txt) · [Текст №67–84](requirements-source-owner-067-084.txt) · [Текст №85–100](requirements-source-owner-085-100.txt) · [Текст №101–120](requirements-source-owner-101-120.txt) · [Текст №121–146](requirements-source-owner-121-146.txt) · [Текст №147–175](requirements-source-owner-147-175.txt) · [Текст №176–193](requirements-source-owner-176-193.txt) · [Текст №194–213](requirements-source-owner-194-213.txt) · [Текст №214–240](requirements-source-owner-214-240.txt) · [Текст №241–265](requirements-source-owner-241-265.txt) · [Текст №266–274](requirements-source-owner-266-274.txt) · [Текст №275–301](requirements-source-owner-275-301.txt) · [Текст №302–327](requirements-source-owner-302-327.txt) · [Текст №328–339](requirements-source-owner-328-339.txt) · [Текст №340–362](requirements-source-owner-340-362.txt) · [Текст №363–383](requirements-source-owner-363-383.txt)
 
+[Поелементна звірка всіх 383 вимог](requirements-verification.md) містить правила статусів і посилання на код та тести.
+
 ## Отдельные наборы данных
 
 | Набор | Содержимое | Где найти |

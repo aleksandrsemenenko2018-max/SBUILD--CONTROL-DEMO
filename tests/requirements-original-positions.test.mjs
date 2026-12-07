@@ -5,6 +5,7 @@ import { test } from 'node:test';
 const columns = [
   'position', 'original_id', 'original_text', 'original_block', 'primary_source',
   'matched_reconstructed_id', 'implementation_evidence', 'acceptance_evidence', 'verified_implementation_status',
+  'test_evidence', 'next_action_or_evidence',
 ];
 
 const quote = field => /[",\n]/.test(field) ? '"' + field.replaceAll('"', '""') + '"' : field;
@@ -42,6 +43,18 @@ test('the ledger preserves original numbering, wording and blocks for received s
     const original = originals.get(position);
     if (original) {
       assert.ok(row.startsWith(position + ',' + original + ','));
+      const remainder = row.slice((position + ',' + original + ',').length);
+      const fields = [...(',' + remainder).matchAll(/,(?:"((?:[^"]|"")*)"|([^,]*))/g)]
+        .map(match => match[1]?.replaceAll('""', '"') ?? match[2]);
+      assert.equal(fields.length, 6);
+      const [, code, acceptance, status, tests, note] = fields;
+      assert.ok(note);
+      assert.ok(['ще треба реалізувати', 'працює ізольовано', 'прийнято на стенді'].includes(status));
+      for (const link of [code, tests].filter(Boolean).flatMap(value => value.split(' ; '))) {
+        assert.match(link, /^https:\/\/github\.com\/aleksandrsemenenko2018-max\/SBUILD--CONTROL-DEMO\/blob\/17092c5dadc814c21bf24522f416b0d755ef23b5\/[\w./-]+$/);
+      }
+      if (status === 'працює ізольовано') assert.ok(code && tests);
+      if (status === 'прийнято на стенді') assert.ok(acceptance);
     } else {
       assert.equal(row, [position, ...Array(columns.length - 1).fill('')].join(','));
     }
