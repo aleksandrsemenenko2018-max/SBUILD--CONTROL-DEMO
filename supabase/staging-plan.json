@@ -227,10 +227,6 @@
       "after": [
         "staged/owner_digest_preferences.sql"
       ]
-    },
-    {
-      "file": "staged/estimate_review_drafts.sql",
-      "after": []
     }
   ],
   "activation": [

@@ -2,14 +2,20 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
 
-test('a worker restores project draft after reload without restoring rates or posting it', async () => {
+test('a worker restores a draft without requesting zones, recovering rates or posting it', async () => {
   const browser = await launchBrowser();
   const actor = { id: '10000000-0000-4000-8000-000000000001', aud: 'authenticated' };
   const projects = [
     { id: '10000000-0000-4000-8000-000000000002', name: 'Об’єкт А' },
     { id: '10000000-0000-4000-8000-000000000003', name: 'Об’єкт Б' },
   ];
+  let unavailable = false;
+  let restoreZoneRequests = 0;
   const flow = await openPage(browser, ({ method, pathname }) => {
+    if (method === 'GET' && pathname.endsWith('/sbuild_zones') && unavailable) {
+      restoreZoneRequests++;
+      return { abort: 'internetdisconnected' };
+    }
     if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
       access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, user: actor,
     } };
@@ -46,7 +52,14 @@ test('a worker restores project draft after reload without restoring rates or po
     await page.getByText('＋ Новий звіт', { exact: true }).click();
     await project.selectOption(projects[1].id);
     assert.equal(await form.locator('#reportDraftRestore').isVisible(), false);
-    await project.selectOption(projects[0].id);
+    await Promise.all([
+      page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname.endsWith('/sbuild_zones') && url.searchParams.get('project_id') === 'eq.' + projects[0].id;
+      }),
+      project.selectOption(projects[0].id),
+    ]);
+    unavailable = true;
     await form.locator('#reportDraftRestore').click();
     await form.getByRole('status').getByText(/відновлено/).waitFor();
     assert.equal(await form.locator('[name=description]').inputValue(), 'Штукатурка кімнати');
@@ -54,6 +67,7 @@ test('a worker restores project draft after reload without restoring rates or po
     assert.equal(await form.locator('[name=quantity]').first().inputValue(), '12.5');
     assert.equal(await form.locator('[name=quantity]').last().inputValue(), '2');
     assert.equal(await form.locator('[name=unit]').last().inputValue(), 'шт');
+    assert.equal(restoreZoneRequests, 0);
     assert.ok(!flow.seen.some(request => request.method === 'POST' && request.pathname.endsWith('/sbuild_work_reports')));
     await form.locator('#reportDraftDelete').click();
     assert.equal(await form.locator('#reportDraftRestore').isVisible(), false);

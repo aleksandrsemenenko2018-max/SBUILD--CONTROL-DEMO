@@ -198,3 +198,103 @@ test('personal linking accepts only an authenticated private user update and sen
   assert.deepEqual(redemptions, [[code, '12']]);
   assert.deepEqual(calls, []);
 });
+
+test('routes a project question with a photo and PDF to its linked external designer once', async () => {
+  const { handle, gateway, question, contact, calls } = fixture();
+  question.kind = 'question';
+  question.description = 'Потрібне рішення щодо вузла';
+  const designerChat = '812';
+  contact.telegram_chat_id = designerChat;
+  const photoPath = 'synthetic/request/photo.jpg';
+  const pdfPath = 'synthetic/request/drawing.pdf';
+  const signedUrls = new Map([
+    [photoPath, 'https://files.example.invalid/signed/photo.jpg'],
+    [pdfPath, 'https://files.example.invalid/signed/drawing.pdf'],
+  ]);
+  gateway.attachments = async id => {
+    assert.equal(id, questionId);
+    return [
+      { media_path: photoPath, media_type: 'image/jpeg' },
+      { media_path: pdfPath, media_type: 'application/pdf' },
+    ];
+  };
+  gateway.attachmentUrl = async path => signedUrls.get(path);
+
+  assert.deepEqual(await (await handle(send())).json(), {
+    ok: true, telegram_message_id: 7, attachments_sent: 2,
+  });
+  assert.deepEqual(calls.map(({ method }) => method), ['sendMessage', 'sendPhoto', 'sendDocument']);
+  assert.equal(calls[0].payload.chat_id, designerChat);
+  assert.match(calls[0].payload.text, /Питання: Потрібне рішення щодо вузла/);
+  assert.deepEqual(calls.slice(1).map(({ payload }) => payload), [
+    { chat_id: designerChat, photo: signedUrls.get(photoPath), reply_to_message_id: 7 },
+    { chat_id: designerChat, document: signedUrls.get(pdfPath), reply_to_message_id: 7 },
+  ]);
+
+  assert.deepEqual(await (await handle(send())).json(), {
+    ok: true, already_sent: true, telegram_message_id: 7, attachments_sent: 0,
+  });
+  assert.equal(calls.length, 3);
+});
+
+test('records the external designer’s photo and PDF replies against the original project question', async () => {
+  const { handle, gateway, telegram, contact, question, calls } = fixture();
+  const designerChat = 812;
+  contact.telegram_chat_id = String(designerChat);
+  const saved = [], downloads = [], stored = [];
+  const savedReply = gateway.saveReply;
+  gateway.saveReply = async reply => {
+    saved.push(reply);
+    return savedReply(reply);
+  };
+  gateway.contactsForChat = async chat => chat === contact.telegram_chat_id ? [contact] : [];
+  gateway.deliveryForChat = async (chat, message) => chat === contact.telegram_chat_id && message === 7
+    ? { question_id: questionId, contact_id: contactId } : null;
+  telegram.maxBytes = 64;
+  const bytes = new Uint8Array([1, 2, 3]);
+  telegram.download = async id => {
+    downloads.push(id);
+    return { bytes, filename: id === 'designer-photo' ? 'detail.jpg' : 'revision.pdf' };
+  };
+  gateway.storeReplyMedia = async (path, content, type) => {
+    stored.push({ path, content, type });
+    return true;
+  };
+  const reply = {
+    chat: { id: designerChat, type: 'private' },
+    reply_to_message: { message_id: 7 },
+  };
+  const photo = { ...reply, message_id: 8, photo: [{ file_id: 'small' }, { file_id: 'designer-photo', file_size: 3 }] };
+  const pdf = {
+    ...reply, message_id: 9, caption: 'Виправлений вузол',
+    document: { file_id: 'designer-pdf', mime_type: 'application/pdf', file_size: 3 },
+  };
+
+  assert.equal((await handle(webhook({ ...photo, chat: { id: 999 } }))).status, 200);
+  assert.equal((await handle(webhook({ ...pdf, reply_to_message: { message_id: 99 } }))).status, 200);
+  assert.deepEqual(downloads, []);
+  assert.deepEqual(saved, []);
+  calls.length = 0;
+
+  for (const message of [photo, pdf, photo, pdf]) {
+    assert.equal((await handle(webhook(message))).status, 200);
+  }
+  assert.equal(question.status, 'answered');
+  assert.deepEqual(downloads, ['designer-photo', 'designer-pdf']);
+  assert.deepEqual(stored, [
+    { path: `telegram/${questionId}/8-detail.jpg`, content: bytes, type: 'image/jpeg' },
+    { path: `telegram/${questionId}/9-revision.pdf`, content: bytes, type: 'application/pdf' },
+  ]);
+  assert.deepEqual(saved, [
+    {
+      questionId, contactId, chat: String(designerChat), messageId: 8, text: null,
+      mediaPath: stored[0].path, mediaType: 'image/jpeg',
+    },
+    {
+      questionId, contactId, chat: String(designerChat), messageId: 9, text: 'Виправлений вузол',
+      mediaPath: stored[1].path, mediaType: 'application/pdf',
+    },
+  ]);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every(({ method, payload }) => method === 'sendMessage' && payload.chat_id === String(designerChat)));
+});
