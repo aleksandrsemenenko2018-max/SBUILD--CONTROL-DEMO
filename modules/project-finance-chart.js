@@ -64,12 +64,14 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
   const status = document.getElementById('financeChartStatus');
   const chart = document.getElementById('financeChartResult');
   const mode = form.elements.mode;
+  mode.add(new Option('Маржа за видачею матеріалів', 'material-issues'));
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth() - 5, 1);
   form.elements.from.value = formatLocalDate(start);
   form.elements.to.value = formatLocalDate(today);
   let revision = 0;
   let result = null;
+  let showingMaterialIssues = false;
 
   const make = (tag, text) => {
     const node = document.createElement(tag);
@@ -173,6 +175,34 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
     }
 
     status.textContent = 'Завантаження даних…';
+    showingMaterialIssues = mode.value === 'material-issues';
+    if (showingMaterialIssues) {
+      try {
+        const { data, error } = await supabase.rpc('sbuild_material_issue_margin', {
+          p_project_id: pid, p_start: range.from, p_end: range.to
+        });
+        if (version !== revision || !hasOwnerAccess()) return;
+        if (error || !Array.isArray(data) || data.length !== 1) throw error || new Error('Invalid material issue totals');
+        const totals = data[0];
+        const amounts = [
+          ['Собівартість видачі', totals.cost_cents],
+          ['Клієнтська вартість видачі', totals.customer_value_cents],
+          ['Розрахункова маржа', totals.margin_cents]
+        ];
+        const summary = make('ul');
+        for (const [label, value] of amounts) summary.append(make('li', label + ' · ' + formatCents(BigInt(value))));
+        chart.replaceChildren(
+          make('p', range.from + ' — ' + range.to + ' · За датою видачі'),
+          summary,
+          make('p', 'Видачі з повними цінами: ' + totals.priced_issues + '. Без підтверджених цін: ' +
+            totals.unpriced_issues + '. Ці суми відображають оцінку видачі матеріалів.'),
+        );
+        status.textContent = '';
+      } catch {
+        if (version === revision) status.textContent = 'Маржа за видачею матеріалів недоступна.';
+      }
+      return;
+    }
     const entries = [];
     const size = 200;
     try {
@@ -195,7 +225,10 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
   }
 
   form.addEventListener('submit', event => { event.preventDefault(); void load(); });
-  mode.addEventListener('change', render);
+  mode.addEventListener('change', () => {
+    if (mode.value === 'material-issues' || showingMaterialIssues) void load();
+    else render();
+  });
   panel.addEventListener('toggle', load);
 
   return {

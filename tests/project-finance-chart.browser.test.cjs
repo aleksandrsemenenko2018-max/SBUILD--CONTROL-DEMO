@@ -20,6 +20,7 @@ const entries = [
 test('charts only the selected project and inclusive period and switches comparable metrics from loaded data', async () => {
   const browser = await launchBrowser();
   const filters = [];
+  const materialQueries = [];
   let plan = null;
   const flow = await openPage(browser, async ({ method, pathname, searchParams, body }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
@@ -33,6 +34,13 @@ test('charts only the selected project and inclusive period and switches compara
         return { status: 201, json: null };
       }
       return { json: plan === null ? [] : [{ planned_cents: plan }] };
+    }
+    if (method === 'POST' && pathname.endsWith('/rpc/sbuild_material_issue_margin')) {
+      materialQueries.push(body);
+      return { json: [{
+        priced_issues: 2, unpriced_issues: 1, cost_cents: '2019',
+        customer_value_cents: '2001', margin_cents: '-18'
+      }] };
     }
     if (method === 'GET' && pathname.endsWith('/rpc/sbuild_owner_expense_summary')) return { json: { total_amount: 150 } };
 
@@ -105,6 +113,12 @@ test('charts only the selected project and inclusive period and switches compara
     await result.getByText('Вибраний період не містить проведених операцій.').waitFor();
     assert.equal(filters.at(-1).project, 'eq.' + second.id);
     assert.equal(await result.locator('table').count(), 0);
+    await form.locator('[name="mode"]').selectOption('material-issues');
+    await result.getByText('Видачі з повними цінами: 2. Без підтверджених цін: 1.', { exact: false }).waitFor();
+    assert.match(await result.getByText('Розрахункова маржа').innerText(), /-0,18/);
+    assert.deepEqual(materialQueries, [{ p_project_id: second.id, p_start: start, p_end: end }]);
+    await form.locator('[name="mode"]').selectOption('transport');
+    await result.getByText('Вибраний період не містить проведених операцій.').waitFor();
     flow.assertClean();
   } finally {
     await flow.context.close();

@@ -31,8 +31,10 @@ export function ledgerTotals(row) {
 }
 
 function formatCents(cents) {
-  const fraction = String(cents % 100n).padStart(2, '0');
-  return currency.formatToParts(cents / 100n)
+  const absolute = cents < 0n ? -cents : cents;
+  const fraction = String(absolute % 100n).padStart(2, '0');
+  const whole = cents < 0n && absolute < 100n ? -0 : cents / 100n;
+  return currency.formatToParts(whole)
     .map(part => part.type === 'fraction' ? fraction : part.value).join('');
 }
 

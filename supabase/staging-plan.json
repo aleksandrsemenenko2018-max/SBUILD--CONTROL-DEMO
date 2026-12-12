@@ -234,6 +234,12 @@
         "staged/weekly_payroll_review.sql",
         "staged/client_report_snapshots.sql"
       ]
+    },
+    {
+      "file": "staged/material_issue_margin.sql",
+      "after": [
+        "migrations/20261128003000_warehouse_operations.sql"
+      ]
     }
   ],
   "activation": [
