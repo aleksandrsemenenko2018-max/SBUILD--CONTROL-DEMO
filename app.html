@@ -1016,7 +1016,7 @@ import {fetchProjectContacts} from "./modules/project-contacts.js";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { clientChargeLabels, reportChargeInput } from "./modules/client-report-charges.js";
 import { mountWorkPhotoRechecks } from "./modules/work-photo-rechecks.js";
-import { buildClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, readClientReportSnapshot, renderClientReport, reportWeek } from "./modules/client-report.js";
+import { buildClientReport, buildPublishedClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, readClientReportSnapshot, renderClientReport, reportWeek } from "./modules/client-report.js";
 import { summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
 import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
@@ -2197,14 +2197,23 @@ clientBuild.onclick=async()=>{
  try{
   const period=reportWeek(e("clientWeek").value);
   const pid=project.id;
+  const cutoff=await sb.rpc("sbuild_client_operation_cutover",{project:pid},{get:true});
+  if(version!==clientVersion||!clientIsOwner())return;
+  if(cutoff.error&&cutoff.error.code!=="PGRST202")throw cutoff.error;
+  const cutover=Array.isArray(cutoff.data)&&cutoff.data.length===0?null:cutoff.data;
+  if(cutover!=null&&!/^\d{4}-\d{2}-\d{2}$/.test(cutover))throw new Error("Некоректна дата переходу на публікацію.");
+  if(cutover&&period.start<cutover&&period.end>=cutover)throw new Error("Оберіть період в одному режимі публікації.");
+  const published=Boolean(cutover&&period.start>=cutover);
   const [work,zones,charges]=await Promise.all([
+   published?sb.rpc("sbuild_client_operation_lines",{project:pid,start_day:period.start,end_day:period.end},{get:true})
+    .then(({data,error})=>{if(error)throw error;return data||[]}):
    readOwnerWorkReportRates(sb,()=>version===clientVersion&&clientIsOwner(),
     {projectId:pid,start:period.start,end:period.end}).then(rows=>rows.sort((a,b)=>a.work_date.localeCompare(b.work_date))),
    readProjectRows(()=>sb.from("sbuild_zones").select("id,name,parent_id").eq("project_id",pid).order("id")),
    readClientCharges(pid,period)
   ]);
   if(version!==clientVersion)return;
-  clientReport=buildClientReport(project.name,period,work,zones,(charges||[]).map(charge=>({
+  clientReport=(published?buildPublishedClientReport:buildClientReport)(project.name,period,work,zones,(charges||[]).map(charge=>({
    date:charge.charge_date,kind:charge.kind,description:charge.description,subtotal:charge.amount_cents
   })));
   if(charges)showClientCharges(charges,pid,version);
@@ -2215,6 +2224,7 @@ clientBuild.onclick=async()=>{
   clientXlsx.disabled=clientCsv.disabled;
 
   clientReceiptSelection.setContext({projectId:pid,start:period.start});
+  if(published)return;
   const included=new Map(clientReport.groups.flatMap(([,rows])=>rows.map(row=>[row.id,row])));
   if(!included.size)return;
   const candidates=[];

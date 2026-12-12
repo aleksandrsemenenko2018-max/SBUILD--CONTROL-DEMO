@@ -45,7 +45,25 @@ function lineAmount(quantity, rate) {
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
+export function buildPublishedClientReport(project, period, operations, zones, charges = []) {
+  const ids = new Set();
+  const work = operations.map(({ operation_id, zone_id, description, quantity, unit, subtotal }) => {
+    if (!operation_id || ids.has(operation_id) || !Number.isSafeInteger(subtotal) || subtotal < 0 ||
+        !Number.isFinite(Number(quantity)) || Number(quantity) <= 0) {
+      throw new Error('Некоректний рядок опублікованої операції.');
+    }
+    ids.add(operation_id);
+    return { id: operation_id, zone_id, description, quantity, unit, subtotal,
+      work_date: period.end, status: 'owner_approved' };
+  });
+  return groupClientReport(project, period, work, zones, charges, row => row.subtotal);
+}
+
 export function buildClientReport(project, period, work, zones, charges = []) {
+  return groupClientReport(project, period, work, zones, charges, row => lineAmount(row.quantity, row.client_rate));
+}
+
+function groupClientReport(project, period, work, zones, charges, subtotalFor) {
   const zoneIndex = new Map(zones.map(zone => [zone.id, zone]));
   const groups = new Map();
   let knownTotal = 0;
@@ -54,7 +72,7 @@ export function buildClientReport(project, period, work, zones, charges = []) {
     if (row.status !== 'owner_approved' || !dateOnly(row.work_date) ||
         row.work_date < period.start || row.work_date > period.end) continue;
     const zone = zonePath(row.zone_id, zoneIndex);
-    const subtotal = lineAmount(row.quantity, row.client_rate);
+    const subtotal = subtotalFor(row);
     if (subtotal === null) unpricedCount++;
     else {
       knownTotal += subtotal;
