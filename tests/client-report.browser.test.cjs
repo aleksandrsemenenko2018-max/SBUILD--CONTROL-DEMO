@@ -460,3 +460,71 @@ test('keeps two measured parts of one wall and their selected photos on their ow
     await browser.close();
   }
 });
+
+test('exports one published 100 m² operation at the exact amount in CSV and XLSX', async () => {
+  const browser = await launchBrowser();
+  const queries = [];
+  const label = 'Готова стіна A1';
+  const flow = await openPage(browser, request => {
+    const { pathname, searchParams } = request;
+    if (pathname.endsWith('/sbuild_client_operation_cutover')) {
+      assert.equal(searchParams.get('project'), projectId);
+      return { json: '2026-11-23' };
+    }
+    if (pathname.endsWith('/sbuild_client_operation_lines')) {
+      assert.equal(searchParams.get('project'), projectId);
+      const start = searchParams.get('start_day');
+      const end = searchParams.get('end_day');
+      queries.push([start, end]);
+      return { json: start === '2026-11-23' && end === '2026-11-29' ? [{
+        operation_id: approvedId, zone_id: 'zone', description: label,
+        quantity: 100, unit: 'м²', subtotal: 1250001,
+      }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_owner_work_report_rates') && searchParams.has('p_start')) {
+      throw new Error('The published period must not read legacy work rates');
+    }
+    return mock(request);
+  });
+  try {
+    const { page } = flow;
+    await signIn(page);
+    await page.locator('[data-tab="reports"]').click();
+    await page.locator('#sbuildPhotos > summary').click();
+    await page.locator('#photoProject option').filter({ hasText: 'Тестовий об’єкт' }).waitFor({ state: 'attached' });
+    await page.locator('#clientWeek').fill('2026-11-23');
+    const build = page.locator('#clientReportBuild');
+    const preview = page.locator('#clientReportResult');
+    await build.click();
+    await preview.getByText(label, { exact: true }).waitFor();
+    await build.click();
+    await preview.getByText(label, { exact: true }).waitFor();
+    assert.equal(await preview.locator('article').count(), 1);
+
+    const csvEvent = page.waitForEvent('download');
+    await page.locator('#clientReportCsv').click();
+    const csv = await readFile(await (await csvEvent).path(), 'utf8');
+    assert.equal(csv.split(label).length, 2);
+    assert.match(csv, /Готова стіна A1.*100.*м².*12500\.01/);
+    assert.doesNotMatch(csv, /9999|PRIVATE/);
+
+    const xlsxEvent = page.waitForEvent('download');
+    await page.locator('#clientReportXlsx').click();
+    const sheet = await sheetXml(await xlsxEvent);
+    assert.equal(sheet.split(label).length, 2);
+    assert.match(sheet, /<c r="I2"><v>12500\.01<\/v><\/c>/);
+    assert.doesNotMatch(sheet, /9999|PRIVATE/);
+
+    await page.locator('#clientWeek').fill('2026-11-30');
+    await build.click();
+    await preview.getByText('За цей тиждень затверджених робіт немає.').waitFor();
+    assert.ok(await page.locator('#clientReportCsv').isDisabled());
+    assert.deepEqual(queries, [
+      ['2026-11-23', '2026-11-29'], ['2026-11-23', '2026-11-29'], ['2026-11-30', '2026-12-06'],
+    ]);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
