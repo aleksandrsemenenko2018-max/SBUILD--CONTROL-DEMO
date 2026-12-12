@@ -16,9 +16,23 @@ createdb --maintenance-db=postgres "$source_db"
 psql -X -v ON_ERROR_STOP=1 -v retain_fixture_for_restore=1 -d "$source_db" \
   -f tests/sql/work-assignments-fixture.sql -f supabase/staged/estimate_review_drafts.sql \
   -f tests/sql/estimate-review-drafts.sql
-pg_dump --format=custom --file="$archive" "$source_db"
+restore_container=${SBUILD_RESTORE_CONTAINER:-}
+if [[ -n $restore_container ]]; then
+  if [[ ! $restore_container =~ ^[a-f0-9]{64}$ ]]; then
+    echo 'Use the disposable PostgreSQL service container ID.' >&2
+    exit 1
+  fi
+  # Use PostgreSQL client tools from the same major version as the CI service.
+  docker exec "$restore_container" pg_dump -U "${PGUSER:-postgres}" --format=custom "$source_db" > "$archive"
+else
+  pg_dump --format=custom --file="$archive" "$source_db"
+fi
 createdb --maintenance-db=postgres "$restored_db"
-pg_restore --exit-on-error --dbname="$restored_db" "$archive"
+if [[ -n $restore_container ]]; then
+  docker exec -i "$restore_container" pg_restore -U "${PGUSER:-postgres}" --exit-on-error --dbname="$restored_db" < "$archive"
+else
+  pg_restore --exit-on-error --dbname="$restored_db" "$archive"
+fi
 psql -X -v ON_ERROR_STOP=1 -d "$restored_db" <<'SQL'
 begin;
 set local role authenticated;

@@ -68,6 +68,8 @@ jobs:
         shell: bash
         run: bash tests/sql/run-isolated.sh
       - name: Restore a disposable database with saved estimate revisions
+        env:
+          SBUILD_RESTORE_CONTAINER: ${{ job.services.postgres.id }}
         run: bash tests/sql/run-estimate-draft-restore.sh
       - name: Verify real pg_cron job execution
         run: bash tests/sql/run-pg-cron-integration.sh
