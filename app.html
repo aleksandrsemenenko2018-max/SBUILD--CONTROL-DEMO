@@ -2239,7 +2239,7 @@ clientBuild.onclick=async()=>{
   clientCsv.disabled=!clientHasRows();
   clientXlsx.disabled=clientCsv.disabled;
 
-  clientReceiptSelection.setContext({projectId:pid,start:period.start});
+  if(!published)clientReceiptSelection.setContext({projectId:pid,start:period.start});
   const included=new Map(clientReport.groups.flatMap(([,rows])=>rows.map(row=>[row.id,row])));
   if(!included.size)return;
   const candidates=[];
