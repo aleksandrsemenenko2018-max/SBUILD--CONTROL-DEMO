@@ -48,6 +48,7 @@ test('records an advance once after an interrupted response and reverses it with
     await page.locator('#email').fill('finance@example.invalid');
     await page.locator('#password').fill('mock-password');
     await page.locator('#login button').first().click();
+    await page.locator('#identity').filter({ hasText: 'QA Owner' }).waitFor({ state: 'attached' });
     await page.locator('[data-open="finance"]').click();
     await page.locator('#projectLedger > summary').click();
     const form = page.locator('#projectLedgerForm');
@@ -98,6 +99,7 @@ test('owner can preview finance adjustments and cash forecasts without writing t
     await page.locator('#email').fill('finance@example.invalid');
     await page.locator('#password').fill('mock-password');
     await page.locator('#login button').first().click();
+    await page.locator('#identity').filter({ hasText: 'QA Owner' }).waitFor({ state: 'attached' });
     await page.locator('[data-open="finance"]').click();
     const panel = page.locator('#financeAdjustmentPreview');
     await panel.locator('summary').click();
