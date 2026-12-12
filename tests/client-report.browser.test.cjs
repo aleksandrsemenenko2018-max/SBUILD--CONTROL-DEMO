@@ -548,3 +548,103 @@ test('exports one published 100 m² operation at the exact amount in CSV and XLS
     await browser.close();
   }
 });
+
+test('uses exact custom publication periods and prevents reports crossing the cutover', async () => {
+  const browser = await launchBrowser();
+  const cutover = '2026-11-23';
+  const legacyLabel = 'Робота до переходу';
+  const publishedLabel = 'Підтверджена операція після переходу';
+  const nextLabel = 'Операція наступного періоду';
+  const legacy = [];
+  const published = [];
+  const photos = [];
+  const flow = await openPage(browser, request => {
+    const { pathname, searchParams } = request;
+    if (pathname.endsWith('/sbuild_client_operation_cutover')) return { json: cutover };
+    if (pathname.endsWith('/sbuild_owner_work_report_rates') && searchParams.has('p_start')) {
+      legacy.push([searchParams.get('p_start'), searchParams.get('p_end')]);
+      return { json: [{ ...approved, work_date: '2026-11-22', description: legacyLabel }] };
+    }
+    const publicationBounds = () => {
+      assert.equal(searchParams.get('project'), projectId);
+      return [searchParams.get('start_day'), searchParams.get('end_day')];
+    };
+    if (pathname.endsWith('/sbuild_client_operation_lines')) {
+      const bounds = publicationBounds();
+      published.push(bounds);
+      const description = bounds[0] === cutover && bounds[1] === '2026-12-10' ? publishedLabel
+        : bounds[0] === '2026-12-11' && bounds[1] === '2026-12-15' ? nextLabel : '';
+      return { json: description ? [{ operation_id: approvedId, zone_id: 'zone', description,
+        quantity: 2, unit: 'м²', subtotal: 25000 }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_client_operation_photos')) {
+      photos.push(publicationBounds());
+      return { json: [] };
+    }
+    return mock(request);
+  });
+
+  try {
+    const { page } = flow;
+    await signIn(page);
+    await page.locator('[data-tab="reports"]').click();
+    await page.locator('#sbuildPhotos > summary').click();
+    await page.locator('#photoProject option').filter({ hasText: 'Тестовий об’єкт' }).waitFor({ state: 'attached' });
+    const start = page.locator('#clientWeek');
+    const end = page.locator('#clientEnd');
+    const build = page.locator('#clientReportBuild');
+    const preview = page.locator('#clientReportResult');
+    const status = page.locator('#clientReportStatus');
+
+    await start.fill('2026-11-16');
+    await end.fill('');
+    await build.click();
+    await preview.getByText(legacyLabel, { exact: true }).waitFor();
+    assert.match(await preview.innerText(), /2026-11-16 — 2026-11-22/u);
+    assert.deepEqual(legacy, [['2026-11-16', '2026-11-22']]);
+    assert.deepEqual(published, []);
+
+    await end.fill(cutover);
+    await build.click();
+    await status.filter({ hasText: 'Оберіть період в одному режимі публікації.' }).waitFor();
+    assert.equal(await preview.locator('article').count(), 0);
+    assert.ok(await page.locator('#clientReportCsv').isDisabled());
+    assert.deepEqual(legacy, [['2026-11-16', '2026-11-22']]);
+    assert.deepEqual(published, []);
+
+    await start.fill(cutover);
+    await end.fill('2026-12-10');
+    await build.click();
+    await preview.getByText(publishedLabel, { exact: true }).waitFor();
+    await page.waitForFunction(() => !document.querySelector('#clientReportBuild').disabled);
+    assert.match(await preview.innerText(), /2026-11-23 — 2026-12-10/u);
+    assert.deepEqual(legacy, [['2026-11-16', '2026-11-22']]);
+    assert.deepEqual(published, [[cutover, '2026-12-10']]);
+    assert.deepEqual(photos, published);
+
+    await end.fill('2026-12-09');
+    await build.click();
+    await preview.getByText('За цей період опублікованих робіт немає.', { exact: true }).waitFor();
+    assert.equal(await preview.getByText(publishedLabel, { exact: true }).count(), 0);
+    assert.ok(await page.locator('#clientReportCsv').isDisabled());
+
+    await start.fill('2026-12-11');
+    await end.fill('2026-12-15');
+    await build.click();
+    await preview.getByText(nextLabel, { exact: true }).waitFor();
+    await page.waitForFunction(() => !document.querySelector('#clientReportBuild').disabled);
+    assert.deepEqual(published, [[cutover, '2026-12-10'], [cutover, '2026-12-09'], ['2026-12-11', '2026-12-15']]);
+    assert.deepEqual(photos, [published[0], published[2]]);
+
+    await end.fill('2026-12-10');
+    await build.click();
+    await status.filter({ hasText: 'Вкажіть коректні межі періоду звіту.' }).waitFor();
+    assert.equal(await preview.locator('article').count(), 0);
+    assert.equal(published.length, 3);
+    assert.equal(photos.length, 2);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

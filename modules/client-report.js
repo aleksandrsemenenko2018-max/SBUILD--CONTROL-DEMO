@@ -21,6 +21,14 @@ export function reportWeek(start) {
   return { start, end };
 }
 
+export function reportPeriod(start, end) {
+  if (!end) return reportWeek(start);
+  if (!dateOnly(start) || !dateOnly(end) || end < start) {
+    throw new Error('Вкажіть коректні межі періоду звіту.');
+  }
+  return { start, end };
+}
+
 function zonePath(id, zones) {
   const path = [];
   const visited = new Set();
@@ -156,11 +164,12 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
   };
   const fragment = doc.createDocumentFragment();
   fragment.append(
-    make('h1', 'Тижневий звіт замовнику'),
+    make('h1', report.customPeriod ? 'Звіт замовнику за період' : 'Тижневий звіт замовнику'),
     make('p', report.project),
     make('p', report.period.start + ' — ' + report.period.end)
   );
-  if (!report.groups.length) fragment.append(make('p', 'За цей тиждень затверджених робіт немає.'));
+  if (!report.groups.length) fragment.append(make('p', report.customPeriod
+    ? 'За цей період опублікованих робіт немає.' : 'За цей тиждень затверджених робіт немає.'));
   for (const [zone, rows] of report.groups) {
     const section = make('section');
     section.append(make('h2', zone));
@@ -224,7 +233,8 @@ function csvCell(value) {
 }
 
 export function clientReportRows(report, subtotalCell = value => value) {
-  const rows = [['Об’єкт', 'Початок тижня', 'Кінець тижня', 'Зона', 'Дата роботи',
+  const rows = [['Об’єкт', report.customPeriod ? 'Початок періоду' : 'Початок тижня',
+    report.customPeriod ? 'Кінець періоду' : 'Кінець тижня', 'Зона', 'Дата роботи',
     'Опис роботи', 'Кількість', 'Одиниця', 'Вартість, UAH', 'Підсумок, UAH']];
   const addSubtotal = (zone, { label, cents }, startRow) => rows.push([
     report.project, report.period.start, report.period.end, zone, '', label, '', '', '', subtotalCell(cents / 100, startRow, rows.length)

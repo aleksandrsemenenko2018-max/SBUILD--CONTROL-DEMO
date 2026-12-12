@@ -828,6 +828,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details><section aria-labelledby="clientReportHeading">
 <p><a href="./portfolio.html">Підготувати портфоліо з вибраних фото</a></p><h3 id="clientReportHeading">Тижневий звіт замовнику</h3>
 <label>Початок періоду<input id="clientWeek" type="date"></label>
+<label>Кінець періоду (необов’язково)<input id="clientEnd" type="date"></label>
 <button id="clientReportBuild" type="button">Сформувати звіт</button>
 <button id="clientReportSnapshot" type="button">Відкрити збережений тиждень</button>
 <button id="clientReportPrint" type="button" disabled>Друкувати / PDF</button>
@@ -1026,7 +1027,7 @@ import {fetchProjectContacts} from "./modules/project-contacts.js";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { clientChargeLabels, reportChargeInput } from "./modules/client-report-charges.js";
 import { mountWorkPhotoRechecks } from "./modules/work-photo-rechecks.js";
-import { buildClientReport, buildPublishedClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, readClientReportSnapshot, renderClientReport, reportWeek } from "./modules/client-report.js";
+import { buildClientReport, buildPublishedClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, readClientReportSnapshot, renderClientReport, reportPeriod, reportWeek } from "./modules/client-report.js";
 import { summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
 import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
@@ -2064,6 +2065,7 @@ function clearClientChargeForm(){
 }
 e("photoProject").addEventListener("change",()=>{clearClientReport();clearClientChargeForm()});
 e("clientWeek").addEventListener("input",()=>{clearClientReport();clearClientChargeForm()});
+e("clientEnd").addEventListener("input",()=>{clearClientReport();clearClientChargeForm()});
 e("logout").addEventListener("click",clearClientReport);
 
 
@@ -2205,7 +2207,8 @@ clientBuild.onclick=async()=>{
  if(!project){clientStatus.textContent="Оберіть об’єкт.";return}
  clientBuild.disabled=true;
  try{
-  const period=reportWeek(e("clientWeek").value);
+  const end=e("clientEnd").value;
+  const period=reportPeriod(e("clientWeek").value,end);
   const pid=project.id;
   const cutoff=await sb.rpc("sbuild_client_operation_cutover",{project:pid},{get:true});
   if(version!==clientVersion||!clientIsOwner())return;
@@ -2214,19 +2217,22 @@ clientBuild.onclick=async()=>{
   if(cutover!=null&&!/^\d{4}-\d{2}-\d{2}$/.test(cutover))throw new Error("Некоректна дата переходу на публікацію.");
   if(cutover&&period.start<cutover&&period.end>=cutover)throw new Error("Оберіть період в одному режимі публікації.");
   const published=Boolean(cutover&&period.start>=cutover);
+  if(end&&!published)throw new Error("Довільний період доступний для опублікованих операцій.");
   const [work,zones,charges]=await Promise.all([
    published?sb.rpc("sbuild_client_operation_lines",{project:pid,start_day:period.start,end_day:period.end},{get:true})
     .then(({data,error})=>{if(error)throw error;return data||[]}):
    readOwnerWorkReportRates(sb,()=>version===clientVersion&&clientIsOwner(),
     {projectId:pid,start:period.start,end:period.end}).then(rows=>rows.sort((a,b)=>a.work_date.localeCompare(b.work_date))),
    readProjectRows(()=>sb.from("sbuild_zones").select("id,name,parent_id").eq("project_id",pid).order("id")),
-   readClientCharges(pid,period)
+   published?[]:readClientCharges(pid,period)
   ]);
   if(version!==clientVersion)return;
   clientReport=(published?buildPublishedClientReport:buildClientReport)(project.name,period,work,zones,(charges||[]).map(charge=>({
    date:charge.charge_date,kind:charge.kind,description:charge.description,subtotal:charge.amount_cents
   })));
-  if(charges)showClientCharges(charges,pid,version);
+  if(end)clientReport.customPeriod=true;
+  if(published)clientStatus.textContent="Звіт містить опубліковані роботи. Додаткові позиції старого звіту не включено.";
+  else if(charges)showClientCharges(charges,pid,version);
   else clientStatus.textContent="Сховище додаткових позицій недоступне.";
   renderClientPreview();
   clientPrint.disabled=false;
@@ -2267,6 +2273,10 @@ clientBuild.onclick=async()=>{
 clientSnapshot.onclick=async()=>{
  if(profile?.role!=="owner"||!profile.active)return;
  const pid=e("photoProject").value,start=e("clientWeek").value;
+ if(e("clientEnd").value){
+  clientStatus.textContent="Очистіть кінець періоду, щоб відкрити щотижневий знімок.";
+  return;
+ }
  if(!pid||!start||new Date(start+"T00:00:00Z").getUTCDay()!==1){
   clientStatus.textContent="Оберіть об’єкт і понеділок потрібного тижня.";
   return;

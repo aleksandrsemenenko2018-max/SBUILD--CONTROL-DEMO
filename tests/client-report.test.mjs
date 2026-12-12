@@ -172,3 +172,11 @@ test('published operations preserve exact cents and reject duplicate lines', asy
   assert.equal(report.groups[0][1][0].quantity, '100');
   assert.throws(() => buildPublishedClientReport('Об’єкт', period, [row, row], []), /Некоректний/);
 });
+
+test('accepts exact calendar windows and keeps the weekly default', async () => {
+  const { reportPeriod } = await import('../modules/client-report.js');
+  assert.deepEqual(reportPeriod('2026-11-23', ''), { start: '2026-11-23', end: '2026-11-29' });
+  assert.deepEqual(reportPeriod('2026-11-25', '2026-12-08'), { start: '2026-11-25', end: '2026-12-08' });
+  assert.throws(() => reportPeriod('2026-11-25', '2026-11-24'), /межі/);
+  assert.throws(() => reportPeriod('2026-11-25', '2026-11-31'), /межі/);
+});

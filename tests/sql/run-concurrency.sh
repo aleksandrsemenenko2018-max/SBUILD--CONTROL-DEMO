@@ -40,3 +40,5 @@ run_clients payout sbuild_work_assignment_test
 run_clients notifications sbuild_owner_daily_summary_test
 
 run_clients estimate sbuild_work_estimate_test
+
+run_clients publication sbuild_client_operations_test
