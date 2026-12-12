@@ -429,7 +429,7 @@ test('project details are edited in place only after the server confirms the sam
         updates.push({ id: request.searchParams.get('id'), body: request.body });
         if (!confirmUpdate) return { json: [] };
         Object.assign(entries[0], request.body);
-        return { json: [{ id: entries[0].id }] };
+        return { json: { id: entries[0].id } };
       }
     }
     return mockSupabase(request);
