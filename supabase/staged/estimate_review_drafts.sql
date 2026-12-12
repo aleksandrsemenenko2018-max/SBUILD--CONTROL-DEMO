@@ -78,6 +78,10 @@ begin
   -- Serialize saves per project, including the compare-and-swap for a missing revision.
   perform pg_advisory_xact_lock(hashtextextended('sbuild-estimate-review-draft:' || p_project_id::text, 0));
 
+  if sbuild_private.can_manage_project(p_project_id) is not true then
+    raise exception 'estimate_review_draft_forbidden' using errcode = '42501';
+  end if;
+
   select * into saved from public.sbuild_estimate_review_drafts where request_id = p_request_id;
   if found then
     if saved.project_id = p_project_id and saved.actor_id = actor

@@ -150,4 +150,8 @@ begin
 end;
 $$;
 
-rollback;
+\if :{?retain_fixture_for_restore}
+  commit;
+\else
+  rollback;
+\endif
