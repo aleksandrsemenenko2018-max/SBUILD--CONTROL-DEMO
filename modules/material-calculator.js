@@ -84,6 +84,18 @@ export const materialCalculators = {
     packageUnit: 'пак.',
     measure: ({ area, rate, multiplier }) => area * rate * multiplier
   },
+  waterproofing: {
+    label: 'Обмазувальна гідроізоляція',
+    guidance: 'Введіть сумарну витрату матеріалу на всі шари за технічним листом для вашої основи. Приклад технічного листа — Ceresit CL 51. Стрічки та манжети рахуються окремо.',
+    source: 'https://datasheets.tdx.henkel.com/CERESIT-CL-51-uk_UA.pdf',
+    fields: [
+      netSurface, { name: 'rate', label: 'Сумарна витрата на всі шари, кг/м²' },
+      { name: 'packageSize', label: 'Маса одного паковання, кг' }
+    ],
+    unit: 'кг',
+    packageUnit: 'пак.',
+    measure: ({ area, rate, multiplier }) => area * rate * multiplier
+  },
   tile: {
     label: 'Облицювальна плитка',
     guidance: 'Орієнтир за чистою площею. Запас введіть за схемою укладання та картою підрізок.',

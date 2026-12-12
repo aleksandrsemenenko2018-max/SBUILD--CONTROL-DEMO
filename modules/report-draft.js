@@ -8,6 +8,8 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
   const description = form.elements.description;
   let actor = null;
   let revision = 0;
+  let unconfirmedZone = null;
+  const zoneRequired = 'Зону чернетки ще не підтверджено. Дочекайтеся завантаження або виберіть доступну зону.';
 
   function key(scope = project.value) {
     return actor && scope ? prefix + actor + ':' + scope : null;
@@ -47,6 +49,7 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
   }
 
   function resetFields(scope = '') {
+    unconfirmedZone = null;
     form.reset();
     project.value = scope;
     zone.value = '';
@@ -60,6 +63,10 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
   function beginSubmission() {
     const id = key();
     if (!id) return null;
+    if (unconfirmedZone) {
+      sync(zoneRequired);
+      return null;
+    }
     let saved = null;
     try { saved = sessionStorage.getItem(id); } catch {}
     return { id, scope: project.value, revision, saved, fields: fingerprint() };
@@ -101,7 +108,7 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
       return;
     }
     try {
-      sessionStorage.setItem(id, JSON.stringify({ description: description.value, zone: zone.value, measures }));
+      sessionStorage.setItem(id, JSON.stringify({ description: description.value, zone: unconfirmedZone?.value ?? zone.value, measures }));
       revision++;
       sync('Чернетку збережено в цій вкладці без розцінок і файлів.');
     } catch {
@@ -113,18 +120,15 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
     const draft = read();
     if (!draft) return;
     const id = key();
-    const request = ++revision;
+    revision++;
     const hasSavedZone = () => Array.from(zone.options).some(option => option.value === draft.zone);
-    // Project switching clears these options synchronously. A missing saved zone is
-    // the only case that has to wait for the network before restoring the form.
-    if (draft.zone && !hasSavedZone()) {
-      await loadZones().catch(() => {});
-      if (request !== revision || key() !== id) return;
-    }
+    const available = !draft.zone || hasSavedZone();
+    const pending = available ? null : { value: draft.zone };
+    unconfirmedZone = pending;
     description.value = draft.description;
     form.elements.worker_rate.value = '';
     form.elements.client_rate.value = '';
-    zone.value = draft.zone && hasSavedZone() ? draft.zone : '';
+    zone.value = available ? draft.zone : '';
     measureBox.querySelectorAll('.measure-row:not(:first-child)').forEach(row => row.remove());
     for (const [index, measure] of draft.measures.entries()) {
       if (index) addMeasure();
@@ -132,12 +136,29 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
       row.querySelector('[name=unit]').value = measure.unit;
       row.querySelector('[name=quantity]').value = measure.quantity;
     }
-    sync(draft.zone && !zone.value
-      ? 'Чернетку відновлено. Виберіть доступну зону повторно.'
-      : 'Чернетку відновлено. Перевірте дані перед поданням.');
+    if (!pending) {
+      sync('Чернетку відновлено. Перевірте дані перед поданням.');
+      return;
+    }
+
+    sync('Чернетку відновлено. Завантажуємо зону.');
+    await loadZones().catch(() => {});
+    if (unconfirmedZone !== pending || key() !== id) return;
+    if (!hasSavedZone()) {
+      sync(zoneRequired);
+      return;
+    }
+    zone.value = pending.value;
+    unconfirmedZone = null;
+    sync('Зону чернетки підтверджено. Перевірте дані перед поданням.');
   };
 
   remove.onclick = () => { revision++; complete(); };
+  zone.addEventListener('change', () => {
+    if (!unconfirmedZone || !zone.value) return;
+    unconfirmedZone = null;
+    sync('Зону чернетки вибрано. Перевірте дані перед поданням.');
+  });
   form.addEventListener('input', () => { revision++; });
   project.addEventListener('change', () => {
     const scope = project.value;
@@ -151,6 +172,7 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
     get revision() { return revision; },
     beginSubmission, isCurrentSubmission, finishSubmission,
     setActor(id) {
+      if (actor !== id) unconfirmedZone = null;
       actor = id;
       revision++;
       sync();

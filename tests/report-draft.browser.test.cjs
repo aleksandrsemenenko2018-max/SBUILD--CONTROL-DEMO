@@ -190,3 +190,91 @@ test('late zone loads and report completion cannot overwrite another project dra
     await browser.close();
   }
 });
+
+test('a saved zone can load later without blocking draft recovery or allowing an unconfirmed report', async () => {
+  const browser = await launchBrowser();
+  const actor = { id: '30000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const project = { id: '30000000-0000-4000-8000-000000000002', name: 'Тестовий об’єкт' };
+  const savedZone = { id: '30000000-0000-4000-8000-000000000003', name: 'Тестова кімната' };
+  const draftKey = 'sbuild:report-draft:v1:' + actor.id + ':' + project.id;
+  const posted = [];
+  let holdZoneLoad = false;
+  let releaseZones;
+  let markZoneLoad;
+  const zoneRequest = new Promise(resolve => { markZoneLoad = resolve; });
+  const waitedZones = new Promise(resolve => { releaseZones = resolve; });
+  const flow = await openPage(browser, async ({ method, pathname, body }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
+      access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, user: actor,
+    } };
+    if (method === 'POST' && pathname.endsWith('/sbuild_work_reports')) {
+      posted.push(body);
+      return { status: 201, json: [] };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: actor };
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA', role: 'worker', active: true }] };
+      if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
+      if (pathname.endsWith('/sbuild_zones') && holdZoneLoad) {
+        markZoneLoad();
+        await waitedZones;
+        return { json: [savedZone] };
+      }
+      return { json: [] };
+    }
+  });
+  try {
+    await flow.context.addInitScript(({ key, zone }) => sessionStorage.setItem(key, JSON.stringify({
+      description: 'Збережений текст', zone, measures: [{ unit: 'м²', quantity: '5' }],
+    })), { key: draftKey, zone: savedZone.id });
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('qa@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    await page.getByText('＋ Новий звіт', { exact: true }).click();
+    const form = page.locator('#reportForm');
+    const description = form.locator('[name=description]');
+    const quantity = form.locator('[name=quantity]');
+    const submit = form.getByRole('button', { name: 'Надіслати звіт на погодження' });
+    const draftStatus = form.locator('#reportDraftStatus');
+    const zone = form.locator('#reportZone');
+
+    await form.locator('#reportDraftRestore').waitFor();
+    holdZoneLoad = true;
+    await form.locator('#reportDraftRestore').click();
+    await zoneRequest;
+    assert.equal(await description.inputValue(), 'Збережений текст');
+    assert.equal(await quantity.inputValue(), '5');
+    assert.equal(await zone.inputValue(), '');
+    await description.fill('Уточнений текст без мережі');
+    await quantity.fill('8');
+    await form.locator('#reportDraftSave').click();
+    assert.equal(await page.evaluate(key => JSON.parse(sessionStorage.getItem(key)).zone, draftKey), savedZone.id);
+    await submit.click();
+    await draftStatus.getByText(/ще не підтверджено/).waitFor();
+    assert.equal(posted.length, 0);
+
+    releaseZones();
+    await draftStatus.getByText(/Зону чернетки підтверджено/).waitFor();
+    assert.equal(await zone.inputValue(), savedZone.id);
+    assert.equal(await description.inputValue(), 'Уточнений текст без мережі');
+    assert.equal(await quantity.inputValue(), '8');
+    await Promise.all([
+      page.waitForResponse(response => response.request().method() === 'POST' &&
+        new URL(response.url()).pathname.endsWith('/sbuild_work_reports')),
+      submit.click(),
+    ]);
+    assert.equal(posted.length, 1);
+    assert.equal(posted[0][0].zone_id, savedZone.id);
+    assert.equal(posted[0][0].description, 'Уточнений текст без мережі');
+    assert.equal(posted[0][0].quantity, 8);
+    flow.assertClean();
+  } finally {
+    releaseZones();
+    await flow.context.close();
+    await browser.close();
+  }
+});

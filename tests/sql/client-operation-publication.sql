@@ -131,6 +131,19 @@ begin
 end;
 $$;
 
+select json_build_object(
+  'start', timezone('Europe/Kyiv', statement_timestamp())::date - 6,
+  'end', timezone('Europe/Kyiv', statement_timestamp())::date,
+  'lines', coalesce(json_agg(lines), '[]'::json)
+) as publication_fixture
+from public.sbuild_client_operation_lines(
+  '00000000-0000-4000-8000-000000000904',
+  timezone('Europe/Kyiv', statement_timestamp())::date - 6,
+  timezone('Europe/Kyiv', statement_timestamp())::date
+) lines
+\gset
+\echo SBUILD_PUBLICATION_FIXTURE :publication_fixture
+
 reset role;
 do $$ begin
   begin

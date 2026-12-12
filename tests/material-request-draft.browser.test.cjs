@@ -153,6 +153,20 @@ test('requires consent to stage calculator output and a separate submit for proc
     assert.equal(await material.inputValue(), 'Ґрунтівка');
     assert.equal(await request.locator('[name="qty"]').inputValue(), '6.27');
     assert.equal(await request.locator('[name="unit"]').inputValue(), 'л');
+    await kind.selectOption('waterproofing');
+    assert.equal(await calculator.locator('[name="coats"]').count(), 0);
+    for (const [name, value] of Object.entries({ area: '24', rate: '1.5', packageSize: '5', reserve: '12.5' })) {
+      await calculator.locator('[name="' + name + '"]').fill(value);
+    }
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /40,5 кг.*9 пак[.]/);
+    assert.match(await guidance.getByRole('link').getAttribute('href'), /CERESIT-CL-51-uk_UA[.]pdf$/);
+    await mode.selectOption('packaged');
+    page.once('dialog', dialog => dialog.accept());
+    await transfer.click();
+    assert.equal(await material.inputValue(), 'Обмазувальна гідроізоляція');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '9');
+    assert.equal(await request.locator('[name="unit"]').inputValue(), 'пак.');
     await kind.selectOption('roofMembrane');
     for (const [name, value] of Object.entries({
       spanWidth: '3800', stripLength: '6000', rollWidth: '1500', rollLength: '10000', sideOverlap: '150', reserve: '0'

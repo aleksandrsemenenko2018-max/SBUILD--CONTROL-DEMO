@@ -137,6 +137,18 @@ test('uses total ready-to-use primer consumption without inferring extra layers'
   ]);
 });
 
+test('calculates waterproofing from total coating consumption, reserve and package mass', () => {
+  const values = { area: 24, rate: 1.5, reserve: 12.5, packageSize: 5 };
+  const result = calculateMaterial('waterproofing', values);
+  assert.deepEqual(result, { quantity: 40.5, unit: 'кг', packageCount: 9, packageUnit: 'пак.' });
+  assert.deepEqual(materialRequestOptions('waterproofing', result).map(option => [option.quantity, option.unit]),
+    [[40.5, 'кг'], [9, 'пак.']]);
+
+  assert.equal(calculateMaterial('waterproofing', { ...values, area: 10, rate: 2, reserve: 0 }).packageCount, 4);
+  assert.throws(() => calculateMaterial('waterproofing', { ...values, rate: '' }), /Сумарна витрата/);
+  assert.throws(() => calculateMaterial('waterproofing', { ...values, rate: -1 }), /Сумарна витрата/);
+});
+
 test('counts continuous roof membrane strips and does not combine roll offcuts', () => {
   const input = { spanWidth: 3800, stripLength: 6000, rollWidth: 1500, rollLength: 10000, sideOverlap: 150 };
   const result = calculateMaterial('roofMembrane', input);
