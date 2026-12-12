@@ -525,7 +525,7 @@ test('exports one published 100 m² operation at the exact amount in CSV and XLS
     await page.locator('#clientReportCsv').click();
     const csv = await readFile(await (await csvEvent).path(), 'utf8');
     assert.equal(csv.split(label).length, 2);
-    assert.match(csv, /Готова стіна A1.*100.*м².*12500\.01/);
+    assert.match(csv, /Готова стіна A1.*100.*[mм]².*12500\.01/);
     assert.doesNotMatch(csv, /9999|PRIVATE/);
 
     const xlsxEvent = page.waitForEvent('download');

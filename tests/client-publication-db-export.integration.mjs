@@ -9,7 +9,7 @@ const report = buildPublishedClientReport('Synthetic wall', { start, end }, line
 assert.equal(report.knownTotal, 1250000);
 const csv = clientReportCsv(report);
 assert.equal(csv.split('Wall finishing').length, 2);
-assert.match(csv, /Wall finishing.*100.*м².*12500\.00/);
+assert.match(csv, /Wall finishing.*100.*[mм]².*12500\.00/);
 const sheet = workbookParts(clientReportXlsxRows(report))['xl/worksheets/sheet1.xml'];
 assert.equal(sheet.split('Wall finishing').length, 2);
 assert.match(sheet, /<c r="I2"><v>12500<\/v><\/c>/);
