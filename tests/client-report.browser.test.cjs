@@ -442,6 +442,9 @@ test('keeps two measured parts of one wall and their selected photos on their ow
         const article = report.locator('article').filter({ hasText: row.description });
         await article.locator('img').waitFor();
         assert.equal(await article.locator('img').count(), 1);
+        assert.equal(await article.locator('img').getAttribute('alt'), row === east
+          ? 'Прихована робота перед закриттям'
+          : 'Після завершення');
         assert.match(await article.innerText(), new RegExp(row.quantity === 7.5 ? '7[,.]5 м²' : '3 м²'));
       }
       const contents = await report.locator('body').innerText();
