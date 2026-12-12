@@ -416,3 +416,47 @@ for (const device of ['Pixel 7', 'iPhone 13']) {
     assertClean();
   });
 }
+
+test('project details are edited in place only after the server confirms the same ID', async () => {
+  const browser = await launchBrowser();
+  const entries = projects.slice(0, 2).map(project => ({ ...project }));
+  const updates = [];
+  let confirmUpdate = false;
+  const flow = await openPage(browser, request => {
+    if (request.pathname === '/rest/v1/sbuild_projects') {
+      if (request.method === 'GET') return { json: entries };
+      if (request.method === 'PATCH') {
+        updates.push({ id: request.searchParams.get('id'), body: request.body });
+        if (!confirmUpdate) return { json: [] };
+        Object.assign(entries[0], request.body);
+        return { json: [{ id: entries[0].id }] };
+      }
+    }
+    return mockSupabase(request);
+  });
+  try {
+    const { page } = flow;
+    await openProjects(page);
+    const card = page.locator('#projectList article').first();
+    await card.getByRole('button', { name: 'Редагувати об’єкт' }).click();
+    await card.getByLabel('Назва об’єкта').fill('Оновлена назва');
+    await card.getByLabel('Адреса об’єкта').fill('Оновлена адреса');
+    await card.getByRole('button', { name: 'Зберегти зміни' }).click();
+    await card.getByText('Не вдалося оновити об’єкт').waitFor();
+    await card.getByText(projects[0].name, { exact: true }).waitFor();
+
+    confirmUpdate = true;
+    await card.getByRole('button', { name: 'Зберегти зміни' }).click();
+    await card.getByText('Оновлена назва', { exact: true }).waitFor();
+    await card.getByText('Оновлена адреса', { exact: true }).waitFor();
+    assert.equal(await page.locator('#projectList article').count(), 2);
+    assert.deepEqual(updates, Array(2).fill({
+      id: 'eq.' + projects[0].id,
+      body: { name: 'Оновлена назва', address: 'Оновлена адреса' },
+    }));
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
