@@ -19,3 +19,10 @@ returns text language sql stable security invoker set search_path = '' as $$
     ))
 $$;
 
+
+create table public.sbuild_work_photos (
+  report_id uuid not null references public.sbuild_work_reports(id),
+  project_id uuid not null references public.sbuild_projects(id),
+  stage text not null,
+  storage_path text not null
+);

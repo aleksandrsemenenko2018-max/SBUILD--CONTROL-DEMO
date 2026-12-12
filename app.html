@@ -2224,25 +2224,30 @@ clientBuild.onclick=async()=>{
   clientXlsx.disabled=clientCsv.disabled;
 
   clientReceiptSelection.setContext({projectId:pid,start:period.start});
-  if(published)return;
   const included=new Map(clientReport.groups.flatMap(([,rows])=>rows.map(row=>[row.id,row])));
   if(!included.size)return;
   const candidates=[];
   const reportIds=[...included.keys()];
-  for(let offset=0;offset<reportIds.length;offset+=40){
+  if(published){
+   const {data,error}=await sb.rpc("sbuild_client_operation_photos",{project:pid,start_day:period.start,end_day:period.end},{get:true});
+   if(version!==clientVersion||!clientIsOwner())return;
+   if(error)throw error;
+   candidates.push(...(data||[]));
+  }
+  for(let offset=0;!published&&offset<reportIds.length;offset+=40){
    const batch=reportIds.slice(offset,offset+40);
    candidates.push(...await readProjectRows(()=>sb.from("sbuild_work_photos").select("report_id,stage,storage_path")
     .eq("project_id",pid).in("report_id",batch).in("stage",["before","after","hidden_before_close","hidden_recheck"]).order("id")));
    if(version!==clientVersion)return;
   }
-  const photos=candidates.filter(photo=>included.has(photo.report_id)&&canAttachClientPhoto(pid,photo));
+  const photos=candidates.filter(photo=>included.has(published?photo.operation_id:photo.report_id)&&canAttachClientPhoto(pid,photo));
   if(!photos.length)return;
   const heading=document.createElement("h4");
   heading.textContent="Фото для звіту";
   const instruction=document.createElement("p");
   instruction.textContent="Перегляньте фото й позначте ті, які можна показати замовнику.";
   clientPhotos.append(heading,instruction);
-  for(const photo of photos)addClientPhoto(photo,included.get(photo.report_id),clientPhotoCaption(photo.stage),version);
+  for(const photo of photos)addClientPhoto(photo,included.get(published?photo.operation_id:photo.report_id),clientPhotoCaption(photo.stage),version);
  }catch(error){
   if(version===clientVersion)clientStatus.textContent=clientReport?
    "Звіт сформовано, але фотографії недоступні.":(error.message||"Не вдалося сформувати звіт.");

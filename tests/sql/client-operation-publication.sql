@@ -18,6 +18,10 @@ values
  ('00000000-0000-4000-8000-000000000941', '00000000-0000-4000-8000-000000000924', '00000000-0000-4000-8000-000000000904', '00000000-0000-4000-8000-000000000912', 'owner_approved', '2025-12-29', 'Wall part 1', 72, 'm²', 70, 125),
  ('00000000-0000-4000-8000-000000000942', '00000000-0000-4000-8000-000000000924', '00000000-0000-4000-8000-000000000904', '00000000-0000-4000-8000-000000000915', 'foreman_approved', '2026-01-09', 'Wall part 2', 28, 'm²', 90, 125);
 
+insert into public.sbuild_work_photos (report_id,project_id,stage,storage_path)
+values ('00000000-0000-4000-8000-000000000942','00000000-0000-4000-8000-000000000904',
+  'after','00000000-0000-4000-8000-000000000904/00000000-0000-4000-8000-000000000942/wall.png');
+
 set local role service_role;
 select public.sbuild_capture_client_report_week('2025-12-22', '00000000-0000-4000-8000-000000000904');
 
@@ -128,6 +132,9 @@ begin
   assert line.operation_id = operation and line.description = 'Wall finishing';
   assert line.quantity = 100 and line.unit = 'm²' and line.subtotal = 1250000;
   assert not exists (select 1 from public.sbuild_client_operation_lines(project, today-4, today));
+  assert (select count(*) from public.sbuild_client_operation_photos(project,today-6,today)
+    where operation_id=operation and report_id='00000000-0000-4000-8000-000000000942')=1;
+  assert not exists (select 1 from public.sbuild_client_operation_photos(project,today-4,today));
 end;
 $$;
 

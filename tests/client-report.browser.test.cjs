@@ -464,7 +464,8 @@ test('keeps two measured parts of one wall and their selected photos on their ow
 test('exports one published 100 m² operation at the exact amount in CSV and XLSX', async () => {
   const browser = await launchBrowser();
   const queries = [];
-  const label = 'Готова стіна A1';
+  const label = 'Готова стіна A1 · 10 м × 10 м';
+  const photoPath = projectId + '/' + draftId + '/wall.png';
   const flow = await openPage(browser, request => {
     const { pathname, searchParams } = request;
     if (pathname.endsWith('/sbuild_client_operation_cutover')) {
@@ -481,6 +482,14 @@ test('exports one published 100 m² operation at the exact amount in CSV and XLS
         quantity: 100, unit: 'м²', subtotal: 1250001,
       }] : [] };
     }
+    if (pathname.endsWith('/sbuild_client_operation_photos')) {
+      assert.equal(searchParams.get('project'), projectId);
+      return { json: [
+        { operation_id: approvedId, report_id: draftId, stage: 'after', storage_path: photoPath },
+        { operation_id: 'not-published', report_id: draftId, stage: 'before', storage_path: photoPath },
+      ] };
+    }
+    if (pathname.endsWith('/' + photoPath)) return { contentType: 'image/png', body: image };
     if (pathname.endsWith('/sbuild_owner_work_report_rates') && searchParams.has('p_start')) {
       throw new Error('The published period must not read legacy work rates');
     }
@@ -500,6 +509,17 @@ test('exports one published 100 m² operation at the exact amount in CSV and XLS
     await build.click();
     await preview.getByText(label, { exact: true }).waitFor();
     assert.equal(await preview.locator('article').count(), 1);
+
+    const photos = page.locator('#clientReportPhotos');
+    await photos.getByRole('button', { name: /Готова стіна.*Після/ }).click();
+    await photos.getByRole('checkbox', { name: /Готова стіна.*Після/ }).check();
+    assert.equal(await photos.getByRole('button', { name: /До початку/ }).count(), 0);
+    const printEvent = page.waitForEvent('popup');
+    await page.locator('#clientReportPrint').click();
+    const print = await printEvent;
+    await print.getByText(label, { exact: true }).waitFor();
+    assert.equal(await print.locator('article img').count(), 1);
+    await print.close();
 
     const csvEvent = page.waitForEvent('download');
     await page.locator('#clientReportCsv').click();

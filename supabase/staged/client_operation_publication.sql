@@ -234,6 +234,28 @@ begin
 end;
 $$;
 
+create function public.sbuild_client_operation_photos(project uuid, start_day date, end_day date)
+returns table(operation_id uuid, report_id uuid, stage text, storage_path text)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if (select auth.uid()) is null or not sbuild_private.is_owner() then
+    raise insufficient_privilege using message = 'An owner must read publication photos';
+  end if;
+  return query
+    select o.id, photo.report_id, photo.stage::text, photo.storage_path::text
+    from sbuild_private.client_operation_publications p
+    join sbuild_private.client_operations o on o.id = p.operation_id
+    join sbuild_private.client_operation_components c on c.operation_id = o.id
+    join public.sbuild_work_photos photo on photo.report_id = c.report_id and photo.project_id = o.project_id
+    where o.project_id = project and p.period_start = start_day and p.period_end = end_day
+      and photo.stage::text in ('before','after','hidden_before_close','hidden_recheck')
+    order by o.id, photo.report_id, photo.storage_path;
+end;
+$$;
+
+revoke execute on function public.sbuild_client_operation_photos(uuid,date,date) from public,anon,service_role;
+grant execute on function public.sbuild_client_operation_photos(uuid,date,date) to authenticated;
+
 revoke execute on function public.sbuild_enable_client_operations(uuid, date),
   public.sbuild_close_client_operation(uuid, uuid, uuid, text, numeric, text, uuid[]),
   public.sbuild_review_client_operation(uuid), public.sbuild_publish_client_operation(uuid, date, date),
