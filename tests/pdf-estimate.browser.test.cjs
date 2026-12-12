@@ -316,3 +316,133 @@ test('opens a real XLSX estimate with sparse and invalid values under local revi
     await browser.close();
   }
 });
+
+test('saves an XLSX review draft with an idempotent retry and reopens after a version conflict', async () => {
+  const browser = await launchBrowser();
+  const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const project = { id: '00000000-0000-4000-8000-000000000010', name: 'Об’єкт QA', status: 'active' };
+  const drafts = [];
+  const saves = [];
+  const reads = [];
+  const mock = ({ method, pathname, body }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) return {
+      json: pathname.endsWith('/sbuild_profiles') ? [{ full_name: 'QA', role: 'owner', active: true }]
+        : pathname.endsWith('/sbuild_projects') ? [project] : []
+    };
+    if (method !== 'POST' || body?.p_project_id !== project.id) return;
+    const latest = drafts.at(-1);
+    const metadata = ({ rows, ...item }) => item;
+    switch (pathname) {
+      case '/rest/v1/rpc/sbuild_list_estimate_imports':
+        return { json: latest ? [metadata(latest)] : [] };
+      case '/rest/v1/rpc/sbuild_list_estimate_import_versions':
+        if (body.p_import_id !== latest?.import_id) return;
+        return { json: drafts.toReversed().map(metadata) };
+      case '/rest/v1/rpc/sbuild_get_estimate_import':
+        if (body.p_import_id !== latest?.import_id) return;
+        reads.push(body);
+        return { json: body.p_version == null ? latest : drafts.find(draft => draft.version === body.p_version) };
+      case '/rest/v1/rpc/sbuild_save_estimate_import': {
+        saves.push(body);
+        if (saves.length === 2) return { json: metadata(latest) };
+        if (saves.length === 3) {
+          drafts.push({ ...latest, version: 2, title: 'Чернетка іншого редактора' });
+          return { status: 409, json: { code: '40001', message: 'version conflict' } };
+        }
+        const saved = {
+          import_id: body.p_import_id, version: (latest?.version ?? 0) + 1,
+          title: body.p_title, rows: body.p_rows, project_id: project.id,
+          row_count: body.p_rows.length, created_at: '2026-12-12T09:00:00Z'
+        };
+        drafts.push(saved);
+        if (saves.length === 1) return { status: 503, json: { message: 'Тимчасова помилка' } };
+        return { json: metadata(saved) };
+      }
+    }
+  };
+  const flow = await openPage(browser, mock);
+  let fresh;
+
+  try {
+    const { page } = flow;
+    await openEstimate(page);
+    const panel = page.locator('#estimateImportPanel');
+    const control = name => panel.locator('[data-estimate-' + name + ']');
+    const status = panel.getByRole('status');
+    const importer = page.locator('#estimateCsvImport');
+    await control('project').selectOption(project.id);
+    await control('new').click();
+    await importer.locator(':scope > summary').click();
+    await importer.locator('input[type=file]').setInputFiles(join(__dirname, 'fixtures', 'existing-estimate.xlsx'));
+    await importer.getByRole('button', { name: 'Прочитати файл' }).click();
+    await page.locator('#pdfEstimateStatus').filter({ hasText: 'Імпортовано позицій: 2' }).waitFor();
+    await control('title').fill('Перевірка XLSX');
+
+    await control('save').click();
+    await status.filter({ hasText: 'Тимчасова помилка' }).waitFor();
+    await control('save').click();
+    await status.filter({ hasText: 'Збережено версію 1.' }).waitFor();
+    assert.equal(saves.length, 2);
+    assert.deepEqual(saves[1], saves[0]);
+    assert.match(saves[0].p_import_id, /^[0-9a-f-]{36}$/u);
+    assert.match(saves[0].p_operation_id, /^[0-9a-f-]{36}$/u);
+    assert.equal(saves[0].p_expected_version, 0);
+    assert.equal(saves[0].p_title, 'Перевірка XLSX');
+    assert.deepEqual(saves[0].p_rows.map(({ label, unit, quantity }) => ({ label, unit, quantity })), [
+      { label: 'Суміш суха', unit: 'кг', quantity: 12.75 },
+      { label: 'Монтаж панелі', unit: 'м²', quantity: 6.25 },
+    ]);
+    assert.match(saves[0].p_rows[1].source, /XLSX №8/u);
+    const importId = saves[0].p_import_id;
+    await control('import').locator('option').filter({ hasText: 'Перевірка XLSX · v1' }).waitFor({ state: 'attached' });
+    await control('version').selectOption('1');
+    page.once('dialog', dialog => dialog.accept());
+    await control('open').click();
+    await status.filter({ hasText: 'Відкрито версію 1.' }).waitFor();
+    assert.deepEqual(reads[0], { p_project_id: project.id, p_import_id: importId, p_version: 1 });
+
+    await control('title').fill('Застаріле редагування');
+    await control('save').click();
+    await status.filter({ hasText: 'Чернетку вже змінено' }).waitFor();
+    assert.ok(await control('save').isDisabled());
+    assert.equal(drafts.length, 2);
+    assert.equal(saves[2].p_import_id, importId);
+    assert.equal(saves[2].p_expected_version, 1);
+    assert.notEqual(saves[2].p_operation_id, saves[1].p_operation_id);
+
+    await control('version').selectOption('');
+    page.once('dialog', dialog => dialog.accept());
+    await control('open').click();
+    await status.filter({ hasText: 'Відкрито версію 2.' }).waitFor();
+    assert.deepEqual(reads[1], { p_project_id: project.id, p_import_id: importId });
+    assert.equal(await control('title').inputValue(), 'Чернетка іншого редактора');
+    assert.equal(await page.getByLabel('Назва · 1').inputValue(), 'Суміш суха');
+    await control('title').fill('Оновлено після повторного відкриття');
+    await control('save').click();
+    await status.filter({ hasText: 'Збережено версію 3.' }).waitFor();
+    assert.equal(saves[3].p_expected_version, 2);
+    assert.equal(saves[3].p_import_id, importId);
+    assert.notEqual(saves[3].p_operation_id, saves[2].p_operation_id);
+    assert.equal(drafts.length, 3);
+    fresh = await openPage(browser, mock);
+    await openEstimate(fresh.page);
+    const restored = fresh.page.locator('#estimateImportPanel');
+    await restored.locator('[data-estimate-project]').selectOption(project.id);
+    await restored.locator('[data-estimate-import]').selectOption(importId);
+    await restored.locator('[data-estimate-open]').click();
+    await restored.getByRole('status').getByText('Відкрито версію 3.').waitFor();
+    assert.equal(await restored.locator('[data-estimate-title]').inputValue(), 'Оновлено після повторного відкриття');
+    assert.equal(await fresh.page.getByLabel('Розцінка виконавця · 1').inputValue(), '');
+    assert.ok(!(await fresh.page.getByLabel('Погодити позицію · 1').isChecked()));
+    flow.assertClean();
+    fresh.assertClean();
+  } finally {
+    await fresh?.context.close();
+    await flow.context.close();
+    await browser.close();
+  }
+});

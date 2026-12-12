@@ -1,3 +1,4 @@
+import { mountEstimateImportPanel } from './estimate-import-panel.js';
 import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
 import { maxEstimateCsvBytes, readEstimateCsv } from './estimate-csv-import.js';
@@ -387,4 +388,21 @@ export function mountPlanClassification(invoke) {
     if (availableProjects.some(row => row.id === pending)) project.value = pending;
     if (!availableProjects.length) clear();
   };
+}
+
+export function mountProjectEstimateImports(db, getState) {
+  return mountEstimateImportPanel({
+    db, getState, panel: document.getElementById('estimateImportPanel'),
+    editor: {
+      rows: () => rows.map(row => row.page && row.basis?.description
+        ? { ...row, source: row.basis.description } : row),
+      clear: resetPdfEstimate,
+      replace(saved) {
+        resetPdfEstimate();
+        rows.push(...saved.map(row => ({ ...row, kind: row.kind ?? '', approved: false,
+          workerRate: '', customerRate: '' })));
+        drawRows();
+      },
+    },
+  });
 }
