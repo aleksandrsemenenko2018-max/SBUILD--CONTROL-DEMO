@@ -227,6 +227,13 @@
       "after": [
         "staged/owner_digest_preferences.sql"
       ]
+    },
+    {
+      "file": "staged/client_operation_publication.sql",
+      "after": [
+        "staged/weekly_payroll_review.sql",
+        "staged/client_report_snapshots.sql"
+      ]
     }
   ],
   "activation": [

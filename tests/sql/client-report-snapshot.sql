@@ -117,3 +117,64 @@ do $$ begin
   end;
 end $$;
 rollback;
+
+-- Two approved pieces can share a zone and description without collapsing a customer line.
+-- This exercises fixed ISO-week capture. It does not model operational or finance closure.
+begin;
+insert into public.sbuild_projects values
+ ('00000000-0000-4000-8000-000000000904', 'Wall completion example', 'active');
+insert into public.sbuild_profiles values
+ ('00000000-0000-4000-8000-000000000914', 'Second worker', 'worker', true);
+insert into public.sbuild_zones (id, project_id, name, parent_id) values
+ ('00000000-0000-4000-8000-000000000924', '00000000-0000-4000-8000-000000000904', 'Wall A1', null);
+insert into public.sbuild_work_reports values
+ ('00000000-0000-4000-8000-000000000941', '00000000-0000-4000-8000-000000000924', '00000000-0000-4000-8000-000000000904', '00000000-0000-4000-8000-000000000912', 'owner_approved', '2025-12-29', 'Wall finishing', 72, 'm²', 70, 125),
+ ('00000000-0000-4000-8000-000000000942', '00000000-0000-4000-8000-000000000924', '00000000-0000-4000-8000-000000000904', '00000000-0000-4000-8000-000000000914', 'owner_approved', '2026-01-04', 'Wall finishing', 28, 'm²', 90, 125),
+ ('00000000-0000-4000-8000-000000000943', '00000000-0000-4000-8000-000000000924', '00000000-0000-4000-8000-000000000904', '00000000-0000-4000-8000-000000000914', 'owner_approved', '2026-01-05', 'Wall finishing', 15, 'm²', 90, 125);
+
+set local role service_role;
+do $$
+declare
+  wall_project constant uuid := '00000000-0000-4000-8000-000000000904';
+begin
+  assert public.sbuild_capture_client_report_week('2025-12-29', wall_project) = 1;
+  assert public.sbuild_capture_client_report_week('2025-12-29', wall_project) = 0;
+  begin
+    perform public.sbuild_capture_client_report_week('2025-12-30', wall_project);
+    raise exception 'A start date overlapping the existing ISO week was accepted';
+  exception when invalid_parameter_value then null;
+  end;
+  assert public.sbuild_capture_client_report_week('2026-01-05', wall_project) = 1;
+  assert public.sbuild_capture_client_report_week('2026-01-05', wall_project) = 0;
+end;
+$$;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000911', true);
+do $$
+declare
+  wall_project constant uuid := '00000000-0000-4000-8000-000000000904';
+  first_week jsonb;
+  second_week jsonb;
+begin
+  assert (select count(*) from public.sbuild_client_report_snapshots where project_id = wall_project) = 2;
+  select report into strict first_week from public.sbuild_client_report_snapshots
+  where project_id = wall_project and week_start = '2025-12-29';
+  select report into strict second_week from public.sbuild_client_report_snapshots
+  where project_id = wall_project and week_start = '2026-01-05';
+  assert first_week->'groups' = '[
+    ["Wall A1", [
+      {"date":"2025-12-29","description":"Wall finishing","quantity":"72","unit":"m²","subtotal":900000},
+      {"date":"2026-01-04","description":"Wall finishing","quantity":"28","unit":"m²","subtotal":350000}
+    ]]
+  ]'::jsonb;
+  assert first_week->>'knownTotal' = '1250000';
+  assert second_week->'groups' = '[
+    ["Wall A1", [
+      {"date":"2026-01-05","description":"Wall finishing","quantity":"15","unit":"m²","subtotal":187500}
+    ]]
+  ]'::jsonb;
+  assert second_week->>'knownTotal' = '187500';
+end;
+$$;
+rollback;

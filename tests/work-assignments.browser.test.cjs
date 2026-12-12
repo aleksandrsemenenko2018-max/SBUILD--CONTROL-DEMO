@@ -731,3 +731,223 @@ test('brigadier submits the split without access to owner approval', async () =>
     assert.equal(proposed, true);
   }, { panelSelector: '#sbuildBrigadePay' });
 });
+
+test('assignment report survives project rename and completes two-stage approval', async () => {
+  const ownerId = '00000000-0000-4000-8000-000000000303';
+  const otherId = '00000000-0000-4000-8000-000000000101';
+  const site = { id: projectId, name: 'Об’єкт А', address: 'Адреса А', status: 'active' };
+  const other = { id: otherId, name: 'Об’єкт Б', address: 'Адреса Б', status: 'active' };
+  let task, submitted;
+  const writes = [];
+  const denials = [];
+  const browser = await launchBrowser();
+  const contexts = [];
+  const path = '/rest/v1/';
+  async function cabinet(role, id) {
+    const user = { id, aud: 'authenticated', email: role + '@example.invalid' };
+    const flow = await openPage(browser, ({ method, pathname, body, searchParams, authorization }) => {
+      if (method === 'POST' && pathname === '/auth/v1/token') {
+        return { json: { access_token: role, refresh_token: role, expires_in: 3600, user } };
+      }
+      if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+      if (!pathname.startsWith(path)) return;
+      const resource = pathname.slice(path.length);
+      if (method === 'GET') {
+        if (resource === 'sbuild_profiles') return { json: [{ role, full_name: role, active: true }] };
+        if (resource === 'sbuild_projects') return { json: [site, other] };
+        if (resource === 'sbuild_zones') return { json: searchParams.get('project_id') === 'eq.' + otherId ? [] : zones };
+        if (resource === 'sbuild_work_assignments') return { json:
+          task && searchParams.get('project_id') === 'eq.' + projectId ? [task] : [] };
+        if (resource === 'sbuild_work_reports') return { json: submitted &&
+          (!searchParams.has('worker_id') || (role === 'worker' && submitted.status === 'submitted')) ? [submitted] : [] };
+        return { json: [] };
+      }
+      if (resource === 'rpc/sbuild_work_assignment_roster') {
+        return { json: [{ user_id: workerId, full_name: 'Виконавець' }] };
+      }
+      if (resource === 'rpc/sbuild_get_work_approval_route') return { json: 'two_stage' };
+      if (method === 'PATCH' && resource === 'sbuild_projects') {
+        assert.equal(searchParams.get('id'), 'eq.' + projectId);
+        if (role !== 'owner' || authorization !== 'Bearer owner') {
+          denials.push('project');
+          return { status: 403, json: { code: '42501' } };
+        }
+        assert.deepEqual(body, { name: 'Оновлений об’єкт А', address: 'Нова адреса А' });
+        Object.assign(site, body);
+        writes.push('rename');
+        return { json: { id: projectId } };
+      }
+      if (resource === 'sbuild_work_assignment_acknowledgements' && method === 'POST') {
+        assert.equal(role, 'worker');
+        assert.deepEqual(body, { assignment_id: assignmentId });
+        task.acknowledgement = { acknowledged_at: '2026-12-12T09:00:00Z' };
+        return { status: 201, json: null };
+      }
+      if (resource === 'sbuild_work_assignments' && method === 'POST') {
+        assert.equal(role, 'foreman');
+        assert.equal(body.project_id, projectId);
+        assert.equal(body.zone_id, roomZone);
+        assert.equal(body.assigned_to, workerId);
+        task = { ...body, id: assignmentId, status: 'assigned' };
+        writes.push('assignment');
+        return { status: 201, json: null };
+      }
+      if (resource === 'sbuild_work_assignments' && method === 'PATCH') {
+        assert.equal(role, 'worker');
+        assert.equal(searchParams.get('id'), 'eq.' + assignmentId);
+        assert.equal(searchParams.get('project_id'), 'eq.' + projectId);
+        assert.equal(searchParams.get('status'), 'eq.' + task.status);
+        if (body.status === 'submitted') assert.equal(body.report_id, reportId);
+        Object.assign(task, body);
+        writes.push(body.status === 'submitted' ? 'link' : 'start');
+        return { json: [{ id: assignmentId }] };
+      }
+      if (resource === 'sbuild_work_reports' && method === 'POST') {
+        assert.equal(role, 'worker');
+        assert.equal(body.length, 1);
+        assert.equal(body[0].project_id, projectId);
+        assert.equal(body[0].zone_id, roomZone);
+        assert.equal(body[0].worker_id, workerId);
+        assert.equal(body[0].quantity, 7.5);
+        assert.equal(body[0].description, title);
+        submitted = { ...body[0], id: reportId, approval_route: 'two_stage' };
+        writes.push('report');
+        return { status: 201, json: null };
+      }
+      if (resource === 'sbuild_work_reports' && method === 'PATCH') {
+        assert.equal(searchParams.get('id'), 'eq.' + reportId);
+        if (submitted.status === 'owner_approved') {
+          denials.push('report');
+          return { status: 403, json: { code: '42501' } };
+        }
+        assert.equal(searchParams.get('status'), 'eq.' + submitted.status);
+        if (submitted.status === 'submitted') {
+          assert.equal(role, 'foreman');
+          assert.deepEqual(body, { status: 'foreman_approved', foreman_approved_by: managerId });
+        } else {
+          assert.equal(role, 'owner');
+          assert.deepEqual(body, { status: 'owner_approved', owner_approved_by: ownerId });
+        }
+        Object.assign(submitted, body);
+        writes.push(body.status);
+        return { status: 204 };
+      }
+      if (resource.startsWith('rpc/')) return { json: [] };
+    });
+    contexts.push(flow);
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill(user.email);
+    await page.locator('#password').fill('synthetic-password');
+    await page.locator('#login button').first().click();
+    await page.locator('#identity').filter({ hasText: role }).waitFor({ state: 'attached' });
+    return page;
+  }
+  const visit = (page, tab) => page.locator('nav [data-tab="' + tab + '"]').click();
+  const assignments = page => page.locator('#sbuildAssignments');
+  const fold = (page, text) => page.getByText(text, { exact: true }).click();
+  const reportList = page => page.locator('#reportList');
+  const mockWrite = (page, resource, id, token, changes) => page.evaluate(async ({ resource, id, token, changes }) => {
+    const host = 'https://nwwrxisppqarulclufaf.supabase.co';
+    const response = await fetch(host + '/rest/v1/' + resource + '?id=eq.' + id, {
+      method: 'PATCH',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(changes),
+    });
+    return response.status;
+  }, { resource, id, token, changes });
+
+  try {
+    const foreman = await cabinet('foreman', managerId);
+    await visit(foreman, 'reports');
+    await assignments(foreman).locator('summary').first().click();
+    const assign = assignments(foreman).locator('form');
+    await assign.getByLabel('Назва роботи').fill(title);
+    await assign.getByLabel('Технологія виконання роботи').fill(instruction);
+    await assign.getByLabel('Зона').selectOption(roomZone);
+    await assign.getByLabel('Виконавець').selectOption(workerId);
+    await assign.getByRole('button', { name: 'Призначити роботу' }).click();
+    await assignments(foreman).getByText('Завдання створено.').waitFor();
+
+    const worker = await cabinet('worker', workerId);
+    await visit(worker, 'reports');
+    await assignments(worker).locator('summary').first().click();
+    await assignments(worker).getByText('Технологія виконання', { exact: true }).click();
+    await assignments(worker).getByRole('button', { name: 'Підтвердити ознайомлення' }).click();
+    await assignments(worker).getByRole('button', { name: 'Почати роботу' }).click();
+    await assignments(worker).getByRole('button', { name: 'Створити звіт' }).click();
+    const form = worker.locator('#reportForm');
+    await form.locator('[name=description]').filter({ visible: true }).waitFor();
+    await worker.waitForFunction(expected => document.querySelector('#reportZone').value === expected, roomZone);
+    await form.locator('[name=quantity]').fill('7.5');
+    await form.locator('#reportDraftSave').click();
+    await form.getByRole('status').getByText(/збережено/).waitFor();
+    assert.equal(submitted, undefined, 'Draft does not yet have a server report ID');
+    const taskBefore = { ...task };
+
+    const owner = await cabinet('owner', ownerId);
+    await visit(owner, 'projects');
+    const card = owner.locator('#projectList article').first();
+    await card.getByRole('button', { name: 'Редагувати об’єкт' }).click();
+    await card.getByLabel('Назва об’єкта').fill('Оновлений об’єкт А');
+    await card.getByLabel('Адреса об’єкта').fill('Нова адреса А');
+    await card.getByRole('button', { name: 'Зберегти зміни' }).click();
+    await card.getByText('Оновлений об’єкт А').waitFor();
+    await owner.reload();
+    await visit(owner, 'projects');
+    await card.getByText('Нова адреса А').waitFor();
+    assert.equal(await owner.locator('#projectList article').count(), 2);
+    assert.deepEqual(task, taskBefore);
+    assert.equal(site.id, projectId);
+    assert.deepEqual(other, { id: otherId, name: 'Об’єкт Б', address: 'Адреса Б', status: 'active' });
+
+    await worker.reload();
+    await visit(worker, 'projects');
+    await worker.locator('#projectList article').first().getByText('Оновлений об’єкт А').waitFor();
+    assert.equal(await worker.getByRole('button', { name: 'Редагувати об’єкт' }).count(), 0);
+    assert.equal(await mockWrite(worker, 'sbuild_projects', projectId, 'worker', { name: 'Заборонена зміна' }), 403);
+    await visit(worker, 'reports');
+    await fold(worker, '＋ Новий звіт');
+    await form.locator('#reportProject').selectOption(otherId);
+    assert.equal(await form.locator('#reportDraftRestore').isVisible(), false);
+    await form.locator('#reportProject').selectOption(projectId);
+    await form.locator('#reportDraftRestore').click();
+    await form.getByRole('status').getByText(/відновлено/).waitFor();
+    assert.equal(await form.locator('#reportZone').inputValue(), roomZone);
+    assert.equal(await form.locator('[name=quantity]').inputValue(), '7.5');
+    await form.getByRole('button', { name: 'Надіслати звіт на погодження' }).click();
+    await worker.waitForFunction(() => document.querySelector('#reportList').textContent.includes('Подано на погодження'));
+
+    await assignments(worker).locator('summary').first().click();
+    await assignments(worker).getByRole('button', { name: 'Додати звіт до завдання' }).click();
+    await assignments(worker).getByText(/Звіт подано/).waitFor();
+    assert.deepEqual([task.id, task.project_id, task.zone_id, task.report_id], [assignmentId, projectId, roomZone, reportId]);
+
+    await foreman.reload();
+    await visit(foreman, 'reports');
+    await fold(foreman, 'Звіти та погодження');
+    await reportList(foreman).getByRole('button', { name: 'Погодити виконробом' }).click();
+    await reportList(foreman).getByText(/Погоджено виконробом/).waitFor();
+
+    await owner.reload();
+    await visit(owner, 'reports');
+    await fold(owner, 'Звіти та погодження');
+    owner.once('dialog', dialog => dialog.accept());
+    await reportList(owner).getByRole('button', { name: 'Затвердити директором' }).click();
+    await reportList(owner).getByText(/Затверджено директором/).waitFor();
+    await owner.reload();
+    await visit(owner, 'reports');
+    await fold(owner, 'Звіти та погодження');
+    await reportList(owner).getByText(/7\.5 м².*Затверджено директором/).waitFor();
+    assert.equal(await reportList(owner).getByRole('button', { name: 'Редагувати' }).count(), 0);
+    assert.equal(await mockWrite(owner, 'sbuild_work_reports', reportId, 'owner', { quantity: 8 }), 403);
+    assert.equal(submitted.quantity, 7.5);
+    assert.deepEqual(denials, ['project', 'report']);
+    assert.deepEqual(writes, ['assignment', 'start', 'rename', 'report', 'link', 'foreman_approved', 'owner_approved']);
+    for (const flow of contexts) flow.assertClean();
+  } finally {
+    for (const flow of contexts) await flow.context.close();
+    await browser.close();
+  }
+});

@@ -114,12 +114,17 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
     if (!draft) return;
     const id = key();
     const request = ++revision;
-    await loadZones().catch(() => {});
-    if (request !== revision || key() !== id) return;
+    const hasSavedZone = () => Array.from(zone.options).some(option => option.value === draft.zone);
+    // Project switching clears these options synchronously. A missing saved zone is
+    // the only case that has to wait for the network before restoring the form.
+    if (draft.zone && !hasSavedZone()) {
+      await loadZones().catch(() => {});
+      if (request !== revision || key() !== id) return;
+    }
     description.value = draft.description;
     form.elements.worker_rate.value = '';
     form.elements.client_rate.value = '';
-    zone.value = [...zone.options].some(option => option.value === draft.zone) ? draft.zone : '';
+    zone.value = draft.zone && hasSavedZone() ? draft.zone : '';
     measureBox.querySelectorAll('.measure-row:not(:first-child)').forEach(row => row.remove());
     for (const [index, measure] of draft.measures.entries()) {
       if (index) addMeasure();

@@ -162,3 +162,13 @@ test('Excel recalculates zone, work and charge subtotals from customer amounts o
   assert.doesNotMatch(sheet, /9999|<f>=SUM/);
   assert.doesNotMatch(clientReportCsv(report), /ROUND\(SUM/);
 });
+
+test('published operations preserve exact cents and reject duplicate lines', async () => {
+  const { buildPublishedClientReport } = await import('../modules/client-report.js');
+  const period = { start: '2026-11-23', end: '2026-11-29' };
+  const row = { operation_id: 'wall', description: 'Стіна', quantity: 100, unit: 'м²', subtotal: 1250001 };
+  const report = buildPublishedClientReport('Об’єкт', period, [row], []);
+  assert.equal(report.knownTotal, 1250001);
+  assert.equal(report.groups[0][1][0].quantity, '100');
+  assert.throws(() => buildPublishedClientReport('Об’єкт', period, [row, row], []), /Некоректний/);
+});

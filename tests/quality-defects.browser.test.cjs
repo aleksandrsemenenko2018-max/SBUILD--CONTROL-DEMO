@@ -68,3 +68,69 @@ test('manager registers, assigns and reviews a defect within the selected projec
     await browser.close();
   }
 });
+
+test('flooring and facade drafts store distinct inspections linked to the selected report', async () => {
+  const browser = await launchBrowser();
+  const actor = { id: '10000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const project = { id: '10000000-0000-4000-8000-000000000002', name: 'Тестовий об’єкт', status: 'active' };
+  const zone = { id: '10000000-0000-4000-8000-000000000003', name: 'Секція А' };
+  const report = { id: '10000000-0000-4000-8000-000000000004', zone_id: zone.id,
+    status: 'submitted', description: 'Робота на секції А', work_date: '2026-12-03' };
+  const drafts = [];
+  const flow = await openPage(browser, ({ method, pathname, body }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return { json: { access_token: 'test', refresh_token: 'test', expires_in: 3600, user: actor } };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: actor };
+    if (method === 'POST' && pathname.endsWith('/sbuild_quality_checklists')) {
+      drafts.push(body);
+      return { json: [] };
+    }
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'Виконроб', role: 'foreman', active: true }] };
+      if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
+      if (pathname.endsWith('/sbuild_zones')) return { json: [zone] };
+      if (pathname.endsWith('/sbuild_work_reports')) return { json: [report] };
+      return { json: [] };
+    }
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('qa@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    const analytics = page.locator('#sbuildControlAnalytics');
+    await analytics.locator('summary').first().click();
+    const form = analytics.locator('#controlQualityForm');
+    for (const [specialty, title, requiredCheck] of [
+      ['flooring', 'Підлога', /вологість основи/],
+      ['facade', 'Фасад', /приховані кріплення/],
+    ]) {
+      await form.locator('#qualityReport').selectOption(report.id);
+      await form.locator('[name=specialty]').selectOption(specialty);
+      await form.locator('[name=title]').fill(title);
+      await Promise.all([
+        page.waitForResponse(response => new URL(response.url()).pathname === '/rest/v1/sbuild_quality_checklists'
+          && response.request().method() === 'POST'),
+        form.getByRole('button', { name: 'Створити чекліст' }).click(),
+      ]);
+      const draft = drafts.at(-1);
+      assert.equal(draft.specialty, specialty);
+      assert.equal(draft.status, 'draft');
+      assert.equal(draft.project_id, project.id);
+      assert.equal(draft.zone_id, zone.id);
+      assert.equal(draft.report_id, report.id);
+      assert.ok(draft.items.length >= 5 && draft.items.every(item => item.done === false));
+      assert.match(draft.items.map(item => item.text).join(' '), requiredCheck);
+    }
+    assert.equal(drafts.length, 2);
+    assert.notDeepEqual(drafts[0].items, drafts[1].items);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

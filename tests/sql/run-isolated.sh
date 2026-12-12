@@ -83,6 +83,11 @@ run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.
   tests/sql/client-report-snapshot.sql \
   supabase/staged/client_report_charges.sql tests/sql/client-report-charges.sql
 
+run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
+  tests/sql/client-report-snapshot-fixture.sql supabase/staged/client_report_snapshots.sql \
+  tests/sql/client-operation-publication-fixture.sql supabase/staged/client_operation_publication.sql \
+  tests/sql/client-operation-publication.sql
+
 run_suite sbuild_owner_daily_summary_test tests/sql/owner-daily-summary-fixture.sql \
   supabase/staged/owner_daily_summary.sql tests/sql/owner-daily-summary.sql \
   tests/sql/project-notification-queue-fixture.sql supabase/staged/project_notification_queue.sql \

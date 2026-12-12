@@ -380,3 +380,83 @@ test('cancels a pending print when a reviewed work photo is deselected', async (
     await browser.close();
   }
 });
+
+test('keeps two measured parts of one wall and their selected photos on their own report rows', async () => {
+  const browser = await launchBrowser();
+  const east = {
+    ...approved, description: 'Схід стіни A1 · 2,5 м × 3 м', quantity: 7.5,
+    worker_id: '00000000-0000-4000-8000-000000000121', worker_rate: 817,
+  };
+  const west = {
+    ...east, id: '00000000-0000-4000-8000-000000000013',
+    description: 'Захід стіни A1 · 1 м × 3 м', quantity: 3,
+    worker_id: '00000000-0000-4000-8000-000000000122', worker_rate: 928,
+  };
+  const missingEvidence = { ...west, id: draftId, status: 'foreman_approved', description: 'Очікує фото прихованих робіт' };
+  const photo = (row, stage, filename) => ({
+    report_id: row.id, stage, storage_path: projectId + '/' + row.id + '/' + filename,
+  });
+  const eastPhoto = photo(east, 'hidden_before_close', 'east.png');
+  const westPhoto = photo(west, 'after', 'west.png');
+  const unselected = photo(west, 'before', 'unselected.png');
+  const draftPhoto = photo(missingEvidence, 'after', 'unapproved.png');
+  const downloads = [];
+  const flow = await openPage(browser, request => {
+    const { pathname, searchParams } = request;
+    if (pathname.endsWith('/sbuild_owner_work_report_rates') && searchParams.has('p_start')) {
+      return { json: [east, west, missingEvidence] };
+    }
+    if (pathname.endsWith('/sbuild_work_photos') && searchParams.has('report_id')) {
+      const ids = searchParams.get('report_id');
+      assert.ok(ids.includes(east.id) && ids.includes(west.id));
+      assert.ok(!ids.includes(missingEvidence.id));
+      return { json: [eastPhoto, westPhoto, unselected, draftPhoto] };
+    }
+    if ([eastPhoto, westPhoto].some(item => pathname.endsWith('/' + item.storage_path))) {
+      downloads.push(pathname.split('/').at(-1));
+      return { contentType: 'image/png', body: image };
+    }
+    return mock(request);
+  });
+
+  try {
+    const { page } = flow;
+    await signIn(page);
+    await page.locator('[data-tab="reports"]').click();
+    await page.locator('#sbuildPhotos > summary').click();
+    await page.locator('#photoProject option').filter({ hasText: 'Тестовий об’єкт' }).waitFor({ state: 'attached' });
+    await page.locator('#clientWeek').fill('2026-11-23');
+    await page.locator('#clientReportBuild').click();
+    const photos = page.locator('#clientReportPhotos');
+    await photos.getByRole('button', { name: /Схід стіни A1/ }).click();
+    await photos.getByRole('checkbox', { name: /Схід стіни A1/ }).check();
+    await photos.getByRole('button', { name: /Захід стіни A1.*Після/ }).click();
+    await photos.getByRole('checkbox', { name: /Захід стіни A1.*Після/ }).check();
+    assert.equal(await photos.getByRole('button', { name: /Очікує фото/ }).count(), 0);
+
+    const popup = page.waitForEvent('popup');
+    await page.locator('#clientReportPrint').click();
+    const report = await popup;
+    try {
+      for (const row of [east, west]) {
+        const article = report.locator('article').filter({ hasText: row.description });
+        await article.locator('img').waitFor();
+        assert.equal(await article.locator('img').count(), 1);
+        assert.equal(await article.locator('img').getAttribute('alt'), row === east
+          ? 'Прихована робота перед закриттям'
+          : 'Після завершення');
+        assert.match(await article.innerText(), new RegExp(row.quantity === 7.5 ? '7[,.]5 м²' : '3 м²'));
+      }
+      const contents = await report.locator('body').innerText();
+      assert.doesNotMatch(contents, /Очікує фото|817|928|00000000012[12]/);
+      assert.equal(await report.locator('img').count(), 2);
+      assert.deepEqual(downloads.sort(), ['east.png', 'west.png']);
+    } finally {
+      await report.close();
+    }
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
