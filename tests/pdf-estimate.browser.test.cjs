@@ -316,3 +316,114 @@ test('opens a real XLSX estimate with sparse and invalid values under local revi
     await browser.close();
   }
 });
+
+test('saves a reviewed XLSX to the chosen project and reopens it in a fresh session', async () => {
+  const browser = await launchBrowser();
+  const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const projectA = '00000000-0000-4000-8000-000000000031';
+  const projectB = '00000000-0000-4000-8000-000000000032';
+  const reads = [];
+  const attempts = [];
+  const versions = [];
+  const contexts = [];
+
+  async function cabinet() {
+    const flow = await openPage(browser, ({ method, pathname, searchParams, body }) => {
+      if (method === 'POST' && pathname === '/auth/v1/token') {
+        return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
+      }
+      if (pathname === '/auth/v1/user') return { json: user };
+      if (pathname.endsWith('/sbuild_save_estimate_review_draft')) {
+        attempts.push(body);
+        assert.equal(body.p_project_id, projectA);
+        assert.deepEqual(Object.keys(body.p_rows[0]).sort(), ['kind', 'label', 'page', 'quantity', 'source', 'unit']);
+        const replay = versions.find(item => item.request === body.p_request_id);
+        if (replay) {
+          assert.deepEqual(body, attempts[0]);
+          return { json: replay.revision };
+        }
+        if (body.p_expected_revision !== versions.length) return { status: 409, json: { code: '40001' } };
+        versions.push({ project_id: projectA, rows: body.p_rows, revision: versions.length + 1, request: body.p_request_id });
+        if (versions.length === 1) return { status: 503, json: { message: 'Перервана відповідь' } };
+        return { json: versions.length };
+      }
+      if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+        if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA', role: 'owner', active: true }] };
+        if (pathname.endsWith('/sbuild_projects')) return { json: [
+          { id: projectA, name: 'Кошторис А' }, { id: projectB, name: 'Кошторис Б' },
+        ] };
+        if (pathname.endsWith('/sbuild_estimate_review_drafts')) {
+          const filter = searchParams.get('project_id');
+          reads.push(filter);
+          assert.equal(searchParams.get('limit'), '1');
+          assert.equal(searchParams.get('order'), 'revision.desc');
+          return { json: filter === 'eq.' + projectA ? versions.slice(-1) : [] };
+        }
+        return { json: [] };
+      }
+    });
+    contexts.push(flow);
+    await openEstimate(flow.page);
+    return flow.page;
+  }
+
+  try {
+    const first = await cabinet();
+    const importer = first.locator('#estimateCsvImport');
+    await importer.locator('summary').click();
+    await importer.locator('input').setInputFiles(join(__dirname, 'fixtures', 'existing-estimate.xlsx'));
+    await importer.getByRole('button', { name: 'Прочитати файл' }).click();
+    await first.getByLabel('Погодити позицію · 1').check();
+    await first.getByLabel('Розцінка замовника · 1').fill('9000');
+    const panel = first.locator('#estimateReviewDraft');
+    await panel.locator('select').selectOption(projectA);
+    await panel.locator('[data-estimate-open]').click();
+    await panel.getByText('Проєкт ще не має чернетки.').waitFor();
+    const save = panel.locator('[data-estimate-save]');
+    await save.click();
+    await panel.getByText('Перервана відповідь').waitFor();
+    await save.click();
+    await panel.getByText('Збережено версію 1.').waitFor();
+    assert.equal(versions.length, 1);
+
+    await first.getByLabel('Обсяг · 1').fill('15');
+    await first.getByLabel('Погодити позицію · 1').check();
+    await save.click();
+    await panel.getByText('Збережено версію 2.').waitFor();
+    assert.deepEqual(versions.map(item => item.rows[0].quantity), [12.75, 15]);
+    const attemptsBeforeSwitch = attempts.length;
+    await panel.locator('select').selectOption(projectB);
+    await panel.locator('[data-estimate-open]').click();
+    await panel.getByText('Проєкт ще не має чернетки.').waitFor();
+    await save.click();
+    await panel.getByText('Вибрані позиції належать чернетці іншого об’єкта.').waitFor();
+    assert.equal(attempts.length, attemptsBeforeSwitch);
+    await contexts[0].context.close();
+
+    const second = await cabinet();
+    const reopened = second.locator('#estimateReviewDraft');
+    await reopened.locator('select').selectOption(projectB);
+    await reopened.locator('[data-estimate-open]').click();
+    await reopened.getByText('Проєкт ще не має чернетки.').waitFor();
+    assert.equal(await second.locator('#pdfEstimateRows tr').count(), 0);
+    await reopened.locator('select').selectOption(projectA);
+    await reopened.locator('[data-estimate-open]').click();
+    await reopened.getByText('Відкрито версію 2.').waitFor();
+    assert.equal(await second.getByLabel('Обсяг · 1').inputValue(), '15');
+    assert.equal(await second.getByLabel('Розцінка замовника · 1').inputValue(), '');
+    assert.ok(!(await second.getByLabel('Погодити позицію · 1').isChecked()));
+
+    versions.push({ ...versions.at(-1), revision: 3, request: 'external' });
+    await second.getByLabel('Обсяг · 1').fill('18');
+    await second.getByLabel('Погодити позицію · 1').check();
+    await reopened.locator('[data-estimate-save]').click();
+    await reopened.getByText(/Чернетку вже змінено/).waitFor();
+    assert.ok(await reopened.locator('[data-estimate-save]').isDisabled());
+    assert.deepEqual(reads, ['eq.' + projectA, 'eq.' + projectB, 'eq.' + projectB, 'eq.' + projectA]);
+    assert.equal(versions.length, 3);
+    for (const flow of contexts) flow.assertClean();
+  } finally {
+    for (const flow of contexts) await flow.context.close();
+    await browser.close();
+  }
+});

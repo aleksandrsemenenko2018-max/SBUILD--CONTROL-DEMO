@@ -978,6 +978,12 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button id="readEstimateCsv" type="button">Прочитати файл</button>
 <p>Потрібні стовпці назви, одиниці та обсягу. Для XLSX використайте книгу з одним аркушем. Виберіть тип і погодьте потрібні позиції.</p>
 </details>
+<div id="estimateReviewDraft" hidden>
+<label>Об’єкт чернетки<select></select></label>
+<button type="button" data-estimate-open>Відкрити версію чернетки</button>
+<button type="button" data-estimate-save>Зберегти перевірені позиції</button>
+<p role="status"></p>
+</div>
 <p id="pdfEstimateStatus" role="status"></p>
 <div style="overflow-x:auto"><table><thead><tr><th>Погоджено</th><th>Позиція</th><th>Обсяг</th><th>Одиниця</th><th>Виконавець</th><th>Замовник</th><th>Тип</th><th>Джерело</th></tr></thead><tbody id="pdfEstimateRows"></tbody></table></div>
 <details>
@@ -1036,7 +1042,7 @@ import {mountBrigadePay} from "./modules/brigade-pay.js";
 import {mountAttendance,mountWeeklyPayroll} from "./modules/timekeeping-payroll.js";
 import {mountWorkAssignments} from "./modules/work-assignments.js";
 import {renderMaterialReference} from "./modules/material-reference.js";
-import {mountPlanClassification,resetPdfEstimate} from "./modules/pdf-estimate-ui.js";
+import {mountPlanClassification,mountProjectEstimateReview,resetPdfEstimate} from "./modules/pdf-estimate-ui.js";
 import {mountOwnerDailySummary} from "./modules/owner-daily-summary.js";
 const sbuildStorageOrigin="https://nwwrxisppqarulclufaf.supabase.co";
 renderMaterialReference(document.getElementById("materialReference"));
@@ -1064,7 +1070,7 @@ let resetPrivateReceiptRows=()=>{};
 const hasPrivateExpenseAccess=()=>profile?.active===true&&profile.role==="owner";
 const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");if(inviteToken)$("joinHint").textContent="Ви отримали запрошення S-BUILD. Увійдіть або створіть обліковий запис, потім надішліть заявку на приєднання.";
 const err=e=>{const m=e?.message||String(e);status("Помилка: "+(m==="Invalid login credentials"?"Невірний email або пароль. Якщо ви ще не реєструвалися, натисніть «Створити обліковий запис працівника».":m))};
-async function refresh(){const {data:{user:u}}=await sb.auth.getUser();if(u?.id!==user?.id){projects=[];reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(new Option("Без зони",""));reportDelegation.reset();workAssignments.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();profile=null}user=u;$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u);if(!u){status("Увійдіть для роботи");return}const p=await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();if(u.id!==user?.id)return;profile=p.data;if(!hasPrivateExpenseAccess())resetPrivateReceiptRows();ownerDailySummary.setAccess(hasPrivateExpenseAccess());$("identity").textContent=profile?.active?profile.full_name+" · "+({owner:"Директор",worker:"Працівник",brigadier:"Бригадир",foreman:"Виконроб",accountant:"Бухгалтер"}[profile.role]||profile.role):"Обліковий запис очікує підтвердження адміністратором";$("projectForm").classList.add("hidden");status("Підключено до Supabase");await loadProjects();if(u.id===user?.id)reportDraft.setActor(profile?.active?u.id:null);if(u.id===user?.id)updatePlanClassification(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)?projects:[]);await loadReports();updateDashboard();if(inviteToken&&!profile?.active){document.querySelector('[data-tab="invite"]').click();$("redeemForm").querySelector('input[name="code"]').value=inviteToken;status("Запрошення отримано. Введіть ім’я та натисніть «Надіслати заявку»")}}
+async function refresh(){const {data:{user:u}}=await sb.auth.getUser();if(u?.id!==user?.id){projects=[];reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(new Option("Без зони",""));reportDelegation.reset();workAssignments.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();profile=null}user=u;projectEstimateReview.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u);if(!u){status("Увійдіть для роботи");return}const p=await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();if(u.id!==user?.id)return;profile=p.data;projectEstimateReview.sync();if(!hasPrivateExpenseAccess())resetPrivateReceiptRows();ownerDailySummary.setAccess(hasPrivateExpenseAccess());$("identity").textContent=profile?.active?profile.full_name+" · "+({owner:"Директор",worker:"Працівник",brigadier:"Бригадир",foreman:"Виконроб",accountant:"Бухгалтер"}[profile.role]||profile.role):"Обліковий запис очікує підтвердження адміністратором";$("projectForm").classList.add("hidden");status("Підключено до Supabase");await loadProjects();if(u.id===user?.id)reportDraft.setActor(profile?.active?u.id:null);if(u.id===user?.id)updatePlanClassification(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)?projects:[]);await loadReports();updateDashboard();if(inviteToken&&!profile?.active){document.querySelector('[data-tab="invite"]').click();$("redeemForm").querySelector('input[name="code"]').value=inviteToken;status("Запрошення отримано. Введіть ім’я та натисніть «Надіслати заявку»")}}
 function mountProjectEdit(card,project,actor){
   const edit=document.createElement("button");
   edit.type="button";
@@ -2521,6 +2527,8 @@ const workAssignments=mountWorkAssignments({
     form.elements.description.focus();
   }
 });
+const projectEstimateReview=mountProjectEstimateReview(sb,()=>({user,profile,projects}));
+document.addEventListener("sbuild:projects-loaded",projectEstimateReview.sync);
 refresh().catch(err);
 </script>
 </html>

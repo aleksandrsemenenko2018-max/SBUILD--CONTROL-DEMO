@@ -1,3 +1,4 @@
+import { mountEstimateReviewDraft } from './estimate-review-draft-ui.js';
 import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
 import { maxEstimateCsvBytes, readEstimateCsv } from './estimate-csv-import.js';
@@ -387,4 +388,16 @@ export function mountPlanClassification(invoke) {
     if (availableProjects.some(row => row.id === pending)) project.value = pending;
     if (!availableProjects.length) clear();
   };
+}
+
+
+export function mountProjectEstimateReview(db, getState) {
+  return mountEstimateReviewDraft({
+    db, getState, panel: document.getElementById('estimateReviewDraft'), getRows: () => rows,
+    openRows(saved) {
+      resetPdfEstimate();
+      rows.push(...saved.map(row => ({ ...row, draftSource: row.source, approved: false, workerRate: '', customerRate: '' })));
+      drawRows();
+    },
+  });
 }
