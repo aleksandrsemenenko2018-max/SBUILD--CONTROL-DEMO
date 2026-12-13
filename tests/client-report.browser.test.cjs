@@ -1,5 +1,6 @@
 const { sheetXml } = require('./spreadsheet-fixture.cjs');
 const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
 const { readFile } = require('node:fs/promises');
 const { test } = require('node:test');
 const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
@@ -107,7 +108,20 @@ test('prints only approved client work and explicitly selected photos', async ()
     assert.equal(await preview.locator('strong strong').count(), 0);
     assert.equal(await preview.locator('img').count(), 1);
     await preview.waitForFunction(() => document.images[0].naturalWidth === 1);
-    assert.equal((await preview.pdf({ format: 'A4' })).subarray(0, 4).toString(), '%PDF');
+    const pdf = await preview.pdf({ format: 'A4' });
+    assert.equal(pdf.subarray(0, 4).toString(), '%PDF');
+    if (process.env.BROWSER_TEST_INSPECT_PDF === '1') {
+      const text = spawnSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
+      assert.equal(text.status, 0, text.error?.message || text.stderr);
+      const documentText = text.stdout.replace(/\s+/gu, ' ');
+      assert.match(documentText, /Поверх 2/);
+      assert.match(documentText, /Оздоблення/);
+      assert.match(documentText, /250[,.]00/);
+      assert.doesNotMatch(documentText, /PRIVATE|9999/);
+      const images = spawnSync('pdfimages', ['-list', '-'], { input: pdf, encoding: 'utf8' });
+      assert.equal(images.status, 0, images.error?.message || images.stderr);
+      assert.equal(images.stdout.split('\n').filter(row => /^\s*\d+\s+\d+\s+image\b/u.test(row)).length, 1);
+    }
     await preview.close();
     const download = page.waitForEvent('download');
     await page.locator('#clientReportCsv').click();
@@ -807,6 +821,54 @@ test('blocks published report exports when charges or receipts are unavailable a
     flow.assertClean();
   } finally {
     await flow.context.close();
+    await browser.close();
+  }
+});
+
+test('client preview and exports keep neighbouring subsegments separately detailed', async () => {
+  const browser = await launchBrowser();
+  const adjacent = { ...approved, id: '00000000-0000-4000-8000-000000000012',
+    zone_id: 'adjacent', description: 'Другий отвір', quantity: 3, client_rate: 80 };
+  const flow = await openPage(browser, request => {
+    const { method, pathname, searchParams } = request;
+    if (method === 'GET' && pathname.endsWith('/rpc/sbuild_owner_work_report_rates') && searchParams.has('p_start')) {
+      return { json: [{ ...approved, description: 'Перший отвір' }, adjacent] };
+    }
+    if (method === 'GET' && pathname.endsWith('/sbuild_zones')) return { json: [
+      { id: 'floor', name: 'Поверх 1', parent_id: null },
+      { id: 'room', name: 'Кімната 2', parent_id: 'floor' },
+      { id: 'segment', name: 'A', parent_id: 'room' },
+      { id: 'zone', name: 'A1', parent_id: 'segment' },
+      { id: 'adjacent', name: 'A2', parent_id: 'segment' },
+    ] };
+    if (method === 'GET' && pathname.endsWith('/sbuild_work_photos')) return { json: [] };
+    return mock(request);
+  });
+  try {
+    const { page } = flow;
+    await signIn(page);
+    await page.locator('[data-tab="reports"]').click();
+    await page.locator('#sbuildPhotos > summary').click();
+    await page.locator('#photoProject option').filter({ hasText: 'Тестовий об’єкт' }).waitFor({ state: 'attached' });
+    await page.locator('#clientWeek').fill('2026-11-23');
+    await page.locator('#clientReportBuild').click();
+    const result = page.locator('#clientReportResult');
+    await result.getByText('Поверх 1 / Кімната 2 / A / A1', { exact: true }).waitFor();
+    await result.getByText('Поверх 1 / Кімната 2 / A / A2', { exact: true }).waitFor();
+    assert.doesNotMatch(await result.innerText(), /9999/);
+    const csvDownload = page.waitForEvent('download');
+    await page.locator('#clientReportCsv').click();
+    const csv = await readFile(await (await csvDownload).path(), 'utf8');
+    assert.match(csv, /Поверх 1 \/ Кімната 2 \/ A \/ A1.*Перший отвір.*250\.00/u);
+    assert.match(csv, /Поверх 1 \/ Кімната 2 \/ A \/ A2.*Другий отвір.*240\.00/u);
+    const xlsxDownload = page.waitForEvent('download');
+    await page.locator('#clientReportXlsx').click();
+    const sheet = await sheetXml(await xlsxDownload);
+    assert.match(sheet, /Поверх 1 \/ Кімната 2 \/ A \/ A1.*Перший отвір/su);
+    assert.match(sheet, /Поверх 1 \/ Кімната 2 \/ A \/ A2.*Другий отвір/su);
+    assert.match(sheet, /<v>490<\/v>/);
+    flow.assertClean();
+  } finally {
     await browser.close();
   }
 });

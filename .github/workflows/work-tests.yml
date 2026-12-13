@@ -32,7 +32,12 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
-      - run: npm test
+      - name: Install PDF inspection tools
+        run: sudo apt-get install -y poppler-utils
+      - name: Run browser and unit tests
+        env:
+          BROWSER_TEST_INSPECT_PDF: '1'
+        run: npm test
       - name: Run iPhone viewport checks on WebKit
         env:
           BROWSER_TEST_WEBKIT: '1'
