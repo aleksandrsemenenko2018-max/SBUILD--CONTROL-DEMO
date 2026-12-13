@@ -46,7 +46,37 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
   const form = panel.querySelector('#assignmentForm');
   const list = panel.querySelector('#assignmentList');
   const feedback = panel.querySelector('#assignmentStatus');
+  const predecessorField = document.createElement('label');
+  const predecessorSelect = document.createElement('select');
+  predecessorSelect.name = 'predecessor_assignment_id';
+  predecessorField.append('Попереднє завдання', predecessorSelect);
+  predecessorField.classList.add('hidden');
+  form.querySelector('button[type="submit"]').before(predecessorField);
   let generation = 0;
+  let loadedPredecessors = null;
+
+  function predecessorOptions(scope, zone, taskId) {
+    return [...scope.tasks.values()].filter(candidate => {
+      if (candidate.zone_id !== zone || candidate.status === 'cancelled' || candidate.id === taskId) return false;
+      const visited = new Set();
+      let current = candidate;
+      while (current?.predecessor_assignment_id) {
+        const id = current.predecessor_assignment_id;
+        if (id === taskId || visited.has(id)) return false;
+        visited.add(id);
+        current = scope.tasks.get(id);
+      }
+      return true;
+    }).map(task => ({ id: task.id, name: task.title }));
+  }
+
+  function updateCreationPredecessors() {
+    const zone = form.elements.zone_id.value;
+    const scope = loadedPredecessors;
+    predecessorField.classList.toggle('hidden', !scope);
+    predecessorSelect.disabled = !scope || !zone;
+    fill(predecessorSelect, scope ? predecessorOptions(scope, zone) : [], 'Без попереднього завдання');
+  }
 
   function reset() {
     generation += 1;
@@ -57,6 +87,8 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     form.elements.assigned_to.replaceChildren();
     project.replaceChildren();
     list.replaceChildren();
+    loadedPredecessors = null;
+    updateCreationPredecessors();
     feedback.textContent = '';
   }
 
@@ -71,7 +103,9 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
       .select('id');
     if (id !== project.value || user?.id !== getState().user?.id) return;
     if (error || !data?.length) {
-      feedback.textContent = error?.message || 'Завдання змінилося. Оновіть список.';
+      feedback.textContent = error?.message === 'The predecessor must be finally approved before starting or submitting this work'
+        ? 'Дочекайтеся остаточного погодження попереднього завдання.'
+        : error?.message || 'Завдання змінилося. Оновіть список.';
       return;
     }
     await reload();
@@ -126,7 +160,47 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     });
   }
 
-  function renderTask(task, user, manager, roster, zones, reports) {
+  function editPredecessor(row, task, scope) {
+    const label = document.createElement('label');
+    const select = document.createElement('select');
+    label.append('Попереднє завдання', select);
+    const options = predecessorOptions(scope, task.zone_id, task.id);
+    if (task.predecessor_assignment_id && !options.some(option => option.id === task.predecessor_assignment_id)) {
+      options.unshift({ id: task.predecessor_assignment_id, name: 'Поточне попереднє завдання' });
+    }
+    fill(select, options, 'Без попереднього завдання');
+    select.value = task.predecessor_assignment_id || '';
+    row.append(label);
+    const save = action(row, 'Зберегти попереднє завдання', async () => {
+      const current = () => loadedPredecessors === scope && project.value === scope.project &&
+        getState().user?.id === scope.actor;
+      if (!current() || select.value === (task.predecessor_assignment_id || '')) return;
+      const predecessor = select.value || null;
+      if (predecessor && !predecessorOptions(scope, task.zone_id, task.id).some(option => option.id === predecessor)) return;
+      select.disabled = true;
+      try {
+        const update = sb.from(table).update({ predecessor_assignment_id: predecessor })
+          .eq('id', task.id).eq('project_id', scope.project).eq('status', 'assigned');
+        const result = await (task.predecessor_assignment_id
+          ? update.eq('predecessor_assignment_id', task.predecessor_assignment_id)
+          : update.is('predecessor_assignment_id', null)).select('id');
+        if (!current()) return;
+        if (result.error || !result.data?.length) {
+          feedback.textContent = result.error?.message || 'Завдання змінилося. Оновіть список.';
+          return;
+        }
+        await reload();
+      } catch {
+        if (current()) feedback.textContent = 'Не вдалося зберегти попереднє завдання. Спробуйте ще раз.';
+      } finally {
+        select.disabled = false;
+      }
+    });
+    save.disabled = true;
+    select.onchange = () => { save.disabled = select.value === (task.predecessor_assignment_id || ''); };
+  }
+
+  function renderTask(task, user, manager, roster, zones, reports, scope) {
     const row = document.createElement('article');
     row.className = 'item';
     const title = document.createElement('strong');
@@ -137,6 +211,19 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     const worker = roster.get(task.assigned_to);
     description.textContent = [zone, statusLabels[status], worker, task.due_on].filter(Boolean).join(' · ');
     row.append(title, description);
+    const predecessor = task.predecessor_assignment_id && scope?.tasks.get(task.predecessor_assignment_id);
+    const waiting = Boolean(predecessor && predecessor.report?.status !== 'owner_approved');
+    if (task.predecessor_assignment_id) {
+      const hint = document.createElement('p');
+      if (predecessor) {
+        hint.textContent = 'Попереднє завдання: ' + predecessor.title + ' · ' +
+          (waiting ? 'Очікує остаточного погодження' : 'Остаточно погоджено');
+      } else {
+        hint.textContent = 'Є попереднє завдання. Сервер перевірить його погодження перед початком.';
+      }
+      row.append(hint);
+    }
+    if (manager && scope && task.status === 'assigned') editPredecessor(row, task, scope);
     if (task.instruction_text) {
       const details = document.createElement('details');
       const summary = document.createElement('summary');
@@ -169,8 +256,9 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     if (task.assigned_to === user.id) {
       const readyToStart = task.status === 'assigned' && (!task.instruction_text || task.acknowledgement);
       if (readyToStart || status === 'returned') {
-        action(row, status === 'returned' ? 'Повернути в роботу' : 'Почати роботу',
+        const start = action(row, status === 'returned' ? 'Повернути в роботу' : 'Почати роботу',
           () => changeStatus(task, 'in_progress', null));
+        start.disabled = waiting;
       }
       if (task.status === 'in_progress') {
         action(row, 'Створити звіт', () => prepareReport(task));
@@ -202,6 +290,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     feedback.textContent = '';
     form.classList.add('hidden');
     list.replaceChildren();
+    loadedPredecessors = null;
     if (!user || !profile?.active || !projects.length) {
       feedback.textContent = 'Немає доступних об’єктів.';
       project.replaceChildren();
@@ -212,12 +301,20 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     fill(project, projects);
     const projectId = project.value;
     feedback.textContent = 'Завантаження…';
+    const loadTasks = async () => {
+      const fields = 'id,project_id,zone_id,assigned_to,title,due_on,status,report_id,instruction_text,' +
+        'report:sbuild_work_reports!sbuild_work_assignments_report_id_fkey(status),' +
+        'acknowledgement:sbuild_work_assignment_acknowledgements(acknowledged_at)';
+      const fetchTasks = columns => sb.from(table).select(columns).eq('project_id', projectId)
+        .order('created_at', { ascending: false }).limit(100);
+      const result = await fetchTasks(fields + ',predecessor_assignment_id');
+      if (result.error?.code === '42703' && result.error.message?.includes('predecessor_assignment_id')) {
+        return { ...await fetchTasks(fields), hasPredecessorField: false };
+      }
+      return { ...result, hasPredecessorField: true };
+    };
     const [tasks, zoneRows, rosterRows, reports] = await Promise.all([
-      sb.from(table)
-        .select('id,project_id,zone_id,assigned_to,title,due_on,status,report_id,instruction_text,' +
-          'report:sbuild_work_reports!sbuild_work_assignments_report_id_fkey(status),' +
-          'acknowledgement:sbuild_work_assignment_acknowledgements(acknowledged_at)')
-        .eq('project_id', projectId).order('created_at', { ascending: false }).limit(100),
+      loadTasks(),
       sb.from('sbuild_zones').select('id,name,parent_id').eq('project_id', projectId).order('name'),
       manager ? sb.rpc('sbuild_work_assignment_roster', { p_project_id: projectId }) : { data: [] },
       sb.from(reportTable).select('id,zone_id,description,work_date').eq('project_id', projectId)
@@ -237,10 +334,15 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
       fill(form.elements.zone_id, zones, 'Оберіть зону');
       fill(form.elements.assigned_to, [...roster].map(([id, name]) => ({ id, name })), 'Оберіть працівника');
     }
+    const scope = tasks.hasPredecessorField ? {
+      project: projectId, actor: user.id, tasks: new Map((tasks.data || []).map(task => [task.id, task])),
+    } : null;
+    loadedPredecessors = scope;
+    updateCreationPredecessors();
     const availableReports = (reports.data || []).filter(report => !(tasks.data || [])
       .some(task => task.report_id === report.id));
     const zoneNames = new Map(zones.map(zone => [zone.id, zone.name]));
-    const rows = (tasks.data || []).map(task => renderTask(task, user, manager, roster, zoneNames, availableReports));
+    const rows = (tasks.data || []).map(task => renderTask(task, user, manager, roster, zoneNames, availableReports, scope));
     list.replaceChildren(...rows);
     feedback.textContent = rows.length ? '' : 'Завдань для цього об’єкта немає.';
   }
@@ -249,6 +351,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     feedback.textContent = 'Не вдалося завантажити завдання. Спробуйте ще раз.';
   });
 
+  form.elements.zone_id.addEventListener('change', updateCreationPredecessors);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const submit = form.querySelector('button[type="submit"]');
@@ -257,6 +360,12 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     const values = Object.fromEntries(new FormData(form));
     const projectId = project.value;
     try {
+      if (!values.predecessor_assignment_id) delete values.predecessor_assignment_id;
+      else if (!loadedPredecessors || loadedPredecessors.project !== projectId ||
+        !predecessorOptions(loadedPredecessors, values.zone_id).some(option => option.id === values.predecessor_assignment_id)) {
+        feedback.textContent = 'Оберіть доступне попереднє завдання цієї зони.';
+        return;
+      }
       const { error } = await sb.from(table).insert({
         ...values, project_id: projectId, title: values.title.trim(),
         instruction_text: values.instruction_text.trim(), due_on: values.due_on || null,

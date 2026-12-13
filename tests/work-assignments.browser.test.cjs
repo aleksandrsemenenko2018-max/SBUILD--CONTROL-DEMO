@@ -988,3 +988,90 @@ test('final approval changes only the assignment linked to the approved report',
     assert.equal(await unaffected.getByRole('button', { name: 'Створити звіт' }).count(), 1);
   });
 });
+
+test('foreman sets and edits a same-zone predecessor without offering cancelled or cyclic choices', async () => {
+  const prior = { ...assignment, id: '00000000-0000-4000-8000-000000000410', title: 'Підготовка основи', predecessor_assignment_id: null };
+  const alternative = { ...prior, id: '00000000-0000-4000-8000-000000000411', title: 'Вирівнювання основи' };
+  const foreignZone = { ...prior, id: '00000000-0000-4000-8000-000000000412', title: 'Інша зона', zone_id: buildingZone };
+  const cancelled = { ...prior, id: '00000000-0000-4000-8000-000000000413', title: 'Скасована робота', status: 'cancelled' };
+  const later = { ...prior, id: '00000000-0000-4000-8000-000000000414', title: 'Наступний шар', predecessor_assignment_id: assignmentId };
+  let posted;
+  let changed;
+  let created;
+  await openRolePanel('foreman', ({ method, pathname, body, searchParams }) => {
+    if (method === 'POST' && pathname === '/rest/v1/rpc/sbuild_work_assignment_roster') {
+      return { json: [{ user_id: workerId, full_name: 'Тестовий виконавець' }] };
+    }
+    if (pathname !== assignmentPath) return;
+    if (method === 'GET') {
+      assert.match(searchParams.get('select'), /predecessor_assignment_id/);
+      return { json: [prior, alternative, foreignZone, cancelled, ...(created ? [created, later] : [])] };
+    }
+    if (method === 'POST') {
+      posted = body;
+      created = { ...assignment, ...body };
+      return { status: 201, json: null };
+    }
+    if (method === 'PATCH') {
+      assert.equal(searchParams.get('project_id'), 'eq.' + projectId);
+      assert.equal(searchParams.get('status'), 'eq.assigned');
+      assert.equal(searchParams.get('id'), 'eq.' + assignmentId);
+      assert.equal(searchParams.get('predecessor_assignment_id'), 'eq.' + prior.id);
+      changed = body;
+      created = { ...created, ...body };
+      return { json: [{ id: assignmentId }] };
+    }
+  }, async panel => {
+    const form = panel.locator('#assignmentForm');
+    await form.getByLabel('Назва роботи').fill(title);
+    await form.getByLabel('Технологія виконання роботи').fill(instruction);
+    await form.getByLabel('Зона').selectOption(roomZone);
+    await form.getByLabel('Виконавець').selectOption(workerId);
+    const initialChoice = form.getByLabel('Попереднє завдання');
+    assert.deepEqual(await initialChoice.locator('option').allTextContents(),
+      ['Без попереднього завдання', prior.title, alternative.title]);
+    await initialChoice.selectOption(prior.id);
+    await form.getByRole('button', { name: 'Призначити роботу' }).click();
+    const createdCard = panel.locator('article').filter({ hasText: title });
+    await createdCard.getByText('Попереднє завдання: ' + prior.title + ' · Очікує остаточного погодження').waitFor();
+    assert.equal(posted.predecessor_assignment_id, prior.id);
+    const editedChoice = createdCard.getByLabel('Попереднє завдання');
+    assert.deepEqual(await editedChoice.locator('option').allTextContents(),
+      ['Без попереднього завдання', prior.title, alternative.title]);
+    await editedChoice.selectOption(alternative.id);
+    await createdCard.getByRole('button', { name: 'Зберегти попереднє завдання' }).click();
+    await createdCard.getByText('Попереднє завдання: ' + alternative.title + ' · Очікує остаточного погодження').waitFor();
+    assert.deepEqual(changed, { predecessor_assignment_id: alternative.id });
+  });
+});
+
+test('worker can only start after a visible predecessor is finally approved', async () => {
+  const previous = { ...assignment, id: '00000000-0000-4000-8000-000000000420', title: 'Підготовчий шар',
+    status: 'submitted', report_id: reportId, report: { status: 'foreman_approved' } };
+  let next = { ...assignment, predecessor_assignment_id: previous.id };
+  const updates = [];
+  await openRolePanel('worker', ({ method, pathname, body, searchParams }) => {
+    if (pathname !== assignmentPath) return;
+    if (method === 'GET') return { json: [previous, next] };
+    if (method === 'PATCH') {
+      assert.equal(searchParams.get('project_id'), 'eq.' + projectId);
+      assert.equal(searchParams.get('id'), 'eq.' + assignmentId);
+      updates.push(body);
+      next = { ...next, ...body };
+      return { json: [{ id: assignmentId }] };
+    }
+  }, async panel => {
+    const card = panel.locator('article').filter({ hasText: title });
+    const start = card.getByRole('button', { name: 'Почати роботу' });
+    await card.getByText('Попереднє завдання: ' + previous.title + ' · Очікує остаточного погодження').waitFor();
+    assert.equal(await start.isDisabled(), true);
+    assert.deepEqual(updates, []);
+    previous.report.status = 'owner_approved';
+    await panel.getByRole('button', { name: 'Оновити завдання' }).click();
+    await card.getByText('Попереднє завдання: ' + previous.title + ' · Остаточно погоджено').waitFor();
+    assert.equal(await start.isEnabled(), true);
+    await start.click();
+    await card.getByText(/Кімната 5 · У роботі/).waitFor();
+    assert.deepEqual(updates, [{ status: 'in_progress', report_id: null }]);
+  });
+});

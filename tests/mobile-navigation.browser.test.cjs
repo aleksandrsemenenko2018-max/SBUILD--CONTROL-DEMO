@@ -508,10 +508,15 @@ test('drafts route to the selected designer, foreman and director of the active 
     await panel.getByText('＋ Нове звернення', { exact: true }).click();
     const form = page.locator('#sbuildQuestionForm');
     const picker = page.locator('#sbuildQuestionContact');
+    await form.waitFor({ state: 'visible' });
+    await picker.locator('option[value="designer-a"]').waitFor({ state: 'attached' });
     assert.equal(await picker.locator('option[value="designer-b"]').count(), 0);
     for (const [index, contact] of recipients.entries()) {
       if (await form.isHidden()) await panel.getByText('＋ Нове звернення', { exact: true }).click();
-      await page.locator('#sbuildRecipientChoices').getByRole('button', { name: new RegExp(contact.name) }).click();
+      const choices = form.locator('#sbuildRecipientChoices button');
+      assert.ok((await choices.allTextContents()).some(label => label.includes(contact.name)),
+        'expected ' + contact.name + ' in ' + (await choices.allTextContents()).join(', '));
+      await choices.filter({ hasText: contact.name }).click();
       assert.equal(await picker.inputValue(), contact.id);
       await form.locator('[name="description"]').fill('Синтетичне звернення ' + contact.role);
       await form.getByRole('button', { name: 'Зберегти звернення' }).click();

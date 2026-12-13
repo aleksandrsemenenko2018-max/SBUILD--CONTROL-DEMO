@@ -105,6 +105,9 @@ begin
 end;
 $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009610',true);
+-- This synthetic layer does not require photo evidence.
+select public.sbuild_set_work_photo_requirements('00000000-0000-4000-8000-000000009631',
+  false,false,false,false,false);
 select public.sbuild_finalize_work_report('00000000-0000-4000-8000-000000009631');
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009612',true);
 update public.sbuild_work_assignments set status = 'in_progress' where id = current_setting('test.layer.second')::uuid;
