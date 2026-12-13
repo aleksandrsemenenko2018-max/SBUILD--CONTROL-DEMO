@@ -72,7 +72,8 @@ run_suite sbuild_finance_rule_test tests/sql/work-assignments-fixture.sql \
 run_suite sbuild_report_delegation_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-report-final-delegation-fixture.sql supabase/staged/work_report_final_delegation.sql \
   tests/sql/work-report-final-delegation.sql \
-  tests/sql/work-report-returns-fixture.sql supabase/staged/work_report_returns.sql tests/sql/work-report-returns.sql
+  tests/sql/work-report-returns-fixture.sql supabase/staged/work_report_returns.sql tests/sql/work-report-returns.sql \
+  supabase/staged/work_report_bulk_approval.sql tests/sql/work-report-bulk-approval.sql
 
 run_suite sbuild_work_estimate_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-report-final-delegation-fixture.sql supabase/staged/work_report_final_delegation.sql \

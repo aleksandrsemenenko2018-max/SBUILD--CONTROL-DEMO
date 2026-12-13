@@ -1086,10 +1086,11 @@ const materialCalculator=mountMaterialCalculator();
 let user=null,profile=null,projects=[];
 let reportZoneRequest=0;
 let resetPrivateReceiptRows=()=>{};
+let resetOperationsView=()=>{};
 const hasPrivateExpenseAccess=()=>profile?.active===true&&profile.role==="owner";
 const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");if(inviteToken)$("joinHint").textContent="Ви отримали запрошення S-BUILD. Увійдіть або створіть обліковий запис, потім надішліть заявку на приєднання.";
 const err=e=>{const m=e?.message||String(e);status("Помилка: "+(m==="Invalid login credentials"?"Невірний email або пароль. Якщо ви ще не реєструвалися, натисніть «Створити обліковий запис працівника».":m))};
-async function refresh(){const {data:{user:u}}=await sb.auth.getUser();if(u?.id!==user?.id){projects=[];reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(new Option("Без зони",""));reportDelegation.reset();workAssignments.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();profile=null}user=u;projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u);if(!u){status("Увійдіть для роботи");return}const p=await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();if(u.id!==user?.id)return;profile=p.data;projectEstimateImports.sync();if(!hasPrivateExpenseAccess())resetPrivateReceiptRows();ownerDailySummary.setAccess(hasPrivateExpenseAccess());$("identity").textContent=profile?.active?profile.full_name+" · "+({owner:"Директор",worker:"Працівник",brigadier:"Бригадир",foreman:"Виконроб",accountant:"Бухгалтер"}[profile.role]||profile.role):"Обліковий запис очікує підтвердження адміністратором";$("projectForm").classList.add("hidden");status("Підключено до Supabase");await loadProjects();if(u.id===user?.id)reportDraft.setActor(profile?.active?u.id:null);if(u.id===user?.id)updatePlanClassification(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)?projects:[]);await loadReports();updateDashboard();if(inviteToken&&!profile?.active){document.querySelector('[data-tab="invite"]').click();$("redeemForm").querySelector('input[name="code"]').value=inviteToken;status("Запрошення отримано. Введіть ім’я та натисніть «Надіслати заявку»")}}
+async function refresh(){const {data:{user:u}}=await sb.auth.getUser();if(u?.id!==user?.id){projects=[];reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(new Option("Без зони",""));reportDelegation.reset();workAssignments.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null}user=u;projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u);if(!u){status("Увійдіть для роботи");return}const p=await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();if(u.id!==user?.id)return;profile=p.data;projectEstimateImports.sync();if(!hasPrivateExpenseAccess())resetPrivateReceiptRows();ownerDailySummary.setAccess(hasPrivateExpenseAccess());$("identity").textContent=profile?.active?profile.full_name+" · "+({owner:"Директор",worker:"Працівник",brigadier:"Бригадир",foreman:"Виконроб",accountant:"Бухгалтер"}[profile.role]||profile.role):"Обліковий запис очікує підтвердження адміністратором";$("projectForm").classList.add("hidden");status("Підключено до Supabase");await loadProjects();if(u.id===user?.id)reportDraft.setActor(profile?.active?u.id:null);if(u.id===user?.id)updatePlanClassification(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)?projects:[]);await loadReports();updateDashboard();if(inviteToken&&!profile?.active){document.querySelector('[data-tab="invite"]').click();$("redeemForm").querySelector('input[name="code"]').value=inviteToken;status("Запрошення отримано. Введіть ім’я та натисніть «Надіслати заявку»")}}
 function mountProjectEdit(card,project,actor){
   const edit=document.createElement("button");
   edit.type="button";
@@ -1976,29 +1977,81 @@ const x=await sb.from("sbuild_expenses").insert({project_id:e("matProject").valu
 (function(){
 const el=id=>document.getElementById(id),status=el("opsStatus");
 const fill=(id,rows,placeholder)=>{const select=el(id),old=select.value;select.replaceChildren();if(placeholder)select.add(new Option(placeholder,""));for(const row of rows)select.add(new Option(row.name,row.id));if([...select.options].some(o=>o.value===old))select.value=old};
-async function load(){
- if(!user||!projects.length)return;fill("opsProject",projects);const pid=el("opsProject").value;
+let revision=0, visibleProject=null;
+const issueList=el("opsIssues"), projectSelect=el("opsProject"), form=el("opsIssueForm");
+const submit=form.querySelector("button");
+resetOperationsView=()=>{
+ revision++;
+ visibleProject=null;
+ projectSelect.replaceChildren();
+ issueList.replaceChildren();
+ form.reset();
+ submit.disabled=true;
+ status.textContent="";
+};
+async function load(message=""){
+ const actor=user?.id;
+ fill("opsProject",actor&&profile?.active?projects:[]);
+ const pid=projectSelect.value, ticket=++revision;
+ const current=()=>ticket===revision&&actor===user?.id&&pid===projectSelect.value;
+ visibleProject=null;
+ issueList.replaceChildren();
+ submit.disabled=true;
+ if(!actor||!pid){status.textContent="Немає доступних об’єктів.";return}
+ status.textContent="Завантаження питань…";
+ try{
  const [issues,members]=await Promise.all([sb.from("sbuild_issues").select("id,title,description,category,priority,status,assigned_to,reported_by,created_at").eq("project_id",pid).order("created_at",{ascending:false}).limit(150),sb.from("sbuild_project_members").select("user_id").eq("project_id",pid)]);
+ if(!current())return;
  if(issues.error||members.error){status.textContent=issues.error?.message||members.error?.message;return}
  const ids=(members.data||[]).map(x=>x.user_id);const people=ids.length?await sb.from("sbuild_profiles").select("user_id,full_name").in("user_id",ids):{data:[],error:null};
+ if(!current())return;
  if(people.error){status.textContent=people.error.message;return}
  const names=new Map((people.data||[]).map(p=>[p.user_id,p.full_name||p.user_id]));
  const manager=["owner","foreman","technical_director"].includes(profile?.role);
- const list=el("opsIssues");list.replaceChildren();
+ const list=issueList;
+ visibleProject=pid;
+ submit.disabled=false;
+ status.textContent=message;
  for(const issue of issues.data||[]){
  const row=document.createElement("div");row.className="item";const label=document.createElement("div");
  label.textContent=issue.title+" · "+issue.priority+" · "+issue.status+" · "+(issue.assigned_to?names.get(issue.assigned_to)||"Призначено":"Не призначено")+(issue.description?" · "+issue.description:"");row.append(label);
  if(manager){const select=document.createElement("select");select.add(new Option("Відповідальний",""));for(const [id,name] of names)select.add(new Option(name,id));select.value=issue.assigned_to||"";row.append(select);
  const state=document.createElement("select");for(const x of ["open","assigned","in_progress","resolved","closed"])state.add(new Option(x,x));state.value=issue.status;row.append(state);
- const button=document.createElement("button");button.textContent="Оновити";button.onclick=async()=>{const result=await sb.from("sbuild_issues").update({assigned_to:select.value||null,status:state.value}).eq("id",issue.id);status.textContent=result.error?.message||"Питання оновлено";if(!result.error)load()};row.append(button)}
+ const button=document.createElement("button");button.textContent="Оновити";button.onclick=async()=>{
+  if(!current()||visibleProject!==pid||button.disabled)return;
+  button.disabled=true;
+  try{
+   const result=await sb.from("sbuild_issues").update({assigned_to:select.value||null,status:state.value}).eq("id",issue.id).eq("project_id",pid);
+   if(!current())return;
+   if(result.error){status.textContent=result.error.message;return}
+   await load("Питання оновлено");
+  }catch(error){if(current())status.textContent=error.message}
+  finally{button.disabled=false}
+ };row.append(button)}
  list.append(row)}
  if(!issues.data?.length)list.textContent="Питань поки немає";
-
+ }catch(error){if(current())status.textContent=error.message}
 }
-el("opsProject").onchange=()=>load().catch(x=>status.textContent=x.message);
-el("opsReload").onclick=()=>load().catch(x=>status.textContent=x.message);
-el("sbuildOperations").addEventListener("toggle",()=>{if(el("sbuildOperations").open)load().catch(x=>status.textContent=x.message)});
-el("opsIssueForm").onsubmit=async ev=>{ev.preventDefault();const form=ev.currentTarget,d=new FormData(form);const result=await sb.from("sbuild_issues").insert({project_id:el("opsProject").value,title:String(d.get("title")).trim(),description:String(d.get("description")||""),category:d.get("category"),priority:d.get("priority"),reported_by:user.id,status:"open"});status.textContent=result.error?.message||"Питання створено";if(!result.error){form.reset();load()}};
+const refreshOperations=()=>{if(el("sbuildOperations").open)void load()};
+projectSelect.onchange=refreshOperations;
+el("opsReload").onclick=refreshOperations;
+el("sbuildOperations").addEventListener("toggle",refreshOperations);
+document.addEventListener("sbuild:projects-loaded",refreshOperations);
+form.onsubmit=async ev=>{
+ ev.preventDefault();
+ const actor=user?.id, pid=projectSelect.value, ticket=revision, d=new FormData(form);
+ const current=()=>ticket===revision&&actor===user?.id&&pid===projectSelect.value;
+ if(submit.disabled||!actor||!pid||pid!==visibleProject)return;
+ submit.disabled=true;
+ try{
+  const result=await sb.from("sbuild_issues").insert({project_id:pid,title:String(d.get("title")).trim(),description:String(d.get("description")||""),category:d.get("category"),priority:d.get("priority"),reported_by:actor,status:"open"});
+  if(!current())return;
+  if(result.error){status.textContent=result.error.message;return}
+  form.reset();
+  await load("Питання створено");
+ }catch(error){if(current())status.textContent=error.message}
+ finally{if(current())submit.disabled=false}
+};
 el("opsOpenAttendance").onclick=()=>attendancePanel.open(el("opsProject").value);
 })();
 

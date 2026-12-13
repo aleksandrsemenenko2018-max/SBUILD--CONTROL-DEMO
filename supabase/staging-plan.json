@@ -293,6 +293,12 @@
       "after": [
         "migrations/20261128003000_warehouse_operations.sql"
       ]
+    },
+    {
+      "file": "staged/work_report_bulk_approval.sql",
+      "after": [
+        "staged/work_report_final_delegation.sql"
+      ]
     }
   ],
   "activation": [
