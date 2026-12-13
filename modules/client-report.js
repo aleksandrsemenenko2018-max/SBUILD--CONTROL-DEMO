@@ -224,6 +224,21 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
     fragment.append(make('strong', label + ' · ' + amount.format(report.knownTotal / 100)));
     if (report.unpricedCount) fragment.append(make('p', 'Робіт без ціни: ' + report.unpricedCount));
   }
+  if (report.locationTotals === null) {
+    fragment.append(make('p', 'Підсумки за поверхами та приміщеннями недоступні.'));
+  } else if (report.locationTotals) {
+    const { floors, rooms, missingFloors, missingRooms } = report.locationTotals;
+    for (const [title, entries, missing] of [
+      ['Роботи за поверхами', floors, missingFloors],
+      ['Роботи за приміщеннями', rooms, missingRooms]
+    ]) {
+      const section = make('section');
+      section.append(make('h2', title));
+      for (const entry of entries) section.append(make('p', entry.label + ' · ' + amount.format(entry.cents / 100)));
+      if (missing) section.append(make('p', 'Місце не зафіксовано на час публікації для ' + missing + ' операцій.'));
+      fragment.append(section);
+    }
+  }
   if (report.charges?.length) {
     const section = make('section');
     section.append(make('h2', 'Погоджені додаткові позиції'));

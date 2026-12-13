@@ -509,6 +509,10 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     if (pathname.endsWith('/sbuild_client_operation_headings')) return { json: [
       { operation_id: approvedId, project_name: 'Первинна назва об’єкта', zone_label: 'Первинна зона A1' },
     ] };
+    if (pathname.endsWith('/sbuild_client_operation_dimensions')) return { json: [
+      { operation_id: approvedId, floor_id: 'floor', floor_label: 'Первинний поверх',
+        room_id: 'room', room_label: 'Первинне приміщення' },
+    ] };
     if (pathname.endsWith('/sbuild_client_operation_lines')) {
       assert.equal(searchParams.get('project'), projectId);
       const start = searchParams.get('start_day');
@@ -572,6 +576,8 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     await chooser.getByText('Зображення додано до PDF.').waitFor();
     await publication.locator('[data-publication-submit]').click();
     await preview.getByText(label, { exact: true }).waitFor();
+    await preview.getByRole('heading', { name: 'Роботи за поверхами' }).waitFor();
+    await preview.getByText(/Первинний поверх \/ Первинне приміщення · 12[\s\u00a0]+500,01/u).waitFor();
     assert.equal(writes.length, 1);
     await build.click();
     await preview.getByText(label, { exact: true }).waitFor();

@@ -336,6 +336,13 @@
       "after": [
         "staged/quality_checklist_review.sql"
       ]
+    },
+    {
+      "file": "staged/client_operation_dimensions.sql",
+      "after": [
+        "staged/client_operation_headings.sql",
+        "staged/zone_hierarchy.sql"
+      ]
     }
   ],
   "activation": [

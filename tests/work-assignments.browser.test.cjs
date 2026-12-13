@@ -379,7 +379,7 @@ test('floor and facade checklists persist their trade-specific inspection items'
       assert.equal(checklist.status, 'draft');
       assert.ok(checklist.items.every(item => item.done === false));
       assert.ok(checklist.items.some(item => inspection.test(item.text)));
-      await result.getByText(inspection).waitFor();
+      await result.getByRole("checkbox", { name: inspection }).waitFor();
     }
   }, { panelSelector: '#sbuildControlAnalytics' });
 });
