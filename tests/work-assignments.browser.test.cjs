@@ -924,6 +924,7 @@ test('assignment report survives project rename and completes two-stage approval
     await form.locator('#reportProject').selectOption(projectId);
     await form.locator('#reportDraftRestore').click();
     await form.getByRole('status').getByText(/відновлено/).waitFor();
+    await worker.waitForFunction(expected => document.querySelector('#reportZone').value === expected, roomZone);
     assert.equal(await form.locator('#reportZone').inputValue(), roomZone);
     assert.equal(await form.locator('[name=quantity]').inputValue(), '7.5');
     await form.getByRole('button', { name: 'Надіслати звіт на погодження' }).click();
