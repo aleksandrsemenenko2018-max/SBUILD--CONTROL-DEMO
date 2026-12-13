@@ -865,6 +865,23 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="button" data-publication-submit disabled>Опублікувати операцію</button>
 <p role="status" data-publication-status></p>
 </details>
+<details id="clientPurchasePlanEditor" class="sbuild-department-fold" hidden>
+<summary>Заплановані закупівлі для замовника</summary>
+<form id="clientPurchasePlanForm">
+<div data-plan-rows></div>
+<template data-plan-template><fieldset>
+<label>Назва<input name="description" required maxlength="160"></label>
+<label>Кількість<input name="quantity" required maxlength="16" inputmode="decimal"></label>
+<label>Одиниця<input name="unit" required maxlength="24"></label>
+<label>Планова дата<input name="planned_on" type="date"></label>
+<button type="button" data-plan-remove>Вилучити рядок</button>
+</fieldset></template>
+<button type="button" data-plan-add>Додати рядок</button>
+<label><input name="approved" type="checkbox" required> Підтверджую публікацію плану для вибраного періоду</label>
+<button type="submit">Опублікувати план</button>
+<p role="status" data-plan-status></p>
+</form>
+</details>
 <div id="clientReportResult"></div>
 <div id="clientReportPhotos"></div>
 <details id="clientReportReceipts" class="sbuild-department-fold" hidden>
@@ -1105,6 +1122,8 @@ import {createClient} from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { clientChargeLabels, reportChargeInput } from "./modules/client-report-charges.js";
 import { mountWorkPhotoRechecks } from "./modules/work-photo-rechecks.js";
 import { mountOperationPublication, publishedReceiptImages } from "./modules/client-operation-publication-ui.js";
+import { normalizeClientPurchasePlan, mountClientPurchasePlanEditor } from "./modules/client-purchase-plan.js";
+import { clientFinancialBalanceRows } from "./modules/client-report-financial-balance.js";
 import { buildClientReport, buildPublishedClientReport, frozenPublicationHeadings, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, clientLocationRows, clientLocationCsv, readClientReportSnapshot, renderClientReport, reportPeriod, reportWeek } from "./modules/client-report.js";
 import { summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
@@ -2619,7 +2638,7 @@ const clientBuild=e("clientReportBuild"),clientPrint=e("clientReportPrint"),clie
 const clientCsv=e("clientReportCsv"),locationCsv=e("clientLocationCsv"),clientXlsx=e("clientReportXlsx"),clientSnapshot=e("clientReportSnapshot");
 const clientChargeForm=e("clientReportChargeForm"),clientChargeStatus=e("clientReportChargeStatus"),clientChargeList=e("clientReportChargeList");
 const clientIsOwner=()=>Boolean(user&&profile?.active&&profile.role==="owner");
-const clientHasRows=()=>Boolean(clientReport?.groups.length||clientReport?.charges?.length);
+const clientHasRows=()=>Boolean(clientReport?.groups.length||clientReport?.charges?.length||clientReport?.financialBalance?.length||clientReport?.purchasePlan?.length);
 const pendingClientCharges=new Map();
 let clientVersion=0,clientReport=null;
 const selectedPhotos=new Map();
@@ -2638,7 +2657,16 @@ const clientReceiptSelection=mountClientReportReceipts(e("clientReportReceipts")
  onChange:next=>{selectedClientReceipts=next;if(clientReport&&clientIsOwner())renderClientPreview()}
 });
 
+const clientPurchasePlanEditor=mountClientPurchasePlanEditor(e("clientPurchasePlanEditor"),{
+ publish:async(context,items)=>{
+  const {error}=await sb.rpc("sbuild_publish_client_purchase_plan",{...context,p_items:items});
+  if(error)throw error;
+ },
+ onSaved:()=>clientBuild.onclick()
+});
+
 function clearClientReport(){
+ clientPurchasePlanEditor.reset();
  locationCsv.hidden=true;
  locationCsv.classList.add("hidden");
  clientVersion++;
@@ -2877,7 +2905,21 @@ clientBuild.onclick=async()=>{
    readPublishedExtras("sbuild_client_operation_work_types",pid,period)
     .then(rows=>clientWorkTypeTotals(work,rows)).catch(()=>null)
   ]):[[],undefined,undefined];
+  const params={project:pid,start_day:period.start,end_day:period.end};
+  const purchasePlanResponse=published
+   ? readPublishedExtras("sbuild_client_purchase_plan",pid,period).catch(error=>{
+     if(error.code==="PGRST202")return null;
+     throw error;
+    })
+   : null;
+  const balanceResponse = published && work.length
+   ? sb.rpc("sbuild_client_report_financial_balance",params,{get:true})
+   : null;
+  const [balance,purchasePlan]=await Promise.all([balanceResponse,purchasePlanResponse]);
   if(version!==clientVersion||!clientIsOwner())return;
+  if(balance?.error&&balance.error.code!=="PGRST202")throw balance.error;
+  const financialBalance=clientFinancialBalanceRows(balance?.error?null:
+   Array.isArray(balance?.data)&&!balance.data.length?null:balance?.data);
   const frozen=published?frozenPublicationHeadings(work,headings):null;
   const chargeRows=(charges||[]).map(charge=>({
    date:charge.charge_date,kind:charge.kind,description:charge.description,subtotal:published?Number(charge.subtotal):charge.amount_cents,
@@ -2888,6 +2930,11 @@ clientBuild.onclick=async()=>{
    const clean=publishedReceiptImages(receipts);
    for(const receipt of clean)clientPhotoUrls.add(receipt.src);
    clientReport=buildPublishedClientReport(frozen.projectName??project.name,period,frozen.operations,frozen.zones,chargeRows);
+   if(financialBalance.length)clientReport.financialBalance=financialBalance;
+   if(purchasePlan){
+    clientReport.purchasePlan=normalizeClientPurchasePlan(purchasePlan);
+    if(!purchasePlan.length)clientPurchasePlanEditor.open(params);
+   }
    if(locations!==undefined)clientReport.locationTotals=locations;
    if(workTypes)clientReport.workTypeTotals=workTypes;
    selectedClientReceipts=clean;

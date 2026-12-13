@@ -99,9 +99,21 @@ begin
   exception when invalid_parameter_value then null;
   end;
   assert not exists (select 1 from public.sbuild_client_operation_lines(project, today-6, today));
+  perform public.sbuild_record_project_finance_entry('00000000-0000-4000-8000-000000008651',
+    project,'customer_charge',10000,today-8,'Earlier customer charge',null);
+  perform public.sbuild_record_project_finance_entry('00000000-0000-4000-8000-000000008652',
+    project,'customer_payment',4000,today-1,'Earlier payment',null);
+  perform public.sbuild_record_project_finance_entry('00000000-0000-4000-8000-000000008653',
+    project,'customer_payment',500,today+1,'Payment outside the report',null);
   assert public.sbuild_publish_client_operation(first_op, today-6, today, array[approved_charge],
     jsonb_build_array(jsonb_build_object('receipt_id', receipt, 'image_base64', image)));
+  perform public.sbuild_record_project_finance_entry('00000000-0000-4000-8000-000000008654',
+    project,'reversal',null,today,'Payment correction recorded after publication',
+    '00000000-0000-4000-8000-000000008652');
+  assert public.sbuild_client_report_financial_balance(project,today-6,today) =
+    '{"charged_cents":"10000","paid_cents":"4000","advance_cents":"0","refunded_cents":"0"}'::jsonb;
   assert not public.sbuild_publish_client_operation(first_op, today-4, today, '{}'::uuid[], '[]');
+  assert public.sbuild_client_report_financial_balance(project,today-4,today) is null;
   assert not exists (select 1 from public.sbuild_client_operation_receipt_candidates(project, today-4, today));
 
   begin
@@ -139,6 +151,11 @@ begin
   assert (select image_base64 from public.sbuild_client_operation_receipts(project, today-6,today))
     = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC';
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000008604',true);
+  begin
+    perform public.sbuild_client_report_financial_balance(project,today-6,today);
+    raise exception 'An accountant obtained the customer report balance';
+  exception when insufficient_privilege then null;
+  end;
   begin
     perform public.sbuild_client_operation_receipts(project,today-6,today);
     raise exception 'An accountant obtained published receipt bytes';

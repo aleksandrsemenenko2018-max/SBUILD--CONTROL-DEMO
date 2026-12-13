@@ -1,3 +1,4 @@
+import { appendClientPurchasePlanRows, renderClientPurchasePlan } from "./client-purchase-plan.js";
 import { chargeLines, clientChargeLabels } from './client-report-charges.js';
 import { spreadsheetSum } from './spreadsheet.js';
 
@@ -264,6 +265,15 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
   if (report.publishedTotal !== undefined && report.charges?.length) {
     fragment.append(make('strong', 'Разом до оплати · ' + amount.format(report.publishedTotal / 100)));
   }
+  if (report.financialBalance?.length) {
+    const section = make('section');
+    section.append(make('h2', 'Фінансовий баланс за журналом на ' + report.period.end));
+    for (const row of report.financialBalance) {
+      section.append(make('p', row.label + ' · ' + amount.format(row.cents / 100)));
+    }
+    fragment.append(section);
+  }
+  fragment.append(renderClientPurchasePlan(doc, report.purchasePlan ?? []));
   if (selectedReceipts.length) {
     const section = make('section');
     section.append(make('h2', 'Погоджені зображення чеків'));
@@ -317,11 +327,15 @@ export function clientReportRows(report, subtotalCell = value => value) {
   if (report.publishedTotal !== undefined && report.charges?.length) {
     addSubtotal('', { label: 'Разом до оплати', cents: report.publishedTotal }, firstWorkRow);
   }
+  for (const row of report.financialBalance ?? []) {
+    rows.push([report.project, report.period.start, report.period.end, 'Фінансовий баланс за журналом',
+      report.period.end, row.label, '', '', '', row.cents / 100]);
+  }
   if (hasUnitPrices) {
     rows[0].push('Ціна за одиницю, UAH');
     for (const row of rows) if (row.length === 10) row.push('');
   }
-  return rows;
+  return appendClientPurchasePlanRows(rows, report, report.purchasePlan ?? []);
 }
 
 export function clientReportXlsxRows(report) {
@@ -338,7 +352,7 @@ export function clientReportXlsxRows(report) {
 
 export function clientReportCsv(report) {
   return '\uFEFF' + clientReportRows(report).map((row, index) => row.map((value, col) =>
-    csvCell(index && col >= 8 && typeof value === 'number' ? value.toFixed(2) : value)
+    index && col >= 8 && typeof value === 'number' ? '"' + value.toFixed(2) + '"' : csvCell(value)
   ).join(',')).join('\r\n') + '\r\n';
 }
 

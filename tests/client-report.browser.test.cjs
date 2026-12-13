@@ -486,6 +486,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
   const receiptId = '00000000-0000-4000-8000-000000000076';
   const receiptPath = projectId + '/original.png';
   const writes = [];
+  const plan = [];
   const photoPath = projectId + '/' + draftId + '/wall.png';
   const flow = await openPage(browser, request => {
     const { pathname, searchParams, body } = request;
@@ -505,6 +506,20 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
       assert.equal(body.p_receipts[0].receipt_id, receiptId);
       assert.match(body.p_receipts[0].image_base64, /^iVBORw0KGgo/);
       return { json: writes.length === 1 };
+    }
+    if (pathname.endsWith('/sbuild_client_report_financial_balance')) {
+      assert.equal(searchParams.get('project'), projectId);
+      return { json: { charged_cents: '1251051', paid_cents: '100000', advance_cents: '50000', refunded_cents: '0' } };
+    }
+    if (pathname.endsWith('/sbuild_publish_client_purchase_plan')) {
+      assert.equal(body.project, projectId);
+      assert.equal(body.end_day, '2026-11-29');
+      assert.deepEqual(body.p_items, [{ description: 'Ґрунтовка', quantity: '3.5', unit: 'л', planned_on: null }]);
+      plan.push(...body.p_items);
+      return { json: true };
+    }
+    if (pathname.endsWith('/sbuild_client_purchase_plan')) {
+      return { json: searchParams.get('start_day') === '2026-11-23' ? plan : [] };
     }
     if (pathname.endsWith('/sbuild_client_operation_cutover')) {
       assert.equal(searchParams.get('project'), projectId);
@@ -596,6 +611,15 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     assert.match(await preview.innerText(), /Первинна назва об’єкта.*Первинна зона A1/su);
     assert.doesNotMatch(await preview.innerText(), /Тестовий об’єкт/);
     await preview.getByAltText('Погоджена накладна · 2026-11-27').waitFor();
+    await preview.getByText(/Залишок за фінансовим журналом · 11[\s\u00a0]010,51/u).waitFor();
+    const editor = page.locator('#clientPurchasePlanEditor');
+    await editor.locator('summary').click();
+    await editor.getByLabel('Назва').fill('Ґрунтовка');
+    await editor.getByLabel('Кількість').fill('3,5');
+    await editor.getByLabel('Одиниця').fill('л');
+    await editor.getByRole('checkbox').check();
+    await editor.getByRole('button', { name: 'Опублікувати план' }).click();
+    await preview.getByText('Ґрунтовка · 3.5 л').waitFor();
 
     const photos = page.locator('#clientReportPhotos');
     await photos.getByRole('button', { name: /Готова стіна.*Після/ }).click();
@@ -617,6 +641,8 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     assert.match(csv, /Готова стіна A1.*100.*[mм]².*12500\.01/);
     assert.match(csv, /Погоджена доплата.*10\.50/);
     assert.match(csv, /12510\.51/);
+    assert.match(csv, /Залишок за фінансовим журналом.*11010\.51/);
+    assert.match(csv, /Ґрунтовка.*3\.5/);
     assert.doesNotMatch(csv, /9999|PRIVATE/);
 
     const dimensionsEvent = page.waitForEvent('download');
@@ -640,6 +666,8 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     assert.match(sheet, /<c r="I2"><v>12500\.01<\/v><\/c>/);
     assert.match(sheet, /Погоджена доплата/);
     assert.match(sheet, /<v>12510\.51<\/v>/);
+    assert.match(sheet, /<v>11010\.51<\/v>/);
+    assert.match(sheet, /Ґрунтовка/);
     assert.doesNotMatch(sheet, /9999|PRIVATE/);
 
     await page.locator('#clientWeek').fill('2026-11-30');
@@ -648,7 +676,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     await preview.getByText('За цей тиждень затверджених робіт немає.').waitFor();
     assert.ok(await page.locator('#clientReportCsv').isDisabled());
     assert.deepEqual(queries, [
-      ['2026-11-23', '2026-11-29'], ['2026-11-23', '2026-11-29'], ['2026-11-30', '2026-12-06'],
+      ['2026-11-23', '2026-11-29'], ['2026-11-23', '2026-11-29'], ['2026-11-23', '2026-11-29'], ['2026-11-30', '2026-12-06'],
     ]);
     flow.assertClean();
   } finally {

@@ -449,6 +449,14 @@
     {
       "file": "staged/client_material_detail.sql",
       "after": ["staged/client_operation_project_scope.sql"]
+    },
+    {
+      "file": "staged/client_report_financial_balance.sql",
+      "after": ["staged/client_operation_project_scope.sql", "staged/project_finance_ledger.sql"]
+    },
+    {
+      "file": "staged/client_purchase_plan.sql",
+      "after": ["staged/client_operation_project_scope.sql"]
     }
   ],
   "activation": [
