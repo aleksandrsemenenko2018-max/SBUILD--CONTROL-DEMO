@@ -23,6 +23,19 @@ test('rounds profiles up to whole pieces', () => {
   assert.equal(result.packageCount, 5);
 });
 
+test('measures window junction profiles for three- and four-sided openings', () => {
+  const opening = { width: 1.2, height: 1.5, horizontalSides: 1, windows: 2 };
+  const measured = calculateMaterial('windowProfiles', opening);
+  assert.deepEqual(measured, { quantity: 8.4, unit: 'м', packageCount: null, packageUnit: null });
+  assert.deepEqual(materialRequestOptions('windowProfiles', measured),
+    [{ id: 'measured', material: 'Профіль віконного примикання', quantity: 8.4, unit: 'м' }]);
+  assert.equal(calculateMaterial('windowProfiles', { ...opening, horizontalSides: 2 }).quantity, 10.8);
+  assert.equal(calculateMaterial('windowProfiles', { ...opening, reserve: 25 }).quantity, 10.5);
+  assert.throws(() => calculateMaterial('windowProfiles', { ...opening, horizontalSides: 0 }), /горизонтальних боків/);
+  assert.throws(() => calculateMaterial('windowProfiles', { ...opening, horizontalSides: 3 }), /один або два/);
+  assert.throws(() => calculateMaterial('windowProfiles', { ...opening, windows: 2.5 }), /прорізів/);
+});
+
 test('rounds fastener quantities and packages to whole units', () => {
   assert.deepEqual(calculateMaterial('fasteners', { area: 10.1, rate: 3, packageSize: 20 }), {
     quantity: 31, unit: 'шт.', packageCount: 2, packageUnit: 'пак.'

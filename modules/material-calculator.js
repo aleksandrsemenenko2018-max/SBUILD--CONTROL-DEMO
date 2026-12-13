@@ -35,6 +35,21 @@ export const materialCalculators = {
     packageUnit: 'шт. (мінімум за сумарною довжиною)',
     measure: ({ area, rate, multiplier }) => area * rate * multiplier
   },
+  windowProfiles: {
+    label: 'Профіль віконного примикання',
+    guidance: 'Виміряйте довжини по лініях монтажу профілю. Для однакових прорізів введіть розміри одного. Виберіть один горизонтальний бік, якщо підвіконний вузол виконано окремо, або два, якщо профіль проходить і по низу. Результат — сумарна довжина для закупівлі за метражем.',
+    fields: [
+      { name: 'width', label: 'Горизонтальна довжина по лінії монтажу, м' },
+      { name: 'height', label: 'Вертикальна довжина по лінії монтажу, м' },
+      { name: 'horizontalSides', label: 'Кількість горизонтальних боків з профілем (1 або 2)', whole: true },
+      { name: 'windows', label: 'Кількість однакових прорізів', whole: true }
+    ],
+    unit: 'м',
+    measure: ({ width, height, horizontalSides, windows, multiplier }) => {
+      if (horizontalSides > 2) throw new Error('Вкажіть один або два горизонтальні боки з профілем.');
+      return (2 * height + horizontalSides * width) * windows * multiplier;
+    }
+  },
   fasteners: {
     label: 'Кріплення',
     fields: [

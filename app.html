@@ -1766,9 +1766,19 @@ sbuildCompactDepartmentNavigation();
 (function(){
 const e=id=>document.getElementById(id),m=e("matStatus");
 const fill=(id,rows,placeholder)=>{const x=e(id),old=x.value;x.replaceChildren();if(placeholder)x.add(new Option(placeholder,""));for(const r of rows)x.add(new Option(r.name,r.id));if([...x.options].some(o=>o.value===old))x.value=old;};
-let version=0;
+let version=0, displayedProject=null;
+function clearMaterialProject(){
+ displayedProject=null;
+ for(const id of ["matRequests","matStock","matHistory"])e(id).replaceChildren();
+ fill("matZone",[],"Оберіть зону");
+ fill("matDest",[],"Інший об'єкт");
+ fill("matMoveRequest",[],"Без заявки");
+ e("matZone").disabled=true;
+ for(const id of ["matRequestForm","matMoveForm"])e(id).querySelector("button").disabled=true;
+}
 resetPrivateReceiptRows=()=>{
  version++;
+ clearMaterialProject();
  for(const id of ["matExpenses","matBudgetStatus"]){
   e(id).replaceChildren();
   e(id).classList.add("hidden");
@@ -1776,9 +1786,11 @@ resetPrivateReceiptRows=()=>{
  for(const id of ["matExpenseForm","matBudgetForm"])e(id).classList.add("hidden");
 };
 async function load(){
- const current=++version,actor=user?.id;
- if(!actor||!projects.length)return;
- fill("matProject",projects);const pid=e("matProject").value;
+ const actor=user?.id;
+ fill("matProject",actor?projects:[]);const pid=e("matProject").value;
+ if(pid!==displayedProject||!pid)resetPrivateReceiptRows();
+ const current=++version;
+ if(!actor||!pid)return;
  const canReadExpenses=hasPrivateExpenseAccess();
  const skipped=Promise.resolve({data:null,error:null});
  const [z,r,inv,expenses,bal,budget,progress]=await Promise.all([
@@ -1791,7 +1803,10 @@ async function load(){
  sb.from("sbuild_material_request_progress").select("request_id,received_quantity,issued_quantity").eq("project_id",pid)
  ]);
  if(current!==version||actor!==user?.id||pid!==e("matProject").value)return;
- const bad=[z,r,inv,bal].find(v=>v.error);if(bad){m.textContent=bad.error.message;return}
+ const bad=[z,r,inv,bal].find(v=>v.error);if(bad){clearMaterialProject();m.textContent=bad.error.message;return}
+ displayedProject=pid;
+ e("matZone").disabled=false;
+ for(const id of ["matRequestForm","matMoveForm"])e(id).querySelector("button").disabled=false;
  fill("matZone",z.data||[],"Оберіть зону");fill("matDest",projects.filter(p=>p.id!==pid),"Інший об'єкт");fill("matMoveRequest",(r.data||[]).filter(q=>["approved","ordered","delivered"].includes(q.status)).map(q=>({id:q.id,name:q.material_name+" · "+q.quantity+" "+q.unit+" ("+q.status+")"})),"Без заявки");
  const requests=e("matRequests");requests.replaceChildren();
  const progressByRequest=new Map((progress.data||[]).map(row=>[row.request_id,row]));
@@ -1859,13 +1874,14 @@ e("matReload").onclick=()=>load().catch(x=>m.textContent=x.message);
 const refreshMaterials=()=>{if(e("sbuildMaterials").open)load().catch(error=>m.textContent=error.message)};
 e("sbuildMaterials").addEventListener("toggle",refreshMaterials);
 document.addEventListener("sbuild:projects-loaded",refreshMaterials);
-e("matRequestForm").onsubmit=async ev=>{ev.preventDefault();const f=ev.currentTarget,d=new FormData(f);if(!e("matZone").value){m.textContent="Оберіть зону";return}
+e("matRequestForm").onsubmit=async ev=>{ev.preventDefault();const f=ev.currentTarget,d=new FormData(f);if(displayedProject!==e("matProject").value||!e("matZone").value){m.textContent="Оберіть зону";return}
 const x=await sb.from("sbuild_material_requests").insert({project_id:e("matProject").value,zone_id:e("matZone").value,work_type:d.get("work"),material_name:d.get("material"),unit:d.get("unit"),quantity:Number(d.get("qty")),requested_by:user.id,status:"requested"});m.textContent=x.error?.message||"Заявку створено";if(!x.error){f.reset();load()}};
 const recordInventory=createInventoryOperation(payload=>sb.rpc("sbuild_record_inventory_once",payload));
 e("matMoveForm").onsubmit=async ev=>{
  ev.preventDefault();
  const form=ev.currentTarget,button=form.querySelector('button[type="submit"],button:not([type])');
  const d=new FormData(form),project=e("matProject").value,kind=d.get("kind");
+ if(!project||displayedProject!==project)return;
  const destination=kind==="transfer"?e("matDest").value:null;
  if(kind==="transfer"&&!destination){m.textContent="Оберіть об'єкт призначення";return}
  const file=d.get("receiptFile"),receipt=d.get("receipt")?.trim()||null;
