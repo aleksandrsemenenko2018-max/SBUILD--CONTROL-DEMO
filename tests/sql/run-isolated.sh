@@ -44,7 +44,8 @@ psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
   -f tests/sql/warehouse-tables-fixture.sql -f tests/sql/staged-procurement-fixture.sql \
   -f supabase/migrations/20261128003000_warehouse_operations.sql -f supabase/staged/material_request_progress.sql \
   -f supabase/staged/quality_checklist_review.sql -f supabase/staged/work_report_client_rates.sql \
-  -f supabase/staged/work_report_returns.sql -f tests/sql/delegated-payroll-chain.sql
+  -f supabase/staged/work_report_returns.sql -f tests/sql/delegated-payroll-chain.sql \
+  -f supabase/staged/material_worker_custody.sql -f tests/sql/material-worker-custody.sql
 
 bash tests/sql/run-staging-baseline-catalog.sh
 
