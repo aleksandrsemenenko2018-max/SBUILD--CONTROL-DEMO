@@ -199,6 +199,19 @@ test('requires consent to stage calculator output and a separate submit for proc
     assert.equal(await material.inputValue(), 'Ceresit CN 69 Nivel Super');
     assert.equal(await request.locator('[name="qty"]').inputValue(), '5');
     assert.equal(await request.locator('[name="unit"]').inputValue(), 'міш.');
+    await kind.selectOption('windowProfiles');
+    for (const [name, value] of Object.entries({
+      width: '1.2', height: '1.5', horizontalSides: '1', windows: '2', reserve: '25'
+    })) {
+      await calculator.locator('[name="' + name + '"]').fill(value);
+    }
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /10,5 м/);
+    page.once('dialog', dialog => dialog.accept());
+    await transfer.click();
+    assert.equal(await material.inputValue(), 'Профіль віконного примикання');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '10.5');
+    assert.equal(await request.locator('[name="unit"]').inputValue(), 'м');
     assert.equal(submissions.length, 1);
     flow.assertClean();
   } finally {
