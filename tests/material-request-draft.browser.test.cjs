@@ -199,6 +199,41 @@ test('requires consent to stage calculator output and a separate submit for proc
       assert.equal(await request.locator('[name="unit"]').inputValue(), 'пак.');
       assert.equal(submissions.length, 1);
     }
+    for (const [type, sheets] of [['drywallVertical', 6], ['drywallHorizontal', 7]]) {
+      await kind.selectOption(type);
+      for (const [name, value] of Object.entries({
+        wallWidth: '3600', wallHeight: '2500', sheetWidth: '1200', sheetLength: '2500',
+        layers: '2', rowStagger: '600', layerStagger: '1200', crossStagger: '600', reserve: '0'
+      })) {
+        await calculator.locator('[name="' + name + '"]').fill(value);
+      }
+      await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+      const drywallResult = await result.innerText();
+      assert.ok(drywallResult.includes(sheets + ' шт.'));
+      assert.match(drywallResult, /Шар 1:.*Шар 2:/);
+      page.once('dialog', dialog => dialog.accept());
+      await transfer.click();
+      assert.equal(await material.inputValue(), 'Лист гіпсокартону');
+      assert.equal(await request.locator('[name="qty"]').inputValue(), String(sheets));
+      assert.equal(await request.locator('[name="unit"]').inputValue(), 'шт.');
+      assert.equal(submissions.length, 1);
+    }
+    await kind.selectOption('hangerAnchors');
+    for (const [name, value] of Object.entries({
+      width: '2400', length: '3600', leftOffset: '300', rightOffset: '300',
+      startOffset: '200', endOffset: '400', maxRowGap: '600', maxHangerGap: '900',
+      anchorsPerHanger: '2', reserve: '11'
+    })) {
+      await calculator.locator('[name="' + name + '"]').fill(value);
+    }
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /Підвіс · 23 шт[.].*Анкер для підвісу · 46 шт[.]/);
+    await mode.selectOption('profile-1');
+    page.once('dialog', dialog => dialog.accept());
+    await transfer.click();
+    assert.equal(await material.inputValue(), 'Анкер для підвісу');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '46');
+    assert.equal(submissions.length, 1);
     await kind.selectOption('waterproofing');
     assert.equal(await calculator.locator('[name="coats"]').count(), 0);
     for (const [name, value] of Object.entries({ area: '24', rate: '1.5', packageSize: '5', reserve: '12.5' })) {

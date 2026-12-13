@@ -3,7 +3,7 @@ const versionRpc = 'sbuild_work_report_submission_version';
 const submitRpc = 'sbuild_submit_work_reports_once';
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-export function createReportSubmission({ sb, storage, getScope, onAcknowledged, onState }) {
+export function createReportSubmission({ sb, storage, getScope, onAcknowledged, onState, isOnline = () => navigator.onLine }) {
   let capability;
   const inFlight = new Map();
   const tickets = new Map();
@@ -78,6 +78,10 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
 
   async function send(scope, item, ticket, firstAttempt = false) {
     if (inFlight.has(item.itemKey) || !current(scope)) return;
+    if (!isOnline()) {
+      sync('Звіт збережено в цій вкладці. Надсилання продовжиться після відновлення зв’язку.');
+      return;
+    }
     inFlight.set(item.itemKey, item.args.p_submission_id);
     sync('Підтверджуємо надсилання звіту…');
     let acknowledged = false;
@@ -98,7 +102,7 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
       if (storage.getItem(item.itemKey) === item.raw) storage.removeItem(item.itemKey);
       acknowledged = true;
       tickets.delete(item.itemKey);
-      if (current(scope)) await onAcknowledged({ ...scope, count, draftSaved: item.draftSaved, ticket });
+      if (getScope()?.actor === scope.actor) await onAcknowledged({ ...scope, count, draftSaved: item.draftSaved, ticket });
     } catch (error) {
       message = acknowledged ? 'Звіт подано. Оновіть список, щоб побачити його.'
         : 'Підтвердження не отримано. Повтор надішле той самий звіт. ' + (error?.message ?? '');
@@ -123,7 +127,9 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
         sync('Спочатку повторіть надсилання звіту, який очікує підтвердження.');
         return;
       }
-      const staged = await getCapability(scope.actor);
+      // Queue an explicitly submitted report before the network is available.
+      // An offline command never takes the legacy INSERT path on reconnect.
+      const staged = !isOnline() || await getCapability(scope.actor);
       if (!current(scope)) return;
       if (read(scope)) {
         sync();

@@ -1,3 +1,5 @@
+import { hangerAnchorLayout } from './hanger-anchor-layout.js';
+import { drywallSheetLayout } from './drywall-sheet-layout.js';
 import { plasterConsumption } from './estimate-finance.js';
 import { cn69 } from './cn69-specification.js';
 import { partitionFrameTakeoff, studSpans } from './partition-frame-takeoff.js';
@@ -76,6 +78,30 @@ const coating = {
   measure: ({ area, thickness, rate, packageSize, reserve }) =>
     plasterConsumption(area, thickness, rate, packageSize, reserve).kg
 };
+
+function drywallCalculator(direction, label) {
+  return {
+    label,
+    requestMaterial: 'Лист гіпсокартону',
+    guidance: 'Прямокутна площина без прорізів. Вкажіть розміри в мм та зміщення стиків за проєктом. Для одного шару введіть нулі в полях зміщення шарів. Листи рахуються за геометрично придатним розкроєм із залишків однакових листів без повороту деталей.',
+    fields: [
+      { name: 'wallWidth', label: 'Ширина стіни, мм', whole: true },
+      { name: 'wallHeight', label: 'Висота стіни, мм', whole: true },
+      { name: 'sheetWidth', label: 'Ширина листа, мм', whole: true },
+      { name: 'sheetLength', label: 'Довжина листа, мм', whole: true },
+      { name: 'layers', label: 'Кількість шарів на одній стороні', whole: true },
+      { name: 'rowStagger', label: 'Зміщення стиків уздовж листа між сусідніми смугами, мм', whole: true },
+      { name: 'layerStagger', label: 'Зміщення уздовж листа між шарами, мм', whole: true, nonnegative: true },
+      { name: 'crossStagger', label: 'Зміщення поперек листа між шарами, мм', whole: true, nonnegative: true }
+    ],
+    unit: 'шт.',
+    whole: true,
+    measure: input => {
+      const layout = drywallSheetLayout({ ...input, direction });
+      return { measured: layout.sheetsWithReserve, layout };
+    }
+  };
+}
 
 export const materialCalculators = {
   plaster: { ...coating, label: 'Штукатурка' },
@@ -166,6 +192,8 @@ export const materialCalculators = {
   aluminumCorners: { ...corners, label: 'Алюмінієвий кутик' },
   perforatedCorners: { ...corners, label: 'Перфорований кутик' },
   facadeCorners: { ...corners, label: 'Фасадний кутик' },
+  drywallVertical: drywallCalculator('vertical', 'Гіпсокартон · вертикально'),
+  drywallHorizontal: drywallCalculator('horizontal', 'Гіпсокартон · горизонтально'),
   windowProfiles: {
     label: 'Профіль віконного примикання',
     guidance: 'Виміряйте довжини по лініях монтажу профілю. Для однакових прорізів введіть розміри одного. Виберіть один горизонтальний бік, якщо підвіконний вузол виконано окремо, або два, якщо профіль проходить і по низу. Результат — сумарна довжина для закупівлі за метражем.',
@@ -180,6 +208,22 @@ export const materialCalculators = {
       if (horizontalSides > 2) throw new Error('Вкажіть один або два горизонтальні боки з профілем.');
       return (2 * height + horizontalSides * width) * windows * multiplier;
     }
+  },
+  hangerAnchors: {
+    label: 'Підвіси й анкери · сітка за проєктом',
+    guidance: 'Для прямокутної ділянки. Введіть крайові відступи, найбільший крок і кількість анкерів на підвіс за проєктом. Точки на кожній осі розміщуються рівномірно між заданими крайніми точками. Запас анкерів відповідає кількості підвісів із запасом.',
+    fields: [
+      { name: 'width', label: 'Ширина ділянки поперек рядів, мм', whole: true },
+      { name: 'length', label: 'Довжина ділянки вздовж рядів, мм', whole: true },
+      { name: 'leftOffset', label: 'Відступ першого ряду від лівого краю, мм', whole: true, nonnegative: true },
+      { name: 'rightOffset', label: 'Відступ останнього ряду від правого краю, мм', whole: true, nonnegative: true },
+      { name: 'startOffset', label: 'Відступ першого підвісу від початку ряду, мм', whole: true, nonnegative: true },
+      { name: 'endOffset', label: 'Відступ останнього підвісу від кінця ряду, мм', whole: true, nonnegative: true },
+      { name: 'maxRowGap', label: 'Найбільший крок між рядами за проєктом, мм', whole: true },
+      { name: 'maxHangerGap', label: 'Найбільший крок підвісів уздовж ряду за проєктом, мм', whole: true },
+      { name: 'anchorsPerHanger', label: 'Анкерів на один підвіс за проєктом', whole: true }
+    ],
+    takeoff: hangerAnchorLayout
   },
   fasteners: {
     label: 'Кріплення',
@@ -349,14 +393,15 @@ export function calculateMaterial(kind, values) {
   inputs.multiplier = 1 + reserve / 100;
 
   if (calculator.takeoff) {
-    const items = calculator.takeoff(inputs);
-    if (items.some(item => !Number.isFinite(item.quantity) || item.quantity <= 0)) {
+    const takeoff = calculator.takeoff(inputs);
+    const result = Array.isArray(takeoff) ? { items: takeoff } : takeoff;
+    if (result.items.some(item => !Number.isFinite(item.quantity) || item.quantity <= 0)) {
       throw new Error('Перевірте діапазон введених значень.');
     }
-    return { items };
+    return result;
   }
   const result = calculator.measure(inputs);
-  const { measured, cutPlan } = typeof result === 'number' ? { measured: result } : result;
+  const { measured, cutPlan, layout } = typeof result === 'number' ? { measured: result } : result;
   const quantity = calculator.whole ? roundUpQuantity(measured) : measured;
   const packageSize = calculator.packageSize ?? inputs.packageSize;
   const packageCount = calculator.packageUnit ? roundUpQuantity(quantity / packageSize) : null;
@@ -369,7 +414,8 @@ export function calculateMaterial(kind, values) {
 
   return { quantity, unit: calculator.unit, packageCount, packageUnit: calculator.packageUnit ?? null,
     ...(coveragePerBag !== undefined ? { coveragePerBag } : {}),
-    ...(cutPlan ? { cutPlan } : {}) };
+    ...(cutPlan ? { cutPlan } : {}),
+    ...(layout ? { layout } : {}) };
 }
 
 export function materialRequestOptions(kind, calculation) {

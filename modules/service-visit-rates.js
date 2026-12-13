@@ -45,11 +45,13 @@ export function mountServiceVisitRates({ sb, panel }) {
       </fieldset>
     </form>
     <ul data-service-quotes></ul>
+    <div data-service-recognition></div>
     <p role="status"></p>`;
   const rateForm = panel.querySelector('[data-service-rate-form]');
   const quoteForm = panel.querySelector('[data-service-quote-form]');
   const visitSelect = panel.querySelector('[name="visit"]');
   const history = panel.querySelector('[data-service-quotes]');
+  const recognition = panel.querySelector('[data-service-recognition]');
   const status = panel.querySelector('[role="status"]');
   const rates = new Map();
   const visits = new Map();
@@ -64,6 +66,7 @@ export function mountServiceVisitRates({ sb, panel }) {
   function clearQuotes() {
     quoteGeneration++;
     history.replaceChildren();
+    recognition.replaceChildren();
     quoteForm.hidden = true;
   }
 
@@ -76,6 +79,34 @@ export function mountServiceVisitRates({ sb, panel }) {
     quoteForm.elements.rate.replaceChildren();
     rateForm.querySelector('fieldset').disabled = true;
     status.textContent = '';
+  }
+
+  async function loadRecognition(selection, acceptedId, version) {
+    if (selection.status !== 'completed' || !acceptedId) return;
+    const message = document.createElement('p');
+    try {
+      const { data, error } = await sb.from('sbuild_service_visit_recognition')
+        .select('quote_id,currency,worker_minor,client_minor').eq('visit_id', selection.id);
+      if (version !== quoteGeneration) return;
+      if (error || (data?.length && data[0].quote_id !== acceptedId)) throw Error('Recognition source unavailable');
+      const source = data?.[0];
+      if (source) {
+        message.textContent = 'Підготовлено до обліку · ' + rateText(source);
+        recognition.append(message);
+        return;
+      }
+      const prepare = document.createElement('button');
+      prepare.type = 'button';
+      prepare.textContent = 'Підготувати суми до обліку';
+      prepare.onclick = () => void submit(prepare, 'sbuild_prepare_service_visit_recognition', {
+        p_visit_id: selection.id
+      }, null, 'Суми підготовлено до обліку.', selection.id);
+      recognition.append(prepare);
+    } catch {
+      if (version !== quoteGeneration) return;
+      message.textContent = 'Підготовка сум для цього виїзду недоступна.';
+      recognition.append(message);
+    }
   }
 
   async function loadQuotes() {
@@ -117,6 +148,7 @@ export function mountServiceVisitRates({ sb, panel }) {
         history.append(row);
       }
       status.textContent = quotes.data?.length ? '' : 'Для цього виїзду кошторисів ще немає.';
+      await loadRecognition(selection, acceptedId, version);
     } catch {
       if (version === quoteGeneration) status.textContent = 'Кошториси виїзду недоступні.';
     }

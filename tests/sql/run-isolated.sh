@@ -25,7 +25,9 @@ run_suite sbuild_service_visits_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/work_assignments.sql \
   supabase/staged/service_visits.sql tests/sql/service-visits.sql \
   supabase/staged/service_visit_rates.sql tests/sql/service-visit-rates.sql \
-  supabase/staged/service_night_intervals.sql tests/sql/service-night-intervals.sql
+  supabase/staged/service_night_intervals.sql tests/sql/service-night-intervals.sql \
+  supabase/staged/service_visit_recognition.sql supabase/staged/project_finance_ledger.sql \
+  tests/sql/service-visit-recognition.sql
 run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/work-assignments.sql \
   supabase/staged/zone_hierarchy.sql tests/sql/zone-hierarchy.sql \
@@ -58,7 +60,10 @@ psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
   -f tests/sql/material-custody-request-fixture.sql -f supabase/staged/material_request_integrity.sql \
   -f supabase/staged/material_worker_custody.sql -f supabase/staged/material_issue_margin.sql \
   -f supabase/staged/material_custody_margin.sql -f tests/sql/material-worker-custody.sql \
-  -f supabase/staged/material_request_routing.sql -f tests/sql/material-request-routing.sql
+  -f supabase/staged/material_request_routing.sql -f tests/sql/material-request-routing.sql \
+  -f supabase/staged/service_visits.sql -f supabase/staged/telegram_notification_delivery.sql \
+  -f tests/sql/urgent-service-requests-fixture.sql -f supabase/staged/urgent_service_requests.sql \
+  -f tests/sql/urgent-service-requests.sql
 
 bash tests/sql/run-staging-baseline-catalog.sh
 
@@ -74,7 +79,8 @@ run_suite sbuild_payroll_review_test tests/sql/work-assignments-fixture.sql \
   tests/sql/attendance-payroll-fixture.sql supabase/staged/attendance_weekly_payroll.sql \
   supabase/staged/brigade_pay.sql tests/sql/payroll-review-fixture.sql \
   supabase/staged/weekly_payroll_review.sql tests/sql/weekly-payroll-review.sql \
-  supabase/staged/payroll_corrections.sql tests/sql/payroll-corrections.sql
+  supabase/staged/payroll_corrections.sql tests/sql/payroll-corrections.sql \
+  tests/sql/payroll-same-role-scope.sql
 
 run_suite sbuild_finance_rule_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/finance_adjustment_rules.sql tests/sql/finance-adjustment-rules.sql

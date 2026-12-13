@@ -410,6 +410,18 @@ test('replays the same report after a lost acknowledgement and reload only in th
       assert.equal(await form.locator('#reportDraftRestore').isVisible(), false);
       assert.equal(saved.size, 1);
       assert.deepEqual(requests, [requests[0], requests[0]]);
+
+      await form.locator('[name=description]').fill('Робота без мережі');
+      await form.locator('[name=quantity]').fill('4');
+      await flow.context.setOffline(true);
+      await form.locator('#reportSubmit').click();
+      await form.locator('#reportSubmissionStatus').filter({ hasText: 'Звіт збережено в цій вкладці.' }).waitFor();
+      assert.equal(requests.length, 2);
+      await flow.context.setOffline(false);
+      await form.locator('#reportSubmissionStatus').filter({ hasText: 'Звіт підтверджено сервером.' }).waitFor();
+      assert.equal(requests.length, 3);
+      assert.equal(saved.size, 2);
+      assert.equal(requests[2].p_measures[0].description, 'Робота без мережі');
       assert.ok(!flow.seen.some(request => request.method === 'POST' && request.pathname.endsWith('/sbuild_work_reports')));
       flow.assertClean();
     } finally {

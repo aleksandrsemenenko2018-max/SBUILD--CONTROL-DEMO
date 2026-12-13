@@ -1,3 +1,4 @@
+import { mountUrgentServiceRequest } from './urgent-service-requests.js';
 import { mountServiceNightIntervals } from './service-night-intervals.js';
 import { mountServiceVisitRates } from './service-visit-rates.js';
 
@@ -13,7 +14,8 @@ export function mountServiceVisits({ sb, panel, getState }) {
   const enable = panel.querySelector('[data-service-enable]');
   const form = panel.querySelector('form');
   const list = panel.querySelector('[data-service-visits]');
-  const feedback = panel.querySelector('[role="status"]');
+  const feedback = panel.querySelector('[data-service-status]');
+  const urgent = mountUrgentServiceRequest({ sb, panel: panel.querySelector('#sbuildUrgentServiceRequest'), getState });
   const sections = [
     { panel: panel.querySelector('[data-service-visit-rates]'), mount: mountServiceVisitRates },
     { panel: panel.querySelector('[data-service-night-intervals]'), mount: mountServiceNightIntervals }
@@ -28,6 +30,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
   function reset() {
     sequence++;
     current = null;
+    urgent.setScope(null);
     enable.classList.add('hidden');
     form.classList.add('hidden');
     list.replaceChildren();
@@ -74,6 +77,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
       feedback.textContent = 'Для цього об’єкта сервісне обслуговування ще не ввімкнено.';
       return;
     }
+    urgent.setScope({ actor, projectId });
     const manager = ['owner', 'foreman'].includes(profile.role);
     const [visits, roster] = await Promise.all([
       sb.from('sbuild_service_visits').select('id,title,specialist_id,scheduled_on,status')
@@ -171,6 +175,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
   return {
     reset() {
       clearSections();
+      urgent.reset();
       pendingVisits.clear();
       form.reset();
       project.replaceChildren();

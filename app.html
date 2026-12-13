@@ -902,8 +902,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label>Дата виїзду<input name="date" type="date" required></label>
 <button type="submit">Запланувати виїзд</button>
 </form>
-<p role="status"></p>
+<p data-service-status role="status"></p>
 <div data-service-visits></div>
+<section id="sbuildUrgentServiceRequest" hidden></section>
 <details data-service-visit-rates class="sbuild-department-fold" hidden></details>
 <details data-service-night-intervals class="sbuild-department-fold" hidden></details>
 </div>
@@ -2151,6 +2152,7 @@ projectSelect.onchange=refreshOperations;
 el("opsReload").onclick=refreshOperations;
 el("sbuildOperations").addEventListener("toggle",refreshOperations);
 document.addEventListener("sbuild:projects-loaded",refreshOperations);
+document.addEventListener("sbuild:urgent-service-requested",event=>{if(event.detail.projectId===projectSelect.value)refreshOperations()});
 form.onsubmit=async ev=>{
  ev.preventDefault();
  const actor=user?.id, pid=projectSelect.value, ticket=revision, d=new FormData(form);

@@ -73,7 +73,7 @@ export function mountMaterialCalculator() {
     clearResult();
     try {
       const calculation = calculateMaterial(kind.value, Object.fromEntries(new FormData(form)));
-      const { quantity, unit, packageCount, packageUnit, cutPlan, coveragePerBag, items } = calculation;
+      const { quantity, unit, packageCount, packageUnit, cutPlan, coveragePerBag, items, layout, hangerGrid } = calculation;
       const packages = packageCount == null ? '' : '. До закупівлі: ' + format.format(packageCount) + ' ' + packageUnit;
       const coverage = coveragePerBag === undefined ? ''
         : '. Покриття одним мішком без запасу: ' + format.format(coveragePerBag) + ' м²';
@@ -84,6 +84,19 @@ export function mountMaterialCalculator() {
         result.textContent += '. Основні смуги: ' + format.format(cutPlan.strips) +
           '. Смуги із запасом: ' + format.format(cutPlan.stripsWithReserve) +
           '. Цілі смуги з рулону: ' + format.format(cutPlan.cutsPerRoll) + '.';
+      }
+      if (layout) {
+        result.append('. Без запасу: ' + format.format(layout.sheets) + ' шт.');
+        const preview = layout.layers.slice(0, 2).map((strips, index) => 'Шар ' + (index + 1) + ': ' +
+          strips.slice(0, 3).map(strip => 'смуга +' + format.format(strip.start) + ' мм, стики ' +
+            (strip.joints.slice(0, 4).map(joint => format.format(joint) + ' мм').join(', ') || 'відсутні')).join(' / '));
+        result.append(' Перші смуги та стики від краю: ' + preview.join(' · '));
+      }
+      if (hangerGrid) {
+        const { rows, perRow } = hangerGrid;
+        result.append(' Рядів: ' + format.format(rows.positions) + '. Підвісів у ряду: ' +
+          format.format(perRow.positions) + '. Розрахункові кроки між точками (мм): ' +
+          format.format(rows.gap) + ' поперек, ' + format.format(perRow.gap) + ' уздовж.');
       }
       draftOptions = materialRequestOptions(kind.value, calculation);
       for (const option of draftOptions) {
