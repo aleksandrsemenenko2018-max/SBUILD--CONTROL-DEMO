@@ -16,6 +16,58 @@ const wallLengthMm = { name: 'wallLength', label: 'Довжина перегор
 const studLengthMm = { name: 'studLength', label: 'Довжина повної стійки за проєктом, мм' };
 const studSpacingMm = { name: 'spacing', label: 'Найбільший крок між осями стійок за проєктом, мм' };
 
+function cornerStock({ edges, stockLength, sawKerf, reuseOffcuts, multiplier }) {
+  if (![0, 1].includes(reuseOffcuts) || sawKerf >= stockLength) {
+    throw new Error('Перевірте режим використання залишків і ширину пропилу.');
+  }
+  if (typeof edges !== 'string') throw new Error('Введіть довжини й кількість ребер окремими рядками.');
+  const byLength = new Map();
+  for (const [index, line] of edges.split(/\r?\n/u).entries()) {
+    if (!line.trim()) continue;
+    const values = line.split(';').map(value => value.trim());
+    const [length, count] = values.map(Number);
+    if (values.length !== 2 || values.some(value => !/^\d+$/u.test(value)) ||
+        !Number.isSafeInteger(count) || count <= 0 || length <= 0 || length > stockLength ||
+        (length < stockLength && length + sawKerf > stockLength)) {
+      throw new Error('Ребра, рядок ' + (index + 1) + ': перевірте довжину, пропил та цілу кількість. Стики не враховуються.');
+    }
+    byLength.set(length, (byLength.get(length) ?? 0) + count);
+  }
+  if (!byLength.size) throw new Error('Додайте щонайменше одне ребро.');
+  const cuts = [...byLength].map(([length, count]) => [length, roundUpQuantity(count * multiplier)]);
+  const total = cuts.reduce((sum, [, count]) => sum + count, 0);
+  if (!Number.isSafeInteger(total)) throw new Error('Кількість ребер поза допустимим діапазоном.');
+  if (!reuseOffcuts) return total;
+  if (total > 5000) throw new Error('Для розкрою із залишками розділіть обсяг на групи до 5000 ребер із запасом.');
+
+  // First-fit decreasing produces a feasible takeoff, without assuming an optimal cutting pattern.
+  const remaining = [];
+  for (const [length, count] of cuts.sort(([left], [right]) => right - left)) {
+    for (let index = 0; index < count; index++) {
+      const stock = remaining.findIndex(left => left === length || left >= length + sawKerf);
+      if (stock < 0) remaining.push(length === stockLength ? 0 : stockLength - length - sawKerf);
+      else remaining[stock] = remaining[stock] === length ? 0 : remaining[stock] - length - sawKerf;
+    }
+  }
+  return remaining.length;
+}
+
+const corners = {
+  guidance: 'Кожне ребро вирізається з однієї цілої планки. Дозволяйте використання залишків лише для того самого профілю за погодженою схемою. Запас округлюється до цілих деталей кожної довжини. Розкрій дає придатну оцінку закупівлі.',
+  fields: [
+    { name: 'edges', label: 'Ребра: довжина в мм; кількість (один запис на рядок)', multiline: true, placeholder: '1850; 2\n850; 4' },
+    { name: 'stockLength', label: 'Довжина планки, мм', whole: true },
+    { name: 'packageSize', label: 'Планок в одному пакованні (1 для поштучної закупівлі)', whole: true },
+    { name: 'sawKerf', label: 'Втрати від одного пропилу, мм (0 за відсутності)', whole: true, nonnegative: true },
+    { name: 'reuseOffcuts', label: 'Залишки: 0 — не використовувати, 1 — дозволені для цього профілю',
+      whole: true, nonnegative: true }
+  ],
+  unit: 'шт.',
+  packageUnit: 'пак.',
+  whole: true,
+  measure: cornerStock
+};
+
 const coating = {
   fields: [area, thickness, consumption, bagWeight],
   unit: 'кг',
@@ -111,6 +163,9 @@ export const materialCalculators = {
     ],
     takeoff: partitionFrameTakeoff
   },
+  aluminumCorners: { ...corners, label: 'Алюмінієвий кутик' },
+  perforatedCorners: { ...corners, label: 'Перфорований кутик' },
+  facadeCorners: { ...corners, label: 'Фасадний кутик' },
   windowProfiles: {
     label: 'Профіль віконного примикання',
     guidance: 'Виміряйте довжини по лініях монтажу профілю. Для однакових прорізів введіть розміри одного. Виберіть один горизонтальний бік, якщо підвіконний вузол виконано окремо, або два, якщо профіль проходить і по низу. Результат — сумарна довжина для закупівлі за метражем.',

@@ -93,6 +93,16 @@ test('owner preserves exact rates and quote retries across scopes and accepts th
       await panel.getByLabel('Сума працівнику', { exact: true }).fill('275,36');
       await panel.getByRole('button', { name: 'Зберегти версію тарифу' }).click();
       await panel.getByText('Зміни не підтверджено.', { exact: false }).waitFor();
+      await page.evaluate(async () => {
+        window.controller.suspend();
+        await window.controller.setScope(window.scope('B'));
+        window.controller.suspend();
+        await window.controller.setScope(window.scope('A'));
+      });
+      await panel.locator('summary').click();
+      await panel.getByLabel('Валюта тарифу').selectOption('PLN');
+      await panel.getByLabel('Сума працівнику', { exact: true }).fill('275,36');
+      await panel.getByLabel('Сума клієнту', { exact: true }).fill('451.07');
       await panel.getByRole('button', { name: 'Зберегти версію тарифу' }).click();
       await panel.getByText('Версію тарифу збережено.').waitFor();
 

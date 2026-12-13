@@ -63,7 +63,7 @@ test('owner marks a completed site for service and retries a one-off visit witho
       await page.locator('#login button').first().click();
       await page.locator('nav button[data-tab="reports"]').click();
       const panel = page.locator('#sbuildServiceVisits');
-      await panel.locator('summary').click();
+      await panel.locator(':scope > summary').click();
       await panel.getByText('Немає доступних сервісних об’єктів.').waitFor();
       await panel.getByLabel('Категорія об’єктів').selectOption('all');
       await panel.getByLabel('Сервісний об’єкт').selectOption(completed.id);

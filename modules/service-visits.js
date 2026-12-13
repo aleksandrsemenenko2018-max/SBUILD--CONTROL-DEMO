@@ -152,7 +152,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
     });
   };
   const changeSelection = () => {
-    void rates.setScope(null);
+    rates.suspend();
     form.reset();
     void refresh();
   };

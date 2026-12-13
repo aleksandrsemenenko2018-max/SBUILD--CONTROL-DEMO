@@ -55,6 +55,7 @@ export function mountServiceVisitRates({ sb, panel }) {
   const visits = new Map();
   const pending = new Map();
   let scope = null;
+  let pendingActor = null;
   let generation = 0;
   let quoteGeneration = 0;
   rateForm.elements.currency.replaceChildren(new Option('Оберіть валюту', ''),
@@ -220,11 +221,18 @@ export function mountServiceVisitRates({ sb, panel }) {
   panel.hidden = true;
   clear();
   return {
+    suspend() {
+      scope = null;
+      panel.hidden = true;
+      panel.open = false;
+      clear();
+    },
     async setScope(next) {
       const owner = next?.profile?.active && next.profile.role === 'owner';
       const access = owner && next.actor && next.projectId && next.enabled;
       if (access && scope?.actor === next.actor && scope.projectId === next.projectId) return;
-      if (!access || scope?.actor !== next.actor) pending.clear();
+      if (!access || pendingActor !== next.actor) pending.clear();
+      pendingActor = access ? next.actor : null;
       scope = access ? { actor: next.actor, projectId: next.projectId } : null;
       panel.hidden = !scope;
       if (!scope) panel.open = false;

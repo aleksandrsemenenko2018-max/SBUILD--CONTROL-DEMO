@@ -116,6 +116,35 @@ test('measures window junction profiles for three- and four-sided openings', () 
   assert.throws(() => calculateMaterial('windowProfiles', { ...opening, windows: 2.5 }), /прорізів/);
 });
 
+test('calculates aluminum, perforated and facade corner stock from discrete unjoined edges', () => {
+  const stock = { stockLength: 3000, packageSize: 2, sawKerf: 2, edges: '1900; 2\n1000; 2' };
+  for (const [kind, material] of [
+    ['aluminumCorners', 'Алюмінієвий кутик'],
+    ['perforatedCorners', 'Перфорований кутик'],
+    ['facadeCorners', 'Фасадний кутик'],
+  ]) {
+    const separate = calculateMaterial(kind, { ...stock, reuseOffcuts: 0 });
+    assert.deepEqual(separate, { quantity: 4, unit: 'шт.', packageCount: 2, packageUnit: 'пак.' });
+    const reuse = calculateMaterial(kind, { ...stock, reuseOffcuts: 1, reserve: 50 });
+    assert.deepEqual(reuse, { quantity: 3, unit: 'шт.', packageCount: 2, packageUnit: 'пак.' });
+    assert.deepEqual(materialRequestOptions(kind, reuse), [
+      { id: 'measured', material, quantity: 3, unit: 'шт.' },
+      { id: 'packaged', material, quantity: 2, unit: 'пак.' },
+    ]);
+    assert.throws(() => calculateMaterial(kind, { ...stock, edges: '3001; 1', reuseOffcuts: 1 }), /Стики/);
+  }
+});
+
+test('applies kerf at an actual cut and validates corner edge entries', () => {
+  const stock = { stockLength: 3000, packageSize: 3, sawKerf: 2, reuseOffcuts: 1 };
+  assert.equal(calculateMaterial('facadeCorners', { ...stock, edges: '1499; 2' }).quantity, 1);
+  assert.equal(calculateMaterial('facadeCorners', { ...stock, edges: '1500; 2' }).quantity, 2);
+  assert.equal(calculateMaterial('facadeCorners', { ...stock, edges: '3000; 1' }).quantity, 1);
+  assert.throws(() => calculateMaterial('facadeCorners', { ...stock, edges: '2999; 1' }), /пропил/);
+  assert.throws(() => calculateMaterial('facadeCorners', { ...stock, edges: '1500; 1.5' }), /цілу кількість/);
+  assert.throws(() => calculateMaterial('facadeCorners', { ...stock, edges: '1500; 1', reuseOffcuts: 2 }), /режим/);
+});
+
 test('rounds fastener quantities and packages to whole units', () => {
   assert.deepEqual(calculateMaterial('fasteners', { area: 10.1, rate: 3, packageSize: 20 }), {
     quantity: 31, unit: 'шт.', packageCount: 2, packageUnit: 'пак.'

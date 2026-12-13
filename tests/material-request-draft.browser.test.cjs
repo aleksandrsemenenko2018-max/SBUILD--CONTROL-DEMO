@@ -153,6 +153,52 @@ test('requires consent to stage calculator output and a separate submit for proc
     assert.equal(await material.inputValue(), 'Ґрунтівка');
     assert.equal(await request.locator('[name="qty"]').inputValue(), '6.27');
     assert.equal(await request.locator('[name="unit"]').inputValue(), 'л');
+    for (const sample of [
+      { kind: 'starterPutty', title: 'Стартова шпаклівка', thickness: '3', rate: '1.1',
+        packageSize: '20', reserve: '10', displayed: '29,04', quantity: '29.04' },
+      { kind: 'finishingPutty', title: 'Фінішна шпаклівка', thickness: '0.8', rate: '0.9',
+        packageSize: '5', reserve: '0', displayed: '5,76', quantity: '5.76' }
+    ]) {
+      await kind.selectOption(sample.kind);
+      for (const [name, value] of Object.entries({
+        area: '8', thickness: sample.thickness, rate: sample.rate,
+        packageSize: sample.packageSize, reserve: sample.reserve
+      })) {
+        await calculator.locator('[name="' + name + '"]').fill(value);
+      }
+      await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+      assert.ok((await result.innerText()).includes(sample.displayed + ' кг'));
+      assert.match(await result.innerText(), /2 міш[.]/);
+      await mode.selectOption('measured');
+      page.once('dialog', dialog => dialog.accept());
+      await transfer.click();
+      assert.equal(await material.inputValue(), sample.title);
+      assert.equal(await request.locator('[name="qty"]').inputValue(), sample.quantity);
+      assert.equal(await request.locator('[name="unit"]').inputValue(), 'кг');
+      assert.equal(submissions.length, 1);
+    }
+    for (const [type, title] of [
+      ['aluminumCorners', 'Алюмінієвий кутик'],
+      ['perforatedCorners', 'Перфорований кутик'],
+      ['facadeCorners', 'Фасадний кутик']
+    ]) {
+      await kind.selectOption(type);
+      for (const [name, value] of Object.entries({
+        edges: '1900; 2\n1000; 2', stockLength: '3000', packageSize: '2',
+        sawKerf: '2', reuseOffcuts: '1', reserve: '50'
+      })) {
+        await calculator.locator('[name="' + name + '"]').fill(value);
+      }
+      await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+      assert.match(await result.innerText(), /3 шт[.].*2 пак[.]/);
+      await mode.selectOption('packaged');
+      page.once('dialog', dialog => dialog.accept());
+      await transfer.click();
+      assert.equal(await material.inputValue(), title);
+      assert.equal(await request.locator('[name="qty"]').inputValue(), '2');
+      assert.equal(await request.locator('[name="unit"]').inputValue(), 'пак.');
+      assert.equal(submissions.length, 1);
+    }
     await kind.selectOption('waterproofing');
     assert.equal(await calculator.locator('[name="coats"]').count(), 0);
     for (const [name, value] of Object.entries({ area: '24', rate: '1.5', packageSize: '5', reserve: '12.5' })) {

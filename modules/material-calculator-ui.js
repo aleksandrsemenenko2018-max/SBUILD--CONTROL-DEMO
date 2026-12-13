@@ -42,7 +42,7 @@ export function mountMaterialCalculator() {
       guidance.append(' ', source);
     }
     guidance.hidden = !calculator.guidance;
-    for (const { name, label, whole, multiline, optional, placeholder } of calculator.fields) {
+    for (const { name, label, whole, nonnegative, multiline, optional, placeholder } of calculator.fields) {
       const container = document.createElement('label');
       const input = document.createElement(multiline ? 'textarea' : 'input');
       input.name = name;
@@ -52,7 +52,7 @@ export function mountMaterialCalculator() {
         input.placeholder = placeholder;
       } else {
         input.type = 'number';
-        input.min = whole ? '1' : '0';
+        input.min = whole && !nonnegative ? '1' : '0';
         input.step = whole ? '1' : 'any';
       }
       container.append(label, input);
