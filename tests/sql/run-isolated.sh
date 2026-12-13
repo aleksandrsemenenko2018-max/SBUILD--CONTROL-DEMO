@@ -35,7 +35,8 @@ run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_notification_queue.sql supabase/staged/client_report_snapshots.sql \
   supabase/staged/client_report_charges.sql tests/sql/staged-workflow.sql \
   tests/sql/work-photo-during-fixture.sql supabase/staged/work_photo_during_requirement.sql \
-  tests/sql/work-photo-during.sql tests/sql/role-acceptance-matrix.sql
+  tests/sql/work-photo-during.sql tests/sql/role-acceptance-matrix.sql \
+  supabase/staged/project_issue_assignment.sql tests/sql/project-issue-assignment.sql
 # Clone the migrated fixture so the integrated gates do not change the base suite's later concurrency checks.
 createdb --maintenance-db=postgres --template=sbuild_work_assignment_test sbuild_delegated_payroll_chain_test
 psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \

@@ -299,6 +299,12 @@
       "after": [
         "staged/work_report_final_delegation.sql"
       ]
+    },
+    {
+      "file": "staged/project_issue_assignment.sql",
+      "after": [
+        "staged/project_notification_queue.sql"
+      ]
     }
   ],
   "activation": [

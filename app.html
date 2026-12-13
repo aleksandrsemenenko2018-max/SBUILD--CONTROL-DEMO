@@ -2003,7 +2003,7 @@ async function load(message=""){
  const [issues,members]=await Promise.all([sb.from("sbuild_issues").select("id,title,description,category,priority,status,assigned_to,reported_by,created_at").eq("project_id",pid).order("created_at",{ascending:false}).limit(150),sb.from("sbuild_project_members").select("user_id").eq("project_id",pid)]);
  if(!current())return;
  if(issues.error||members.error){status.textContent=issues.error?.message||members.error?.message;return}
- const ids=(members.data||[]).map(x=>x.user_id);const people=ids.length?await sb.from("sbuild_profiles").select("user_id,full_name").in("user_id",ids):{data:[],error:null};
+ const ids=(members.data||[]).map(x=>x.user_id);const people=ids.length?await sb.from("sbuild_profiles").select("user_id,full_name").in("user_id",ids).eq("active",true):{data:[],error:null};
  if(!current())return;
  if(people.error){status.textContent=people.error.message;return}
  const names=new Map((people.data||[]).map(p=>[p.user_id,p.full_name||p.user_id]));
