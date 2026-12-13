@@ -2,13 +2,17 @@ import { mountClientReportReceipts } from './client-report-receipts.js';
 
 export function publishedReceiptImages(rows) {
   if (!Array.isArray(rows) || rows.length > 4_000) throw new Error('Некоректний список опублікованих чеків.');
-  return rows.map(({ receipt_date: date, image_base64: value }) => {
+  const decoded = rows.map(({ receipt_date: date, image_base64: value }) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || typeof value !== 'string' ||
         value.length > 699_052 || !/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(value)) {
       throw new Error('Некоректне зображення опублікованого чека.');
     }
-    return { src: 'data:image/png;base64,' + value, caption: 'Погоджений чек · ' + date };
+    return { bytes: Uint8Array.from(atob(value), char => char.charCodeAt(0)), date };
   });
+  return decoded.map(({ bytes, date }) => ({
+    src: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })),
+    caption: 'Погоджений чек · ' + date,
+  }));
 }
 
 function asBase64(blob) {

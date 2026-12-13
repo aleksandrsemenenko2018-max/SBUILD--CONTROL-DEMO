@@ -2313,6 +2313,7 @@ clientBuild.onclick=async()=>{
   if(end)clientReport.customPeriod=true;
   if(published){
    selectedClientReceipts=publishedReceiptImages(receipts||[]);
+   for(const receipt of selectedClientReceipts)clientPhotoUrls.add(receipt.src);
    if(charges===null||receipts===null)clientStatus.textContent="Опубліковані доплати або чеки недоступні у цій версії схеми.";
   }
   else if(charges)showClientCharges(charges,pid,version);

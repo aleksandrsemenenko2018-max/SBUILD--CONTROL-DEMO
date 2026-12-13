@@ -154,7 +154,7 @@ begin
     select e.id, e.incurred_on, e.receipt_path
     from public.sbuild_expenses e
     join sbuild_private.client_operation_cutovers cutoff on cutoff.project_id = e.project_id
-    where e.project_id = project and e.incurred_on between greatest(start_day, cutoff.start_day) and end_day
+    where e.project_id = project and e.incurred_on between greatest($2, cutoff.start_day) and $3
       and left(e.receipt_path, 37) = project::text || '/'
       and substring(e.receipt_path from 38) ~* '^[a-z0-9][a-z0-9._-]*[.](jpe?g|png|webp)$'
       and not exists (select 1 from sbuild_private.client_operation_receipts published
