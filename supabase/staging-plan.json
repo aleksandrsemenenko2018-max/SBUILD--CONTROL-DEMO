@@ -363,6 +363,12 @@
       ]
     },
     {
+      "file": "staged/project_currency.sql",
+      "after": [
+        "staged/service_visit_rates.sql"
+      ]
+    },
+    {
       "file": "staged/service_visit_recognition.sql",
       "after": [
         "staged/service_visit_rates.sql"
@@ -411,6 +417,15 @@
       "file": "staged/client_operation_work_types.sql",
       "after": [
         "staged/client_operation_attachments.sql"
+      ]
+    },
+    {
+      "file": "staged/client_operation_project_scope.sql",
+      "after": [
+        "staged/client_operation_work_types.sql",
+        "staged/client_operation_headings.sql",
+        "staged/client_operation_dimensions.sql",
+        "staged/client_operation_document_types.sql"
       ]
     }
   ],

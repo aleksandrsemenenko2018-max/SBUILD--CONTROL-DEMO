@@ -23,6 +23,7 @@ test('owner marks a completed site for service and retries a one-off visit witho
       if (endpoint === 'user') return { json: user };
       if (endpoint === 'sbuild_profiles') return { json: [{ user_id: ownerId, role: 'owner', active: true }] };
       if (endpoint === 'sbuild_projects') return { json: [completed, construction] };
+      if (endpoint === 'sbuild_project_currency') return { json: [{ currency: 'PLN', revision: 2 }] };
       if (endpoint === 'sbuild_service_projects') return { json: enabled ? [{ project_id: enabled }] : [] };
       if (endpoint === 'sbuild_service_visits') return { json: Array.from(visits.values())
         .filter(row => searchParams.get('project_id') === 'eq.' + row.project_id) };
@@ -88,6 +89,7 @@ test('owner marks a completed site for service and retries a one-off visit witho
       await rates.locator('summary').click();
       await rates.getByLabel('Виїзд для кошторису').selectOption({ label: '2026-12-22 · Перевірка опалення' });
       await rates.getByText('Для цього виїзду кошторисів ще немає.').waitFor();
+      assert.equal(await rates.getByLabel('Валюта тарифу').inputValue(), 'PLN');
       const night = panel.locator('[data-service-night-intervals]');
       await night.locator('summary').click();
       await night.getByLabel('Виїзд для нічних робіт').selectOption({ label: '2026-12-22 · Перевірка опалення' });

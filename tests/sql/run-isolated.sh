@@ -27,7 +27,8 @@ run_suite sbuild_service_visits_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/service_visit_rates.sql tests/sql/service-visit-rates.sql \
   supabase/staged/service_night_intervals.sql tests/sql/service-night-intervals.sql \
   supabase/staged/service_visit_recognition.sql supabase/staged/project_finance_ledger.sql \
-  tests/sql/service-visit-recognition.sql
+  tests/sql/service-visit-recognition.sql \
+  supabase/staged/project_currency.sql tests/sql/project-currency.sql
 run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/work-assignments.sql \
   supabase/staged/zone_hierarchy.sql tests/sql/zone-hierarchy.sql \
@@ -132,7 +133,8 @@ run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-operation-dimensions-fixture.sql supabase/staged/client_operation_dimensions.sql \
   tests/sql/client-operation-dimensions.sql tests/sql/client-operation-document-types-fixture.sql \
   supabase/staged/client_operation_document_types.sql tests/sql/client-operation-document-types.sql \
-  supabase/staged/client_operation_work_types.sql tests/sql/client-operation-work-types.sql | tee "$publication_log"
+  supabase/staged/client_operation_work_types.sql tests/sql/client-operation-work-types.sql \
+  supabase/staged/client_operation_project_scope.sql tests/sql/client-operation-project-scope.sql | tee "$publication_log"
 sed -n 's/^SBUILD_PUBLICATION_FIXTURE //p' "$publication_log" | node tests/client-publication-db-export.integration.mjs
 rm -f -- "$publication_log"
 trap - EXIT

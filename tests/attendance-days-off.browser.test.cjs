@@ -90,7 +90,7 @@ test('attendance counts days off separately and keeps the legacy two-state RPC f
       await page.locator('#attendanceProject').selectOption('legacy');
       await page.locator('#sbuildAttendanceForm').waitFor();
       assert.equal(await page.getByRole('columnheader', { name: 'Вихідні' }).count(), 0);
-      assert.equal(await status.locator('option[value="day_off"]').isDisabled(), true);
+      await status.locator('option[value="day_off"]:disabled').waitFor({ state: 'attached' });
       await page.locator('#attendanceWorker').selectOption('worker');
       await status.selectOption('false');
       await page.getByRole('button', { name: 'Зберегти' }).click();

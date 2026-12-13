@@ -17,7 +17,13 @@ export function mountServiceVisits({ sb, panel, getState }) {
   const feedback = panel.querySelector('[data-service-status]');
   const urgent = mountUrgentServiceRequest({ sb, panel: panel.querySelector('#sbuildUrgentServiceRequest'), getState });
   const sections = [
-    { panel: panel.querySelector('[data-service-visit-rates]'), mount: mountServiceVisitRates },
+    { panel: panel.querySelector('[data-service-visit-rates]'), mount: options => mountServiceVisitRates({
+      ...options,
+      async getDefaultCurrency(projectId) {
+        const { data, error } = await sb.rpc('sbuild_project_currency', { p_project_id: projectId }, { get: true });
+        return error ? null : data?.[0]?.currency;
+      }
+    }) },
     { panel: panel.querySelector('[data-service-night-intervals]'), mount: mountServiceNightIntervals }
   ].map(({ panel, mount }) => ({ panel, controller: mount({ sb, panel }) }));
   const clearSections = () => {

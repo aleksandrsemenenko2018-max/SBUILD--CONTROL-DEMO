@@ -27,6 +27,7 @@ function options(select, values, placeholder, selected = select.value) {
 
 function field(row, label, control) {
   const wrapper = element('label',label);
+  control.setAttribute('aria-label',label);
   wrapper.append(control);
   row.append(wrapper);
   return control;

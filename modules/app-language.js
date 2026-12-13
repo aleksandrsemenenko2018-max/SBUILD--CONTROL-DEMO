@@ -1,0 +1,200 @@
+export const appLanguageOptions = Object.freeze([
+  Object.freeze({ code: 'uk', name: 'Українська' }),
+  Object.freeze({ code: 'ru', name: 'Русский' }),
+  Object.freeze({ code: 'en', name: 'English' }),
+]);
+export const appLanguageStorageKey = 'sbuild:ui-language:v1';
+
+const translations = Object.freeze({
+  'app.title': ['S-BUILD Control · Кабінет', 'S-BUILD Control · Кабинет', 'S-BUILD Control · Workspace'],
+  'app.tagline': ['Управління будівництвом', 'Управление строительством', 'Construction management'],
+  'language.label': ['Мова інтерфейсу', 'Язык интерфейса', 'Interface language'],
+  'nav.home': ['Головна', 'Главная', 'Home'],
+  'nav.projects': ['Об’єкти', 'Объекты', 'Projects'],
+  'nav.reports': ['Звіти', 'Отчёты', 'Reports'],
+  'nav.add': ['Додати', 'Добавить', 'Add'],
+  'nav.menu': ['Меню', 'Меню', 'Menu'],
+  'nav.closeMenu': ['Закрити меню', 'Закрыть меню', 'Close menu'],
+  'nav.more': ['Додаткові розділи', 'Дополнительные разделы', 'More sections'],
+  'nav.staff': ['Працівники', 'Сотрудники', 'Staff'],
+  'nav.teamAccess': ['Команда та доступ', 'Команда и доступ', 'Team and access'],
+  'nav.drawings': ['Креслення', 'Чертежи', 'Drawings'],
+  'nav.projectDocuments': ['Документація об’єктів', 'Документация объектов', 'Project documents'],
+  'nav.materials': ['Матеріали', 'Материалы', 'Materials'],
+  'nav.finance': ['Фінанси', 'Финансы', 'Finance'],
+  'nav.tasks': ['Завдання', 'Задания', 'Tasks'],
+  'nav.logout': ['Вийти', 'Выйти', 'Sign out'],
+  'nav.endSession': ['Завершити сеанс', 'Завершить сеанс', 'End session'],
+  'nav.notifications': ['Сповіщення', 'Уведомления', 'Notifications'],
+  'nav.myProfile': ['Мій профіль', 'Мой профиль', 'My profile'],
+  'dashboard.title': ['Панель керування', 'Панель управления', 'Dashboard'],
+  'dashboard.director': ['Панель директора', 'Панель директора', 'Director dashboard'],
+  'dashboard.greeting': ['Вітаємо, {name}!', 'Здравствуйте, {name}!', 'Welcome, {name}!'],
+  'dashboard.manageProjects': ['Керування проєктами', 'Управление проектами', 'Project management'],
+  'dashboard.workDone': ['Виконані роботи', 'Выполненные работы', 'Completed work'],
+  'dashboard.inventory': ['Облік і залишки', 'Учёт и остатки', 'Inventory and stock'],
+  'dashboard.expenses': ['Витрати та виплати', 'Расходы и выплаты', 'Expenses and payouts'],
+  'dashboard.requests': ['Заявки та проблеми', 'Заявки и проблемы', 'Requests and issues'],
+  'dashboard.myProjects': ['Мої об’єкти', 'Мои объекты', 'My projects'],
+  'dashboard.allProjects': ['Усі об’єкти ›', 'Все объекты ›', 'All projects ›'],
+  'dashboard.pendingReports': ['Звіти, що потребують погодження: {count}', 'Отчёты на согласовании: {count}', 'Reports awaiting approval: {count}'],
+  'auth.heading': ['Вхід', 'Вход', 'Sign in'],
+  'auth.loginHint': ['Увійдіть у вже створений обліковий запис. Першого директора створює адміністратор системи.',
+    'Войдите в существующую учётную запись. Первого директора создаёт администратор системы.',
+    'Sign in to an existing account. The system administrator creates the first director account.'],
+  'auth.login': ['Увійти', 'Войти', 'Sign in'],
+  'auth.email': ['Електронна пошта', 'Электронная почта', 'Email'],
+  'auth.password': ['Пароль', 'Пароль', 'Password'],
+  'auth.createWorker': ['Створити обліковий запис працівника', 'Создать учётную запись сотрудника', 'Create a worker account'],
+  'auth.signupTitle': ['Реєстрація працівника', 'Регистрация сотрудника', 'Worker registration'],
+  'auth.verificationMethod': ['Спосіб підтвердження', 'Способ подтверждения', 'Verification method'],
+  'auth.phoneMethod': ['Номер телефону (SMS)', 'Номер телефона (SMS)', 'Phone number (SMS)'],
+  'auth.newPassword': ['Новий пароль (щонайменше 6 символів)', 'Новый пароль (не менее 6 символов)', 'New password (at least 6 characters)'],
+  'auth.phoneLabel': ['Номер телефону у форматі +380…', 'Номер телефона в формате +380…', 'Phone number in +380 format'],
+  'auth.phoneHint': ['Для SMS-підтвердження потрібен підключений SMS-сервіс.',
+    'Для подтверждения по SMS нужен подключённый SMS-сервис.', 'SMS verification requires an active SMS service.'],
+  'auth.signup': ['Зареєструватися', 'Зарегистрироваться', 'Register'],
+  'auth.requestCode': ['Отримати SMS-код', 'Получить SMS-код', 'Get SMS code'],
+  'auth.resendEmail': ['Надіслати лист підтвердження повторно', 'Отправить письмо подтверждения повторно', 'Resend verification email'],
+  'auth.backToLogin': ['Повернутися до входу', 'Вернуться ко входу', 'Back to sign in'],
+  'auth.confirmPhone': ['Підтвердження номера', 'Подтверждение номера', 'Phone verification'],
+  'auth.smsCode': ['Код із SMS', 'Код из SMS', 'SMS code'],
+  'auth.verifyPhone': ['Підтвердити номер', 'Подтвердить номер', 'Verify phone number'],
+  'auth.invited': ['Ви отримали запрошення S-BUILD. Увійдіть або зареєструйтеся, потім надішліть заявку на приєднання.',
+    'Вы получили приглашение S-BUILD. Войдите или зарегистрируйтесь, затем отправьте заявку на присоединение.',
+    'You received an S-BUILD invitation. Sign in or register, then submit your request to join.'],
+  'auth.signupHint': ['Створіть новий обліковий запис. Не використовуйте пароль директора.',
+    'Создайте новую учётную запись. Не используйте пароль директора.', 'Create a new account. Do not use the director’s password.'],
+  'auth.emailRequired': ['Вкажіть електронну пошту.', 'Укажите электронную почту.', 'Enter your email address.'],
+  'auth.emailPasswordRequired': ['Введіть електронну пошту і пароль щонайменше з 6 символів.',
+    'Введите электронную почту и пароль не менее чем из 6 символов.', 'Enter your email address and a password with at least 6 characters.'],
+  'auth.invalidCredentials': ['Невірний email або пароль. Якщо ви ще не реєструвалися, натисніть «Створити обліковий запис працівника».',
+    'Неверная электронная почта или пароль. Если у вас нет учётной записи, создайте её.',
+    'Incorrect email or password. Create an account if you do not already have one.'],
+  'auth.emailResent': ['Запит на повторний лист надіслано. Перевірте вхідні та «Спам».',
+    'Запрос на повторное письмо отправлен. Проверьте входящие и папку «Спам».', 'Email resend requested. Check your inbox and spam folder.'],
+  'auth.checkEmail': ['Реєстрацію подано. Підтвердьте email через лист. Якщо лист не прийшов, натисніть «Надіслати повторно».',
+    'Регистрация отправлена. Подтвердите электронную почту через письмо. Если письма нет, нажмите «Отправить повторно».',
+    'Registration submitted. Verify your email using the message you received. If you did not receive it, choose Resend.'],
+  'auth.accountCreated': ['Обліковий запис створено. Подайте заявку за запрошенням.',
+    'Учётная запись создана. Подайте заявку по приглашению.', 'Account created. Use your invitation to submit a request to join.'],
+  'auth.invalidPhone': ['Введіть номер у форматі +380XXXXXXXXX.', 'Введите номер в формате +380XXXXXXXXX.', 'Enter the number in +380XXXXXXXXX format.'],
+  'auth.smsUnavailable': ['SMS-підтвердження наразі недоступне.', 'Подтверждение по SMS сейчас недоступно.', 'SMS verification is currently unavailable.'],
+  'auth.smsSent': ['SMS-код відправлено. Введіть його нижче.', 'SMS-код отправлен. Введите его ниже.', 'SMS code sent. Enter it below.'],
+  'auth.requestCodeFirst': ['Спочатку запитайте SMS-код для цього номера.',
+    'Сначала запросите SMS-код для этого номера.', 'Request an SMS code for this number first.'],
+  'auth.phoneVerified': ['Номер підтверджено. Тепер подайте заявку на підключення.',
+    'Номер подтверждён. Теперь подайте заявку на подключение.', 'Phone verified. You can now submit a request to join.'],
+  'account.user': ['Користувач', 'Пользователь', 'User'],
+  'account.identity': ['{name} · {role}', '{name} · {role}', '{name} · {role}'],
+  'account.active': ['Доступ активний', 'Доступ активен', 'Access active'],
+  'account.pending': ['Обліковий запис очікує підтвердження адміністратором',
+    'Учётная запись ожидает подтверждения администратором', 'Account awaiting administrator approval'],
+  'account.inactive': ['Доступ вимкнено', 'Доступ отключён', 'Access disabled'],
+  'account.role.owner': ['Власник', 'Владелец', 'Owner'],
+  'account.role.director': ['Директор', 'Директор', 'Director'],
+  'account.role.technical_director': ['Технічний директор', 'Технический директор', 'Technical director'],
+  'account.role.foreman': ['Виконроб', 'Прораб', 'Foreman'],
+  'account.role.brigadier': ['Бригадир', 'Бригадир', 'Crew lead'],
+  'account.role.worker': ['Працівник', 'Рабочий', 'Worker'],
+  'account.role.accountant': ['Бухгалтер', 'Бухгалтер', 'Accountant'],
+  'account.role.client': ['Замовник', 'Заказчик', 'Client'],
+  'status.connecting': ['Підключення…', 'Подключение…', 'Connecting…'],
+  'status.signedOut': ['Увійдіть для роботи', 'Войдите, чтобы начать работу', 'Sign in to continue'],
+  'status.connected': ['Підключено до Supabase', 'Подключено к Supabase', 'Connected to Supabase'],
+  'status.inviteReceived': ['Запрошення отримано. Введіть ім’я та натисніть «Надіслати заявку»',
+    'Приглашение получено. Введите имя и нажмите «Отправить заявку».', 'Invitation received. Enter your name and submit your request.'],
+  'status.loading': ['Завантаження…', 'Загрузка…', 'Loading…'],
+  'status.error': ['Помилка: {message}', 'Ошибка: {message}', 'Error: {message}'],
+});
+
+export const appLanguageKeys = Object.freeze(Object.keys(translations));
+
+function languageIndex(code) {
+  return appLanguageOptions.findIndex(option => option.code === code);
+}
+
+export function translateAppText(language, key, parameters = {}) {
+  if (!Object.hasOwn(translations, key)) return undefined;
+  return translations[key][Math.max(0, languageIndex(language))].replace(/\{([a-z]+)\}/gi, (slot, name) =>
+    Object.hasOwn(parameters, name) ? String(parameters[name]) : slot);
+}
+
+const translatedAttributes = [
+  ['data-i18n-title', 'title'],
+  ['data-i18n-label', 'aria-label'],
+  ['data-i18n-placeholder', 'placeholder'],
+];
+
+export function mountAppLanguage({ document: doc = globalThis.document, storage } = {}) {
+  const root = doc.documentElement;
+  const parameterBindings = new WeakMap();
+  const getStorage = () => storage === undefined ? doc.defaultView?.localStorage : storage;
+  let language = 'uk';
+
+  try {
+    const saved = getStorage()?.getItem(appLanguageStorageKey);
+    if (languageIndex(saved) >= 0) language = saved;
+  } catch {
+    // A blocked browser store still allows switching for the current page.
+  }
+
+  const translate = (key, parameters) => translateAppText(language, key, parameters);
+
+  function renderText(element) {
+    const key = element.getAttribute('data-i18n');
+    const binding = parameterBindings.get(element);
+    if (element.childElementCount) return;
+    const parameters = binding?.key === key ? binding.parameters : undefined;
+    const translated = translate(key, typeof parameters === 'function' ? parameters(translate) : parameters);
+    if (translated !== undefined) element.textContent = translated;
+  }
+
+  function render() {
+    root.lang = language;
+    for (const element of doc.querySelectorAll('[data-i18n]')) renderText(element);
+    for (const [marker, attribute] of translatedAttributes) {
+      for (const element of doc.querySelectorAll('[' + marker + ']')) {
+        const translated = translate(element.getAttribute(marker));
+        if (translated !== undefined) element.setAttribute(attribute, translated);
+      }
+    }
+    for (const control of doc.querySelectorAll('select[data-app-language]')) control.value = language;
+  }
+
+  function setLanguage(next) {
+    if (languageIndex(next) < 0) return false;
+    language = next;
+    try { getStorage()?.setItem(appLanguageStorageKey, language); } catch {}
+    render();
+    return true;
+  }
+
+  function setText(element, key, parameters) {
+    if (!Object.hasOwn(translations, key) || element.childElementCount) return false;
+    element.setAttribute('data-i18n', key);
+    parameterBindings.set(element, { key, parameters });
+    renderText(element);
+    return true;
+  }
+
+  function setPlainText(element, value) {
+    element.removeAttribute('data-i18n');
+    parameterBindings.delete(element);
+    element.textContent = value;
+  }
+
+  function onChange(event) {
+    const select = event.target;
+    if (select?.matches?.('select[data-app-language]')) setLanguage(select.value);
+  }
+
+  doc.addEventListener('change', onChange);
+  render();
+
+  return {
+    get language() { return language; },
+    translate, setLanguage, setText, setPlainText, render,
+    destroy: () => doc.removeEventListener('change', onChange),
+  };
+}

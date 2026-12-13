@@ -21,7 +21,7 @@ function rateText(row) {
     ' · Клієнт ' + amountText(row.client_minor, row.currency);
 }
 
-export function mountServiceVisitRates({ sb, panel }) {
+export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
   panel.innerHTML = `
     <summary>Тарифи та кошториси виїздів</summary>
     <form data-service-rate-form>
@@ -162,14 +162,18 @@ export function mountServiceVisitRates({ sb, panel }) {
     const { projectId } = scope;
     status.textContent = 'Завантаження тарифів і виїздів…';
     try {
-      const [rateResult, visitResult] = await Promise.all([
+      const [rateResult, visitResult, preferredCurrency] = await Promise.all([
         sb.from('sbuild_service_rate_versions')
           .select('id,version,currency,worker_minor,client_minor').eq('project_id', projectId)
           .order('version', { ascending: false }),
         sb.from('sbuild_service_visits').select('id,title,scheduled_on,status')
-          .eq('project_id', projectId).order('scheduled_on', { ascending: false })
+          .eq('project_id', projectId).order('scheduled_on', { ascending: false }),
+        getDefaultCurrency?.(projectId).catch(() => null)
       ]);
       if (version !== generation) return;
+      if (!rateForm.elements.currency.value && currencies.includes(preferredCurrency)) {
+        rateForm.elements.currency.value = preferredCurrency;
+      }
       if (rateResult.error || visitResult.error) throw Error('Service rates unavailable');
       for (const rate of rateResult.data ?? []) rates.set(rate.id, rate);
       for (const visit of visitResult.data ?? []) visits.set(visit.id, visit);

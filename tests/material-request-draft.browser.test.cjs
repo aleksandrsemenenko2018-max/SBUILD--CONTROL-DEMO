@@ -234,6 +234,21 @@ test('requires consent to stage calculator output and a separate submit for proc
     assert.equal(await material.inputValue(), 'Анкер для підвісу');
     assert.equal(await request.locator('[name="qty"]').inputValue(), '46');
     assert.equal(submissions.length, 1);
+    await kind.selectOption('cableProjectLoad');
+    for (const [name, value] of Object.entries({
+      voltage: '230', current: '16', maxDropPercent: '4', candidates: '4; 25; 0,46\n1,5; 14; 0,5\n2,5; 20; 0,76'
+    })) {
+      await calculator.locator('[name="' + name + '"]').fill(value);
+    }
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    const cableResult = await result.innerText();
+    assert.match(cableResult, /введеним межам: 4 мм²/);
+    assert.match(cableResult, /4 мм² · межа струму 20 А.*4\s?416 Вт/);
+    assert.equal(await transfer.isVisible(), false);
+    await calculator.locator('[name="current"]').fill('21');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /Жоден варіант/);
+    assert.equal(submissions.length, 1);
     await kind.selectOption('waterproofing');
     assert.equal(await calculator.locator('[name="coats"]').count(), 0);
     for (const [name, value] of Object.entries({ area: '24', rate: '1.5', packageSize: '5', reserve: '12.5' })) {

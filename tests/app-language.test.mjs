@@ -1,0 +1,111 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { appLanguageKeys, appLanguageOptions, appLanguageStorageKey,
+  mountAppLanguage, translateAppText } from '../modules/app-language.js';
+
+function element(markers = {}, options = {}) {
+  const attributes = new Map(Object.entries(markers));
+  return {
+    childElementCount: 0,
+    textContent: 'unchanged',
+    getAttribute: name => attributes.get(name) ?? null,
+    setAttribute: (name, value) => attributes.set(name, value),
+    removeAttribute: name => attributes.delete(name),
+    matches: selector => selector === 'select[data-app-language]' && attributes.has('data-app-language'),
+    ...options,
+  };
+}
+
+function documentFixture(elements, getStorage) {
+  const listeners = new Map();
+  const document = {
+    documentElement: { lang: '' },
+    defaultView: { get localStorage() { return getStorage(); } },
+    addEventListener: (name, handler) => listeners.set(name, handler),
+    removeEventListener: name => listeners.delete(name),
+    querySelectorAll(selector) {
+      if (selector === 'select[data-app-language]') return elements.filter(item => item.matches(selector));
+      return elements.filter(item => item.getAttribute(selector.slice(1, -1)) !== null);
+    },
+  };
+  return { document, change: target => listeners.get('change')?.({ target }) };
+}
+
+test('every semantic UI key has Ukrainian, Russian and English text', () => {
+  const languages = appLanguageOptions.map(option => option.code);
+  assert.deepEqual(languages, ['uk', 'ru', 'en']);
+  for (const key of appLanguageKeys) {
+    for (const language of languages) {
+      const message = translateAppText(language, key, { name: '<b>', role: 'QA', count: 0, message: 'test' });
+      assert.match(message, /\S/);
+      assert.doesNotMatch(message, /\{[a-z]+\}/i);
+    }
+  }
+  assert.equal(translateAppText('zz', 'nav.home'), 'Головна');
+  assert.equal(translateAppText('en', 'unknown'), undefined);
+  assert.equal(translateAppText('en', 'toString'), undefined);
+  assert.equal(translateAppText('en', 'dashboard.greeting', { name: '<b>QA</b>' }), 'Welcome, <b>QA</b>!');
+});
+
+test('language changes repaint marked UI and accessibility attributes without modifying controls or unmarked content', () => {
+  const saved = new Map([['sample-unrelated-key', 'untouched']]);
+  const storage = {
+    getItem: key => saved.get(key),
+    setItem: (key, value) => saved.set(key, value),
+  };
+  const nav = element({ 'data-i18n': 'nav.home' });
+  const unknown = element({ 'data-i18n': 'unknown' });
+  const wrapper = element({ 'data-i18n': 'nav.reports' }, { childElementCount: 1, textContent: 'keep icon and label' });
+  const button = element({ 'data-i18n-label': 'nav.myProfile', 'data-i18n-title': 'nav.myProfile' });
+  const select = element({ 'data-app-language': '' }, { value: '' });
+  const password = element({ 'data-i18n-placeholder': 'auth.password' }, { value: 'synthetic-test-value' });
+  const content = element({}, { textContent: 'Синтетичний об’єкт' });
+  const { document, change } = documentFixture([nav, unknown, wrapper, button, select, password, content]);
+  const i18n = mountAppLanguage({ document, storage });
+  assert.equal(document.documentElement.lang, 'uk');
+  assert.equal(select.value, 'uk');
+  assert.equal(nav.textContent, 'Головна');
+
+  select.value = 'en';
+  change(select);
+  assert.equal(document.documentElement.lang, 'en');
+  assert.equal(nav.textContent, 'Home');
+  assert.equal(button.getAttribute('aria-label'), 'My profile');
+  assert.equal(button.getAttribute('title'), 'My profile');
+  assert.equal(password.getAttribute('placeholder'), 'Password');
+  assert.equal(password.value, 'synthetic-test-value');
+  assert.equal(wrapper.textContent, 'keep icon and label');
+  assert.equal(unknown.textContent, 'unchanged');
+  assert.equal(content.textContent, 'Синтетичний об’єкт');
+  assert.deepEqual([...saved], [['sample-unrelated-key', 'untouched'], [appLanguageStorageKey, 'en']]);
+
+  const session = mountAppLanguage({ document: documentFixture([]).document, storage });
+  assert.equal(session.language, 'en');
+  assert.equal(i18n.setLanguage('ru'), true);
+  assert.equal(nav.textContent, 'Главная');
+  assert.equal(i18n.setLanguage('es'), false);
+  assert.equal(document.documentElement.lang, 'ru');
+  i18n.destroy();
+  select.value = 'en';
+  change(select);
+  assert.equal(document.documentElement.lang, 'ru');
+});
+
+test('dynamic role and status bindings update without persistent account data, even when storage is blocked', () => {
+  const identity = element();
+  const status = element();
+  const { document } = documentFixture([identity, status], () => { throw new Error('Storage forbidden'); });
+  const i18n = mountAppLanguage({ document });
+  const name = '<img src=x>';
+  assert.equal(i18n.setText(identity, 'account.identity', t => ({ name, role: t('account.role.worker') })), true);
+  assert.equal(i18n.setText(status, 'dashboard.pendingReports', { count: 3 }), true);
+  assert.equal(identity.textContent, name + ' · Працівник');
+  assert.equal(i18n.setLanguage('en'), true);
+  assert.equal(identity.textContent, name + ' · Worker');
+  assert.equal(status.textContent, 'Reports awaiting approval: 3');
+  i18n.setPlainText(status, 'Untranslated external detail');
+  i18n.setLanguage('ru');
+  assert.equal(status.textContent, 'Untranslated external detail');
+  assert.equal(status.getAttribute('data-i18n'), null);
+  i18n.destroy();
+});

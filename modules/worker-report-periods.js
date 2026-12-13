@@ -71,7 +71,7 @@ export function mountWorkerReportPeriods({ db, panel, getState }) {
   panel.innerHTML = `
     <summary>Виробіток за період</summary>
     <form>
-      <label>Об’єкт<select name="project" required></select></label>
+      <label>Об’єкт<select name="project" aria-label="Об’єкт" required></select></label>
       <label>Період<select name="mode">
         <option value="week">Тиждень</option><option value="custom">Власний період</option>
       </select></label>
