@@ -47,10 +47,19 @@ test('a worker restores a draft without requesting zones, recovering rates or po
     await form.locator('#reportDraftSave').click();
     await form.getByRole('status').getByText(/збережено/).waitFor();
 
+    const initialized = page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/sbuild_work_reports') && !url.searchParams.has('project_id');
+    });
     await page.reload();
+    await initialized;
     await page.locator('nav [data-tab=reports]').click();
     await page.getByText('＋ Новий звіт', { exact: true }).click();
-    await project.selectOption(projects[1].id);
+    const projectZonesReady = projectId => page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname.endsWith('/sbuild_zones') && url.searchParams.get('project_id') === 'eq.' + projectId;
+    });
+    await Promise.all([projectZonesReady(projects[1].id), project.selectOption(projects[1].id)]);
     assert.equal(await form.locator('#reportDraftRestore').isVisible(), false);
     await Promise.all([
       page.waitForResponse(response => {
@@ -362,7 +371,10 @@ test('replays the same report after a lost acknowledgement and reload only in th
       if (pathname === '/rest/v1/rpc/sbuild_work_report_submission_version' && method === 'GET') return { json: 1 };
       if (pathname === '/rest/v1/rpc/sbuild_submit_work_reports_once' && method === 'POST') {
         requests.push(body);
-        if (!saved.has(body.p_submission_id)) saved.set(body.p_submission_id, [reportId]);
+        if (!saved.has(body.p_submission_id)) {
+          saved.set(body.p_submission_id, body.p_measures.map((_, index) =>
+            reportId.slice(0, -6) + String(602000 + saved.size * 50 + index)));
+        }
         if (requests.length === 1) return { abort: 'failed' };
         return { json: saved.get(body.p_submission_id) };
       }

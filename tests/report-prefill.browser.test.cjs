@@ -1,0 +1,101 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
+
+test('copies an own report and keeps explicitly reviewed catalog links with a dictated draft', async () => {
+  const browser = await launchBrowser();
+  const id = number => '10000000-0000-4000-8000-' + String(number).padStart(12, '0');
+  const user = { id: id(751), aud: 'authenticated' };
+  const first = { id: id(752), name: 'Об’єкт А' };
+  const second = { id: id(753), name: 'Об’єкт Б' };
+  const zone = { id: id(754), name: 'Кімната А' };
+  const items = [
+    { id: id(755), description: 'Штукатурка', unit: 'м²', catalog_id: id(756) },
+    { id: id(757), description: 'Фарбування', unit: 'м²', catalog_id: id(758) }
+  ];
+  const reports = [
+    { id: id(759), worker_id: user.id, project_id: first.id, zone_id: zone.id, work_date: '2026-05-01',
+      description: 'Минула робота', quantity: 1.5, unit: 'м²', worker_rate: 200, status: 'owner_approved' },
+    { id: id(760), worker_id: id(761), project_id: first.id, zone_id: zone.id, work_date: '2026-05-01',
+      description: 'Чужа робота', quantity: 2, unit: 'м²', status: 'owner_approved' }
+  ];
+  const writes = [];
+  try {
+    const flow = await openPage(browser, ({ method, pathname, searchParams, body }) => {
+      if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
+        access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, user,
+      } };
+      if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+      const rpc = pathname.split('/').at(-1);
+      if (method === 'POST' && rpc === 'sbuild_list_report_estimate_items') {
+        assert.deepEqual(body, { p_project_id: first.id, p_zone_id: zone.id });
+        return { json: items };
+      }
+      if (method === 'GET' && rpc === 'sbuild_work_report_submission_version') return { json: 1 };
+      if (method === 'POST' && rpc === 'sbuild_submit_work_reports_once') {
+        writes.push(body);
+        return { json: [id(762), id(763)] };
+      }
+      if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+        if (rpc === 'sbuild_profiles') return { json: [{ full_name: 'QA', role: 'worker', active: true }] };
+        if (rpc === 'sbuild_projects') return { json: [first, second] };
+        if (rpc === 'sbuild_zones') return { json: searchParams.get('project_id') === 'eq.' + first.id ? [zone] : [] };
+        if (rpc === 'sbuild_work_reports') return { json: reports };
+        return { json: [] };
+      }
+    });
+    try {
+      const { page } = flow;
+      await page.goto(siteOrigin + '/app.html');
+      await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+      await page.locator('#email').fill('prefill@example.invalid');
+      await page.locator('#password').fill('mock-password');
+      await page.locator('#login button').first().click();
+      await page.locator('nav [data-tab=reports]').click();
+      await page.getByText('Звіти та погодження', { exact: true }).click();
+      const previous = page.locator('#reportList .item').filter({ hasText: 'Минула робота' });
+      const foreign = page.locator('#reportList .item').filter({ hasText: 'Чужа робота' });
+      assert.equal(await foreign.getByRole('button', { name: 'Копіювати в новий звіт' }).count(), 0);
+      await previous.getByRole('button', { name: 'Копіювати в новий звіт' }).click();
+      const form = page.locator('#reportForm');
+      await form.locator('[name="description"]').waitFor();
+      assert.equal(await form.locator('[name="description"]').inputValue(), 'Минула робота');
+      assert.equal(await form.locator('[name="worker_rate"]').inputValue(), '');
+      assert.equal(await form.locator('[name="quantity"]').inputValue(), '1.5');
+      assert.equal(await form.locator('#reportZone').inputValue(), zone.id);
+      assert.equal(writes.length, 0);
+
+      await form.getByRole('button', { name: 'Показати позиції кошторису цієї зони' }).click();
+      await form.getByLabel('Позиція кошторису для одного обсягу').locator('option').filter({ hasText: 'Штукатурка' })
+        .waitFor({ state: 'attached' });
+      await page.locator('#dictatedWorkFold > summary').click();
+      const preview = page.locator('#dictatedWorkPanel');
+      await preview.getByLabel('Український текст робіт').fill('Кімната А | Штукатурка | 2 м²; Кімната А | Фарбування | 3 м²');
+      await preview.getByRole('button', { name: 'Розібрати текст' }).click();
+      assert.equal(await preview.getByRole('button', { name: 'Перенести в чернетку' }).isDisabled(), true);
+      await preview.getByLabel('Підтверджую перевірені рядки').check();
+      page.once('dialog', dialog => dialog.accept());
+      await preview.getByRole('button', { name: 'Перенести в чернетку' }).click();
+      await preview.getByText('Рядки перенесено в чернетку. Звіт ще не надіслано.').waitFor();
+      assert.equal(writes.length, 0);
+
+      await form.locator('#reportDraftSave').click();
+      await form.locator('#reportProject').selectOption(second.id);
+      await form.locator('#reportProject').selectOption(first.id);
+      await form.locator('#reportDraftRestore').click();
+      await page.waitForFunction(zoneId => document.querySelector('#reportZone').value === zoneId, zone.id);
+      await form.locator('#reportSubmit').click();
+      await form.locator('#reportSubmissionStatus').filter({ hasText: 'Звіт підтверджено сервером.' }).waitFor();
+      assert.equal(writes.length, 1);
+      assert.deepEqual(writes[0].p_measures, items.map((item, index) => ({
+        description: item.description, quantity: index + 2, unit: item.unit,
+        worker_rate: null, client_rate: null, estimate_item_id: item.id, catalog_id: item.catalog_id
+      })));
+      flow.assertClean();
+    } finally {
+      await flow.context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});

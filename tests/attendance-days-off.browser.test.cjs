@@ -9,7 +9,7 @@ test('attendance counts days off separately and keeps the legacy two-state RPC f
     try {
       const { page } = flow;
       await page.route(siteOrigin + '/attendance-fixture.html', route => route.fulfill({
-        contentType: 'text/html',
+        contentType: 'text/html; charset=utf-8',
         body: `<style>.hidden { display: none }</style><details><summary>Відвідуваність</summary>
           <label>Об’єкт <select id="attendanceProject"></select></label>
           <label>Тиждень <input id="attendanceWeek" type="date"></label>

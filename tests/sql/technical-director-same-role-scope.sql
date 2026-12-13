@@ -57,7 +57,8 @@ begin
     insert into public.sbuild_work_reports
       (id,project_id,worker_id,status,work_date,description,quantity,unit,worker_rate,client_rate)
     values (report.id,report.project_id,worker,'submitted','2025-06-11','Scoped technical work',4,'м²',100,200);
-    foreach stage in array array['before','after'] loop
+    -- New reports keep the default before/during/after evidence requirements.
+    foreach stage in array array['before','during','after'] loop
       photo_path := report.project_id::text || '/' || report.id::text || '/' || gen_random_uuid()::text || '.jpg';
       insert into storage.objects (bucket_id,name,owner_id,metadata)
       values ('sbuild-work-photos',photo_path,worker::text,'{"mimetype":"image/jpeg","size":1000}');

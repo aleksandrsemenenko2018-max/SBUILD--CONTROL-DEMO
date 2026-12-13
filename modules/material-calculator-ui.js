@@ -73,6 +73,19 @@ export function mountMaterialCalculator() {
     clearResult();
     try {
       const calculation = calculateMaterial(kind.value, Object.fromEntries(new FormData(form)));
+      if (calculation.cableAssessment) {
+        const { selected, rows } = calculation.cableAssessment;
+        result.textContent = selected === null ? 'Жоден варіант не відповідає обом введеним межам.'
+          : 'Найменший переріз, що відповідає введеним межам: ' + format.format(selected) + ' мм².';
+        for (const row of rows) {
+          const failed = [!row.meetsCurrent ? 'струм' : '', !row.meetsDrop ? 'падіння напруги' : ''].filter(Boolean);
+          result.append(' ' + format.format(row.section) + ' мм² · межа струму ' + format.format(row.maximumCurrent) +
+            ' А · потужність на навантаженні за цього струму ' + format.format(row.loadPowerAtLimit) +
+            ' Вт · падіння за потрібного струму ' + format.format(row.dropAtDemand) + ' В' +
+            (failed.length ? ' · перевищено: ' + failed.join(', ') : '') + '.');
+        }
+        return;
+      }
       const { quantity, unit, packageCount, packageUnit, cutPlan, coveragePerBag, items, layout, hangerGrid } = calculation;
       const packages = packageCount == null ? '' : '. До закупівлі: ' + format.format(packageCount) + ' ' + packageUnit;
       const coverage = coveragePerBag === undefined ? ''

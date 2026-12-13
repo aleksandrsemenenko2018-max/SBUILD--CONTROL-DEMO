@@ -596,6 +596,9 @@ test('foreman records canonical project attendance and sees weekly person-days',
     }
     if (method === 'GET' && pathname === '/rest/v1/sbuild_attendance_daily') {
       assert.equal(searchParams.get('project_id'), 'eq.' + projectId);
+      if (searchParams.get('select')?.split(',').includes('day_off')) {
+        return { status: 400, json: { code: '42703', message: 'Column day_off does not exist' } };
+      }
       if (attendance) assert.deepEqual(searchParams.getAll('work_date'), ['gte.' + closedWeek, 'lt.2025-06-16']);
       return { json: attendance ? [attendance] : [] };
     }

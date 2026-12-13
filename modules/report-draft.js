@@ -2,13 +2,18 @@ const prefix = 'sbuild:report-draft:v1:';
 const units = new Set(['м²', 'м.п.', 'м³', 'шт', 'комплект']);
 export const maxReportMeasures = 50;
 const draftQuantity = /^\d{0,12}(?:\.\d{0,2})?$/;
+const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 function validMeasure(row) {
   return units.has(row?.unit) && draftQuantity.test(row.quantity) &&
-    (row.description === undefined || typeof row.description === 'string' && row.description.length <= 150);
+    (row.description === undefined || typeof row.description === 'string' && row.description.length <= 150) &&
+    (row.link === undefined || uuid.test(row.link?.estimate_item_id ?? '') &&
+      (row.link.catalog_id === null || uuid.test(row.link.catalog_id ?? '')));
 }
 
-export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save, restore, remove, status }) {
+export function mountReportDraft({
+  form, measureBox, addMeasure, loadZones, save, restore, remove, status, getMeasureLink, restoreMeasureLink
+}) {
   const project = form.querySelector('#reportProject');
   const zone = form.querySelector('#reportZone');
   const description = form.elements.description;
@@ -56,6 +61,7 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
   function resetFields(scope = '') {
     unconfirmedZone = null;
     form.reset();
+    restoreMeasureLink?.(measureBox.firstElementChild);
     project.value = scope;
     zone.value = '';
     measureBox.querySelectorAll('.measure-row:not(:first-child)').forEach(row => row.remove());
@@ -108,7 +114,8 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
     const quantities = data.getAll('quantity');
     const descriptions = data.getAll('measureDescription');
     const measures = data.getAll('unit').map((unit, index) => ({
-      unit, quantity: quantities[index], description: descriptions[index] || undefined
+      unit, quantity: quantities[index], description: descriptions[index] || undefined,
+      link: getMeasureLink?.(measureBox.children[index], unconfirmedZone?.value ?? zone.value)
     }));
     if (measures.length > maxReportMeasures || !measures.every(validMeasure)) {
       sync('Чернетка підтримує до ' + maxReportMeasures + ' позицій і не більш як два десяткові знаки.');
@@ -143,6 +150,7 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
       row.querySelector('[name=unit]').value = measure.unit;
       row.querySelector('[name=quantity]').value = measure.quantity;
       row.querySelector('[name=measureDescription]').value = measure.description || '';
+      restoreMeasureLink?.(row, measure, draft.zone);
     }
     if (!pending) {
       sync('Чернетку відновлено. Перевірте дані перед поданням.');

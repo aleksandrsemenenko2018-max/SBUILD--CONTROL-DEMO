@@ -1,3 +1,4 @@
+import { assessCableProjectLoad } from './cable-project-load.js';
 import { hangerAnchorLayout } from './hanger-anchor-layout.js';
 import { drywallSheetLayout } from './drywall-sheet-layout.js';
 import { plasterConsumption } from './estimate-finance.js';
@@ -356,6 +357,18 @@ export const materialCalculators = {
     unit: 'м³',
     measure: ({ area, thickness, multiplier }) => area * (thickness / 1000) * multiplier
   },
+  cableProjectLoad: {
+    label: 'Кабель · переріз і навантаження за даними проєкту',
+    guidance: 'Однофазне коло з активним навантаженням. Введіть допустимий струм після проєктних поправок і повний активний опір робочого кола в Омах за робочої температури (провід до навантаження та зворотний провід). Розрахунок перевіряє введені межі струму й падіння напруги.',
+    fields: [
+      { name: 'voltage', label: 'Напруга на початку кола, В' },
+      { name: 'current', label: 'Потрібний струм, А' },
+      { name: 'maxDropPercent', label: 'Граничне падіння напруги за проєктом, %' },
+      { name: 'candidates', label: 'Варіанти: переріз, мм²; допустимий струм, А; повний опір, Ом',
+        multiline: true, placeholder: '2,5; 20; 0,76' }
+    ],
+    assessment: assessCableProjectLoad
+  },
   cable: {
     label: 'Кабель',
     fields: [routeLength, { name: 'runs', label: 'Кількість кабелів на трасі', whole: true }],
@@ -392,6 +405,7 @@ export function calculateMaterial(kind, values) {
   inputs.reserve = reserve;
   inputs.multiplier = 1 + reserve / 100;
 
+  if (calculator.assessment) return { cableAssessment: calculator.assessment(inputs) };
   if (calculator.takeoff) {
     const takeoff = calculator.takeoff(inputs);
     const result = Array.isArray(takeoff) ? { items: takeoff } : takeoff;

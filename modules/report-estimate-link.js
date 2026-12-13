@@ -62,5 +62,22 @@ export function mountReportEstimateLink(db, panel, getScope) {
     return { estimate_item_id: chosen.id, catalog_id: chosen.catalog_id };
   }
 
-  return { reset, dataFor };
+  function previewOptions() {
+    if (!matches(loaded)) return [];
+    return [...items.values()].map(item => ({
+      id: item.id, name: item.description, unit: item.unit,
+      project_id: loaded.project, zone_id: loaded.zone
+    }));
+  }
+
+  function dataForChoice(id, unit, zoneId) {
+    if (!id) return {};
+    const item = items.get(id);
+    if (!item || !matches(loaded) || item.unit !== unit || loaded.zone !== zoneId) {
+      throw Error('Оновіть позиції кошторису для вибраної зони.');
+    }
+    return { estimate_item_id: item.id, catalog_id: item.catalog_id };
+  }
+
+  return { reset, dataFor, previewOptions, dataForChoice };
 }
