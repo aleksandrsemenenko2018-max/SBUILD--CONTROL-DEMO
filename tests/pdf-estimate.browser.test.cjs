@@ -70,6 +70,7 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
     try {
       const { page } = flow;
       await openEstimate(page);
+      await page.getByText('Креслення та перегляд PDF', { exact: true }).click();
       await page.locator('#pdf').setInputFiles({ name: 'two-pages.pdf', mimeType: 'application/pdf', buffer: fixture(true) });
       for (const [number, expected] of [[1, [255, 255, 255, 255]], [2, [0, 0, 255, 255]]]) {
         await page.locator('#page').fill(String(number));
