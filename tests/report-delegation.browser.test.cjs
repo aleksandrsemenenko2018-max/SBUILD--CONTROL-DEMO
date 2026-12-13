@@ -126,3 +126,105 @@ test('director enables direct approval for new reports using the project route f
     await browser.close();
   }
 });
+
+test('foreman finalizes selected rows within one project and sees partial outcomes', async () => {
+  const browser = await launchBrowser();
+  const actor = { id: '10000000-0000-4000-8000-000000000071', aud: 'authenticated' };
+  const project = { id: '10000000-0000-4000-8000-000000000072', name: 'Об’єкт групової перевірки' };
+  const otherProject = { id: '10000000-0000-4000-8000-000000000073', name: 'Інший об’єкт' };
+  const accepted = { id: '10000000-0000-4000-8000-000000000074', description: 'Готова стіна' };
+  const blocked = { id: '10000000-0000-4000-8000-000000000075', description: 'Потрібне фото' };
+  const denied = { id: '10000000-0000-4000-8000-000000000076', description: 'Недоступний звіт' };
+  const other = { id: '10000000-0000-4000-8000-000000000077', description: 'Звіт другого об’єкта' };
+  const extra = Array.from({ length: 24 }, (_, index) => ({
+    id: '10000000-0000-4000-8000-' + String(100 + index).padStart(12, '0'),
+    description: 'Додатковий звіт ' + (index + 1),
+  }));
+  const writes = [];
+  let completed = false;
+  let releaseBatch;
+  const responseGate = new Promise(resolve => { releaseBatch = resolve; });
+  const flow = await openPage(browser, async ({ method, pathname, body, searchParams }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
+      access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, user: actor,
+    } };
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: actor };
+    if (method === 'POST' && pathname.endsWith('/sbuild_can_finalize_work_report')) {
+      return { json: body.p_report_id !== denied.id };
+    }
+    if (method === 'POST' && pathname.endsWith('/sbuild_finalize_work_reports')) {
+      writes.push(body);
+      await responseGate;
+      completed = true;
+      return { json: [
+        { report_id: accepted.id, outcome: 'approved' },
+        { report_id: blocked.id, outcome: 'blocked' },
+      ] };
+    }
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'Виконроб QA', role: 'foreman', active: true }] };
+      if (pathname.endsWith('/sbuild_projects')) return { json: [project, otherProject] };
+      if (pathname.endsWith('/sbuild_work_reports') && searchParams.has('or')) {
+        if (searchParams.get('project_id') === 'eq.' + otherProject.id) return { json: [other] };
+        return { json: completed ? [blocked] : [accepted, blocked, denied, ...extra] };
+      }
+      return { json: [] };
+    }
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('foreman@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    const panel = page.locator('#reportDelegation');
+    await panel.locator('summary').click();
+
+    const projectPicker = panel.locator('[data-delegation-project]');
+    const selectReport = description => panel.getByRole('checkbox', { name: 'Вибрати: ' + description, exact: true });
+    const approve = panel.getByRole('button', { name: 'Погодити вибрані звіти' });
+    await projectPicker.selectOption(otherProject.id);
+    await selectReport(other.description).check();
+    await projectPicker.selectOption(project.id);
+    await selectReport(accepted.description).waitFor();
+    assert.equal(await selectReport(other.description).count(), 0);
+    assert.equal(await selectReport(denied.description).count(), 0);
+    assert.equal(await approve.isDisabled(), true);
+    await selectReport(accepted.description).check();
+    await selectReport(blocked.description).check();
+    for (const report of extra.slice(0, 23)) await selectReport(report.description).check();
+    assert.equal(await selectReport(extra[23].description).isDisabled(), true);
+    for (const report of extra.slice(0, 23)) await selectReport(report.description).uncheck();
+    assert.equal(await selectReport(extra[23].description).isDisabled(), false);
+
+
+    let prompt;
+    page.once('dialog', async dialog => {
+      prompt = dialog.message();
+      await dialog.accept();
+    });
+    await approve.click();
+    await panel.getByRole('status').getByText('Погоджуємо вибрані звіти…').waitFor();
+    assert.match(prompt, /\(2\).*Об’єкт групової перевірки/);
+    assert.equal(await projectPicker.isDisabled(), true);
+    assert.equal(await approve.isDisabled(), true);
+    assert.equal(await selectReport(blocked.description).isDisabled(), true);
+    assert.equal(await panel.getByRole('button', { name: 'Остаточно погодити: Готова стіна' }).isDisabled(), true);
+
+    releaseBatch();
+    await panel.getByRole('status').getByText('Погоджено звітів: 1 з 2.').waitFor();
+    const results = panel.getByRole('list', { name: 'Результати групового погодження' });
+    await results.getByText('Готова стіна · Погоджено', { exact: true }).waitFor();
+    await results.getByText('Потрібне фото · Не пройдено обов’язкову перевірку', { exact: true }).waitFor();
+    assert.deepEqual(writes, [{ p_project_id: project.id, p_report_ids: [accepted.id, blocked.id] }]);
+    assert.equal(await selectReport(accepted.description).count(), 0);
+    assert.equal(await selectReport(blocked.description).isDisabled(), false);
+    flow.assertClean();
+  } finally {
+    releaseBatch();
+    await flow.context.close();
+    await browser.close();
+  }
+});
