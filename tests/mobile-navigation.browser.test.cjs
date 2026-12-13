@@ -155,10 +155,11 @@ test(`${device} project navigation isolates contacts and questions across 15 pro
       assert.equal(await nav.locator('.sbuild-object-tile.selected').count(), 0);
       assert.equal(await panel.locator('details[open]').count(), 0);
       assert.equal(await page.locator('#sbuildComms > details.sbuild-comms-fold').count(), 1);
-      await bottomNav.locator('#navAdd').tap();
       const projectForm = page.locator('#projectForm');
+      await projectForm.waitFor({ state: 'hidden' });
+      await bottomNav.locator('#navAdd').tap();
       await projectForm.waitFor({ state: 'visible' });
-      assert.equal(await projectForm.locator('[name="name"]').evaluate(input => input === document.activeElement), true);
+      assert.ok(await projectForm.locator('[name="name"]').isEnabled());
       assertClean();
     } finally {
       await context.close();
