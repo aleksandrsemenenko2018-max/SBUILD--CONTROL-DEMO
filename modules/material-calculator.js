@@ -11,6 +11,13 @@ const netSurface = { name: 'area', label: 'Чиста площа покритт�
 const layers = { name: 'coats', label: 'Кількість шарів', whole: true };
 const volumePackage = { name: 'packageSize', label: 'Об’єм одного паковання, л' };
 const routeLength = { name: 'length', label: 'Довжина траси, м' };
+const wallLengthMm = { name: 'wallLength', label: 'Довжина перегородки, мм' };
+const studLengthMm = { name: 'studLength', label: 'Довжина повної стійки за проєктом, мм' };
+const studSpacingMm = { name: 'spacing', label: 'Найбільший крок між осями стійок за проєктом, мм' };
+
+function studSpans(length, spacing) {
+  return Math.max(1, roundUpQuantity(length / spacing));
+}
 
 const coating = {
   fields: [area, thickness, consumption, bagWeight],
@@ -45,9 +52,44 @@ export const materialCalculators = {
     ],
     unit: 'м',
     measure: ({ wallLength, studLength, spacing, multiplier }) => {
-      const spans = Math.max(1, roundUpQuantity(wallLength / spacing));
+      const spans = studSpans(wallLength, spacing);
       const studs = roundUpQuantity((spans + 1) * multiplier);
       return studs * studLength / 1000;
+    }
+  },
+  partitionStudProfiles: {
+    label: 'Перегородка з дверима · стійкові профілі',
+    guidance: 'Для одного внутрішнього дверного прорізу. Введіть відстані по осях стійок і довжини за кресленням. Враховано стійки на кінцях перегородки, по одній стійці біля кожного боку прорізу та короткі стійки над ним. Додаткові підсилення визначає проєкт.',
+    fields: [
+      wallLengthMm, studLengthMm, studSpacingMm,
+      { name: 'leftSpan', label: 'Відстань від лівої крайньої стійки до осі стійки прорізу, мм' },
+      { name: 'doorSpan', label: 'Відстань між осями стійок прорізу, мм' },
+      { name: 'shortStudLength', label: 'Довжина короткої стійки над перемичкою за проєктом, мм' }
+    ],
+    unit: 'м',
+    measure: ({ wallLength, studLength, spacing, leftSpan, doorSpan, shortStudLength, multiplier }) => {
+      const rightSpan = wallLength - leftSpan - doorSpan;
+      if (rightSpan <= 0) throw new Error('Проріз має бути між крайніми стійками перегородки.');
+      if (shortStudLength >= studLength) throw new Error('Стійка над перемичкою має бути коротшою за повну стійку.');
+      const fullStuds = studSpans(leftSpan, spacing) + studSpans(rightSpan, spacing) + 2;
+      const shortStuds = studSpans(doorSpan, spacing) - 1;
+      return (roundUpQuantity(fullStuds * multiplier) * studLength +
+        roundUpQuantity(shortStuds * multiplier) * shortStudLength) / 1000;
+    }
+  },
+  partitionTrackProfiles: {
+    label: 'Перегородка з дверима · напрямні профілі',
+    guidance: 'Верхня напрямна проходить по всій довжині, нижня переривається в прорізі. Введіть довжину заготовки перемички з креслення, якщо перемичка з того самого профілю. За іншого матеріалу введіть 0 для перемички та розрахуйте її окремо.',
+    fields: [
+      wallLengthMm,
+      { name: 'floorGap', label: 'Розрив нижньої напрямної в дверному прорізі, мм' },
+      { name: 'headerLength', label: 'Довжина заготовки перемички, мм (0 для іншого профілю)', nonnegative: true }
+    ],
+    unit: 'м',
+    measure: ({ wallLength, floorGap, headerLength, multiplier }) => {
+      if (floorGap >= wallLength) throw new Error('Розрив напрямної має бути коротшим за перегородку.');
+      if (headerLength > 0 && headerLength < floorGap) throw new Error('Заготовка перемички має перекривати проріз.');
+      return (2 * wallLength - floorGap + headerLength) * multiplier / 1000;
     }
   },
   windowProfiles: {
@@ -214,7 +256,7 @@ export function calculateMaterial(kind, values) {
   for (const field of calculator.fields) {
     const value = values[field.name];
     const numeric = typeof value === 'string' && value.trim() ? Number(value) : value;
-    if (!Number.isFinite(numeric) || numeric <= 0 || (field.whole && !Number.isSafeInteger(numeric))) {
+    if (!Number.isFinite(numeric) || (field.nonnegative ? numeric < 0 : numeric <= 0) || (field.whole && !Number.isSafeInteger(numeric))) {
       throw new Error('Перевірте значення поля «' + field.label + '».');
     }
     inputs[field.name] = numeric;

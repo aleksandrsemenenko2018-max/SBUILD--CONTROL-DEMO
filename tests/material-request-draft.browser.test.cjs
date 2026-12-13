@@ -225,6 +225,26 @@ test('requires consent to stage calculator output and a separate submit for proc
     assert.equal(await material.inputValue(), 'Стійковий профіль прямої стіни');
     assert.equal(await request.locator('[name="qty"]').inputValue(), '20.8');
     assert.equal(await request.locator('[name="unit"]').inputValue(), 'м');
+    for (const [calculatorKind, inputs, name, metres] of [
+      ['partitionStudProfiles', {
+        wallLength: '3600', studLength: '2600', spacing: '600', leftSpan: '1200',
+        doorSpan: '900', shortStudLength: '500', reserve: '0'
+      }, 'Перегородка з дверима · стійкові профілі', '18.7'],
+      ['partitionTrackProfiles', {
+        wallLength: '3600', floorGap: '900', headerLength: '1100', reserve: '0'
+      }, 'Перегородка з дверима · напрямні профілі', '7.4']
+    ]) {
+      await kind.selectOption(calculatorKind);
+      for (const [field, value] of Object.entries(inputs)) {
+        await calculator.locator('[name="' + field + '"]').fill(value);
+      }
+      await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+      page.once('dialog', dialog => dialog.accept());
+      await transfer.click();
+      assert.equal(await material.inputValue(), name);
+      assert.equal(await request.locator('[name="qty"]').inputValue(), metres);
+      assert.equal(await request.locator('[name="unit"]').inputValue(), 'м');
+    }
     assert.equal(submissions.length, 1);
     flow.assertClean();
   } finally {

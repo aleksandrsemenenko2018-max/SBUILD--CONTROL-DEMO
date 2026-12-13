@@ -36,6 +36,27 @@ test('derives stud profile metres from wall height, wall length and project spac
   assert.throws(() => calculateMaterial('wallStudProfiles', { ...wall, spacing: 0 }), /крок/);
 });
 
+test('plans separate profile quantities for a partition with a single internal doorway', () => {
+  const partition = { wallLength: 3600, studLength: 2600, spacing: 600, leftSpan: 1200, doorSpan: 900,
+    shortStudLength: 500, floorGap: 900, headerLength: 1100 };
+  const studs = calculateMaterial('partitionStudProfiles', partition);
+  const track = calculateMaterial('partitionTrackProfiles', partition);
+  // Seven full studs and one short stud, then top, interrupted bottom and lintel blank.
+  assert.equal(studs.quantity, 18.7);
+  assert.equal(track.quantity, 7.4);
+  assert.deepEqual(materialRequestOptions('partitionStudProfiles', studs),
+    [{ id: 'measured', material: 'Перегородка з дверима · стійкові профілі', unit: 'м', quantity: 18.7 }]);
+  assert.deepEqual(materialRequestOptions('partitionTrackProfiles', track),
+    [{ id: 'measured', material: 'Перегородка з дверима · напрямні профілі', unit: 'м', quantity: 7.4 }]);
+  assert.equal(calculateMaterial('partitionStudProfiles', { ...partition, doorSpan: 600 }).quantity, 18.2);
+  assert.equal(calculateMaterial('partitionStudProfiles', { ...partition, reserve: 10 }).quantity, 21.8);
+  assert.equal(calculateMaterial('partitionTrackProfiles', { ...partition, headerLength: '0' }).quantity, 6.3);
+  assert.throws(() => calculateMaterial('partitionStudProfiles', { ...partition, leftSpan: 2700 }), /крайніми стійками/);
+  assert.throws(() => calculateMaterial('partitionStudProfiles', { ...partition, shortStudLength: 2600 }), /коротшою/);
+  assert.throws(() => calculateMaterial('partitionTrackProfiles', { ...partition, floorGap: 3600 }), /коротшим/);
+  assert.throws(() => calculateMaterial('partitionTrackProfiles', { ...partition, headerLength: 800 }), /перекривати/);
+});
+
 test('measures window junction profiles for three- and four-sided openings', () => {
   const opening = { width: 1.2, height: 1.5, horizontalSides: 1, windows: 2 };
   const measured = calculateMaterial('windowProfiles', opening);
