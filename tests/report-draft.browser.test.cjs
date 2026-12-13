@@ -278,3 +278,67 @@ test('a saved zone can load later without blocking draft recovery or allowing an
     await browser.close();
   }
 });
+
+test('worker chooses a room and restores all five measurement units before submission', async () => {
+  const browser = await launchBrowser();
+  const user = { id: '30000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const project = { id: '30000000-0000-4000-8000-000000000002', name: 'Об’єкт вимірювань' };
+  const floor = { id: '30000000-0000-4000-8000-000000000003', name: 'Поверх 1', parent_id: null };
+  const first = { id: '30000000-0000-4000-8000-000000000004', name: 'Перша кімната', parent_id: floor.id };
+  const chosen = { id: '30000000-0000-4000-8000-000000000005', name: 'Друга кімната', parent_id: floor.id };
+  const units = ['м²', 'м.п.', 'м³', 'шт', 'комплект'];
+  const submissions = [];
+  const flow = await openPage(browser, ({ method, pathname, searchParams, body }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
+      access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, user,
+    } };
+    if (method === 'POST' && pathname.endsWith('/sbuild_work_reports')) {
+      submissions.push(body);
+      return { status: 201, json: [] };
+    }
+    if (pathname === '/auth/v1/user') return { json: user };
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA', role: 'worker', active: true }] };
+      if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
+      if (pathname.endsWith('/sbuild_zones') && searchParams.get('project_id') === 'eq.' + project.id) {
+        return { json: [floor, first, chosen] };
+      }
+      return { json: [] };
+    }
+  });
+
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('measurements@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    await page.getByText('＋ Новий звіт', { exact: true }).click();
+    const form = page.locator('#reportForm');
+    const zone = form.locator('#reportZone');
+    await zone.selectOption({ label: 'Поверх 1 / Друга кімната' });
+    await form.locator('[name=description]').fill('Синтетична робота');
+    for (const [index, unit] of units.entries()) {
+      if (index) await form.locator('#addMeasure').click();
+      await form.locator('[name=unit]').nth(index).selectOption(unit);
+      await form.locator('[name=quantity]').nth(index).fill(String(index + 1));
+    }
+    await form.locator('#reportDraftSave').click();
+    await form.locator('[name=description]').fill('Змінений текст');
+    await zone.selectOption(first.id);
+    await form.locator('#reportDraftRestore').click();
+    await page.waitForFunction(() => document.querySelector('#reportZone').value ===
+      '30000000-0000-4000-8000-000000000005');
+    assert.deepEqual(await form.locator('[name=unit]').evaluateAll(fields => fields.map(input => input.value)), units);
+    await form.getByRole('button', { name: 'Надіслати звіт на погодження' }).click();
+    await page.locator('#status').getByText('Подано 5 обсяги робіт на погодження').waitFor();
+    assert.equal(submissions.length, 1);
+    assert.deepEqual(submissions[0].map(row => [row.worker_id, row.project_id, row.zone_id, row.unit, row.quantity]),
+      units.map((unit, index) => [user.id, project.id, chosen.id, unit, index + 1]));
+    flow.assertClean();
+  } finally {
+    await browser.close();
+  }
+});

@@ -1,5 +1,5 @@
 const prefix = 'sbuild:report-draft:v1:';
-const units = new Set(['м²', 'м.п.', 'м³', 'шт']);
+const units = new Set(['м²', 'м.п.', 'м³', 'шт', 'комплект']);
 const maxMeasures = 20;
 
 export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save, restore, remove, status }) {
