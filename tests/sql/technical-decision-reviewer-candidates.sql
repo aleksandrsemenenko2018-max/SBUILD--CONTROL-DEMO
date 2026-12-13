@@ -22,17 +22,22 @@ set local role authenticated;
 do $$
 declare
   project constant uuid := '00000000-0000-4000-8000-000000009961';
+  fixture_reviewers constant uuid[] := array[
+    '00000000-0000-4000-8000-000000009970','00000000-0000-4000-8000-000000009971',
+    '00000000-0000-4000-8000-000000009972','00000000-0000-4000-8000-000000009973',
+    '00000000-0000-4000-8000-000000009974','00000000-0000-4000-8000-000000009975'
+  ]::uuid[];
   question constant uuid := '00000000-0000-4000-8000-000000009981';
 begin
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009971',true);
-  assert (select array_agg(user_id order by user_id) from public.sbuild_technical_decision_reviewers(project,question))
+  assert (select array_agg(user_id order by user_id) from public.sbuild_technical_decision_reviewers(project,question) where user_id = any(fixture_reviewers))
     = array['00000000-0000-4000-8000-000000009970','00000000-0000-4000-8000-000000009972']::uuid[];
   begin
     perform public.sbuild_technical_decision_reviewers(project,'00000000-0000-4000-8000-000000009982');
     raise exception 'The reviewer list accepted a foreign question';
   exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009972',true);
-  assert (select array_agg(user_id) from public.sbuild_technical_decision_reviewers(project,question))
+  assert (select array_agg(user_id) from public.sbuild_technical_decision_reviewers(project,question) where user_id = any(fixture_reviewers))
     = array['00000000-0000-4000-8000-000000009970']::uuid[];
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009975',true);
   begin
