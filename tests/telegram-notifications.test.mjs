@@ -15,7 +15,7 @@ function request(secret = config.workerSecret) {
   });
 }
 
-function simulate(provider, { version = 1, settles = true, entity = 'assignment', payload } = {}) {
+function simulate(provider, { version = 1, settles = true, entity = 'assignment', payload, returned = false } = {}) {
   const calls = [];
   let reserved = false;
   const fetcher = async (url, options) => {
@@ -32,6 +32,7 @@ function simulate(provider, { version = 1, settles = true, entity = 'assignment'
     switch (operation) {
       case 'sbuild_claim_telegram_notification_event':
         return Response.json([{ event_id: 'event', lease_token: 'lease', entity_type: entity, payload_version: version, payload }]);
+      case 'sbuild_telegram_is_report_return': return Response.json(returned);
       case 'sbuild_reserve_telegram_notification_delivery':
         if (reserved) return Response.json([]);
         reserved = true;
@@ -61,6 +62,21 @@ test('worker sends only a fixed notice to an authorized reserved chat', async ()
   assert.deepEqual(await response.json(), { sent: 1, skipped: 0, retry: 0, uncertain: 0 });
   assert.deepEqual(calls[3][1], {
     p_event_id: 'event', p_lease_token: 'lease', p_recipient_id: 'recipient', p_result: 'sent', p_message_id: 7,
+  });
+});
+
+test('returned report sends a fixed reminder without private reason or financial data', async () => {
+  const { fetcher, calls } = simulate(body => {
+    assert.deepEqual(body, {
+      chat_id: '100000000000000001',
+      text: 'Звіт про роботи повернено на доопрацювання. Перегляньте його в застосунку.'
+    });
+    return Response.json({ ok: true, result: { message_id: 8 } });
+  }, { entity: 'report', returned: true, payload: { reason: 'private', rate: 800 } });
+  const response = await handleTelegramNotifications(request(), config, fetcher);
+  assert.equal((await response.json()).sent, 1);
+  assert.deepEqual(calls.find(([operation]) => operation === 'sbuild_telegram_is_report_return')[1], {
+    p_event_id: 'event', p_lease_token: 'lease'
   });
 });
 

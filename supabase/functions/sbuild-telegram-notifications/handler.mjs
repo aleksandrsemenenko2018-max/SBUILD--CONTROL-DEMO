@@ -78,9 +78,12 @@ export async function handleTelegramNotifications(request, config, fetcher = fet
     const counts = { sent: 0, skipped: 0, retry: 0, uncertain: 0 };
     if (!event) return reply(200, counts);
     const lease = { p_event_id: event.event_id, p_lease_token: event.lease_token };
-    const message = event.payload_version === 1 && Object.hasOwn(notices, event.entity_type)
+    let message = event.payload_version === 1 && Object.hasOwn(notices, event.entity_type)
       ? notices[event.entity_type]
       : null;
+    if (message && event.entity_type === 'report' && await rpc('telegram_is_report_return', lease) === true) {
+      message = 'Звіт про роботи повернено на доопрацювання. Перегляньте його в застосунку.';
+    }
     for (let index = 0; index < 8; index += 1) {
       const [recipient] = await rpc('reserve_telegram_notification_delivery', lease);
       if (!recipient) break;

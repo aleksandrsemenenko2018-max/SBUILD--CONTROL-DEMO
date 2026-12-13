@@ -305,6 +305,12 @@
       "after": [
         "staged/project_notification_queue.sql"
       ]
+    },
+    {
+      "file": "staged/telegram_report_return_notice.sql",
+      "after": [
+        "staged/telegram_notification_delivery.sql"
+      ]
     }
   ],
   "activation": [

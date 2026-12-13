@@ -140,7 +140,17 @@ update public.sbuild_quality_checklists set status = 'approved'
 where id = current_setting('test.chain.checklist')::uuid;
 
 -- Return the same report after technical review without detaching the assignment or accepting a stale approval.
-select public.sbuild_return_work_report(current_setting('test.chain.report')::uuid,'Exclude the unfinished unit');
+do $$
+declare
+  target_report constant uuid := current_setting('test.chain.report')::uuid;
+begin
+  if public.sbuild_return_work_report(target_report,'Exclude the unfinished unit') is distinct from true then
+    raise exception 'The authorized reviewer could not return the report';
+  end if;
+  if public.sbuild_return_work_report(target_report,'Duplicate private reason') is distinct from false then
+    raise exception 'Retry returned the same report twice';
+  end if;
+end $$;
 select set_config('request.jwt.claim.sub',current_setting('test.chain.worker'),true);
 do $$
 declare
@@ -294,6 +304,47 @@ do $$ begin
         and e.actor_id = current_setting('test.chain.worker')::uuid and e.previous_status = 'returned'
         and e.changes #>> '{before,quantity}' = '4' and e.changes #>> '{after,quantity}' = '3') then
     raise exception 'The completed production chain lost its report return or correction history';
+  end if;
+end $$;
+
+-- Verify the committed-workflow queue path without sending through a provider.
+set local role service_role;
+do $$
+declare
+  target_report constant uuid := current_setting('test.chain.report')::uuid;
+  notice record;
+begin
+  select claim.* into strict notice from sbuild_private.claim_project_notifications(100) claim
+  where claim.entity_type = 'report' and claim.entity_id = target_report and claim.payload->>'status' = 'returned';
+  if notice.project_id is distinct from current_setting('test.chain.project')::uuid
+    or notice.recipient_id is distinct from current_setting('test.chain.worker')::uuid
+    or notice.audience is distinct from 'direct' or notice.attempts is distinct from 1::smallint
+    or notice.event_version is distinct from 3::bigint or notice.payload_version is distinct from 1::smallint
+    or notice.payload is distinct from '{"status":"returned","previous_status":"foreman_approved"}'::jsonb then
+    raise exception 'Return notification lost its intended worker, source status or private payload boundary';
+  end if;
+  if public.sbuild_telegram_is_report_return(notice.event_id,notice.lease_token) is distinct from true
+    or public.sbuild_telegram_is_report_return(notice.event_id,gen_random_uuid()) is distinct from false then
+    raise exception 'The fixed report return notice requires a matching current lease';
+  end if;
+  if sbuild_private.settle_project_notification(notice.event_id,notice.lease_token,true) is distinct from true then
+    raise exception 'The service could not settle the return notification';
+  end if;
+  if exists (select 1 from sbuild_private.claim_project_notifications(100) claim
+    where claim.entity_type = 'report' and claim.entity_id = target_report and claim.payload->>'status' = 'returned') then
+    raise exception 'A settled return notification was claimed again';
+  end if;
+end $$;
+reset role;
+do $$
+begin
+  if (select count(*) from sbuild_private.project_notification_events event
+    where event.entity_type = 'report' and event.entity_id = current_setting('test.chain.report')::uuid
+      and event.payload->>'status' = 'returned' and event.state = 'completed') <> 1
+    or exists (select 1 from sbuild_private.project_notification_events event
+      where event.entity_type = 'report' and event.entity_id = current_setting('test.chain.report')::uuid
+        and (event.payload::text like '%Exclude the unfinished unit%' or event.payload::text like '%Duplicate private reason%')) then
+    raise exception 'The return reason escaped private report history or the queue duplicated the event';
   end if;
 end $$;
 \ir direct-payroll-chain.sql
