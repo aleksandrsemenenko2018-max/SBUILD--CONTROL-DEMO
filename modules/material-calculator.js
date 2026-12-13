@@ -1,5 +1,6 @@
 import { plasterConsumption } from './estimate-finance.js';
 import { cn69 } from './cn69-specification.js';
+import { partitionFrameTakeoff, studSpans } from './partition-frame-takeoff.js';
 import { membraneCutPlan } from './membrane-cut-plan.js';
 import { procurementQuantity, roundUpQuantity } from './material-request-draft.js';
 
@@ -14,10 +15,6 @@ const routeLength = { name: 'length', label: 'Довжина траси, м' };
 const wallLengthMm = { name: 'wallLength', label: 'Довжина перегородки, мм' };
 const studLengthMm = { name: 'studLength', label: 'Довжина повної стійки за проєктом, мм' };
 const studSpacingMm = { name: 'spacing', label: 'Найбільший крок між осями стійок за проєктом, мм' };
-
-function studSpans(length, spacing) {
-  return Math.max(1, roundUpQuantity(length / spacing));
-}
 
 const coating = {
   fields: [area, thickness, consumption, bagWeight],
@@ -91,6 +88,17 @@ export const materialCalculators = {
       if (headerLength > 0 && headerLength < floorGap) throw new Error('Заготовка перемички має перекривати проріз.');
       return (2 * wallLength - floorGap + headerLength) * multiplier / 1000;
     }
+  },
+  multiOpeningPartition: {
+    label: 'Перегородка · кілька прорізів та підсилення',
+    guidance: 'Для прямої перегородки з дверними прорізами. У рядку прорізу вкажіть відстань від лівої крайньої стійки до осі лівої стійки прорізу; відстань між осями стійок прорізу; довжину короткої стійки (0, якщо вона не потрібна); розрив нижньої напрямної; довжину перемички з напрямного профілю (0 для іншого матеріалу). Усі розміри в мм. Підсилення: назва профілю; довжина заготовки у мм; кількість. Один запис на рядок.',
+    fields: [
+      wallLengthMm, studLengthMm, studSpacingMm,
+      { name: 'openings', label: 'Прорізи: 5 значень через крапку з комою', multiline: true, placeholder: '1200; 900; 500; 850; 1100' },
+      { name: 'reinforcement', label: 'Підсилення: 3 значення через крапку з комою', multiline: true,
+        optional: true, placeholder: 'UA 75; 2600; 2' }
+    ],
+    takeoff: partitionFrameTakeoff
   },
   windowProfiles: {
     label: 'Профіль віконного примикання',
@@ -255,6 +263,10 @@ export function calculateMaterial(kind, values) {
   const inputs = {};
   for (const field of calculator.fields) {
     const value = values[field.name];
+    if (field.multiline) {
+      inputs[field.name] = value ?? '';
+      continue;
+    }
     const numeric = typeof value === 'string' && value.trim() ? Number(value) : value;
     if (!Number.isFinite(numeric) || (field.nonnegative ? numeric < 0 : numeric <= 0) || (field.whole && !Number.isSafeInteger(numeric))) {
       throw new Error('Перевірте значення поля «' + field.label + '».');
@@ -270,6 +282,13 @@ export function calculateMaterial(kind, values) {
   inputs.reserve = reserve;
   inputs.multiplier = 1 + reserve / 100;
 
+  if (calculator.takeoff) {
+    const items = calculator.takeoff(inputs);
+    if (items.some(item => !Number.isFinite(item.quantity) || item.quantity <= 0)) {
+      throw new Error('Перевірте діапазон введених значень.');
+    }
+    return { items };
+  }
   const result = calculator.measure(inputs);
   const { measured, cutPlan } = typeof result === 'number' ? { measured: result } : result;
   const quantity = calculator.whole ? roundUpQuantity(measured) : measured;
@@ -289,6 +308,13 @@ export function calculateMaterial(kind, values) {
 
 export function materialRequestOptions(kind, calculation) {
   const calculator = Object.hasOwn(materialCalculators, kind) ? materialCalculators[kind] : null;
+  if (calculator?.takeoff && Array.isArray(calculation.items)) {
+    return calculation.items.map((item, index) => {
+      const measured = procurementQuantity(item.quantity);
+      if (measured === null) throw new Error('Кількість поза діапазоном заявки.');
+      return { ...item, id: 'profile-' + index, quantity: measured };
+    });
+  }
   if (!calculator || calculation.unit !== calculator.unit || !Number.isFinite(calculation.quantity) ||
       calculation.quantity <= 0) throw new Error('Спочатку виконайте розрахунок матеріалу.');
 

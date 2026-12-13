@@ -245,6 +245,23 @@ test('requires consent to stage calculator output and a separate submit for proc
       assert.equal(await request.locator('[name="qty"]').inputValue(), metres);
       assert.equal(await request.locator('[name="unit"]').inputValue(), 'м');
     }
+    await kind.selectOption('multiOpeningPartition');
+    for (const [name, value] of Object.entries({
+      wallLength: '6000', studLength: '2600', spacing: '600', reserve: '0',
+      openings: '1200; 900; 500; 850; 1100\n3600; 1200; 450; 1150; 0',
+      reinforcement: 'UA 75; 2600; 2',
+    })) {
+      await calculator.locator('[name="' + name + '"]').fill(value);
+    }
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /стійковий профіль · 26,95 м/);
+    assert.match(await result.innerText(), /напрямний профіль · 11,1 м/);
+    await page.locator('#materialCalculatorRequestMode').selectOption('profile-2');
+    page.once('dialog', dialog => dialog.accept());
+    await transfer.click();
+    assert.equal(await material.inputValue(), 'Підсилення · UA 75');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '5.2');
+    assert.equal(await request.locator('[name="unit"]').inputValue(), 'м');
     assert.equal(submissions.length, 1);
     flow.assertClean();
   } finally {

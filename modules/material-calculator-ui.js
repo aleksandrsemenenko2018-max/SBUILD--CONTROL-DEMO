@@ -42,14 +42,19 @@ export function mountMaterialCalculator() {
       guidance.append(' ', source);
     }
     guidance.hidden = !calculator.guidance;
-    for (const { name, label, whole } of calculator.fields) {
+    for (const { name, label, whole, multiline, optional, placeholder } of calculator.fields) {
       const container = document.createElement('label');
-      const input = document.createElement('input');
+      const input = document.createElement(multiline ? 'textarea' : 'input');
       input.name = name;
-      input.type = 'number';
-      input.min = whole ? '1' : '0';
-      input.step = whole ? '1' : 'any';
-      input.required = true;
+      input.required = !optional;
+      if (multiline) {
+        input.rows = 3;
+        input.placeholder = placeholder;
+      } else {
+        input.type = 'number';
+        input.min = whole ? '1' : '0';
+        input.step = whole ? '1' : 'any';
+      }
       container.append(label, input);
       fields.append(container);
     }
@@ -68,11 +73,13 @@ export function mountMaterialCalculator() {
     clearResult();
     try {
       const calculation = calculateMaterial(kind.value, Object.fromEntries(new FormData(form)));
-      const { quantity, unit, packageCount, packageUnit, cutPlan, coveragePerBag } = calculation;
-      const packages = packageCount === null ? '' : '. До закупівлі: ' + format.format(packageCount) + ' ' + packageUnit;
+      const { quantity, unit, packageCount, packageUnit, cutPlan, coveragePerBag, items } = calculation;
+      const packages = packageCount == null ? '' : '. До закупівлі: ' + format.format(packageCount) + ' ' + packageUnit;
       const coverage = coveragePerBag === undefined ? ''
         : '. Покриття одним мішком без запасу: ' + format.format(coveragePerBag) + ' м²';
-      result.textContent = 'Потрібно: ' + format.format(quantity) + ' ' + unit + packages + coverage;
+      result.textContent = items
+        ? items.map(item => item.material + ' · ' + format.format(item.quantity) + ' ' + item.unit).join(' / ')
+        : 'Потрібно: ' + format.format(quantity) + ' ' + unit + packages + coverage;
       if (cutPlan) {
         result.textContent += '. Основні смуги: ' + format.format(cutPlan.strips) +
           '. Смуги із запасом: ' + format.format(cutPlan.stripsWithReserve) +
@@ -80,7 +87,7 @@ export function mountMaterialCalculator() {
       }
       draftOptions = materialRequestOptions(kind.value, calculation);
       for (const option of draftOptions) {
-        const basis = option.id === 'packaged' ? 'Цілі пакування' : 'Розрахована потреба';
+        const basis = items ? option.material : option.id === 'packaged' ? 'Цілі пакування' : 'Розрахована потреба';
         mode.add(new Option(basis + ' · ' + draftQuantity(option), option.id));
       }
       choices.classList.remove('hidden');

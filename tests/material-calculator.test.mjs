@@ -57,6 +57,34 @@ test('plans separate profile quantities for a partition with a single internal d
   assert.throws(() => calculateMaterial('partitionTrackProfiles', { ...partition, headerLength: 800 }), /перекривати/);
 });
 
+test('calculates a two-opening partition with grouped reinforcement from project dimensions', () => {
+  const input = { wallLength: 6000, studLength: 2600, spacing: 600,
+    openings: '3600; 1200; 450; 1150; 0\n1200; 900; 500; 850; 1100',
+    reinforcement: 'UA 75; 2600; 2\nUA 75; 2600; 1\nUA 75; 900; 1\nUA 100; 2200; 2' };
+  const result = calculateMaterial('multiOpeningPartition', input);
+  assert.deepEqual(result.items.map(item => [item.material, item.quantity]), [
+    ['Перегородка · стійковий профіль', 26.95],
+    ['Перегородка · напрямний профіль', 11.1],
+    ['Підсилення · UA 75', 8.7],
+    ['Підсилення · UA 100', 4.4],
+  ]);
+  const reserved = calculateMaterial('multiOpeningPartition', { ...input, reserve: 10 });
+  assert.deepEqual(materialRequestOptions('multiOpeningPartition', reserved).map(row => [row.id, row.quantity, row.unit]), [
+    ['profile-0', 30.5, 'м'], ['profile-1', 12.21, 'м'], ['profile-2', 12.2, 'м'], ['profile-3', 6.6, 'м'],
+  ]);
+  for (const openings of [
+    '1200; 900; 500; 850; 1100\n2000; 1200; 450; 1150; 0',
+    '1200; 900; 500; 850; 1100\n2100; 1200; 450; 1150; 0',
+  ]) {
+    assert.throws(() => calculateMaterial('multiOpeningPartition', { ...input, openings }), /перетинаються або торкаються/);
+  }
+  assert.throws(() => calculateMaterial('multiOpeningPartition', { ...input,
+    openings: '4900; 1200; 450; 1150; 0' }), /положення/);
+  assert.throws(() => calculateMaterial('multiOpeningPartition', { ...input,
+    openings: '1200; 900; 0; 850; 1100' }), /короткі стійки/);
+  assert.throws(() => calculateMaterial('multiOpeningPartition', { ...input, reinforcement: 'UA 75; 2600; 1,5' }), /ціла кількість/);
+});
+
 test('measures window junction profiles for three- and four-sided openings', () => {
   const opening = { width: 1.2, height: 1.5, horizontalSides: 1, windows: 2 };
   const measured = calculateMaterial('windowProfiles', opening);
