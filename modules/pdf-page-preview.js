@@ -16,7 +16,7 @@ async function loadLocalPdf(file) {
   }) };
 }
 
-export function bindPdfPagePreview({ input, number, button, output, status }) {
+export function bindPdfPagePreview({ input, number, button, output, status, getFile = () => input.files[0] }) {
   let selection = 0;
   let activeRender;
   const clear = () => {
@@ -42,7 +42,7 @@ export function bindPdfPagePreview({ input, number, button, output, status }) {
     let loading;
     let render;
     try {
-      ({ loading } = await loadLocalPdf(input.files[0]));
+      ({ loading } = await loadLocalPdf(getFile()));
       const pdf = await loading.promise;
       if (current !== selection) return;
       if (pageNumber > pdf.numPages) throw new Error('У PDF сторінок: ' + pdf.numPages + '.');

@@ -1,5 +1,6 @@
 const prefix = 'sbuild:report-draft:v1:';
-const units = new Set(['м²', 'м.п.', 'м³', 'шт', 'комплект']);
+export const reportUnits = Object.freeze(['м²', 'м.п.', 'м³', 'шт', 'комплект', 'полюс']);
+const units = new Set(reportUnits);
 export const maxReportMeasures = 50;
 const draftQuantity = /^\d{0,12}(?:\.\d{0,2})?$/;
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;

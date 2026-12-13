@@ -91,6 +91,20 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
         description: item.description, quantity: index + 2, unit: item.unit,
         worker_rate: null, client_rate: null, estimate_item_id: item.id, catalog_id: item.catalog_id
       })));
+      await form.locator('#reportZone').selectOption(zone.id);
+      await page.locator('#workCatalogFold > summary').click();
+      const breaker = page.locator('[data-breaker-counter]');
+      await breaker.locator('summary').click();
+      await breaker.locator('[data-breaker-mode]').selectOption('poles');
+      await breaker.getByLabel('Кількість автоматів').fill('3');
+      await breaker.getByLabel('Полюсів в одному автоматі').fill('2');
+      await breaker.getByRole('button', { name: 'Порахувати автомати' }).click();
+      await breaker.getByText('Полюсів: 6 · автоматів: 3', { exact: true }).waitFor();
+      await breaker.getByRole('button', { name: 'Перенести кількість у чернетку' }).click();
+      await breaker.getByText(/Звіт ще не надіслано/).waitFor();
+      assert.equal(await form.locator('[name="unit"]').inputValue(), 'полюс');
+      assert.equal(await form.locator('[name="quantity"]').inputValue(), '6');
+      assert.equal(writes.length, 1);
       flow.assertClean();
     } finally {
       await flow.context.close();

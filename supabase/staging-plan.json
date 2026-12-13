@@ -427,6 +427,12 @@
         "staged/client_operation_dimensions.sql",
         "staged/client_operation_document_types.sql"
       ]
+    },
+    {
+      "file": "staged/client_receipt_png_privacy.sql",
+      "after": [
+        "staged/client_operation_project_scope.sql"
+      ]
     }
   ],
   "activation": [

@@ -21,6 +21,7 @@ const openProcurement = document.getElementById('pdfEstimateProcurementDraft');
 let selection = 0;
 let csvVersion = 0;
 let sourceReferences = [];
+let storedPdf = null;
 
 function field(type, value, label, update) {
   const input = document.createElement('input');
@@ -123,7 +124,17 @@ export function resetPdfEstimate() {
   pdfInput.dispatchEvent(new Event('change'));
 }
 
+export function getSelectedPdf() {
+  return storedPdf ?? pdfInput.files[0];
+}
+
+export function setStoredPdf(file) {
+  resetPdfEstimate();
+  storedPdf = file;
+}
+
 pdfInput.addEventListener('change', () => {
+  storedPdf = null;
   selection++;
   rows.length = 0;
   sourceReferences = [];
@@ -177,7 +188,7 @@ csvImport.addEventListener('click', async () => {
 });
 
 analyse.addEventListener('click', async () => {
-  const file = pdfInput.files[0];
+  const file = getSelectedPdf();
   if (!file || file.size > 20 * 1024 * 1024) {
     status.textContent = 'Оберіть PDF до 20 МБ.';
     return;

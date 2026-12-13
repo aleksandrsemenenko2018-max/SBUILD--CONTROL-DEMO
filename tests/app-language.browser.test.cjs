@@ -39,10 +39,12 @@ test('switches the sign-in, phone registration and worker navigation across thre
       await page.locator('#email').fill('language@example.invalid');
       await page.locator('#password').fill('mock-password');
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-      await page.getByText('QA Worker · Worker', { exact: true }).waitFor();
+      await page.locator('#identity').filter({ hasText: 'QA Worker · Worker' }).waitFor({ state: 'attached' });
+      await page.locator('#headerProfile').click();
+      await page.locator('#headerPopover').filter({ hasText: 'QA Worker · Worker' }).waitFor();
       await page.getByRole('button', { name: 'Projects', exact: true }).waitFor();
       await language.selectOption('uk');
-      await page.getByText('QA Worker · Працівник', { exact: true }).waitFor();
+      await page.locator('#headerPopover').filter({ hasText: 'QA Worker · Працівник' }).waitFor();
       assert.equal(await page.locator('html').getAttribute('lang'), 'uk');
       assert.equal(await page.evaluate(() => localStorage.getItem('sbuild:ui-language:v1')), 'uk');
       assert.equal(flow.seen.filter(request => request.method === 'POST').length, 1);

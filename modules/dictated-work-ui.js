@@ -1,6 +1,6 @@
 import { prepareDictatedWork } from './dictated-work-preview.js';
 
-const units = ['м²','м.п.','м³','шт','комплект'];
+import { reportUnits as units } from './report-draft.js';
 const locale = 'uk-UA';
 const issues = {
   structure_unknown: 'Уточніть зону, роботу й обсяг окремо.',
