@@ -1,0 +1,92 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
+
+test('approving a material request routes it to the configured recipient for acknowledgment', async () => {
+  const browser = await launchBrowser();
+  const owner = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const foreman = { id: '00000000-0000-4000-8000-000000000002', aud: 'authenticated' };
+  const project = { id: '00000000-0000-4000-8000-000000000010', name: 'Об’єкт QA', status: 'active' };
+  const request = { id: '00000000-0000-4000-8000-000000000011', material_name: 'Фарба', quantity: 5,
+    unit: 'л', work_type: 'Фарбування', status: 'requested' };
+  let manager = null;
+  let assignment = null;
+  const timestamp = '2026-12-12T09:00:00Z';
+  const flows = [];
+
+  async function openMaterials(user, role) {
+    const flow = await openPage(browser, ({ method, pathname, body, searchParams }) => {
+      if (method === 'POST' && pathname === '/auth/v1/token') {
+        return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
+      }
+      if (pathname === '/auth/v1/user') return { json: user };
+      if (pathname.endsWith('/rpc/sbuild_set_material_request_manager')) {
+        assert.equal(role, 'owner');
+        assert.equal(body.p_project_id, project.id);
+        manager = body.p_manager_id;
+        return { json: true };
+      }
+      if (pathname.endsWith('/rpc/sbuild_acknowledge_material_request_assignment')) {
+        assert.equal(user.id, manager);
+        assert.equal(body.p_request_id, request.id);
+        assignment.acknowledged_at = timestamp;
+        return { json: true };
+      }
+      if (pathname.endsWith('/rpc/sbuild_work_assignment_roster')) {
+        return { json: [{ user_id: foreman.id, full_name: 'Виконроб QA' }] };
+      }
+      if (method === 'PATCH' && pathname.endsWith('/sbuild_material_requests')) {
+        assert.equal(role, 'owner');
+        assert.equal(searchParams.get('id'), 'eq.' + request.id);
+        assert.equal(body.status, 'approved');
+        request.status = body.status;
+        assignment = { request_id: request.id, manager_id: manager, assigned_at: timestamp,
+          acknowledged_at: null, request };
+        return { json: [{ id: request.id }] };
+      }
+      if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+        if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: role, role, active: true }] };
+        if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
+        if (pathname.endsWith('/sbuild_material_requests')) return { json: [request] };
+        if (pathname.endsWith('/sbuild_material_request_routes')) return { json: manager ? [{ manager_id: manager }] : [] };
+        if (pathname.endsWith('/sbuild_material_request_assignments')) {
+          assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
+          if (role !== 'owner') assert.equal(searchParams.get('manager_id'), 'eq.' + user.id);
+          return { json: assignment && (role === 'owner' || manager === user.id) ? [assignment] : [] };
+        }
+        return { json: [] };
+      }
+    });
+    flows.push(flow);
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill(role + '@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav button[data-tab="reports"]').first().click();
+    await page.locator('#sbuildMaterials > summary').click();
+    await page.locator('#matRequests').filter({ hasText: request.material_name }).waitFor();
+    await page.locator('summary').filter({ hasText: 'Передача заявок на закупівлю' }).click();
+    return page;
+  }
+
+  try {
+    const ownerPage = await openMaterials(owner, 'owner');
+    await ownerPage.getByLabel('Відповідальний за нові погоджені заявки').selectOption(foreman.id);
+    await ownerPage.getByRole('button', { name: 'Зберегти налаштування' }).click();
+    await ownerPage.getByText('Налаштування збережено.').waitFor();
+    await ownerPage.locator('#matRequests').getByRole('button', { name: 'Погодити', exact: true }).click();
+    await ownerPage.getByText('Очікує підтвердження відповідального.').waitFor();
+    assert.equal(await ownerPage.getByRole('button', { name: 'Підтвердити отримання заявки' }).count(), 0);
+
+    const foremanPage = await openMaterials(foreman, 'foreman');
+    await foremanPage.getByRole('button', { name: 'Підтвердити отримання заявки' }).click();
+    await foremanPage.getByText('Отримання підтверджено.').waitFor();
+    assert.equal(await foremanPage.getByLabel('Відповідальний за нові погоджені заявки').count(), 0);
+    assert.equal(assignment.acknowledged_at, timestamp);
+    for (const flow of flows) flow.assertClean();
+  } finally {
+    await browser.close();
+  }
+});

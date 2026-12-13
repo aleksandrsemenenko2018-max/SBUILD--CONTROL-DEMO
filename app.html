@@ -1053,6 +1053,7 @@ import { mountFinanceRules } from "./modules/finance-rules-ui.js";
 import { mountFinanceAdjustment } from "./modules/finance-adjustment-ui.js";
 import {createInventoryOperation} from "./modules/inventory-operation.js";
 import { mountMaterialCustody } from "./modules/material-custody-ui.js";
+import { mountProcurementRouting } from "./modules/procurement-routing-ui.js";
 import {templates as specialtyTemplates} from "./modules/quality-templates.js";
 import {mountZoneHierarchy} from "./modules/zone-hierarchy.js";
 import {mountBrigadePay} from "./modules/brigade-pay.js";
@@ -1782,10 +1783,24 @@ const materialCustody=mountMaterialCustody(sb,custodyRoot,()=>({
 }),()=>load(false));
 const refreshCustody=()=>{if(custodySection.open)void materialCustody.refresh();};
 custodySection.addEventListener("toggle",refreshCustody);
+const procurementSection=document.createElement("details");
+const procurementSummary=document.createElement("summary");
+procurementSummary.textContent="Передача заявок на закупівлю";
+const procurementRoot=document.createElement("div");
+procurementSection.append(procurementSummary,procurementRoot);
+e("matRequests").after(procurementSection);
+const procurementRouting=mountProcurementRouting(sb,procurementRoot,()=>({
+ actor:profile?.active?user?.id:null,
+ project:displayedProject,
+ role:profile?.role
+}));
+const refreshProcurement=()=>{if(procurementSection.open)void procurementRouting.refresh();};
+procurementSection.addEventListener("toggle",refreshProcurement);
 function clearMaterialProject(){
  displayedProject=null;
  custodyRequests=[];
  refreshCustody();
+ refreshProcurement();
  for(const id of ["matRequests","matStock","matHistory"])e(id).replaceChildren();
  fill("matZone",[],"Оберіть зону");
  fill("matDest",[],"Інший об'єкт");
@@ -1824,6 +1839,7 @@ async function load(refreshCustodyPanel=true){
  displayedProject=pid;
  custodyRequests=(r.data||[]).filter(request=>["approved","ordered","delivered"].includes(request.status));
  if(refreshCustodyPanel)refreshCustody();
+ refreshProcurement();
  e("matZone").disabled=false;
  for(const id of ["matRequestForm","matMoveForm"])e(id).querySelector("button").disabled=false;
  fill("matZone",z.data||[],"Оберіть зону");fill("matDest",projects.filter(p=>p.id!==pid),"Інший об'єкт");fill("matMoveRequest",(r.data||[]).filter(q=>["approved","ordered","delivered"].includes(q.status)).map(q=>({id:q.id,name:q.material_name+" · "+q.quantity+" "+q.unit+" ("+q.status+")"})),"Без заявки");

@@ -1,0 +1,174 @@
+const requestColumns = 'request_id,manager_id,approved_by,assigned_at,acknowledged_at,request:sbuild_material_requests(material_name,quantity,unit,status)';
+const roles = ['owner', 'foreman'];
+const scopeError = 'Об’єкт або обліковий запис змінився.';
+
+export function createProcurementRouting(sb, getContext) {
+  let generation = 0;
+  const capture = () => ({ ...getContext(), generation });
+  const current = scope => {
+    const next = getContext();
+    return scope.generation === generation && scope.actor === next.actor &&
+      scope.project === next.project && scope.role === next.role;
+  };
+  const allowed = scope => Boolean(scope.actor && scope.project && roles.includes(scope.role));
+  const requireScope = scope => {
+    if (!current(scope) || !allowed(scope)) throw new Error(scopeError);
+  };
+
+  async function read(scope) {
+    requireScope(scope);
+    const owner = scope.role === 'owner';
+    const assignments = sb.from('sbuild_material_request_assignments').select(requestColumns)
+      .eq('project_id', scope.project);
+    const [route, roster, list] = await Promise.all([
+      owner ? sb.from('sbuild_material_request_routes').select('manager_id,configured_at')
+        .eq('project_id', scope.project).maybeSingle() : { data: null },
+      owner ? sb.rpc('sbuild_work_assignment_roster', { p_project_id: scope.project }) : { data: [] },
+      (owner ? assignments : assignments.eq('manager_id', scope.actor))
+        .order('acknowledged_at', { ascending: true, nullsFirst: true })
+        .order('assigned_at', { ascending: false }),
+    ]);
+    requireScope(scope);
+    for (const result of [route, roster, list]) if (result.error) throw result.error;
+    const candidates = new Map();
+    if (owner) candidates.set(scope.actor, 'Я · власник об’єкта');
+    for (const row of roster.data ?? []) {
+      if (!candidates.has(row.user_id)) candidates.set(row.user_id, row.full_name);
+    }
+    return { scope, route: route.data, candidates, assignments: list.data ?? [] };
+  }
+
+  async function save(view, manager) {
+    requireScope(view.scope);
+    if (view.scope.role !== 'owner' || (manager !== null && !view.candidates.has(manager))) {
+      throw new Error('Оберіть відповідального з доступного списку цього об’єкта.');
+    }
+    const result = await sb.rpc('sbuild_set_material_request_manager', {
+      p_project_id: view.scope.project, p_manager_id: manager,
+    });
+    requireScope(view.scope);
+    if (result.error) throw result.error;
+    if (result.data !== true) throw new Error('Налаштування маршруту не підтверджено.');
+  }
+
+  async function acknowledge(view, request) {
+    requireScope(view.scope);
+    if (!view.assignments.some(row => row.request_id === request &&
+      row.manager_id === view.scope.actor && row.acknowledged_at == null)) {
+      throw new Error('Підтвердити заявку може лише призначений відповідальний.');
+    }
+    const result = await sb.rpc('sbuild_acknowledge_material_request_assignment', { p_request_id: request });
+    requireScope(view.scope);
+    if (result.error) throw result.error;
+    if (result.data !== true) throw new Error('Підтвердження заявки не отримано.');
+  }
+
+  return { capture, current, allowed, read, save, acknowledge, reset: () => { generation++; } };
+}
+
+export function mountProcurementRouting(sb, root, getContext) {
+  const routing = createProcurementRouting(sb, getContext);
+  const doc = root.ownerDocument;
+  const make = (tag, label) => {
+    const node = doc.createElement(tag);
+    if (label) node.textContent = label;
+    return node;
+  };
+  const renderTime = value => new Date(value).toLocaleString('uk-UA');
+  const status = make('p');
+  status.setAttribute('role', 'status');
+  const controls = make('div');
+  root.append(make('h3', 'Передача погоджених заявок'), status, controls);
+  let refreshNumber = 0;
+
+  async function refresh(message = '') {
+    const ticket = ++refreshNumber;
+    const scope = routing.capture();
+    const valid = () => ticket === refreshNumber && routing.current(scope);
+    controls.replaceChildren();
+    controls.inert = false;
+    root.hidden = !routing.allowed(scope);
+    status.textContent = root.hidden ? '' : 'Завантаження…';
+    if (root.hidden) return;
+
+    async function submit(operation, success) {
+      if (!valid() || controls.inert) return;
+      controls.inert = true;
+      status.textContent = 'Збереження…';
+      try {
+        await operation();
+        if (valid()) await refresh(success);
+      } catch (error) {
+        if (valid()) status.textContent = error?.message || 'Не вдалося зберегти дію.';
+      } finally {
+        if (valid()) controls.inert = false;
+      }
+    }
+
+    try {
+      const view = await routing.read(scope);
+      if (!valid()) return;
+      status.textContent = message;
+      if (scope.role === 'owner') {
+        const form = make('form');
+        const label = make('label', 'Відповідальний за нові погоджені заявки');
+        const select = make('select');
+        const option = (name, value) => {
+          const node = make('option', name);
+          node.value = value;
+          select.append(node);
+          return node;
+        };
+        option('Без автоматичної передачі', '');
+        for (const [id, name] of view.candidates) option(name, id);
+        const currentManager = view.route?.manager_id;
+        const save = make('button', 'Зберегти налаштування');
+        if (currentManager && !view.candidates.has(currentManager)) {
+          option('Поточний відповідальний відсутній у списку', currentManager).disabled = true;
+          save.disabled = true;
+        }
+        select.value = currentManager ?? '';
+        select.onchange = () => { save.disabled = false; };
+        label.append(select);
+        form.append(label, save);
+        form.onsubmit = event => {
+          event.preventDefault();
+          void submit(() => routing.save(view, select.value || null), 'Налаштування збережено.');
+        };
+        controls.append(form);
+      }
+      if (!view.assignments.length) controls.append(make('p', 'Переданих заявок немає.'));
+      for (const row of view.assignments) {
+        const line = make('div');
+        const request = row.request;
+        const title = request ? [request.material_name, request.quantity + ' ' + request.unit].join(' · ') : row.request_id;
+        const recipient = view.candidates.get(row.manager_id) ?? (row.manager_id === scope.actor ? 'Ви' : row.manager_id);
+        line.append(make('p', title + ' · ' + recipient + ' · Передано ' + renderTime(row.assigned_at)));
+        if (row.acknowledged_at) {
+          line.append(make('p', 'Прийнято ' + renderTime(row.acknowledged_at)));
+        } else if (row.manager_id === scope.actor) {
+          const button = make('button', 'Підтвердити отримання заявки');
+          button.type = 'button';
+          button.onclick = () => submit(() => routing.acknowledge(view, row.request_id), 'Отримання підтверджено.');
+          line.append(button);
+        } else {
+          line.append(make('p', 'Очікує підтвердження відповідального.'));
+        }
+        controls.append(line);
+      }
+    } catch (error) {
+      if (valid()) status.textContent = error?.message || 'Не вдалося завантажити маршрут заявок.';
+    }
+  }
+
+  function reset() {
+    routing.reset();
+    refreshNumber++;
+    controls.replaceChildren();
+    status.textContent = '';
+    root.hidden = true;
+  }
+
+  root.hidden = true;
+  return { refresh, reset };
+}
