@@ -161,6 +161,7 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
       option.value = id;
       node.append(option);
     }
+    return node;
   };
 
   function showRetries(scope, invoke) {
