@@ -833,15 +833,16 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button id="clientReportSnapshot" type="button">Відкрити збережений тиждень</button>
 <button id="clientReportPrint" type="button" disabled>Друкувати / PDF</button>
 <button id="clientReportCsv" type="button" disabled>Завантажити CSV</button>
-<button id="clientLocationCsv" type="button" hidden>Деталізація зон CSV</button>
+<button id="clientLocationCsv" class="hidden" type="button" hidden>Деталізація робіт CSV</button>
 <button id="clientReportXlsx" type="button" disabled>Завантажити Excel</button>
 <p id="clientReportStatus" role="status"></p>
 <details id="clientOperationPublication" class="sbuild-department-fold">
-<summary>Публікація операції з доплатами й чеками</summary>
+<summary>Публікація операції з доплатами й документами</summary>
 <button type="button" data-publication-load>Завантажити погоджені операції</button>
 <label>Операція<select></select></label>
+<label>Вид роботи для клієнта<input data-publication-work-type maxlength="120" placeholder="Необов’язково"></label>
 <div data-publication-charges></div>
-<details data-publication-receipts hidden><summary>Вибрати й погодити чеки</summary>
+<details data-publication-receipts hidden><summary>Вибрати й погодити документи</summary>
 <p data-receipt-status role="status"></p><div data-receipt-rows></div></details>
 <button type="button" data-publication-submit disabled>Опублікувати операцію</button>
 <p role="status" data-publication-status></p>
@@ -1057,7 +1058,7 @@ import { mountMaterialCustody } from "./modules/material-custody-ui.js";
 import { mountProcurementRouting } from "./modules/procurement-routing-ui.js";
 import { mountWarehousePriceHistory } from "./modules/warehouse-price-history.js";
 import { mountChecklistThickness } from "./modules/checklist-thickness.js";
-import { clientLocationTotals } from "./modules/client-location-totals.js";
+import { clientLocationTotals, clientWorkTypeTotals } from "./modules/client-location-totals.js";
 import {templates as specialtyTemplates} from "./modules/quality-templates.js";
 import {mountZoneHierarchy} from "./modules/zone-hierarchy.js";
 import {mountBrigadePay} from "./modules/brigade-pay.js";
@@ -2249,6 +2250,7 @@ const clientReceiptSelection=mountClientReportReceipts(e("clientReportReceipts")
 
 function clearClientReport(){
  locationCsv.hidden=true;
+ locationCsv.classList.add("hidden");
  clientVersion++;
  clientReport=null;
  clientReceiptSelection.setContext(null);
@@ -2276,7 +2278,8 @@ e("logout").addEventListener("click",clearClientReport);
 
 
 function renderClientPreview(){
- locationCsv.hidden=!clientLocationRows(clientReport.locationTotals).length;
+ locationCsv.hidden=!clientLocationRows(clientReport.locationTotals,clientReport.workTypeTotals).length;
+ locationCsv.classList.toggle("hidden",locationCsv.hidden);
  clientResult.replaceChildren(renderClientReport(document,clientReport,selectedPhotos,selectedClientReceipts));
 }
 
@@ -2464,11 +2467,13 @@ clientBuild.onclick=async()=>{
     }):[],
   ]);
   if(version!==clientVersion)return;
-  const [headings,locations]=published&&work.length?await Promise.all([
+  const [headings,locations,workTypes]=published&&work.length?await Promise.all([
    readPublishedExtras("sbuild_client_operation_headings",pid,period),
    readPublishedExtras("sbuild_client_operation_dimensions",pid,period)
-    .then(rows=>clientLocationTotals(work,rows)).catch(()=>null)
-  ]):[[],undefined];
+    .then(rows=>clientLocationTotals(work,rows)).catch(()=>null),
+   readPublishedExtras("sbuild_client_operation_work_types",pid,period)
+    .then(rows=>clientWorkTypeTotals(work,rows)).catch(()=>null)
+  ]):[[],undefined,undefined];
   if(version!==clientVersion||!clientIsOwner())return;
   const frozen=published?frozenPublicationHeadings(work,headings):null;
   const chargeRows=(charges||[]).map(charge=>({
@@ -2479,6 +2484,7 @@ clientBuild.onclick=async()=>{
    for(const receipt of clean)clientPhotoUrls.add(receipt.src);
    clientReport=buildPublishedClientReport(frozen.projectName??project.name,period,frozen.operations,frozen.zones,chargeRows);
    if(locations!==undefined)clientReport.locationTotals=locations;
+   if(workTypes)clientReport.workTypeTotals=workTypes;
    selectedClientReceipts=clean;
   }else{
    clientReport=buildClientReport(project.name,period,work,zones,chargeRows);
@@ -2568,7 +2574,7 @@ clientCsv.onclick=()=>{
 };
 locationCsv.onclick=()=>{
  if(!clientReport||!clientIsOwner())return;
- const rows=clientLocationRows(clientReport.locationTotals);
+ const rows=clientLocationRows(clientReport.locationTotals,clientReport.workTypeTotals);
  if(rows.length)downloadClientCsv(clientLocationCsv(rows),"sbuild-detalizatsiia-"+clientReport.period.start);
 };
 
@@ -2577,8 +2583,8 @@ clientXlsx.onclick=async()=>{
  const version=clientVersion,report=clientReport;
  clientXlsx.disabled=true;
  try{
-  const rows=clientLocationRows(report.locationTotals);
-  const file=await spreadsheetBlob(clientReportXlsxRows(report),rows.length?[{name:"Поверхи та приміщення",rows}]:[]);
+  const rows=clientLocationRows(report.locationTotals,report.workTypeTotals);
+  const file=await spreadsheetBlob(clientReportXlsxRows(report),rows.length?[{name:"Деталізація робіт",rows}]:[]);
   if(version===clientVersion)downloadSpreadsheet(file,"sbuild-zvit-"+report.period.start);
  }catch(error){if(version===clientVersion)clientStatus.textContent=error.message}
  finally{if(version===clientVersion)clientXlsx.disabled=false}

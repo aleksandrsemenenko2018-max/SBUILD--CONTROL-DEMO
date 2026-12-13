@@ -28,6 +28,7 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
   const load = root.querySelector('[data-publication-load]');
   const submit = root.querySelector('[data-publication-submit]');
   const operations = root.querySelector('select');
+  const workType = root.querySelector('[data-publication-work-type]');
   const charges = root.querySelector('[data-publication-charges]');
   const status = root.querySelector('[data-publication-status]');
   let revision = 0;
@@ -51,6 +52,7 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
   function reset() {
     revision++;
     loaded = null;
+    workType.value = '';
     operations.replaceChildren(new Option('Оберіть операцію', ''));
     charges.replaceChildren();
     receiptSelector.setContext(null);
@@ -114,6 +116,7 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
     const request = revision;
     const operation = operations.value;
     const receiptSelection = selectedReceipts;
+    const label = workType.value.trim();
     if (receiptSelection.length > 4 || receiptSelection.some(item => item.blob.size > 512 * 1024)) {
       status.textContent = 'Дозволено до чотирьох документів розміром до 512 КіБ кожен.';
       return;
@@ -125,13 +128,14 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
         receipt_id: id, image_base64: await asBase64(blob),
       })));
       if (!stillCurrent(request, context)) return;
-      if (receiptSelection !== selectedReceipts || operation !== operations.value ||
+      if (receiptSelection !== selectedReceipts || operation !== operations.value || label !== workType.value.trim() ||
           JSON.stringify(chargeIds) !== JSON.stringify([...charges.querySelectorAll('input:checked')].map(input => input.value))) {
         status.textContent = 'Вибір змінився. Перевірте й повторіть.';
         return;
       }
-      const { data, error } = await db.rpc('sbuild_publish_client_operation', {
+      const { data, error } = await db.rpc(label ? 'sbuild_publish_client_operation_v2' : 'sbuild_publish_client_operation', {
         operation, start_day: context.start, end_day: context.end, charge_ids: chargeIds, p_receipts: receipts,
+        ...(label ? { p_work_type: label } : {}),
       });
       if (error) throw error;
       if (!stillCurrent(request, context)) return;

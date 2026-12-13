@@ -497,9 +497,10 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
       { receipt_id: receiptId, receipt_date: '2026-11-27', storage_path: receiptPath, document_type: 'delivery_note' },
     ] };
     if (pathname.endsWith('/' + receiptPath)) return { contentType: 'image/png', body: image };
-    if (pathname.endsWith('/sbuild_publish_client_operation')) {
+    if (pathname.endsWith('/sbuild_publish_client_operation_v2')) {
       writes.push(body);
       assert.equal(body.operation, approvedId);
+      assert.equal(body.p_work_type, 'Оздоблення');
       assert.deepEqual(body.charge_ids, [chargeId]);
       assert.equal(body.p_receipts[0].receipt_id, receiptId);
       assert.match(body.p_receipts[0].image_base64, /^iVBORw0KGgo/);
@@ -511,6 +512,9 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     }
     if (pathname.endsWith('/sbuild_client_operation_headings')) return { json: [
       { operation_id: approvedId, project_name: 'Первинна назва об’єкта', zone_label: 'Первинна зона A1' },
+    ] };
+    if (pathname.endsWith('/sbuild_client_operation_work_types')) return { json: [
+      { operation_id: approvedId, work_type: 'Оздоблення' },
     ] };
     if (pathname.endsWith('/sbuild_client_operation_dimensions')) return { json: [
       { operation_id: approvedId, floor_id: 'floor', floor_label: 'Первинний поверх',
@@ -570,6 +574,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     await publication.locator(':scope > summary').click();
     await publication.locator('[data-publication-load]').click();
     await publication.locator('select').selectOption(approvedId);
+    await publication.getByLabel('Вид роботи для клієнта').fill('Оздоблення');
     assert.equal(await publication.locator('option').filter({ hasText: /PRIVATE/ }).count(), 0);
     await publication.getByRole('checkbox', { name: /Погоджена доплата/ }).check();
     const chooser = publication.locator('[data-publication-receipts]');
@@ -580,6 +585,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     await publication.locator('[data-publication-submit]').click();
     await preview.getByText(label, { exact: true }).waitFor();
     await preview.getByRole('heading', { name: 'Роботи за поверхами' }).waitFor();
+    await preview.getByRole('heading', { name: 'Роботи за видами' }).waitFor();
     await preview.getByText(/Первинний поверх \/ Первинне приміщення · 12[\s\u00a0]+500,01/u).waitFor();
     assert.equal(writes.length, 1);
     await build.click();
@@ -618,6 +624,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     const dimensionsCsv = await readFile(await (await dimensionsEvent).path(), 'utf8');
     assert.match(dimensionsCsv, /"Поверх","Первинний поверх","12500\.01"/u);
     assert.match(dimensionsCsv, /"Приміщення","Первинний поверх \/ Первинне приміщення","12500\.01"/u);
+    assert.match(dimensionsCsv, /"Вид роботи","Оздоблення","12500\.01"/u);
     assert.doesNotMatch(dimensionsCsv, /12510\.51|Погоджена доплата|PRIVATE|9999/u);
     assert.doesNotMatch(csv, /Первинний поверх/u);
 

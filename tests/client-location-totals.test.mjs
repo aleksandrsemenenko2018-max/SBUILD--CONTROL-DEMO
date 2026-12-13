@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clientLocationTotals } from '../modules/client-location-totals.js';
+import { clientLocationTotals, clientWorkTypeTotals } from '../modules/client-location-totals.js';
 import { workbookParts } from '../modules/spreadsheet.js';
 import { buildPublishedClientReport, clientReportXlsxRows, clientLocationRows, clientLocationCsv } from '../modules/client-report.js';
 
@@ -40,4 +40,22 @@ test('adds separate location totals from frozen IDs without changing the invoice
   assert.throws(() => workbookParts(original, [{ name: 's-build', rows: details }]), /назва/);
   assert.throws(() => clientLocationTotals(operations, dimensions.slice(1)), /неповна/);
   assert.throws(() => clientLocationTotals(operations, [...dimensions, dimensions[0]]), /Некоректна/);
+});
+
+test('work-type totals use only explicit frozen labels and keep older operations unclassified', () => {
+  const operations = [
+    { operation_id: 'a', subtotal: 100, description: 'internal description' },
+    { operation_id: 'b', subtotal: 37 },
+    { operation_id: 'old', subtotal: 90, description: 'not a work type' }
+  ];
+  const totals = clientWorkTypeTotals(operations, [
+    { operation_id: 'a', work_type: 'Оздоблення' },
+    { operation_id: 'b', work_type: 'Оздоблення' },
+    { operation_id: 'old', work_type: null }
+  ]);
+  assert.deepEqual(totals, { entries: [{ label: 'Оздоблення', cents: 137 }], unclassified: 1 });
+  const csv = clientLocationCsv(clientLocationRows(null, totals));
+  assert.match(csv, /"Вид роботи","Оздоблення","1\.37"/u);
+  assert.match(csv, /"Вид роботи","Не зафіксовано","","1"/u);
+  assert.doesNotMatch(csv, /internal description|not a work type/);
 });

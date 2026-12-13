@@ -1,4 +1,4 @@
-export function clientLocationTotals(operations, dimensions) {
+function operationLookup(operations, dimensions) {
   const lookup = new Map();
   for (const row of dimensions) {
     if (!row?.operation_id || lookup.has(row.operation_id)) throw new Error('Некоректна деталізація місця виконання.');
@@ -7,6 +7,11 @@ export function clientLocationTotals(operations, dimensions) {
   if (lookup.size !== operations.length || operations.some(row => !lookup.has(row.operation_id))) {
     throw new Error('Деталізація місця виконання неповна.');
   }
+  return lookup;
+}
+
+export function clientLocationTotals(operations, dimensions) {
+  const lookup = operationLookup(operations, dimensions);
   const floors = new Map();
   const rooms = new Map();
   let missingFloors = 0;
@@ -29,4 +34,20 @@ export function clientLocationTotals(operations, dimensions) {
     } else missingRooms++;
   }
   return { floors: [...floors.values()], rooms: [...rooms.values()], missingFloors, missingRooms };
+}
+
+export function clientWorkTypeTotals(operations, types) {
+  const lookup = operationLookup(operations, types);
+  const totals = new Map();
+  let unclassified = 0;
+  for (const { operation_id, subtotal } of operations) {
+    const label = lookup.get(operation_id).work_type;
+    if (typeof label !== 'string' || !label.trim()) { unclassified++; continue; }
+    const cents = (totals.get(label) ?? 0) + subtotal;
+    if (!Number.isSafeInteger(subtotal) || subtotal < 0 || !Number.isSafeInteger(cents)) {
+      throw new Error('Некоректний підсумок виду робіт.');
+    }
+    totals.set(label, cents);
+  }
+  return { entries: [...totals].map(([label, cents]) => ({ label, cents })), unclassified };
 }

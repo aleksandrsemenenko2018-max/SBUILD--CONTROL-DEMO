@@ -350,6 +350,12 @@
         "staged/client_operation_attachments.sql",
         "staged/private_receipts.sql"
       ]
+    },
+    {
+      "file": "staged/client_operation_work_types.sql",
+      "after": [
+        "staged/client_operation_attachments.sql"
+      ]
     }
   ],
   "activation": [

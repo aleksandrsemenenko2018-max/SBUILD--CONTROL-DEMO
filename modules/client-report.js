@@ -239,6 +239,17 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
       fragment.append(section);
     }
   }
+  if (report.workTypeTotals) {
+    const section = make('section');
+    section.append(make('h2', 'Роботи за видами'));
+    for (const entry of report.workTypeTotals.entries) {
+      section.append(make('p', entry.label + ' · ' + amount.format(entry.cents / 100)));
+    }
+    if (report.workTypeTotals.unclassified) {
+      section.append(make('p', 'Вид не зафіксовано на час публікації для ' + report.workTypeTotals.unclassified + ' операцій.'));
+    }
+    fragment.append(section);
+  }
   if (report.charges?.length) {
     const section = make('section');
     section.append(make('h2', 'Погоджені додаткові позиції'));
@@ -325,14 +336,16 @@ export function clientReportCsv(report) {
 }
 
 
-export function clientLocationRows(totals) {
-  if (!totals || (!totals.floors.length && !totals.rooms.length)) return [];
+export function clientLocationRows(totals, workTypes) {
+  if (!totals?.floors.length && !totals?.rooms.length && !workTypes?.entries.length) return [];
   return [
-    ['Рівень деталізації', 'Місце виконання', 'Сума робіт, UAH', 'Операцій без зафіксованого місця'],
-    ...totals.floors.map(row => ['Поверх', row.label, row.cents / 100, '']),
-    ...(totals.missingFloors ? [['Поверх', 'Не зафіксовано', '', totals.missingFloors]] : []),
-    ...totals.rooms.map(row => ['Приміщення', row.label, row.cents / 100, '']),
-    ...(totals.missingRooms ? [['Приміщення', 'Не зафіксовано', '', totals.missingRooms]] : [])
+    ['Рівень деталізації', 'Група', 'Сума робіт, UAH', 'Операцій без групування'],
+    ...(totals?.floors ?? []).map(row => ['Поверх', row.label, row.cents / 100, '']),
+    ...(totals?.missingFloors ? [['Поверх', 'Не зафіксовано', '', totals.missingFloors]] : []),
+    ...(totals?.rooms ?? []).map(row => ['Приміщення', row.label, row.cents / 100, '']),
+    ...(totals?.missingRooms ? [['Приміщення', 'Не зафіксовано', '', totals.missingRooms]] : []),
+    ...(workTypes?.entries ?? []).map(row => ['Вид роботи', row.label, row.cents / 100, '']),
+    ...(workTypes?.unclassified ? [['Вид роботи', 'Не зафіксовано', '', workTypes.unclassified]] : [])
   ];
 }
 
