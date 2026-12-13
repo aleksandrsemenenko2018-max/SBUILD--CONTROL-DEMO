@@ -88,7 +88,9 @@ run_suite sbuild_report_delegation_test tests/sql/work-assignments-fixture.sql \
 run_suite sbuild_work_estimate_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-report-final-delegation-fixture.sql supabase/staged/work_report_final_delegation.sql \
   tests/sql/work-report-estimate-fixture.sql tests/sql/attendance-payroll-fixture.sql \
-  supabase/staged/attendance_weekly_payroll.sql supabase/staged/work_report_estimate_limits.sql
+  supabase/staged/attendance_weekly_payroll.sql supabase/staged/work_report_estimate_limits.sql \
+  tests/sql/work-report-submit-once-fixture.sql supabase/staged/work_report_client_rates.sql \
+  supabase/staged/work_report_submit_once.sql tests/sql/work-report-submit-once.sql
 
 run_suite sbuild_quality_checklist_independent_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/quality-report-link-fixture.sql \

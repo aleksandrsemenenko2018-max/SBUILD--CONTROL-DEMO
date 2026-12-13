@@ -342,3 +342,80 @@ test('worker chooses a room and restores all five measurement units before submi
     await browser.close();
   }
 });
+
+test('replays the same report after a lost acknowledgement and reload only in the selected project', async () => {
+  const browser = await launchBrowser();
+  const actor = { id: '10000000-0000-4000-8000-000000000601', aud: 'authenticated' };
+  const reportId = '10000000-0000-4000-8000-000000000602';
+  const projects = [
+    { id: '10000000-0000-4000-8000-000000000603', name: 'Об’єкт із чернеткою' },
+    { id: '10000000-0000-4000-8000-000000000604', name: 'Інший об’єкт' }
+  ];
+  const requests = [];
+  const saved = new Map();
+  try {
+    const flow = await openPage(browser, ({ method, pathname, body }) => {
+      if (pathname === '/auth/v1/token' && method === 'POST') return { json: {
+        access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, user: actor,
+      } };
+      if (pathname === '/auth/v1/user' && method === 'GET') return { json: actor };
+      if (pathname === '/rest/v1/rpc/sbuild_work_report_submission_version' && method === 'GET') return { json: 1 };
+      if (pathname === '/rest/v1/rpc/sbuild_submit_work_reports_once' && method === 'POST') {
+        requests.push(body);
+        if (!saved.has(body.p_submission_id)) saved.set(body.p_submission_id, [reportId]);
+        if (requests.length === 1) return { abort: 'failed' };
+        return { json: saved.get(body.p_submission_id) };
+      }
+      if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+        if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA', role: 'worker', active: true }] };
+        if (pathname.endsWith('/sbuild_projects')) return { json: projects };
+        return { json: [] };
+      }
+    });
+    try {
+      const { page } = flow;
+      await page.clock.setFixedTime(new Date('2026-05-01T23:59:00Z'));
+      await page.goto(siteOrigin + '/app.html');
+      await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+      await page.locator('#email').fill('once@example.invalid');
+      await page.locator('#password').fill('mock-password');
+      await page.locator('#login button').first().click();
+      await page.locator('nav [data-tab=reports]').click();
+      await page.getByText('＋ Новий звіт', { exact: true }).click();
+      const form = page.locator('#reportForm');
+      const project = form.locator('#reportProject');
+      await project.selectOption(projects[0].id);
+      await form.locator('[name=description]').fill('Синтетична робота');
+      await form.locator('[name=quantity]').fill('12.5');
+      await form.locator('#reportDraftSave').click();
+      await form.locator('#reportSubmit').click();
+      await form.locator('#reportSubmissionStatus').filter({ hasText: 'Підтвердження не отримано' }).waitFor();
+      assert.equal(requests[0].p_work_date, '2026-05-01');
+      assert.equal(await form.locator('#reportSubmit').isDisabled(), true);
+
+      await page.clock.setFixedTime(new Date('2026-05-02T00:01:00Z'));
+      await page.reload();
+      await page.locator('nav [data-tab=reports]').click();
+      await page.getByText('＋ Новий звіт', { exact: true }).click();
+      await project.selectOption(projects[1].id);
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      assert.equal(await form.locator('#reportRetry').isVisible(), false);
+      assert.equal(requests.length, 1);
+
+      await project.selectOption(projects[0].id);
+      await form.locator('#reportRetry').waitFor();
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      await form.locator('#reportSubmissionStatus').filter({ hasText: 'Звіт підтверджено сервером.' }).waitFor();
+      assert.equal(await form.locator('#reportRetry').isVisible(), false);
+      assert.equal(await form.locator('#reportDraftRestore').isVisible(), false);
+      assert.equal(saved.size, 1);
+      assert.deepEqual(requests, [requests[0], requests[0]]);
+      assert.ok(!flow.seen.some(request => request.method === 'POST' && request.pathname.endsWith('/sbuild_work_reports')));
+      flow.assertClean();
+    } finally {
+      await flow.context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});

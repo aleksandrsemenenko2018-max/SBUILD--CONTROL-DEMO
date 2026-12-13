@@ -178,6 +178,13 @@
       ]
     },
     {
+      "file": "staged/work_report_submit_once.sql",
+      "after": [
+        "staged/work_report_client_rates.sql",
+        "staged/work_report_estimate_limits.sql"
+      ]
+    },
+    {
       "file": "staged/client_report_charges.sql",
       "after": [
         "staged/client_report_snapshots.sql"

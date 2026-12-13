@@ -171,6 +171,10 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
   return {
     get revision() { return revision; },
     beginSubmission, isCurrentSubmission, finishSubmission,
+    finishStoredSubmission(scope, saved) {
+      const id = key(scope);
+      if (id) finishSubmission({ id, scope, saved, revision: -1, fields: null });
+    },
     setActor(id) {
       if (actor !== id) unconfirmedZone = null;
       actor = id;

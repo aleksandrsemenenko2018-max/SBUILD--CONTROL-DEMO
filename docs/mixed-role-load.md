@@ -37,3 +37,15 @@ requirements 360, 361 and 379. It includes a synthetic payout ledger write.
 Separate warehouse contention results, HTTPS request latency, real Auth,
 physical devices, object storage, outside providers and shared-project
 contention require their own evidence.
+
+## Executed run
+
+Candidate `7d49fd9908a8c8bce33e235d825bf92432bff579` completed all four
+isolated tiers with zero failed transactions. [GitHub Actions log](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49130276977/job/151131496813)
+
+| Concurrent PostgreSQL sessions | Committed workflows | p95 |
+| ---: | ---: | ---: |
+| 20 | 20 | 269.56 ms |
+| 50 | 50 | 709.70 ms |
+| 100 | 100 | 1459.15 ms |
+| 200 | 200 | 3088.09 ms |
