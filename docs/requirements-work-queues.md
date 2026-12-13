@@ -47,3 +47,5 @@
 №281 і №299 ізольовано підтверджено. [Окремі підділянки та вміст готового PDF](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49125223125)
 
 №138 і №153 ізольовано підтверджено. [Контроль товщини та OCR обрізаного маркування](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49125929316)
+
+№279–280 мають ізольований доказ для нової публікації та перегляду. [Фіксація місця і перевірка незмінних сум](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49126617409)
