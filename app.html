@@ -1190,11 +1190,13 @@ function appendWorkReportReturnControls(row,report,manager){
     }
     button.disabled=true;
     try{
-      const {error}=await sb.rpc(returning?"sbuild_return_work_report":"sbuild_resubmit_work_report",args);
+      const {data,error}=await sb.rpc(returning?"sbuild_return_work_report":"sbuild_resubmit_work_report",args);
       if(actor!==user?.id)return;
       if(error)return err(error);
       await loadReports();
-      if(actor===user?.id)status(returning?"Звіт повернуто":"Виправлений звіт подано на погодження");
+      if(actor!==user?.id)return;
+      if(data!==true)return err("Стан звіту змінився. Перевірте оновлений список.");
+      status(returning?"Звіт повернуто":"Виправлений звіт подано на погодження");
     }catch(error){if(actor===user?.id)err(error)}
     finally{button.disabled=false}
   };

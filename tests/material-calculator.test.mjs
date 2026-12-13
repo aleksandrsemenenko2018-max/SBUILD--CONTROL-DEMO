@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { calculateMaterial, materialRequestOptions } from '../modules/material-calculator.js';
+import { materialReference } from '../modules/material-reference.js';
 import { estimateMaterialDraft } from '../modules/material-request-draft.js';
 
 test('calculates plaster and putty from the manufacturer rate, reserve and bag size', () => {
@@ -147,6 +148,17 @@ test('calculates waterproofing from total coating consumption, reserve and packa
   assert.equal(calculateMaterial('waterproofing', { ...values, area: 10, rate: 2, reserve: 0 }).packageCount, 4);
   assert.throws(() => calculateMaterial('waterproofing', { ...values, rate: '' }), /Сумарна витрата/);
   assert.throws(() => calculateMaterial('waterproofing', { ...values, rate: -1 }), /Сумарна витрата/);
+});
+
+test('uses the sourced CL 51 two-coat consumption without multiplying it by the number of coats', () => {
+  const product = materialReference.find(({ id }) => id === 'cl51');
+  assert.equal(product.technicalSheet, 'https://datasheets.tdx.henkel.com/CERESIT-CL-51-uk_UA.pdf');
+  assert.match(product.note, /0,4–2,1 кг\/м² на два шари/u);
+  const areaAndPackage = { area: 10, packageSize: 5 };
+  assert.deepEqual(calculateMaterial('waterproofing', { ...areaAndPackage, rate: 0.4 }),
+    { quantity: 4, unit: 'кг', packageCount: 1, packageUnit: 'пак.' });
+  assert.deepEqual(calculateMaterial('waterproofing', { ...areaAndPackage, rate: 2.1 }),
+    { quantity: 21, unit: 'кг', packageCount: 5, packageUnit: 'пак.' });
 });
 
 test('counts continuous roof membrane strips and does not combine roll offcuts', () => {

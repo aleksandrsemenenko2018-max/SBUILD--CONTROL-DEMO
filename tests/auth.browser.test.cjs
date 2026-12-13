@@ -189,3 +189,39 @@ for (const file of ['index.html', 'app.html', 'premium-dashboard.html', 'directo
     }
   });
 }
+
+it('revalidates worker access when reopening the mobile workspace with an existing login', async t => {
+  const project = { id: '00000000-0000-4000-8000-000000000010', name: 'Закритий для працівника об’єкт', status: 'active' };
+  const passwordLogin = mockAuth('password login');
+  let active = true;
+  const fixture = await openPage(browser, request => {
+    const { method, pathname } = request;
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_profiles') {
+      return { json: [{ full_name: 'Test Worker', role: 'worker', active }] };
+    }
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_projects') {
+      return { json: active ? [project] : [] };
+    }
+    return passwordLogin(request);
+  }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  t.after(() => fixture.context.close());
+  const { page } = fixture;
+  await page.goto(siteOrigin + '/app.html', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => typeof document.getElementById('login').onsubmit === 'function');
+  await login(page);
+  await checkWorkspace(page, () => page.getByRole('button', { name: 'Увійти', exact: true }).click());
+  const option = page.locator('#reportProject option[value="' + project.id + '"]');
+  await option.waitFor({ state: 'attached' });
+  assert.equal(await option.textContent(), project.name);
+
+  active = false;
+  const reloadedProjects = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/rest/v1/sbuild_projects' && response.ok());
+  await Promise.all([reloadedProjects, page.reload({ waitUntil: 'domcontentloaded' })]);
+  await page.locator('#identity').filter({ hasText: 'Обліковий запис очікує підтвердження адміністратором' })
+    .waitFor({ state: 'attached' });
+  await option.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('#projectList').getByText(project.name, { exact: true }).count(), 0);
+  assert.equal(fixture.seen.filter(({ method, pathname }) => method === 'POST' && pathname === '/auth/v1/token').length, 1);
+  fixture.assertClean();
+});
