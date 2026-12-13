@@ -212,6 +212,19 @@ test('requires consent to stage calculator output and a separate submit for proc
     assert.equal(await material.inputValue(), 'Профіль віконного примикання');
     assert.equal(await request.locator('[name="qty"]').inputValue(), '10.5');
     assert.equal(await request.locator('[name="unit"]').inputValue(), 'м');
+    await kind.selectOption('wallStudProfiles');
+    for (const [name, value] of Object.entries({
+      wallLength: '3600', studLength: '2600', spacing: '600', reserve: '10'
+    })) {
+      await calculator.locator('[name="' + name + '"]').fill(value);
+    }
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    assert.match(await result.innerText(), /20,8 м/);
+    page.once('dialog', dialog => dialog.accept());
+    await transfer.click();
+    assert.equal(await material.inputValue(), 'Стійковий профіль прямої стіни');
+    assert.equal(await request.locator('[name="qty"]').inputValue(), '20.8');
+    assert.equal(await request.locator('[name="unit"]').inputValue(), 'м');
     assert.equal(submissions.length, 1);
     flow.assertClean();
   } finally {

@@ -35,6 +35,21 @@ export const materialCalculators = {
     packageUnit: 'шт. (мінімум за сумарною довжиною)',
     measure: ({ area, rate, multiplier }) => area * rate * multiplier
   },
+  wallStudProfiles: {
+    label: 'Стійковий профіль прямої стіни',
+    guidance: 'Для суцільної прямої стіни без прорізів. Введіть найбільший крок між осями стійок і довжину однієї стійки за проєктом. Розрахунок включає по стійці на кожному краю, а запас округлюється до цілої стійки. Напрямні та підсилення рахуються окремо.',
+    fields: [
+      { name: 'wallLength', label: 'Довжина стіни, мм' },
+      { name: 'studLength', label: 'Довжина стійки за висотою стіни, мм' },
+      { name: 'spacing', label: 'Найбільший крок між осями стійок за проєктом, мм' }
+    ],
+    unit: 'м',
+    measure: ({ wallLength, studLength, spacing, multiplier }) => {
+      const spans = Math.max(1, roundUpQuantity(wallLength / spacing));
+      const studs = roundUpQuantity((spans + 1) * multiplier);
+      return studs * studLength / 1000;
+    }
+  },
   windowProfiles: {
     label: 'Профіль віконного примикання',
     guidance: 'Виміряйте довжини по лініях монтажу профілю. Для однакових прорізів введіть розміри одного. Виберіть один горизонтальний бік, якщо підвіконний вузол виконано окремо, або два, якщо профіль проходить і по низу. Результат — сумарна довжина для закупівлі за метражем.',

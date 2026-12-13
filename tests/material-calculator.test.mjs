@@ -23,6 +23,19 @@ test('rounds profiles up to whole pieces', () => {
   assert.equal(result.packageCount, 5);
 });
 
+test('derives stud profile metres from wall height, wall length and project spacing', () => {
+  const wall = { wallLength: 3600, studLength: 2600, spacing: 600 };
+  const result = calculateMaterial('wallStudProfiles', wall);
+  assert.deepEqual(result, { quantity: 18.2, unit: 'м', packageCount: null, packageUnit: null });
+  assert.deepEqual(materialRequestOptions('wallStudProfiles', result), [
+    { id: 'measured', material: 'Стійковий профіль прямої стіни', unit: 'м', quantity: 18.2 },
+  ]);
+  assert.equal(calculateMaterial('wallStudProfiles', { ...wall, wallLength: 3601 }).quantity, 20.8);
+  assert.equal(calculateMaterial('wallStudProfiles', { ...wall, wallLength: 250 }).quantity, 5.2);
+  assert.equal(calculateMaterial('wallStudProfiles', { ...wall, reserve: 10 }).quantity, 20.8);
+  assert.throws(() => calculateMaterial('wallStudProfiles', { ...wall, spacing: 0 }), /крок/);
+});
+
 test('measures window junction profiles for three- and four-sided openings', () => {
   const opening = { width: 1.2, height: 1.5, horizontalSides: 1, windows: 2 };
   const measured = calculateMaterial('windowProfiles', opening);
