@@ -32,7 +32,7 @@ test('approving a material request routes it to the configured recipient for ack
         assignment.acknowledged_at = timestamp;
         return { json: true };
       }
-      if (pathname.endsWith('/rpc/sbuild_work_assignment_roster')) {
+      if (pathname.endsWith('/rpc/sbuild_material_request_manager_roster')) {
         return { json: [{ user_id: foreman.id, full_name: 'Виконроб QA' }] };
       }
       if (method === 'PATCH' && pathname.endsWith('/sbuild_material_requests')) {

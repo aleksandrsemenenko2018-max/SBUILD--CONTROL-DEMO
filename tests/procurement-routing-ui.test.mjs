@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createProcurementRouting } from '../modules/procurement-routing-ui.js';
 
-const roster = 'sbuild_work_assignment_roster';
+const roster = 'sbuild_material_request_manager_roster';
 const configure = 'sbuild_set_material_request_manager';
 const acknowledge = 'sbuild_acknowledge_material_request_assignment';
 const setup = { actor: 'owner', role: 'owner', project: 'project' };

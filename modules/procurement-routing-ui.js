@@ -23,7 +23,7 @@ export function createProcurementRouting(sb, getContext) {
     const [route, roster, list] = await Promise.all([
       owner ? sb.from('sbuild_material_request_routes').select('manager_id,configured_at')
         .eq('project_id', scope.project).maybeSingle() : { data: null },
-      owner ? sb.rpc('sbuild_work_assignment_roster', { p_project_id: scope.project }) : { data: [] },
+      owner ? sb.rpc('sbuild_material_request_manager_roster', { p_project_id: scope.project }) : { data: [] },
       (owner ? assignments : assignments.eq('manager_id', scope.actor))
         .order('acknowledged_at', { ascending: true, nullsFirst: true })
         .order('assigned_at', { ascending: false }),

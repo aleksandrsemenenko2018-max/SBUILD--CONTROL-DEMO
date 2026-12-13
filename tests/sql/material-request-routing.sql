@@ -35,6 +35,8 @@ do $$
 declare
   pid constant uuid := '00000000-0000-4000-8000-000000009801';
 begin
+  assert (select array_agg(roster.user_id) from public.sbuild_material_request_manager_roster(pid) roster)
+    = array['00000000-0000-4000-8000-000000009811'::uuid];
   begin
     perform public.sbuild_set_material_request_manager(pid,'00000000-0000-4000-8000-000000009812');
     raise exception 'An owner selected another project’s manager';
@@ -55,6 +57,7 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009812'
 do $$
 begin
   assert not exists (select 1 from public.sbuild_material_request_assignments);
+  assert not exists (select 1 from public.sbuild_material_request_manager_roster('00000000-0000-4000-8000-000000009801'));
   begin
     perform public.sbuild_acknowledge_material_request_assignment('00000000-0000-4000-8000-000000009822');
     raise exception 'A different project manager acknowledged the assignment';

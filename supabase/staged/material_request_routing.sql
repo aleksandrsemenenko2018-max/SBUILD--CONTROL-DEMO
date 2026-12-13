@@ -50,6 +50,18 @@ end;
 $$;
 revoke execute on function sbuild_private.material_route_manager_eligible(uuid,uuid) from public,anon,authenticated;
 
+create function public.sbuild_material_request_manager_roster(p_project_id uuid)
+returns table (user_id uuid,full_name text) language sql stable security definer set search_path = '' as $$
+  select profile.user_id,profile.full_name
+  from public.sbuild_project_members member
+  join public.sbuild_profiles profile on profile.user_id = member.user_id
+  where member.project_id = p_project_id and profile.active and profile.role = 'foreman'
+    and sbuild_private.is_owner() and sbuild_private.can_manage_project(p_project_id)
+  order by profile.full_name,profile.user_id;
+$$;
+revoke execute on function public.sbuild_material_request_manager_roster(uuid) from public,anon;
+grant execute on function public.sbuild_material_request_manager_roster(uuid) to authenticated;
+
 create function public.sbuild_set_material_request_manager(p_project_id uuid,p_manager_id uuid)
 returns boolean language plpgsql security definer set search_path = '' as $$
 declare
