@@ -1132,3 +1132,63 @@ test('ordered inspection unlocks only the next step and retains an incomplete dr
     assert.ok(updates[1].items.every(item => item.done));
   }, { panelSelector: '#sbuildControlAnalytics' });
 });
+
+test('thickness inspection records both failed and accepted readings against project tolerance', async () => {
+  const qualityPath = '/rest/v1/sbuild_quality_checklists';
+  let checklist = { id: 'thickness-inspection', project_id: projectId, status: 'draft',
+    title: 'Товщина штукатурки', created_by: managerId, items: [{ text: 'Виміряти товщину шару', done: false }] };
+  let rule;
+  let latest;
+  const readings = [];
+  await openRolePanel('foreman', ({ method, pathname, body, searchParams }) => {
+    if (pathname === qualityPath) {
+      if (method === 'GET') return { json: [checklist] };
+      if (method === 'PATCH') {
+        if (!latest || latest.measured_mm < 8 || latest.measured_mm > 10) {
+          return { status: 400, json: { message: 'Замір поза проєктним допуском' } };
+        }
+        checklist = { ...checklist, ...body };
+        return { status: 204 };
+      }
+    }
+    if (pathname.endsWith('/sbuild_quality_thickness_rules')) {
+      assert.equal(searchParams.get('checklist_id'), 'eq.' + checklist.id);
+      return { json: rule ? [rule] : [] };
+    }
+    if (pathname.endsWith('/sbuild_quality_thickness_readings')) return { json: latest ? [latest] : [] };
+    if (pathname.endsWith('/rpc/sbuild_configure_checklist_thickness')) {
+      assert.deepEqual(body, { p_checklist_id: checklist.id, p_step_number: 1,
+        p_min_mm: 8, p_max_mm: 10, p_project_reference: 'Синтетичний проєкт · розріз 2' });
+      rule = { min_mm: body.p_min_mm, max_mm: body.p_max_mm, project_reference: body.p_project_reference };
+      return { json: true };
+    }
+    if (pathname.endsWith('/rpc/sbuild_record_checklist_thickness')) {
+      assert.equal(body.p_checklist_id, checklist.id);
+      assert.equal(body.p_step_number, 1);
+      latest = { measured_mm: body.p_measured_mm };
+      readings.push(body.p_measured_mm);
+      return { json: body.p_measured_mm >= 8 && body.p_measured_mm <= 10 };
+    }
+  }, async panel => {
+    const result = panel.locator('#controlQuality');
+    await result.getByText('Заміри товщини шару', { exact: true }).click();
+    await result.getByLabel('Мінімальна товщина, мм').fill('8');
+    await result.getByLabel('Максимальна товщина, мм').fill('10');
+    await result.getByLabel('Проєктна вимога').fill('Синтетичний проєкт · розріз 2');
+    await result.getByRole('button', { name: 'Задати допуск' }).click();
+    await result.getByText('Допуск: 8–10 мм · Синтетичний проєкт · розріз 2').waitFor();
+    await result.getByLabel('Виміряна товщина, мм').fill('7.5');
+    await result.getByRole('button', { name: 'Записати замір' }).click();
+    await result.getByText('Останній замір: 7.5 мм · поза допуском').waitFor();
+    await result.getByRole('checkbox').check();
+    await result.getByRole('button', { name: 'Зберегти', exact: true }).click();
+    await panel.getByText('Замір поза проєктним допуском', { exact: true }).waitFor();
+    assert.equal(checklist.status, 'draft');
+    await result.getByLabel('Виміряна товщина, мм').fill('8');
+    await result.getByRole('button', { name: 'Записати замір' }).click();
+    await result.getByText('Останній замір: 8 мм · у межах допуску').waitFor();
+    await result.getByRole('button', { name: 'Зберегти', exact: true }).click();
+    await result.getByText('Товщина штукатурки · submitted', { exact: true }).waitFor();
+    assert.deepEqual(readings, [7.5, 8]);
+  }, { panelSelector: '#sbuildControlAnalytics' });
+});

@@ -87,7 +87,8 @@ run_suite sbuild_work_estimate_test tests/sql/work-assignments-fixture.sql \
 run_suite sbuild_quality_checklist_independent_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/quality-report-link-fixture.sql \
   supabase/staged/quality_report_link.sql supabase/staged/quality_checklist_review.sql \
-  supabase/staged/quality_checklist_order.sql tests/sql/quality-checklist-review.sql tests/sql/quality-checklist-order.sql
+  supabase/staged/quality_checklist_order.sql supabase/staged/quality_checklist_thickness.sql \
+  tests/sql/quality-checklist-review.sql tests/sql/quality-checklist-order.sql tests/sql/quality-checklist-thickness.sql
 
 run_suite sbuild_project_finance_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_finance_ledger.sql tests/sql/project-finance-ledger.sql

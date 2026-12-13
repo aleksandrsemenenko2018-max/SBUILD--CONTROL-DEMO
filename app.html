@@ -1055,6 +1055,7 @@ import {createInventoryOperation} from "./modules/inventory-operation.js";
 import { mountMaterialCustody } from "./modules/material-custody-ui.js";
 import { mountProcurementRouting } from "./modules/procurement-routing-ui.js";
 import { mountWarehousePriceHistory } from "./modules/warehouse-price-history.js";
+import { mountChecklistThickness } from "./modules/checklist-thickness.js";
 import {templates as specialtyTemplates} from "./modules/quality-templates.js";
 import {mountZoneHierarchy} from "./modules/zone-hierarchy.js";
 import {mountBrigadePay} from "./modules/brigade-pay.js";
@@ -2720,6 +2721,8 @@ async function load(){
   submitOrdered=action("Подати чекліст",()=>checkboxes.every(cb=>cb.checked)?({items:checkedItems(),status:"submitted"}):null);
  }else if(canEdit)action("Зберегти",()=>({items:checkedItems(),status:"submitted"}));
  if(ordered)syncOrdered();
+ mountChecklistThickness(sb,wrap,{checklist:x,items,canEdit,canManage:manager,
+  isCurrent:()=>actor===user?.id&&pid===e("controlProject").value&&version===analyticsVersion});
  if(manager&&x.status==="submitted"&&x.submitted_by!==user.id&&(!x.report_id||report&&report.worker_id!==user.id&&report.status!=="owner_approved")){
   if(x.submitted_by&&items.length&&items.every(item=>item.done===true))action("Погодити якість",()=>({status:"approved"}));
   action("Повернути чекліст",()=>{const note=prompt("Причина повернення")?.trim();
