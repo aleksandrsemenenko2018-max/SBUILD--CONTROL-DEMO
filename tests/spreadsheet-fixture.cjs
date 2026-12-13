@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const { inflateRawSync } = require('node:zlib');
 
-async function sheetXml(download) {
+async function sheetXml(download, sheetNumber = 1) {
   const zip = await readFile(await download.path());
   const entries = new Map();
   let offset = 0;
@@ -19,7 +19,7 @@ async function sheetXml(download) {
   }
   assert.match(entries.get('[Content_Types].xml'), /spreadsheetml.sheet.main\+xml/);
   assert.match(entries.get('xl/workbook.xml'), /<sheet name="S-BUILD"/);
-  return entries.get('xl/worksheets/sheet1.xml');
+  return entries.get('xl/worksheets/sheet' + sheetNumber + '.xml');
 }
 
 module.exports = { sheetXml };

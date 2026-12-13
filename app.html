@@ -833,6 +833,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button id="clientReportSnapshot" type="button">Відкрити збережений тиждень</button>
 <button id="clientReportPrint" type="button" disabled>Друкувати / PDF</button>
 <button id="clientReportCsv" type="button" disabled>Завантажити CSV</button>
+<button id="clientLocationCsv" type="button" hidden>Деталізація зон CSV</button>
 <button id="clientReportXlsx" type="button" disabled>Завантажити Excel</button>
 <p id="clientReportStatus" role="status"></p>
 <details id="clientOperationPublication" class="sbuild-department-fold">
@@ -1038,7 +1039,7 @@ import {createClient} from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { clientChargeLabels, reportChargeInput } from "./modules/client-report-charges.js";
 import { mountWorkPhotoRechecks } from "./modules/work-photo-rechecks.js";
 import { mountOperationPublication, publishedReceiptImages } from "./modules/client-operation-publication-ui.js";
-import { buildClientReport, buildPublishedClientReport, frozenPublicationHeadings, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, readClientReportSnapshot, renderClientReport, reportPeriod, reportWeek } from "./modules/client-report.js";
+import { buildClientReport, buildPublishedClientReport, frozenPublicationHeadings, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, clientLocationRows, clientLocationCsv, readClientReportSnapshot, renderClientReport, reportPeriod, reportWeek } from "./modules/client-report.js";
 import { summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
 import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
@@ -2203,7 +2204,7 @@ ruleForm.onsubmit=async ev=>{
 };
 const clientResult=e("clientReportResult"),clientStatus=e("clientReportStatus");
 const clientBuild=e("clientReportBuild"),clientPrint=e("clientReportPrint"),clientPhotos=e("clientReportPhotos");
-const clientCsv=e("clientReportCsv"),clientXlsx=e("clientReportXlsx"),clientSnapshot=e("clientReportSnapshot");
+const clientCsv=e("clientReportCsv"),locationCsv=e("clientLocationCsv"),clientXlsx=e("clientReportXlsx"),clientSnapshot=e("clientReportSnapshot");
 const clientChargeForm=e("clientReportChargeForm"),clientChargeStatus=e("clientReportChargeStatus"),clientChargeList=e("clientReportChargeList");
 const clientIsOwner=()=>Boolean(user&&profile?.active&&profile.role==="owner");
 const clientHasRows=()=>Boolean(clientReport?.groups.length||clientReport?.charges?.length);
@@ -2226,6 +2227,7 @@ const clientReceiptSelection=mountClientReportReceipts(e("clientReportReceipts")
 });
 
 function clearClientReport(){
+ locationCsv.hidden=true;
  clientVersion++;
  clientReport=null;
  clientReceiptSelection.setContext(null);
@@ -2253,6 +2255,7 @@ e("logout").addEventListener("click",clearClientReport);
 
 
 function renderClientPreview(){
+ locationCsv.hidden=!clientLocationRows(clientReport.locationTotals).length;
  clientResult.replaceChildren(renderClientReport(document,clientReport,selectedPhotos,selectedClientReceipts));
 }
 
@@ -2525,15 +2528,23 @@ clientSnapshot.onclick=async()=>{
  finally{clientSnapshot.disabled=false}
 };
 
-clientCsv.onclick=()=>{
- if(!clientHasRows()||!clientIsOwner())return;
- const blob=new Blob([clientReportCsv(clientReport)],{type:"text/csv;charset=utf-8"});
+function downloadClientCsv(text,name){
+ const blob=new Blob([text],{type:"text/csv;charset=utf-8"});
  const url=URL.createObjectURL(blob);
  const link=document.createElement("a");
  link.href=url;
- link.download="sbuild-zvit-"+clientReport.period.start+".csv";
+ link.download=name+".csv";
  link.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+clientCsv.onclick=()=>{
+ if(!clientHasRows()||!clientIsOwner())return;
+ downloadClientCsv(clientReportCsv(clientReport),"sbuild-zvit-"+clientReport.period.start);
+};
+locationCsv.onclick=()=>{
+ if(!clientReport||!clientIsOwner())return;
+ const rows=clientLocationRows(clientReport.locationTotals);
+ if(rows.length)downloadClientCsv(clientLocationCsv(rows),"sbuild-detalizatsiia-"+clientReport.period.start);
 };
 
 clientXlsx.onclick=async()=>{
@@ -2541,7 +2552,8 @@ clientXlsx.onclick=async()=>{
  const version=clientVersion,report=clientReport;
  clientXlsx.disabled=true;
  try{
-  const file=await spreadsheetBlob(clientReportXlsxRows(report));
+  const rows=clientLocationRows(report.locationTotals);
+  const file=await spreadsheetBlob(clientReportXlsxRows(report),rows.length?[{name:"Поверхи та приміщення",rows}]:[]);
   if(version===clientVersion)downloadSpreadsheet(file,"sbuild-zvit-"+report.period.start);
  }catch(error){if(version===clientVersion)clientStatus.textContent=error.message}
  finally{if(version===clientVersion)clientXlsx.disabled=false}

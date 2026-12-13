@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clientLocationTotals } from '../modules/client-location-totals.js';
-import { buildPublishedClientReport, clientReportXlsxRows } from '../modules/client-report.js';
+import { workbookParts } from '../modules/spreadsheet.js';
+import { buildPublishedClientReport, clientReportXlsxRows, clientLocationRows, clientLocationCsv } from '../modules/client-report.js';
 
 test('adds separate location totals from frozen IDs without changing the invoice', () => {
   const operations = [
@@ -28,6 +29,15 @@ test('adds separate location totals from frozen IDs without changing the invoice
   assert.equal(report.knownTotal, 1212);
   assert.equal(report.publishedTotal, 1222);
   assert.deepEqual(clientReportXlsxRows({ ...report, locationTotals }), original);
+  const details = clientLocationRows(locationTotals);
+  const workbook = workbookParts(original, [{ name: 'Поверхи та приміщення', rows: details }]);
+  assert.equal(workbook['xl/worksheets/sheet1.xml'], workbookParts(original)['xl/worksheets/sheet1.xml']);
+  assert.match(workbook['xl/workbook.xml'], /name="Поверхи та приміщення" sheetId="2" r:id="rId2"/u);
+  assert.match(workbook['xl/_rels/workbook.xml.rels'], /Id="rId2".*Target="worksheets\/sheet2.xml"/u);
+  assert.match(workbook['xl/worksheets/sheet2.xml'], /Не зафіксовано/u);
+  assert.match(clientLocationCsv(details), /"Поверх","Поверх 1","5\.05",""/u);
+  assert.doesNotMatch(clientLocationCsv(details), /12\.22/u);
+  assert.throws(() => workbookParts(original, [{ name: 's-build', rows: details }]), /назва/);
   assert.throws(() => clientLocationTotals(operations, dimensions.slice(1)), /неповна/);
   assert.throws(() => clientLocationTotals(operations, [...dimensions, dimensions[0]]), /Некоректна/);
 });

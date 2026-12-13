@@ -22,7 +22,7 @@ export function spreadsheetSum(column, firstRow, lastRow, value) {
   return { [sumFormula]: `ROUND(SUM(${column}${firstRow}:${column}${lastRow}),2)`, value };
 }
 
-export function workbookParts(rows) {
+function worksheetXml(rows) {
   if (rows.length > 1048576 || rows.some(row => row.length > 16384)) {
     throw new Error('Рядки або стовпці перевищують ліміт Excel.');
   }
@@ -40,26 +40,44 @@ export function workbookParts(rows) {
     }).join('');
     return '<row r="' + (index + 1) + '">' + cells + '</row>';
   }).join('');
-  return {
+  return prolog + '<worksheet xmlns="' + spreadsheet + '"><sheetData>' + data + '</sheetData></worksheet>';
+}
+
+export function workbookParts(rows, additionalSheets = []) {
+  const sheets = [{ name: 'S-BUILD', rows }, ...additionalSheets];
+  const names = new Set();
+  const parts = sheets.map((sheet, position) => {
+    const { name } = sheet;
+    if (typeof name !== 'string' || !name.trim() || name.length > 31 ||
+        /[\\/:?*\[\]]/.test(name) || name.startsWith("'") || name.endsWith("'") ||
+        names.has(name.toUpperCase())) throw new Error('Некоректна назва аркуша Excel.');
+    names.add(name.toUpperCase());
+    return { name, index: position + 1, content: worksheetXml(sheet.rows) };
+  });
+  const workbook = {
     '[Content_Types].xml': prolog + '<Types xmlns="' + contentTypes + '">' +
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
       '<Default Extension="xml" ContentType="application/xml"/>' +
       '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+      parts.map(({ index }) => '<Override PartName="/xl/worksheets/sheet' + index +
+        '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('') + '</Types>',
     '_rels/.rels': prolog + '<Relationships xmlns="' + packageRelations + '">' +
       '<Relationship Id="rId1" Type="' + officeRelations + '/officeDocument" Target="xl/workbook.xml"/></Relationships>',
     'xl/workbook.xml': prolog + '<workbook xmlns="' + spreadsheet + '" xmlns:r="' + officeRelations + '">' +
-      '<sheets><sheet name="S-BUILD" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      '<sheets>' + parts.map(({ index, name }) => '<sheet name="' + xml(name) + '" sheetId="' +
+        index + '" r:id="rId' + index + '"/>').join('') + '</sheets></workbook>',
     'xl/_rels/workbook.xml.rels': prolog + '<Relationships xmlns="' + packageRelations + '">' +
-      '<Relationship Id="rId1" Type="' + officeRelations + '/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
-    'xl/worksheets/sheet1.xml': prolog + '<worksheet xmlns="' + spreadsheet + '"><sheetData>' + data + '</sheetData></worksheet>'
+      parts.map(({ index }) => '<Relationship Id="rId' + index + '" Type="' + officeRelations +
+        '/worksheet" Target="worksheets/sheet' + index + '.xml"/>').join('') + '</Relationships>',
   };
+  for (const { index, content } of parts) workbook['xl/worksheets/sheet' + index + '.xml'] = content;
+  return workbook;
 }
 
-export async function spreadsheetBlob(rows) {
+export async function spreadsheetBlob(rows, additionalSheets = []) {
   const { zipSync } = await import('https://esm.sh/fflate@0.8.2');
   const encoder = new TextEncoder();
-  const files = Object.fromEntries(Object.entries(workbookParts(rows)).map(([path, content]) => [path, encoder.encode(content)]));
+  const files = Object.fromEntries(Object.entries(workbookParts(rows, additionalSheets)).map(([path, content]) => [path, encoder.encode(content)]));
   return new Blob([zipSync(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 

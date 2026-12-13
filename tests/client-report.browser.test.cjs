@@ -610,9 +610,22 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     assert.match(csv, /12510\.51/);
     assert.doesNotMatch(csv, /9999|PRIVATE/);
 
+    const dimensionsEvent = page.waitForEvent('download');
+    await page.locator('#clientLocationCsv').click();
+    const dimensionsCsv = await readFile(await (await dimensionsEvent).path(), 'utf8');
+    assert.match(dimensionsCsv, /"Поверх","Первинний поверх","12500\.01"/u);
+    assert.match(dimensionsCsv, /"Приміщення","Первинний поверх \/ Первинне приміщення","12500\.01"/u);
+    assert.doesNotMatch(dimensionsCsv, /12510\.51|Погоджена доплата|PRIVATE|9999/u);
+    assert.doesNotMatch(csv, /Первинний поверх/u);
+
     const xlsxEvent = page.waitForEvent('download');
     await page.locator('#clientReportXlsx').click();
-    const sheet = await sheetXml(await xlsxEvent);
+    const workbook = await xlsxEvent;
+    const sheet = await sheetXml(workbook);
+    const locationSheet = await sheetXml(workbook, 2);
+    assert.match(locationSheet, /Первинний поверх \/ Первинне приміщення/u);
+    assert.match(locationSheet, /<c r="C3"><v>12500\.01<\/v><\/c>/u);
+    assert.doesNotMatch(locationSheet, /12510\.51|Погоджена доплата|PRIVATE|9999/u);
     assert.equal(sheet.split(label).length, 2);
     assert.match(sheet, /<c r="I2"><v>12500\.01<\/v><\/c>/);
     assert.match(sheet, /Погоджена доплата/);
@@ -620,6 +633,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     assert.doesNotMatch(sheet, /9999|PRIVATE/);
 
     await page.locator('#clientWeek').fill('2026-11-30');
+    assert.equal(await page.locator('#clientLocationCsv').isVisible(), false);
     await build.click();
     await preview.getByText('За цей тиждень затверджених робіт немає.').waitFor();
     assert.ok(await page.locator('#clientReportCsv').isDisabled());

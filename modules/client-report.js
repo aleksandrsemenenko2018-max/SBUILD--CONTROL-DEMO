@@ -323,3 +323,21 @@ export function clientReportCsv(report) {
     csvCell(index && col >= 8 && typeof value === 'number' ? value.toFixed(2) : value)
   ).join(',')).join('\r\n') + '\r\n';
 }
+
+
+export function clientLocationRows(totals) {
+  if (!totals || (!totals.floors.length && !totals.rooms.length)) return [];
+  return [
+    ['Рівень деталізації', 'Місце виконання', 'Сума робіт, UAH', 'Операцій без зафіксованого місця'],
+    ...totals.floors.map(row => ['Поверх', row.label, row.cents / 100, '']),
+    ...(totals.missingFloors ? [['Поверх', 'Не зафіксовано', '', totals.missingFloors]] : []),
+    ...totals.rooms.map(row => ['Приміщення', row.label, row.cents / 100, '']),
+    ...(totals.missingRooms ? [['Приміщення', 'Не зафіксовано', '', totals.missingRooms]] : [])
+  ];
+}
+
+export function clientLocationCsv(rows) {
+  return '\uFEFF' + rows.map((row, index) => row.map((value, column) =>
+    csvCell(index && column === 2 && typeof value === 'number' ? value.toFixed(2) : value)
+  ).join(',')).join('\r\n') + '\r\n';
+}
