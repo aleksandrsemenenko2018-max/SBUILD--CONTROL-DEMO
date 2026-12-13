@@ -130,6 +130,7 @@ set local role authenticated;
 do $$
 declare
   project constant uuid := '00000000-0000-4000-8000-000000008601';
+  first_op constant uuid := '00000000-0000-4000-8000-000000008641';
   today constant date := current_setting('test.attachment.date')::date;
 begin
   assert exists (select 1 from public.sbuild_client_operation_charge_details(project, today-6,today)
