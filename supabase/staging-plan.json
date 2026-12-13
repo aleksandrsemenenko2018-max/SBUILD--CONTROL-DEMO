@@ -84,6 +84,10 @@
       ]
     },
     {
+      "file": "staged/work_photo_questions.sql",
+      "after": ["staged/work_photo_evidence.sql"]
+    },
+    {
       "file": "staged/work_photo_rechecks.sql",
       "after": [
         "staged/work_assignments.sql",
@@ -381,6 +385,12 @@
       ]
     },
     {
+      "file": "staged/project_pdf_remarks.sql",
+      "after": [
+        "staged/project_pdf_catalog.sql"
+      ]
+    },
+    {
       "file": "staged/open_job_listings.sql",
       "after": [
         "staged/work_instruction_acknowledgement.sql"
@@ -457,6 +467,14 @@
     {
       "file": "staged/client_purchase_plan.sql",
       "after": ["staged/client_operation_project_scope.sql"]
+    },
+    {
+      "file": "staged/technical_decisions.sql",
+      "after": ["migrations/20261127230500_scope_project_communications.sql"]
+    },
+    {
+      "file": "staged/technical_decision_reviewer_candidates.sql",
+      "after": ["staged/technical_decisions.sql"]
     }
   ],
   "activation": [

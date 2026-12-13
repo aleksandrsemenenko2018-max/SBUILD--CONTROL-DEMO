@@ -31,7 +31,8 @@ run_suite sbuild_service_visits_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_currency.sql tests/sql/project-currency.sql
 run_suite sbuild_project_pdf_catalog_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/zone_hierarchy.sql tests/sql/project-pdf-catalog-fixture.sql \
-  supabase/staged/project_pdf_catalog.sql tests/sql/project-pdf-catalog.sql
+  supabase/staged/project_pdf_catalog.sql tests/sql/project-pdf-catalog.sql \
+  supabase/staged/project_pdf_remarks.sql tests/sql/project-pdf-remarks.sql
 run_suite sbuild_open_job_listings_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/work_assignments.sql \
   supabase/staged/work_instruction_acknowledgement.sql \
@@ -44,6 +45,7 @@ run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-instruction-fixture.sql supabase/staged/work_instruction_acknowledgement.sql tests/sql/work-instruction.sql \
   tests/sql/photo-requirements-fixture.sql supabase/staged/photo_requirements_control.sql tests/sql/photo-requirements.sql \
   tests/sql/work-photo-evidence-fixture.sql supabase/staged/work_photo_evidence.sql tests/sql/work-photo-evidence.sql \
+  supabase/staged/work_photo_questions.sql tests/sql/work-photo-questions.sql \
   supabase/staged/work_photo_rechecks.sql tests/sql/work-photo-rechecks.sql \
   tests/sql/attendance-payroll-fixture.sql supabase/staged/attendance_weekly_payroll.sql tests/sql/attendance-payroll.sql \
   supabase/staged/attendance_days_off.sql tests/sql/attendance-days-off.sql \
@@ -73,7 +75,9 @@ psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
   -f supabase/staged/material_request_routing.sql -f tests/sql/material-request-routing.sql \
   -f supabase/staged/service_visits.sql -f supabase/staged/telegram_notification_delivery.sql \
   -f tests/sql/urgent-service-requests-fixture.sql -f supabase/staged/urgent_service_requests.sql \
-  -f tests/sql/urgent-service-requests.sql
+  -f tests/sql/urgent-service-requests.sql \
+  -f supabase/staged/technical_decisions.sql -f tests/sql/technical-decisions.sql \
+  -f supabase/staged/technical_decision_reviewer_candidates.sql -f tests/sql/technical-decision-reviewer-candidates.sql
 
 bash tests/sql/run-staging-baseline-catalog.sh
 

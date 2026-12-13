@@ -16,13 +16,17 @@ async function loadLocalPdf(file) {
   }) };
 }
 
-export function bindPdfPagePreview({ input, number, button, output, status, getFile = () => input.files[0] }) {
+export function bindPdfPagePreview({
+  input, number, button, output, status, getFile = () => input.files[0],
+  onPageRendered = () => {}, onClear = () => {}
+}) {
   let selection = 0;
   let activeRender;
   const clear = () => {
     selection++;
     activeRender?.cancel();
     output.replaceChildren();
+    onClear();
     status.textContent = '';
     button.disabled = false;
   };
@@ -39,10 +43,11 @@ export function bindPdfPagePreview({ input, number, button, output, status, getF
     }
     button.disabled = true;
     status.textContent = 'Відкриваємо сторінку…';
+    const file = getFile();
     let loading;
     let render;
     try {
-      ({ loading } = await loadLocalPdf(getFile()));
+      ({ loading } = await loadLocalPdf(file));
       const pdf = await loading.promise;
       if (current !== selection) return;
       if (pageNumber > pdf.numPages) throw new Error('У PDF сторінок: ' + pdf.numPages + '.');
@@ -55,13 +60,20 @@ export function bindPdfPagePreview({ input, number, button, output, status, getF
       canvas.height = Math.ceil(viewport.height);
       canvas.style.maxWidth = '100%';
       canvas.style.height = 'auto';
+      canvas.style.display = 'block';
       canvas.setAttribute('aria-label', 'Сторінка ' + pageNumber + ' з ' + pdf.numPages);
       render = page.render({ canvasContext: canvas.getContext('2d'), viewport });
       activeRender = render;
       await render.promise;
       if (current !== selection) return;
-      output.replaceChildren(canvas);
+      const frame = document.createElement('div');
+      frame.style.position = 'relative';
+      frame.style.display = 'inline-block';
+      frame.style.maxWidth = '100%';
+      frame.append(canvas);
+      output.replaceChildren(frame);
       status.textContent = canvas.getAttribute('aria-label');
+      onPageRendered({ file, frame, page: pageNumber, pageCount: pdf.numPages });
     } catch (error) {
       if (current === selection) status.textContent = error.message;
     } finally {

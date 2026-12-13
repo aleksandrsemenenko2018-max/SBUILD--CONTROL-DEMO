@@ -839,7 +839,12 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button id="projectLedgerMore" type="button" hidden>Показати ще</button>
 <details id="projectTransportTrips" class="sbuild-department-fold"></details>
 </div>
-</details></section></div></details><details id="sbuildPhotos"><summary>Фотофіксація робіт · приховані роботи · звіт замовнику</summary><div style="padding:12px"><label>Об'єкт<select id="photoProject"></select></label><label>Звіт про виконану роботу<select id="photoReport"></select></label><form id="photoUploadForm"><label>Етап<select name="stage"><option value="before">До початку</option><option value="during">У процесі</option><option value="after">Після завершення</option><option value="hidden_before_close">Прихована робота перед закриттям</option></select></label><label>Фото<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required></label><input name="note" placeholder="Коментар до фото"><button>Додати фото</button></form><h3>Вимоги до фотозвіту</h3><form id="photoRulesForm" class="hidden"><label><input name="before" type="checkbox" checked> Фото «до» обов'язкове</label><label><input name="during" type="checkbox" disabled> Фото «у процесі» обов'язкове</label><label><input name="after" type="checkbox" checked> Фото «після» обов'язкове</label><label><input name="hidden" type="checkbox"> Приховані роботи — фото перед закриттям</label><label><input name="recheck" type="checkbox"> Повторне фото наступного спеціаліста</label><button>Зберегти вимоги</button></form><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><div id="photoGallery"></div><section id="workPhotoRecheckManager" hidden></section>
+</details></section></div></details><details id="sbuildPhotos"><summary>Фотофіксація робіт · приховані роботи · звіт замовнику</summary><div style="padding:12px"><label>Об'єкт<select id="photoProject"></select></label><label>Звіт про виконану роботу<select id="photoReport"></select></label><form id="photoUploadForm"><label>Етап<select name="stage"><option value="before">До початку</option><option value="during">У процесі</option><option value="after">Після завершення</option><option value="hidden_before_close">Прихована робота перед закриттям</option></select></label><label>Фото<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required></label><input name="note" placeholder="Коментар до фото"><button>Додати фото</button></form><h3>Вимоги до фотозвіту</h3><form id="photoRulesForm" class="hidden"><label><input name="before" type="checkbox" checked> Фото «до» обов'язкове</label><label><input name="during" type="checkbox" disabled> Фото «у процесі» обов'язкове</label><label><input name="after" type="checkbox" checked> Фото «після» обов'язкове</label><label><input name="hidden" type="checkbox"> Приховані роботи — фото перед закриттям</label><label><input name="recheck" type="checkbox"> Повторне фото наступного спеціаліста</label><button>Зберегти вимоги</button></form><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><div id="photoGallery"></div>
+<section id="workPhotoQuestionViewer" hidden>
+<button type="button" id="workPhotoQuestionClose">Закрити фото</button>
+<div style="position:relative"><img id="workPhotoQuestionImage" alt="Приватне фото роботи" style="display:block;max-width:100%;max-height:65vh" referrerpolicy="no-referrer"></div>
+<section id="workPhotoQuestionEditor"></section>
+</section><section id="workPhotoRecheckManager" hidden></section>
 <details id="workPhotoRecheckQueue" class="sbuild-department-fold">
 <summary>Мої повторні перевірки</summary>
 <div><button type="button" data-recheck-refresh>Оновити повторні перевірки</button><div data-recheck-rows></div></div>
@@ -1061,7 +1066,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <summary>Приватний архів креслень</summary>
 <label>Об’єкт архіву<select id="privateDrawingProject"></select></label>
 <section id="sbuildPrivateProjectPdfs"></section>
-</details><label>PDF<input id="pdf" type="file" accept="application/pdf"></label><label>Номер сторінки<input id="page" type="number" value="1" min="1"></label><button id="openPdf">Відкрити сторінку</button><button id="openPdfNative" type="button">Відкрити PDF в окремому вікні</button><p id="drawingOpenedName"></p><p id="drawingPageStatus" role="status"></p><div id="drawingPagePreview"></div><details class="sbuild-department-fold">
+</details><label>PDF<input id="pdf" type="file" accept="application/pdf"></label><label>Номер сторінки<input id="page" type="number" value="1" min="1"></label><button id="openPdf">Відкрити сторінку</button><button id="openPdfNative" type="button">Відкрити PDF в окремому вікні</button><p id="drawingOpenedName"></p><p id="drawingPageStatus" role="status"></p><div id="drawingPagePreview"></div><section id="drawingPageRemarks" hidden></section><details class="sbuild-department-fold">
 <summary>Попередній кошторис із PDF</summary>
 <p class="muted">Текст і таблиці обробляються в браузері. Перевірте обсяги за кресленням, введіть розцінки та погодьте потрібні рядки.</p>
 <div class="grid"><button type="button" id="analysePdf">Прочитати PDF</button><button type="button" id="addPdfEstimateRow">Додати позицію</button></div>
@@ -1111,6 +1116,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div class="grid"><button type="button" id="exportPdfWorkerXlsx">Кошторис виконавця · Excel</button><button type="button" id="exportPdfCustomerXlsx">Кошторис замовника · Excel</button></div>
 <div class="grid"><button type="button" id="printPdfWorkerEstimate">Кошторис виконавця · PDF</button><button type="button" id="printPdfCustomerEstimate">Кошторис замовника · PDF</button></div>
 </details></section></div></main><script type="module">
+import {mountWorkPhotoQuestions} from "./modules/work-photo-questions.js";
+import {mountTechnicalDecisions} from "./modules/technical-decisions.js";
+import {mountProjectPdfRemarks} from "./modules/project-pdf-remarks.js";
 import {mountPrivateProjectPdfs} from "./modules/private-project-pdfs.js";
 import {bindPdfPagePreview} from "./modules/pdf-page-preview.js";
 import {openPdfPreview,isStorageObjectPath,signedStorageUrl} from "./modules/upload-safety.js";
@@ -1631,17 +1639,16 @@ $("inviteForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.tar
 $("copyInvite").onclick=async()=>{try{await navigator.clipboard.writeText($("inviteLink").value);status("Посилання скопійовано")}catch{ $("inviteLink").select();status("Скопіюйте виділене посилання")}};
 $("sendTelegram").onclick=()=>{const url=$("inviteLink").value;window.open("https://t.me/share/url?url="+encodeURIComponent(url)+"&text="+encodeURIComponent("Запрошення до S-BUILD Control. Відкрийте посилання, зареєструйтеся та подайте заявку."),"_blank","noopener")};
 $("redeemForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {data,error}=await sb.functions.invoke("sbuild-invitations",{body:{action:"redeem",...(inviteToken?{token:inviteToken}:{code:f.get("code")}),name:f.get("name")}});if(error||data?.error)return err(error||data.error);status("Заявку подано: "+data.status)};
-bindPdfPagePreview({
-  input:$("pdf"),number:$("page"),button:$("openPdf"),output:$("drawingPagePreview"),status:$("drawingPageStatus"),getFile:getSelectedPdf
-});
 const privateDrawingProject=$("privateDrawingProject");
 const privateDrawingArchive=$("privateDrawingArchive");
 let privateDrawingRequest=0;
 let privateDrawingRooms=[];
 let privateDrawingScopeKey="";
 let storedDrawingProject=null;
+let storedDrawing=null;
 $("pdf").addEventListener("change",()=>{
   storedDrawingProject=null;
+  storedDrawing=null;
   $("drawingOpenedName").textContent="";
 });
 const privateDrawingScope=()=>{
@@ -1649,12 +1656,29 @@ const privateDrawingScope=()=>{
   return profile?.active&&user?.id&&projects.some(project=>project.id===projectId)
     ?{actor:user.id,role:profile.role,projectId,rooms:privateDrawingRooms}:null;
 };
+const projectPdfRemarks=mountProjectPdfRemarks({
+  db:sb,panel:$("drawingPageRemarks"),
+  getScope:()=>{
+    const scope=privateDrawingScope();
+    return scope?{...scope,zones:privateDrawingRooms}:null;
+  }
+});
+bindPdfPagePreview({
+  input:$("pdf"),number:$("page"),button:$("openPdf"),output:$("drawingPagePreview"),
+  status:$("drawingPageStatus"),getFile:getSelectedPdf,onClear:projectPdfRemarks.detach,
+  onPageRendered({file,frame,page}){
+    if(file!==storedDrawing?.blob)return;
+    const {id,projectId}=storedDrawing;
+    void projectPdfRemarks.attach({frame,page,pdfId:id,projectId});
+  }
+});
 const projectPdfs=mountPrivateProjectPdfs({
   sb,panel:$("sbuildPrivateProjectPdfs"),getScope:privateDrawingScope,
-  onOpen({blob,projectId,title}){
+  onOpen({blob,id,projectId,title}){
     if(privateDrawingScope()?.projectId!==projectId)return;
     setStoredPdf(blob);
     storedDrawingProject=projectId;
+    storedDrawing={blob,id,projectId};
     $("page").value="1";
     $("drawingOpenedName").textContent=title;
     const viewer=$("openPdf").closest("details");
@@ -1668,6 +1692,7 @@ function resetPrivateDrawings(){
   privateDrawingProject.replaceChildren();
   privateDrawingArchive.open=false;
   projectPdfs.reset();
+  projectPdfRemarks.reset();
 }
 async function refreshPrivateDrawings(){
   if(!privateDrawingArchive.open)return;
@@ -1708,6 +1733,16 @@ $("loadApprovals").onclick=async()=>{const {data,error}=await sb.functions.invok
 
 // v26: project contacts, Telegram and question threads
 let sbuildContacts=[],sbuildQuestions=[];
+const sbuildPendingDecisions=new Map();
+let sbuildDecisionPanels=[];
+function disposeTechnicalDecisions(){
+ for(const panel of sbuildDecisionPanels)panel.dispose();
+ sbuildDecisionPanels=[];
+}
+$("logout").addEventListener("click",()=>{
+ disposeTechnicalDecisions();
+ sbuildPendingDecisions.clear();
+});
 let sbuildSelectedProject=null;
 function sbuildInitCompactNav(){const host=$("sbuildComms");if(!host||$("sbuildObjectNav"))return;const heading=host.querySelector("h3");if(heading)heading.textContent="Питання та контакти";const intro=host.querySelector("p");if(intro)intro.remove();const nav=document.createElement("div");nav.id="sbuildObjectNav";const bot=$("sbuildBotSetup");const botSection=bot?.closest(".sbuild-comms-fold")||bot;host.insertBefore(nav,botSection?.parentElement===host?botSection:null);const panel=document.createElement("div");panel.id="sbuildObjectPanel";panel.hidden=true;host.append(panel);const sections=[["Контакти","sbuildContactList"],["Відкриті питання","sbuildQuestionList"]];const contacts=document.createElement("details");contacts.className="sbuild-nav-sub";const cs=document.createElement("summary");cs.textContent="Контакти та спеціалісти";contacts.append(cs);contacts.append($("sbuildContactList"));const contactForm=document.createElement("details");contactForm.className="sbuild-nav-sub sbuild-nav-form";const cfs=document.createElement("summary");cfs.textContent="＋ Додати контакт";contactForm.append(cfs,$("sbuildContactForm"));contacts.append(contactForm);const questions=document.createElement("details");questions.className="sbuild-nav-sub";const qs=document.createElement("summary");qs.textContent="Питання та погодження";questions.append(qs,$("sbuildQuestionList"));const questionForm=document.createElement("details");questionForm.className="sbuild-nav-sub sbuild-nav-form";const qfs=document.createElement("summary");qfs.textContent="＋ Нове звернення";questionForm.append(qfs,$("sbuildQuestionForm"));questions.insertBefore(questionForm,$("sbuildQuestionList"));panel.append(questions,contacts);
 panel.addEventListener("toggle",event=>{
@@ -1735,6 +1770,8 @@ async function sbuildLoadComms(){
     sbuildQuestions=[];
     sbuildSelectedProject=null;
     sbuildTelegramSends.clear();
+    disposeTechnicalDecisions();
+    sbuildPendingDecisions.clear();
     sbuildRenderContacts();
     $("sbuildQuestionList").replaceChildren();
     sbuildCommsFeedback("");
@@ -1923,6 +1960,7 @@ async function sbuildRenderQuestions(){
       retry.disabled=true;
       await sbuildRenderQuestions();
     };
+    disposeTechnicalDecisions();
     root.replaceChildren(warning,retry);
     return;
   }
@@ -1941,6 +1979,13 @@ async function sbuildRenderQuestions(){
   }
   const project=projects.find(item=>item.id===projectId),projectName=project?.name||"Об’єкт";
   const view=document.createDocumentFragment();
+  const decisionCards=[];
+  function addDecisionCard(card,question){
+    const panel=document.createElement("details");
+    panel.hidden=true;
+    card.append(panel);
+    decisionCards.push({panel,question});
+  }
   const heading=document.createElement("div");
   heading.className="sbuild-questions-heading";
   heading.textContent="Звернення в роботі · "+active.length;
@@ -1974,6 +2019,7 @@ async function sbuildRenderQuestions(){
       detail.append(await sbuildQuestionMessage(message,message.author_contact_id?"Telegram · ":"Працівник · "));
     }
     row.append(top,description,detail);
+    addDecisionCard(row,question);
     if(profile?.active&&profile.role==="owner"&&question.status==="draft")sbuildRenderTelegramSend(row,question,contact);
     view.append(row);
   }
@@ -1998,12 +2044,20 @@ async function sbuildRenderQuestions(){
       body.textContent=question.description;
       card.append(head,body);
       for(const message of replies)card.append(await sbuildQuestionMessage(message,"Telegram · "));
+      addDecisionCard(card,question);
       group.append(card);
     }
     archive.append(group);
   }
   view.append(archive);
-  if(isCurrent())root.replaceChildren(view);
+  if(isCurrent()){
+    disposeTechnicalDecisions();
+    root.replaceChildren(view);
+    sbuildDecisionPanels=decisionCards.map(({panel,question})=>mountTechnicalDecisions({
+      sb,panel,question,pending:sbuildPendingDecisions,
+      getState:()=>({user,profile,projectId:sbuildSelectedProject})
+    }));
+  }
 }
 $("sbuildQuestionProject").onchange=sbuildUpdateRecipients;
 $("sbuildContactForm").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;let feedback=$("sbuildContactFeedback");if(!feedback){feedback=document.createElement("p");feedback.id="sbuildContactFeedback";feedback.setAttribute("role","status");form.append(feedback)}feedback.textContent="Зберігаємо контакт…";const f=new FormData(form);if(!$("sbuildContactProject").value){feedback.textContent="Виберіть об’єкт";return}if(!String(f.get("name")||"").trim()){feedback.textContent="Вкажіть ім’я контакту";return}const {error}=await sb.from("sbuild_project_contacts").insert({project_id:$("sbuildContactProject").value,name:String(f.get("name")).trim(),role:f.get("role"),phone:String(f.get("phone")||"").trim()});if(error){feedback.textContent="Не вдалося зберегти: "+(error.message||"помилка Supabase");return err(error)}feedback.textContent="✓ Контакт успішно додано";form.reset();status("Контакт додано");await sbuildLoadComms();sbuildProjectPicker();sbuildUpdateRecipients();sbuildCheckTelegramReplies().catch(console.warn)};
@@ -2094,7 +2148,7 @@ function sbuildCompactDepartmentNavigation(){
  };
  add("reports",[{label:"＋ Новий звіт",ids:["reportForm","dictatedWorkFold","workCatalogFold"]},{label:"Звіти та погодження",ids:["reportList"]}]);
  add("invite",[{label:"＋ Запросити працівника",ids:["inviteForm","inviteResult","inviteShare"]},{label:"Заявки на підключення",ids:["loadApprovals","approvalList"]},{label:"Приєднатися за кодом",ids:["redeemForm"]}]);
- add("drawings",[{label:"Креслення та перегляд PDF",ids:["pdf","page","openPdf","openPdfNative","drawingOpenedName","drawingPageStatus","drawingPagePreview"]}]);
+ add("drawings",[{label:"Креслення та перегляд PDF",ids:["pdf","page","openPdf","openPdfNative","drawingOpenedName","drawingPageStatus","drawingPagePreview","drawingPageRemarks"]}]);
  const pf=document.getElementById("projectForm");
  if(pf&&!pf.closest("details")&&pf.parentElement){
   const d=document.createElement("details");d.className="sbuild-department-fold";
@@ -2498,6 +2552,42 @@ const fill=(id,items,placeholder)=>{const x=e(id),old=x.value;x.replaceChildren(
 let reports=[],photoRows=[];
 let reportRequest=0,photoRequest=0;
 let pendingPhoto=null;
+let questionSelection=null,questionRequest=0;
+const questionViewer=e("workPhotoQuestionViewer"),questionImage=e("workPhotoQuestionImage");
+const questionScope=()=>{
+ const selected=questionSelection;
+ return selected&&selected.actor===user?.id&&profile?.active&&selected.projectId===e("photoProject").value&&
+  selected.reportId===e("photoReport").value
+  ?{actor:selected.actor,role:profile.role,photoId:selected.photoId}:null;
+};
+const photoQuestions=mountWorkPhotoQuestions({sb,panel:e("workPhotoQuestionEditor"),image:questionImage,getScope:questionScope});
+function closePhotoQuestions(){
+ questionRequest++;
+ questionSelection=null;
+ photoQuestions.reset();
+ questionImage.removeAttribute("src");
+ questionViewer.hidden=true;
+}
+e("workPhotoQuestionClose").onclick=closePhotoQuestions;
+async function openPhotoQuestions(photo){
+ closePhotoQuestions();
+ const request=questionRequest,actor=user?.id,projectId=e("photoProject").value,reportId=e("photoReport").value;
+ if(!actor||!profile?.active)return;
+ const selected=()=>request===questionRequest&&actor===user?.id&&profile?.active&&
+  projectId===e("photoProject").value&&reportId===e("photoReport").value&&photoRows.includes(photo);
+ try{
+  const result=await sb.storage.from("sbuild-work-photos").createSignedUrl(photo.storage_path,120);
+  if(!selected())return;
+  const url=signedStorageUrl(result.data?.signedUrl,sbuildStorageOrigin,"sbuild-work-photos");
+  if(!url||result.error)throw new Error("Фото недоступне.");
+  questionSelection={actor,projectId,reportId,photoId:photo.id};
+  questionImage.src=url;
+  questionViewer.hidden=false;
+  await photoQuestions.refresh();
+ }catch(error){
+  if(selected())msg.textContent=error.message||"Не вдалося відкрити фото.";
+ }
+}
 const ruleForm=e("photoRulesForm");
 const rechecks=mountWorkPhotoRechecks(sb,
  ()=>user&&profile?.active?{id:user.id,role:profile.role}:null,
@@ -2519,6 +2609,7 @@ function updateRecheck(){
 }
 ruleForm.elements.hidden.addEventListener("change",updateRecheck);
 async function load(){
+ closePhotoQuestions();
  if(!user)return;
  const request=++reportRequest,actor=user.id;
  e("clientReportCharges").classList.toggle("hidden",!clientIsOwner());
@@ -2540,6 +2631,7 @@ async function load(){
  await loadPhotos();
 }
 async function loadPhotos(){
+ closePhotoQuestions();
  const request=++photoRequest,actor=user?.id,pid=e("photoProject").value;
  const rid=e("photoReport").value,gal=e("photoGallery");
  photoRows=[];gal.replaceChildren();ruleForm.classList.add("hidden");
@@ -2563,13 +2655,21 @@ async function loadPhotos(){
   (stages.has("during")?"так":req.data?.required_during?"обов’язкове, ще немає":"ні")+
   " · Після: "+(stages.has("after")?"так":"ні")+" · Приховані: "+(stages.has("hidden_before_close")?"так":"ні");
  for(const photo of photoRows){const div=document.createElement("div");div.className="item";const label=document.createElement("span");label.textContent=(photo.stage==="hidden_recheck"?"Повторне фото":photo.stage)+" · "+(photo.note||"");div.append(label);
- const b=document.createElement("button");b.type="button";b.textContent="Переглянути";b.onclick=async()=>{const x=await sb.storage.from("sbuild-work-photos").createSignedUrl(photo.storage_path,120);const url=signedStorageUrl(x.data?.signedUrl,sbuildStorageOrigin,"sbuild-work-photos");if(url)window.open(url,"_blank","noopener,noreferrer");else msg.textContent=x.error?.message||"Посилання на фото недоступне"};div.append(b);gal.append(div)}
+ const b=document.createElement("button");b.type="button";b.textContent="Переглянути";b.onclick=async()=>{const x=await sb.storage.from("sbuild-work-photos").createSignedUrl(photo.storage_path,120);const url=signedStorageUrl(x.data?.signedUrl,sbuildStorageOrigin,"sbuild-work-photos");if(url)window.open(url,"_blank","noopener,noreferrer");else msg.textContent=x.error?.message||"Посилання на фото недоступне"};div.append(b);
+ if(["owner","technical_director","commercial_director","foreman","brigadier","worker","accountant"].includes(profile?.role)){
+  const annotate=document.createElement("button");
+  annotate.type="button";
+  annotate.textContent="Питання на фото";
+  annotate.onclick=()=>openPhotoQuestions(photo);
+  div.append(annotate);
+ }
+ gal.append(div)}
  await rechecks.loadManager(selected,req.data?.requires_recheck===true);
 }
 e("photoProject").onchange=()=>load().catch(x=>msg.textContent=x.message);
 e("photoReport").onchange=()=>loadPhotos().catch(x=>msg.textContent=x.message);
 function refreshOpenPhotoPanel(){
- if(!e("sbuildPhotos").open)return;
+ if(!e("sbuildPhotos").open){closePhotoQuestions();return;}
  void load().catch(x=>msg.textContent=x.message);
  if(profile?.active&&profile.role!=="owner")void rechecks.loadQueue();
 }
@@ -3061,6 +3161,7 @@ clientPrint.onclick=async()=>{
  preview.focus();preview.print();
 };
 return ()=>{
+ closePhotoQuestions();
  reportRequest+=1;photoRequest+=1;reports=[];photoRows=[];pendingPhoto=null;
  rechecks.reset();
  e("sbuildPhotos").open=false;
