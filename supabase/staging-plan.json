@@ -240,6 +240,20 @@
       "after": [
         "migrations/20261128003000_warehouse_operations.sql"
       ]
+    },
+    {
+      "file": "staged/client_operation_attachments.sql",
+      "after": [
+        "staged/client_operation_publication.sql",
+        "staged/client_report_charges.sql"
+      ]
+    },
+    {
+      "file": "staged/work_report_returns.sql",
+      "after": [
+        "staged/work_report_final_delegation.sql",
+        "staged/work_report_client_rates.sql"
+      ]
     }
   ],
   "activation": [

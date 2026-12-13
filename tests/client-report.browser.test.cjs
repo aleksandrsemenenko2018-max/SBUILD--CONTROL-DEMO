@@ -461,13 +461,33 @@ test('keeps two measured parts of one wall and their selected photos on their ow
   }
 });
 
-test('exports one published 100 m² operation at the exact amount in CSV and XLSX', async () => {
+test('exports one published 100 m² operation with a frozen charge and receipt', async () => {
   const browser = await launchBrowser();
   const queries = [];
   const label = 'Готова стіна A1 · 10 м × 10 м';
+  const chargeId = '00000000-0000-4000-8000-000000000075';
+  const receiptId = '00000000-0000-4000-8000-000000000076';
+  const receiptPath = projectId + '/original.png';
+  const writes = [];
   const photoPath = projectId + '/' + draftId + '/wall.png';
   const flow = await openPage(browser, request => {
-    const { pathname, searchParams } = request;
+    const { pathname, searchParams, body } = request;
+    if (pathname.endsWith('/sbuild_client_operations_for_review')) return { json: [
+      { operation_id: approvedId, description: label, reviewed_at: '2026-11-27T10:00:00Z', published_at: null },
+      { operation_id: draftId, description: 'PRIVATE unreviewed', reviewed_at: null, published_at: null },
+    ] };
+    if (pathname.endsWith('/sbuild_client_operation_receipt_candidates')) return { json: [
+      { receipt_id: receiptId, receipt_date: '2026-11-27', storage_path: receiptPath },
+    ] };
+    if (pathname.endsWith('/' + receiptPath)) return { contentType: 'image/png', body: image };
+    if (pathname.endsWith('/sbuild_publish_client_operation')) {
+      writes.push(body);
+      assert.equal(body.operation, approvedId);
+      assert.deepEqual(body.charge_ids, [chargeId]);
+      assert.equal(body.p_receipts[0].receipt_id, receiptId);
+      assert.match(body.p_receipts[0].image_base64, /^iVBORw0KGgo/);
+      return { json: writes.length === 1 };
+    }
     if (pathname.endsWith('/sbuild_client_operation_cutover')) {
       assert.equal(searchParams.get('project'), projectId);
       return { json: '2026-11-23' };
@@ -481,6 +501,24 @@ test('exports one published 100 m² operation at the exact amount in CSV and XLS
         operation_id: approvedId, zone_id: 'zone', description: label,
         quantity: 100, unit: 'м²', subtotal: 1250001,
       }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_client_operation_charges')) {
+      return { json: searchParams.get('start_day') === '2026-11-23' && searchParams.get('end_day') === '2026-11-29' ? [{
+        operation_id: approvedId, charge_date: '2026-11-27', kind: 'other', description: 'Погоджена доплата',
+        subtotal: '1050',
+      }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_client_operation_receipts')) {
+      return { json: searchParams.get('start_day') === '2026-11-23' && searchParams.get('end_day') === '2026-11-29' ? [{
+        operation_id: approvedId, receipt_date: '2026-11-27', image_base64: image.toString('base64'),
+      }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_client_report_charges')) {
+      assert.equal(writes.length, 0, 'Only the publication preparation may read live charges');
+      return { json: [{ id: chargeId, charge_date: '2026-11-27', kind: 'other', description: 'Погоджена доплата', amount_cents: 1050 }] };
+    }
+    if (pathname.endsWith('/sbuild_client_report_receipt_candidates')) {
+      throw new Error('Published reports must not read legacy live items');
     }
     if (pathname.endsWith('/sbuild_client_operation_photos')) {
       assert.equal(searchParams.get('project'), projectId);
@@ -504,11 +542,26 @@ test('exports one published 100 m² operation at the exact amount in CSV and XLS
     await page.locator('#clientWeek').fill('2026-11-23');
     const build = page.locator('#clientReportBuild');
     const preview = page.locator('#clientReportResult');
+    const publication = page.locator('#clientOperationPublication');
+    await publication.locator(':scope > summary').click();
+    await publication.locator('[data-publication-load]').click();
+    await publication.locator('select').selectOption(approvedId);
+    assert.equal(await publication.locator('option').filter({ hasText: /PRIVATE/ }).count(), 0);
+    await publication.getByRole('checkbox', { name: /Погоджена доплата/ }).check();
+    const chooser = publication.locator('[data-publication-receipts]');
+    await chooser.locator('summary').click();
+    await chooser.getByRole('button', { name: /Переглянути чек/ }).click();
+    await chooser.getByRole('checkbox', { name: /Погоджую це зображення/ }).check();
+    await chooser.getByText('Зображення додано до PDF.').waitFor();
+    await publication.locator('[data-publication-submit]').click();
+    await preview.getByText(label, { exact: true }).waitFor();
+    assert.equal(writes.length, 1);
     await build.click();
     await preview.getByText(label, { exact: true }).waitFor();
-    await build.click();
-    await preview.getByText(label, { exact: true }).waitFor();
-    assert.equal(await preview.locator('article').count(), 1);
+    assert.equal(await preview.getByText(label, { exact: true }).count(), 1);
+    await preview.getByText(/Погоджена доплата/).waitFor();
+    assert.match(await preview.innerText(), /12[\s\u00a0]510,51/u);
+    await preview.getByAltText('Погоджений чек · 2026-11-27').waitFor();
 
     const photos = page.locator('#clientReportPhotos');
     await photos.getByRole('button', { name: /Готова стіна.*Після/ }).click();
@@ -519,6 +572,8 @@ test('exports one published 100 m² operation at the exact amount in CSV and XLS
     const print = await printEvent;
     await print.getByText(label, { exact: true }).waitFor();
     assert.equal(await print.locator('article img').count(), 1);
+    await print.getByAltText('Погоджений чек · 2026-11-27').waitFor();
+    assert.match(await print.locator('body').innerText(), /12[\s\u00a0]510,51/u);
     await print.close();
 
     const csvEvent = page.waitForEvent('download');
@@ -526,6 +581,8 @@ test('exports one published 100 m² operation at the exact amount in CSV and XLS
     const csv = await readFile(await (await csvEvent).path(), 'utf8');
     assert.equal(csv.split(label).length, 2);
     assert.match(csv, /Готова стіна A1.*100.*[mм]².*12500\.01/);
+    assert.match(csv, /Погоджена доплата.*10\.50/);
+    assert.match(csv, /12510\.51/);
     assert.doesNotMatch(csv, /9999|PRIVATE/);
 
     const xlsxEvent = page.waitForEvent('download');
@@ -533,6 +590,8 @@ test('exports one published 100 m² operation at the exact amount in CSV and XLS
     const sheet = await sheetXml(await xlsxEvent);
     assert.equal(sheet.split(label).length, 2);
     assert.match(sheet, /<c r="I2"><v>12500\.01<\/v><\/c>/);
+    assert.match(sheet, /Погоджена доплата/);
+    assert.match(sheet, /<v>12510\.51<\/v>/);
     assert.doesNotMatch(sheet, /9999|PRIVATE/);
 
     await page.locator('#clientWeek').fill('2026-11-30');

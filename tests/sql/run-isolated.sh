@@ -65,7 +65,8 @@ run_suite sbuild_finance_rule_test tests/sql/work-assignments-fixture.sql \
 
 run_suite sbuild_report_delegation_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-report-final-delegation-fixture.sql supabase/staged/work_report_final_delegation.sql \
-  tests/sql/work-report-final-delegation.sql
+  tests/sql/work-report-final-delegation.sql \
+  tests/sql/work-report-returns-fixture.sql supabase/staged/work_report_returns.sql tests/sql/work-report-returns.sql
 
 run_suite sbuild_work_estimate_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-report-final-delegation-fixture.sql supabase/staged/work_report_final_delegation.sql \
@@ -92,7 +93,9 @@ trap 'rm -f -- "$publication_log"' EXIT
 run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/client_report_snapshots.sql \
   tests/sql/client-operation-publication-fixture.sql supabase/staged/client_operation_publication.sql \
-  tests/sql/client-operation-publication.sql | tee "$publication_log"
+  tests/sql/client-operation-publication.sql supabase/staged/client_report_charges.sql \
+  tests/sql/client-operation-attachments-fixture.sql supabase/staged/client_operation_attachments.sql \
+  tests/sql/client-operation-attachments.sql | tee "$publication_log"
 sed -n 's/^SBUILD_PUBLICATION_FIXTURE //p' "$publication_log" | node tests/client-publication-db-export.integration.mjs
 rm -f -- "$publication_log"
 trap - EXIT

@@ -64,7 +64,10 @@ export function buildPublishedClientReport(project, period, operations, zones, c
     return { id: operation_id, zone_id, description, quantity, unit, subtotal,
       work_date: period.end, status: 'owner_approved' };
   });
-  return groupClientReport(project, period, work, zones, charges, row => row.subtotal);
+  const report = groupClientReport(project, period, work, zones, charges, row => row.subtotal);
+  const publishedTotal = report.knownTotal + (report.chargeTotal ?? 0);
+  if (!Number.isSafeInteger(publishedTotal)) throw new Error('Сума звіту перевищує допустимий діапазон.');
+  return { ...report, publishedTotal };
 }
 
 export function buildClientReport(project, period, work, zones, charges = []) {
@@ -209,6 +212,9 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
     section.append(make('strong', 'Разом додаткові позиції · ' + amount.format(report.chargeTotal / 100)));
     fragment.append(section);
   }
+  if (report.publishedTotal !== undefined && report.charges?.length) {
+    fragment.append(make('strong', 'Разом до оплати · ' + amount.format(report.publishedTotal / 100)));
+  }
   if (selectedReceipts.length) {
     const section = make('section');
     section.append(make('h2', 'Погоджені зображення чеків'));
@@ -257,12 +263,22 @@ export function clientReportRows(report, subtotalCell = value => value) {
       clientChargeLabels.get(row.kind) + ' · ' + row.description, '', '', row.subtotal / 100, '']);
   }
   if (report.charges?.length) addSubtotal('', { label: 'Разом додаткові позиції', cents: report.chargeTotal }, firstChargeRow);
+  if (report.publishedTotal !== undefined && report.charges?.length) {
+    addSubtotal('', { label: 'Разом до оплати', cents: report.publishedTotal }, firstWorkRow);
+  }
   return rows;
 }
 
 export function clientReportXlsxRows(report) {
-  return clientReportRows(report, (value, firstRow, lastRow) =>
+  const rows = clientReportRows(report, (value, firstRow, lastRow) =>
     firstRow > lastRow ? value : spreadsheetSum('I', firstRow, lastRow, value));
+  for (const row of rows.slice(1)) {
+    const quantity = row[6].trim();
+    if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/iu.test(quantity) && Number.isFinite(Number(quantity))) {
+      row[6] = Number(quantity);
+    }
+  }
+  return rows;
 }
 
 export function clientReportCsv(report) {

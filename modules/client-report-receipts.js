@@ -140,7 +140,7 @@ export function mountClientReportReceipts(root, { list, download, isOwner, onCha
             message.textContent = 'Не вдалося підготувати зображення для звіту.';
             return;
           }
-          selected.set(record.receipt_id, { src: URL.createObjectURL(cleaned), caption: label });
+          selected.set(record.receipt_id, { id: record.receipt_id, blob: cleaned, src: URL.createObjectURL(cleaned), caption: label });
           publish();
           message.textContent = 'Зображення додано до PDF.';
         };
