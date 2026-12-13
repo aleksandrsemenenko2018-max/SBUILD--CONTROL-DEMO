@@ -134,6 +134,16 @@ test(`${device} project navigation isolates contacts and questions across 15 pro
       assert.equal(bounds.position, 'fixed');
       assert.ok(bounds.left >= 0 && bounds.right <= bounds.viewportWidth + 1, 'bottom navigation fits the viewport');
       assert.ok(bounds.bottomGap >= 0 && bounds.bottomGap <= 24, 'navigation is anchored to the bottom');
+      const palette = await bottomNav.locator('#navAdd').evaluate(button => ({
+        background: getComputedStyle(document.body).backgroundColor,
+        accent: getComputedStyle(button).backgroundImage,
+      }));
+      const rgb = value => (value.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/g) ?? [])
+        .map(color => color.match(/\d+/g).map(Number));
+      assert.ok(rgb(palette.background).some(color => color.every(channel => channel < 64)),
+        'the workspace background is dark');
+      assert.ok(rgb(palette.accent).some(([red, green, blue]) => red > 180 && red > green && green > blue + 35),
+        'the quick-action button uses a gold gradient');
       await bottomNav.locator('#navMenu').tap();
       await page.locator('#navMore').waitFor({ state: 'visible' });
       await page.locator('#closeNavMore').tap();
@@ -145,6 +155,10 @@ test(`${device} project navigation isolates contacts and questions across 15 pro
       assert.equal(await nav.locator('.sbuild-object-tile.selected').count(), 0);
       assert.equal(await panel.locator('details[open]').count(), 0);
       assert.equal(await page.locator('#sbuildComms > details.sbuild-comms-fold').count(), 1);
+      await bottomNav.locator('#navAdd').tap();
+      const projectForm = page.locator('#projectForm');
+      await projectForm.waitFor({ state: 'visible' });
+      assert.equal(await projectForm.locator('[name="name"]').evaluate(input => input === document.activeElement), true);
       assertClean();
     } finally {
       await context.close();
