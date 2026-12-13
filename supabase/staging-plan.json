@@ -324,6 +324,12 @@
         "staged/work_assignments.sql",
         "staged/work_report_final_delegation.sql"
       ]
+    },
+    {
+      "file": "staged/quality_checklist_order.sql",
+      "after": [
+        "staged/quality_checklist_review.sql"
+      ]
     }
   ],
   "activation": [

@@ -714,7 +714,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div id="zoneHierarchyList"></div>
 </div>
 </details>
-<div id="sbuildComms" class="sbuild-comms"><h3>Контакти та погодження</h3><p>Додайте відповідальних осіб, створюйте питання з фото та відео й отримуйте відповіді з Telegram.</p><div id="sbuildBotSetup" class="hidden"><button type="button" id="sbuildConnectBot">Підключити Telegram-бота</button></div><form id="sbuildContactForm" class="sbuild-comms-form"><h4>Додати контакт об’єкта</h4><label>Об’єкт<select id="sbuildContactProject"></select></label><label class="sbuild-contact-inline"><span>Ім’я</span><input name="name" required maxlength="120" placeholder="Ім’я контакту" aria-label="Ім’я контакту"></label><label class="sbuild-contact-inline"><span>Посада</span><select name="role" aria-label="Кому адресувати"><option value="designer">Дизайнер</option><option value="foreman">Виконроб</option><option value="director">Директор</option><option value="customer">Замовник</option><option value="architect">Архітектор</option><option value="other">Інший спеціаліст</option></select></label><label class="sbuild-contact-inline"><span>Телефон</span><input name="phone" type="tel" placeholder="+380…" maxlength="35"></label><button type="submit">＋ Додати контакт</button></form><div id="sbuildContactList"></div><form id="sbuildQuestionForm" class="sbuild-comms-form"><h4>Нове питання / погодження</h4><label>Об’єкт<select id="sbuildQuestionProject"></select></label><label>Адресат<select id="sbuildQuestionContact"></select></label><label>Тип<select name="kind"><option value="question">Питання</option><option value="approval">Погодження</option><option value="problem">Проблема / недоробка</option><option value="task">Завдання</option></select></label><label>Опис<textarea name="description" rows="3" required maxlength="4000" placeholder="Опишіть питання"></textarea></label><label>Фото, відео або PDF<input name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf" multiple></label><button type="submit">Зберегти звернення</button></form><div id="sbuildQuestionList"></div></div></section><section id="reports" class="hidden"><h2>Звіти робіт</h2><details id="sbuildControlAnalytics"><summary>Кошторис · перевитрати · чеклісти · фінансова аналітика</summary><div style="padding:12px"><label>Об'єкт<select id="controlProject"></select></label><button type="button" id="controlReload">Оновити аналітику</button><p id="controlStatus" role="status"></p><h3>Кошторисні обсяги робіт</h3><div id="controlWork"></div><h3>Ліміти матеріалів</h3><form id="controlMaterialForm"><label>Зона<select id="controlZone"></select></label><input name="material" placeholder="Матеріал" required><input name="unit" placeholder="Одиниця" required><input name="quantity" type="number" min="0" step=".001" placeholder="Планова кількість" required><button>Додати ліміт</button></form><div id="controlMaterial"></div><h3>Чекліст якості</h3><form id="controlQualityForm"><label>Спеціальність<select name="specialty"><option value="plaster">Штукатурні роботи</option><option value="drywall">Гіпсокартон</option><option value="plumbing">Сантехніка</option><option value="electrical">Електрика</option><option value="roofing">Покрівля</option><option value="painting">Малярні роботи</option><option value="tiling">Облицювання плиткою</option><option value="concrete">Бетонні роботи</option><option value="masonry">Мурування</option><option value="flooring">Улаштування підлог</option><option value="facade">Фасадні роботи</option><option value="waterproofing">Гідроізоляція</option><option value="general">Загальнобудівельні</option></select></label><label>Назва перевірки<input name="title" maxlength="150" required></label><label>Звіт про роботу<select id="qualityReport"><option value="">Загальна перевірка</option></select></label><label>Зона<select id="qualityZone"></select></label><button>Створити чекліст</button></form><div id="controlQuality"></div><details id="qualityDefects" class="sbuild-department-fold" hidden>
+<div id="sbuildComms" class="sbuild-comms"><h3>Контакти та погодження</h3><p>Додайте відповідальних осіб, створюйте питання з фото та відео й отримуйте відповіді з Telegram.</p><div id="sbuildBotSetup" class="hidden"><button type="button" id="sbuildConnectBot">Підключити Telegram-бота</button></div><form id="sbuildContactForm" class="sbuild-comms-form"><h4>Додати контакт об’єкта</h4><label>Об’єкт<select id="sbuildContactProject"></select></label><label class="sbuild-contact-inline"><span>Ім’я</span><input name="name" required maxlength="120" placeholder="Ім’я контакту" aria-label="Ім’я контакту"></label><label class="sbuild-contact-inline"><span>Посада</span><select name="role" aria-label="Кому адресувати"><option value="designer">Дизайнер</option><option value="foreman">Виконроб</option><option value="director">Директор</option><option value="customer">Замовник</option><option value="architect">Архітектор</option><option value="other">Інший спеціаліст</option></select></label><label class="sbuild-contact-inline"><span>Телефон</span><input name="phone" type="tel" placeholder="+380…" maxlength="35"></label><button type="submit">＋ Додати контакт</button></form><div id="sbuildContactList"></div><form id="sbuildQuestionForm" class="sbuild-comms-form"><h4>Нове питання / погодження</h4><label>Об’єкт<select id="sbuildQuestionProject"></select></label><label>Адресат<select id="sbuildQuestionContact"></select></label><label>Тип<select name="kind"><option value="question">Питання</option><option value="approval">Погодження</option><option value="problem">Проблема / недоробка</option><option value="task">Завдання</option></select></label><label>Опис<textarea name="description" rows="3" required maxlength="4000" placeholder="Опишіть питання"></textarea></label><label>Фото, відео або PDF<input name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf" multiple></label><button type="submit">Зберегти звернення</button></form><div id="sbuildQuestionList"></div></div></section><section id="reports" class="hidden"><h2>Звіти робіт</h2><details id="sbuildControlAnalytics"><summary>Кошторис · перевитрати · чеклісти · фінансова аналітика</summary><div style="padding:12px"><label>Об'єкт<select id="controlProject"></select></label><button type="button" id="controlReload">Оновити аналітику</button><p id="controlStatus" role="status"></p><h3>Кошторисні обсяги робіт</h3><div id="controlWork"></div><h3>Ліміти матеріалів</h3><form id="controlMaterialForm"><label>Зона<select id="controlZone"></select></label><input name="material" placeholder="Матеріал" required><input name="unit" placeholder="Одиниця" required><input name="quantity" type="number" min="0" step=".001" placeholder="Планова кількість" required><button>Додати ліміт</button></form><div id="controlMaterial"></div><h3>Чекліст якості</h3><form id="controlQualityForm"><label>Спеціальність<select name="specialty"><option value="plaster">Штукатурні роботи</option><option value="drywall">Гіпсокартон</option><option value="plumbing">Сантехніка</option><option value="electrical">Електрика</option><option value="roofing">Покрівля</option><option value="painting">Малярні роботи</option><option value="tiling">Облицювання плиткою</option><option value="concrete">Бетонні роботи</option><option value="masonry">Мурування</option><option value="flooring">Улаштування підлог</option><option value="facade">Фасадні роботи</option><option value="waterproofing">Гідроізоляція</option><option value="general">Загальнобудівельні</option></select></label><label>Назва перевірки<input name="title" maxlength="150" required></label><label>Звіт про роботу<select id="qualityReport"><option value="">Загальна перевірка</option></select></label><label>Зона<select id="qualityZone"></select></label><label><input type="checkbox" name="ordered_steps"> Перевіряти кроки послідовно</label><button>Створити чекліст</button></form><div id="controlQuality"></div><details id="qualityDefects" class="sbuild-department-fold" hidden>
 <summary>Дефекти та повторне приймання</summary>
 <form data-open-defect>
 <label>Зона<select name="zone" required></select></label>
@@ -2688,13 +2688,38 @@ async function load(){
  const editable=["draft","returned"].includes(x.status)&&(!x.report_id||report?.status!=="owner_approved");
  const canEdit=editable&&(manager||x.created_by===user.id||report?.worker_id===user.id);
  const items=Array.isArray(x.items)?x.items:[];const checkboxes=[];
+ const ordered=x.ordered_steps===true;
  for(const item of items){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.checked=item.done===true;cb.disabled=!canEdit;checkboxes.push(cb);label.append(cb,document.createTextNode(item.text||"Перевірка"));wrap.append(label)}
+ let submitOrdered, saveOrdered, updating=false;
+ function syncOrdered(){
+  let ready=true;
+  for(const cb of checkboxes){cb.disabled=updating||!canEdit||!ready;ready=ready&&cb.checked}
+  if(saveOrdered)saveOrdered.disabled=updating;
+  if(submitOrdered)submitOrdered.disabled=updating||!ready;
+ }
+ if(ordered){
+  const hint=document.createElement("p");hint.textContent="Позначайте кроки послідовно.";wrap.append(hint);
+  checkboxes.forEach((cb,i)=>cb.onchange=()=>{
+   if(!cb.checked)for(const later of checkboxes.slice(i+1))later.checked=false;
+   syncOrdered();
+  });
+ }
  const action=(label,build)=>{const button=document.createElement("button");button.type="button";button.textContent=label;
- button.onclick=async()=>{const fields=build();if(!fields)return;button.disabled=true;
- try{const result=await sb.from("sbuild_quality_checklists").update(fields).eq("id",x.id);
- message.textContent=result.error?.message||"Збережено";if(!result.error)await load()}
- catch{message.textContent="Не вдалося підтвердити дію"}finally{button.disabled=false}};wrap.append(button)};
- if(canEdit)action("Зберегти",()=>({items:items.map((item,i)=>({...item,done:checkboxes[i].checked})),status:"submitted"}));
+ button.onclick=async()=>{
+ const current=()=>actor===user?.id&&pid===e("controlProject").value;
+ if(updating||!current())return;
+ const fields=build();if(!fields)return;
+ updating=true;button.disabled=true;if(ordered)syncOrdered();
+ try{const result=await sb.from("sbuild_quality_checklists").update(fields).eq("id",x.id).eq("project_id",pid);
+ if(current()){message.textContent=result.error?.message||"Збережено";if(!result.error)await load()}}
+ catch{if(current())message.textContent="Не вдалося підтвердити дію"}
+ finally{updating=false;button.disabled=false;if(ordered)syncOrdered()}};wrap.append(button);return button};
+ const checkedItems=()=>items.map((item,i)=>({...item,done:checkboxes[i].checked}));
+ if(canEdit&&ordered){
+  saveOrdered=action("Зберегти чернетку",()=>({items:checkedItems(),status:"draft"}));
+  submitOrdered=action("Подати чекліст",()=>checkboxes.every(cb=>cb.checked)?({items:checkedItems(),status:"submitted"}):null);
+ }else if(canEdit)action("Зберегти",()=>({items:checkedItems(),status:"submitted"}));
+ if(ordered)syncOrdered();
  if(manager&&x.status==="submitted"&&x.submitted_by!==user.id&&(!x.report_id||report&&report.worker_id!==user.id&&report.status!=="owner_approved")){
   if(x.submitted_by&&items.length&&items.every(item=>item.done===true))action("Погодити якість",()=>({status:"approved"}));
   action("Повернути чекліст",()=>{const note=prompt("Причина повернення")?.trim();
@@ -2727,7 +2752,8 @@ e("controlQualityForm").onsubmit=async ev=>{
   const {error}=await sb.from("sbuild_quality_checklists").insert({
    project_id:pid,zone_id:report?report.zone_id:e("qualityZone").value||null,report_id:report?.id||null,
    specialty,title,items:(templates[specialty]||templates.general).map(text=>({text,done:false})),
-   status:"draft",created_by:actor
+   status:"draft",created_by:actor,
+   ...(data.get("ordered_steps")?{ordered_steps:true}:{})
   });
   if(actor!==user?.id||pid!==e("controlProject").value)return;
   message.textContent=error?.message||"Чекліст створено";

@@ -1075,3 +1075,60 @@ test('worker can only start after a visible predecessor is finally approved', as
     assert.deepEqual(updates, [{ status: 'in_progress', report_id: null }]);
   });
 });
+
+test('ordered inspection unlocks only the next step and retains an incomplete draft', async () => {
+  const qualityPath = '/rest/v1/sbuild_quality_checklists';
+  let checklist;
+  const updates = [];
+  await openRolePanel('worker', ({ method, pathname, body, searchParams }) => {
+    if (pathname !== qualityPath) return;
+    if (method === 'GET') return { json: checklist ? [checklist] : [] };
+    if (method === 'POST') {
+      assert.equal(body.ordered_steps, true);
+      assert.equal(body.status, 'draft');
+      assert.ok(body.items.length > 2 && body.items.every(item => !item.done));
+      checklist = { ...body, id: 'ordered-inspection' };
+      return { status: 201, json: null };
+    }
+    if (method === 'PATCH') {
+      assert.equal(searchParams.get('project_id'), 'eq.' + projectId);
+      assert.equal(searchParams.get('id'), 'eq.ordered-inspection');
+      updates.push(body);
+      checklist = { ...checklist, ...body };
+      return { status: 204 };
+    }
+  }, async (panel, page) => {
+    const form = panel.locator('#controlQualityForm');
+    await form.getByLabel('Спеціальність').selectOption('facade');
+    await form.getByLabel('Назва перевірки').fill('Упорядкована перевірка');
+    await form.getByLabel('Перевіряти кроки послідовно').check();
+    await form.getByRole('button', { name: 'Створити чекліст' }).click();
+    const result = panel.locator('#controlQuality');
+    await result.getByText('Упорядкована перевірка · draft', { exact: true }).waitFor();
+    const checks = result.getByRole('checkbox');
+    const submit = result.getByRole('button', { name: 'Подати чекліст' });
+    assert.ok(await checks.nth(1).isDisabled());
+    assert.ok(await submit.isDisabled());
+    await checks.first().check();
+    assert.ok(await checks.nth(1).isEnabled());
+    assert.ok(await checks.nth(2).isDisabled());
+    await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === qualityPath &&
+        response.request().method() === 'PATCH'),
+      result.getByRole('button', { name: 'Зберегти чернетку' }).click()
+    ]);
+    assert.ok(await checks.first().isChecked());
+    assert.equal(updates[0].status, 'draft');
+    assert.equal(updates[0].items.filter(item => item.done).length, 1);
+    await checks.nth(1).check();
+    await checks.first().uncheck();
+    assert.ok(!(await checks.nth(1).isChecked()));
+    assert.ok(await checks.nth(1).isDisabled());
+    for (let index = 0; index < checklist.items.length; index++) await checks.nth(index).check();
+    assert.ok(await submit.isEnabled());
+    await submit.click();
+    await result.getByText('Упорядкована перевірка · submitted', { exact: true }).waitFor();
+    assert.equal(updates[1].status, 'submitted');
+    assert.ok(updates[1].items.every(item => item.done));
+  }, { panelSelector: '#sbuildControlAnalytics' });
+});
