@@ -1,0 +1,94 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
+
+const ownerId = '00000000-0000-4000-8000-000000000810';
+const workerId = '00000000-0000-4000-8000-000000000811';
+const completed = { id: '00000000-0000-4000-8000-000000000812', name: 'Завершений об’єкт', status: 'completed' };
+const construction = { id: '00000000-0000-4000-8000-000000000813', name: 'Будівельний об’єкт', status: 'active' };
+
+test('owner marks a completed site for service and retries a one-off visit without a duplicate', async () => {
+  const browser = await launchBrowser();
+  const ids = new Set();
+  const visits = new Map();
+  let enabled;
+  let loseResponse = true;
+  try {
+    const flow = await openPage(browser, ({ method, pathname, searchParams, body }) => {
+      const endpoint = pathname.split('/').at(-1);
+      const user = { id: ownerId, aud: 'authenticated', email: 'service@example.invalid' };
+      if (endpoint === 'token') return { json: {
+        user, access_token: 'service-token', refresh_token: 'service-refresh', token_type: 'bearer', expires_in: 3600
+      } };
+      if (endpoint === 'user') return { json: user };
+      if (endpoint === 'sbuild_profiles') return { json: [{ user_id: ownerId, role: 'owner', active: true }] };
+      if (endpoint === 'sbuild_projects') return { json: [completed, construction] };
+      if (endpoint === 'sbuild_service_projects') return { json: enabled ? [{ project_id: enabled }] : [] };
+      if (endpoint === 'sbuild_service_visits') return { json: Array.from(visits.values())
+        .filter(row => searchParams.get('project_id') === 'eq.' + row.project_id) };
+      if (endpoint === 'sbuild_work_assignment_roster') return { json: [{ user_id: workerId, full_name: 'Тестовий майстер' }] };
+      if (endpoint === 'sbuild_enable_service_project') {
+        assert.equal(body.p_project_id, completed.id);
+        enabled = body.p_project_id;
+        return { json: enabled };
+      }
+      if (endpoint === 'sbuild_schedule_service_visit') {
+        assert.equal(body.p_project_id, completed.id);
+        assert.equal(body.p_specialist_id, workerId);
+        ids.add(body.p_visit_id);
+        visits.set(body.p_visit_id, {
+          id: body.p_visit_id, project_id: completed.id, specialist_id: workerId,
+          title: body.p_title, scheduled_on: body.p_scheduled_on, status: 'scheduled'
+        });
+        if (loseResponse) {
+          loseResponse = false;
+          return { status: 503, json: { message: 'Synthetic lost acknowledgement' } };
+        }
+        return { json: body.p_visit_id };
+      }
+      if (endpoint === 'sbuild_close_service_visit') {
+        const visit = visits.get(body.p_visit_id);
+        assert.ok(visit);
+        visit.status = body.p_status;
+        return { json: body.p_visit_id };
+      }
+      if (method === 'GET' && pathname.startsWith('/rest/v1/')) return { json: [] };
+    });
+    try {
+      const { page } = flow;
+      await page.goto(siteOrigin + '/app.html');
+      await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+      await page.locator('#email').fill('service@example.invalid');
+      await page.locator('#password').fill('mock-password');
+      await page.locator('#login button').first().click();
+      await page.locator('nav button[data-tab="reports"]').click();
+      const panel = page.locator('#sbuildServiceVisits');
+      await panel.locator('summary').click();
+      await panel.getByText('Немає доступних сервісних об’єктів.').waitFor();
+      await panel.getByLabel('Категорія об’єктів').selectOption('all');
+      await panel.getByLabel('Сервісний об’єкт').selectOption(completed.id);
+      await panel.getByRole('button', { name: 'Увімкнути сервісне обслуговування' }).click();
+      await panel.getByLabel('Категорія об’єктів').selectOption('service');
+      await panel.getByLabel('Дата виїзду').waitFor();
+      assert.deepEqual(await panel.getByLabel('Сервісний об’єкт').locator('option').allTextContents(), ['Завершений об’єкт · Сервіс']);
+      await panel.getByLabel('Причина виїзду').fill('Перевірка опалення');
+      await panel.getByLabel('Спеціаліст').selectOption(workerId);
+      await panel.getByLabel('Дата виїзду').fill('2026-12-22');
+      await panel.getByRole('button', { name: 'Запланувати виїзд' }).click();
+      await panel.getByText('Не вдалося зберегти сервісну операцію.', { exact: false }).waitFor();
+      await panel.getByRole('button', { name: 'Запланувати виїзд' }).click();
+      await panel.getByText(/Перевірка опалення.*Тестовий майстер.*Заплановано/).waitFor();
+      assert.equal(ids.size, 1);
+      assert.equal(visits.size, 1);
+      await panel.getByRole('button', { name: 'Позначити виконаним' }).click();
+      await panel.getByText(/Перевірка опалення.*Виконано/).waitFor();
+      assert.equal(await panel.getByRole('button', { name: 'Позначити виконаним' }).count(), 0);
+      assert.equal(completed.status, 'completed');
+      flow.assertClean();
+    } finally {
+      await flow.context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
