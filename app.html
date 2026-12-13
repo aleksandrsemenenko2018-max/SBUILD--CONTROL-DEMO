@@ -703,10 +703,10 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button id="zoneHierarchyReload" type="button">Оновити структуру</button>
 <form id="zoneHierarchyForm" class="hidden">
 <input name="zone_id" type="hidden">
-<label>Рівень<select name="kind"><option value="floor">Поверх</option><option value="room">Приміщення</option><option value="segment">Сегмент</option></select></label>
+<label>Рівень<select name="kind"><option value="floor">Поверх</option><option value="room">Приміщення</option><option value="segment">Сегмент</option><option value="subsegment">Підділянка</option></select></label>
 <label class="hidden">Батьківська зона<select name="parent_id" disabled></select></label>
 <label>Назва<input name="name" required maxlength="120"></label>
-<label class="hidden">Сегмент<select name="segment" aria-label="Сегмент" disabled></select></label>
+<label class="hidden">Код зони<select name="segment" aria-label="Сегмент" disabled></select></label>
 <button type="submit">Додати зону</button>
 <button id="zoneHierarchyCancel" class="hidden" type="button">Скасувати редагування</button>
 </form>

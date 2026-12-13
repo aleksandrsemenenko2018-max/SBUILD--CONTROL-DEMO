@@ -311,6 +311,12 @@
       "after": [
         "staged/telegram_notification_delivery.sql"
       ]
+    },
+    {
+      "file": "staged/zone_subsegments.sql",
+      "after": [
+        "staged/zone_hierarchy.sql"
+      ]
     }
   ],
   "activation": [

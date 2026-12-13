@@ -510,6 +510,7 @@ test('drafts route to the selected designer, foreman and director of the active 
     const picker = page.locator('#sbuildQuestionContact');
     assert.equal(await picker.locator('option[value="designer-b"]').count(), 0);
     for (const [index, contact] of recipients.entries()) {
+      if (await form.isHidden()) await panel.getByText('＋ Нове звернення', { exact: true }).click();
       await picker.selectOption(contact.id);
       await form.locator('[name="description"]').fill('Синтетичне звернення ' + contact.role);
       await form.getByRole('button', { name: 'Зберегти звернення' }).click();

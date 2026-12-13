@@ -227,7 +227,7 @@ test('manager reads report approval status and assignment history', async () => 
 const hierarchyPanel = { tab: 'projects', panelSelector: '#sbuildZoneHierarchy' };
 const zonesPath = '/rest/v1/sbuild_zones';
 
-test('foreman creates a floor, room and segment and renames the room in place', async () => {
+test('foreman creates a floor, room, segment and subsegments and renames the room in place', async () => {
   const tree = [{ id: 'legacy', name: 'Стара зона', parent_id: null, kind: null }];
   const writes = [];
   await openRolePanel('foreman', ({ method, pathname, searchParams, body }) => {
@@ -267,6 +267,15 @@ test('foreman creates a floor, room and segment and renames the room in place', 
     await form.getByRole('button', { name: 'Додати зону' }).click();
     await panel.getByText('Сегмент · A', { exact: true }).waitFor();
 
+    for (const label of ['A1', 'A2', 'A3']) {
+      await form.getByLabel('Рівень').selectOption('subsegment');
+      await form.getByLabel('Батьківська зона').selectOption({ label: 'Поверх 1 / Кімната 10 / A' });
+      await form.getByLabel('Підділянка', { exact: true }).selectOption(label);
+      await form.getByRole('button', { name: 'Додати зону' }).click();
+      await panel.getByText('Підділянка · ' + label, { exact: true }).waitFor();
+    }
+    assert.equal(await panel.getByRole('button', { name: 'Перейменувати A', exact: true }).count(), 0);
+
     await panel.getByRole('button', { name: 'Перейменувати Кімната 10' }).click();
     assert.equal(await form.getByLabel('Батьківська зона').isDisabled(), true);
     await form.getByLabel('Назва', { exact: true }).fill('Кімната 11');
@@ -279,6 +288,7 @@ test('foreman creates a floor, room and segment and renames the room in place', 
       { project_id: projectId, parent_id: null, name: 'Поверх 1', kind: 'floor' },
       { project_id: projectId, parent_id: 'typed-1', name: 'Кімната 10', kind: 'room' },
       { project_id: projectId, parent_id: 'typed-2', name: 'A', kind: 'segment' },
+      ...['A1', 'A2', 'A3'].map(name => ({ project_id: projectId, parent_id: 'typed-3', name, kind: 'subsegment' })),
       { name: 'Кімната 11' },
     ]);
   }, hierarchyPanel);
