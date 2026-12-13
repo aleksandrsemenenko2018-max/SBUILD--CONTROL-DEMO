@@ -281,6 +281,12 @@
         "staged/material_issue_margin.sql",
         "staged/material_worker_custody.sql"
       ]
+    },
+    {
+      "file": "staged/material_request_routing.sql",
+      "after": [
+        "staged/material_request_integrity.sql"
+      ]
     }
   ],
   "activation": [
