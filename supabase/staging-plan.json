@@ -475,7 +475,8 @@
     {
       "file": "staged/technical_decision_reviewer_candidates.sql",
       "after": ["staged/technical_decisions.sql"]
-    }
+    },
+    {"file": "staged/project_lifecycle.sql", "after": ["staged/work_assignments.sql"]}
   ],
   "activation": [
     {

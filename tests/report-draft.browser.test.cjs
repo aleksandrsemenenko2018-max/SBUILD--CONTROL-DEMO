@@ -360,10 +360,11 @@ test('replays the same report after a lost acknowledgement and reload only in th
     { id: '10000000-0000-4000-8000-000000000603', name: 'Об’єкт із чернеткою' },
     { id: '10000000-0000-4000-8000-000000000604', name: 'Інший об’єкт' }
   ];
+  let visibleProjects = projects;
   const requests = [];
   const saved = new Map();
   try {
-    const flow = await openPage(browser, ({ method, pathname, body }) => {
+    const flow = await openPage(browser, ({ method, pathname, body, searchParams }) => {
       if (pathname === '/auth/v1/token' && method === 'POST') return { json: {
         access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, user: actor,
       } };
@@ -380,7 +381,10 @@ test('replays the same report after a lost acknowledgement and reload only in th
       }
       if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
         if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA', role: 'worker', active: true }] };
-        if (pathname.endsWith('/sbuild_projects')) return { json: projects };
+        if (pathname.endsWith('/sbuild_projects')) {
+          const cursor = searchParams.get('id');
+          return { json: cursor?.startsWith('gt.') ? visibleProjects.filter(item => item.id > cursor.slice(3)) : visibleProjects };
+        }
         return { json: [] };
       }
     });
@@ -452,6 +456,15 @@ test('replays the same report after a lost acknowledgement and reload only in th
       await periods.getByRole('button', { name: 'Показати виробіток' }).click();
       await periods.getByText(/За цей період звітів немає/).waitFor();
       assert.ok(!flow.seen.some(request => request.method === 'POST' && request.pathname.endsWith('/sbuild_work_reports')));
+      await project.selectOption(projects[1].id);
+      await form.locator('[name=description]').fill('Чернетка на дозволеному об’єкті');
+      await form.locator('#reportDraftSave').click();
+      visibleProjects = [projects[1]];
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await project.locator('option[value="' + projects[0].id + '"]').waitFor({ state: 'detached' });
+      assert.equal(await project.inputValue(), projects[1].id);
+      assert.equal(await form.locator('[name=description]').inputValue(), 'Чернетка на дозволеному об’єкті');
+      assert.equal(requests.length, 3);
       flow.assertClean();
     } finally {
       await flow.context.close();

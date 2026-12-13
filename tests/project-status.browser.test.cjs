@@ -11,10 +11,15 @@ test('filters active and completed project cards without changing the available 
     { id: '10000000-0000-4000-8000-000000000884', name: 'Старий об’єкт', status: 'archived' }
   ];
   try {
-    const flow = await openPage(browser, ({ method, pathname }) => {
+    const flow = await openPage(browser, ({ method, pathname, body }) => {
       if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
         user: owner, access_token: 'mock-access', refresh_token: 'mock-refresh', token_type: 'bearer', expires_in: 3600
       } };
+      if (method === 'POST' && pathname.endsWith('/sbuild_change_project_status')) {
+        assert.deepEqual(body, { p_project_id: projects[0].id, p_expected: 'active', p_next: 'completed' });
+        projects[0].status = 'completed';
+        return { json: 'completed' };
+      }
       if (method === 'GET' && pathname === '/auth/v1/user') return { json: owner };
       if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
         if (pathname.endsWith('/sbuild_profiles')) return { json: [{ role: 'owner', active: true, full_name: 'QA Owner' }] };
@@ -42,6 +47,14 @@ test('filters active and completed project cards without changing the available 
       await filter.selectOption('');
       assert.equal(await list.locator('article:visible').count(), 3);
 
+      const first = list.locator('article').filter({ hasText: 'Новий будинок' });
+      page.once('dialog', dialog => dialog.accept());
+      await first.getByRole('button', { name: 'Позначити завершеним' }).click();
+      await first.getByText('Завершений', { exact: true }).waitFor();
+      await filter.selectOption('active');
+      assert.equal(await list.locator('article:visible').count(), 0);
+      await filter.selectOption('completed');
+      assert.equal(await list.locator('article:visible').count(), 2);
       await page.locator('nav [data-tab="reports"]').click();
       await page.getByText('＋ Новий звіт', { exact: true }).click();
       const ids = await page.locator('#reportProject option[data-project]').evaluateAll(options => options.map(option => option.value));
