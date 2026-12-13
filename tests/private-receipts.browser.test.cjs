@@ -111,3 +111,48 @@ test('worker and inactive owner see neither receipt actions nor a private expens
     await browser.close();
   }
 });
+
+test('owner uploads a delivery note to private storage and records its type with the expense', async () => {
+  const browser = await launchBrowser();
+  const fallback = backend('owner', true, []);
+  const uploads = [];
+  const writes = [];
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64');
+  const flow = await openPage(browser, request => {
+    const { method, pathname, body } = request;
+    if (method === 'POST' && pathname.startsWith('/storage/v1/object/sbuild-receipts/')) {
+      const path = pathname.slice('/storage/v1/object/sbuild-receipts/'.length);
+      uploads.push(path);
+      return { json: { Key: 'sbuild-receipts/' + path } };
+    }
+    if (method === 'POST' && pathname.endsWith('/sbuild_expenses')) {
+      writes.push(body);
+      return { status: 201, json: null };
+    }
+    return fallback(request);
+  });
+  try {
+    const { page } = flow;
+    await openWarehouse(page);
+    const form = page.locator('#matExpenseForm');
+    await form.getByLabel('Тип документа').selectOption('delivery_note');
+    await form.locator('[name="description"]').fill('Синтетична накладна');
+    await form.locator('[name="amount"]').fill('94.50');
+    await form.getByRole('button', { name: 'Зберегти витрату' }).click();
+    await page.getByText('Додайте файл рахунка або накладної.').waitFor();
+    assert.equal(writes.length, 0);
+    await form.locator('input[type=file]').setInputFiles({ name: 'note.png', mimeType: 'image/png', buffer: image });
+    await form.getByRole('button', { name: 'Зберегти витрату' }).click();
+    await page.getByText('Витрату збережено', { exact: true }).waitFor();
+    assert.equal(uploads.length, 1);
+    assert.ok(uploads[0].startsWith(project.id + '/') && uploads[0].endsWith('.png'));
+    assert.equal(writes.length, 1);
+    assert.deepEqual({ ...writes[0], incurred_on: undefined }, {
+      project_id: project.id, description: 'Синтетична накладна', amount: 94.5,
+      receipt_path: uploads[0], entered_by: user.id, document_type: 'delivery_note', incurred_on: undefined
+    });
+    flow.assertClean();
+  } finally {
+    await browser.close();
+  }
+});

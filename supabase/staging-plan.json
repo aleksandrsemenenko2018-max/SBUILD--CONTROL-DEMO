@@ -343,6 +343,13 @@
         "staged/client_operation_headings.sql",
         "staged/zone_hierarchy.sql"
       ]
+    },
+    {
+      "file": "staged/client_operation_document_types.sql",
+      "after": [
+        "staged/client_operation_attachments.sql",
+        "staged/private_receipts.sql"
+      ]
     }
   ],
   "activation": [

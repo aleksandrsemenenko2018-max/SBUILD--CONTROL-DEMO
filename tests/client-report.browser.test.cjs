@@ -28,6 +28,9 @@ function mock({ method, pathname, searchParams }, role = "owner") {
     return { json: { access_token: 'test-token', refresh_token: 'test-refresh', expires_in: 3600, user } };
   }
   if (method !== 'GET') return;
+  if (pathname.endsWith('/sbuild_client_operation_documents') || pathname.endsWith('/sbuild_client_operation_document_candidates')) {
+    return { status: 404, json: { code: 'PGRST202', message: 'No typed document endpoint in this fixture' } };
+  }
   if (pathname === '/auth/v1/user') return { json: user };
   if (pathname === '/rest/v1/sbuild_profiles') {
     return { json: [{ full_name: 'Test User', role, active: true }] };
@@ -490,8 +493,8 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
       { operation_id: approvedId, description: label, reviewed_at: '2026-11-27T10:00:00Z', published_at: null },
       { operation_id: draftId, description: 'PRIVATE unreviewed', reviewed_at: null, published_at: null },
     ] };
-    if (pathname.endsWith('/sbuild_client_operation_receipt_candidates')) return { json: [
-      { receipt_id: receiptId, receipt_date: '2026-11-27', storage_path: receiptPath },
+    if (pathname.endsWith('/sbuild_client_operation_document_candidates')) return { json: [
+      { receipt_id: receiptId, receipt_date: '2026-11-27', storage_path: receiptPath, document_type: 'delivery_note' },
     ] };
     if (pathname.endsWith('/' + receiptPath)) return { contentType: 'image/png', body: image };
     if (pathname.endsWith('/sbuild_publish_client_operation')) {
@@ -529,9 +532,9 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
         subtotal: '1050',
       }] : [] };
     }
-    if (pathname.endsWith('/sbuild_client_operation_receipts')) {
+    if (pathname.endsWith('/sbuild_client_operation_documents')) {
       return { json: searchParams.get('start_day') === '2026-11-23' && searchParams.get('end_day') === '2026-11-29' ? [{
-        operation_id: approvedId, receipt_date: '2026-11-27', image_base64: image.toString('base64'),
+        operation_id: approvedId, receipt_date: '2026-11-27', image_base64: image.toString('base64'), document_type: 'delivery_note',
       }] : [] };
     }
     if (pathname.endsWith('/sbuild_client_report_charges')) {
@@ -571,7 +574,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     await publication.getByRole('checkbox', { name: /Погоджена доплата/ }).check();
     const chooser = publication.locator('[data-publication-receipts]');
     await chooser.locator('summary').click();
-    await chooser.getByRole('button', { name: /Переглянути чек/ }).click();
+    await chooser.getByRole('button', { name: /Переглянути накладну/ }).click();
     await chooser.getByRole('checkbox', { name: /Погоджую це зображення/ }).check();
     await chooser.getByText('Зображення додано до PDF.').waitFor();
     await publication.locator('[data-publication-submit]').click();
@@ -586,7 +589,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     assert.match(await preview.innerText(), /12[\s\u00a0]510,51/u);
     assert.match(await preview.innerText(), /Первинна назва об’єкта.*Первинна зона A1/su);
     assert.doesNotMatch(await preview.innerText(), /Тестовий об’єкт/);
-    await preview.getByAltText('Погоджений чек · 2026-11-27').waitFor();
+    await preview.getByAltText('Погоджена накладна · 2026-11-27').waitFor();
 
     const photos = page.locator('#clientReportPhotos');
     await photos.getByRole('button', { name: /Готова стіна.*Після/ }).click();
@@ -597,7 +600,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     const print = await printEvent;
     await print.getByText(label, { exact: true }).waitFor();
     assert.equal(await print.locator('article img').count(), 1);
-    await print.getByAltText('Погоджений чек · 2026-11-27').waitFor();
+    await print.getByAltText('Погоджена накладна · 2026-11-27').waitFor();
     assert.match(await print.locator('body').innerText(), /12[\s\u00a0]510,51/u);
     await print.close();
 

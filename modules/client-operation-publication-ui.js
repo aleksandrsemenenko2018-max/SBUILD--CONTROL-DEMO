@@ -1,17 +1,17 @@
-import { mountClientReportReceipts } from './client-report-receipts.js';
+import { mountClientReportReceipts, documentLabel } from './client-report-receipts.js';
 
 export function publishedReceiptImages(rows) {
   if (!Array.isArray(rows) || rows.length > 4_000) throw new Error('Некоректний список опублікованих чеків.');
-  const decoded = rows.map(({ receipt_date: date, image_base64: value }) => {
+  const decoded = rows.map(({ receipt_date: date, image_base64: value, document_type: type }) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || typeof value !== 'string' ||
         value.length > 699_052 || !/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(value)) {
       throw new Error('Некоректне зображення опублікованого чека.');
     }
-    return { bytes: Uint8Array.from(atob(value), char => char.charCodeAt(0)), date };
+    return { bytes: Uint8Array.from(atob(value), char => char.charCodeAt(0)), date, caption: documentLabel(type).approved };
   });
-  return decoded.map(({ bytes, date }) => ({
+  return decoded.map(({ bytes, date, caption }) => ({
     src: URL.createObjectURL(new Blob([bytes], { type: 'image/png' })),
-    caption: 'Погоджений чек · ' + date,
+    caption: caption + ' · ' + date,
   }));
 }
 
@@ -19,7 +19,7 @@ function asBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result.split(',')[1]);
-    reader.onerror = () => reject(new Error('Не вдалося підготувати чек.'));
+    reader.onerror = () => reject(new Error('Не вдалося підготувати документ.'));
     reader.readAsDataURL(blob);
   });
 }
@@ -36,9 +36,11 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
   const receiptSelector = mountClientReportReceipts(root.querySelector('[data-publication-receipts]'), {
     isOwner: () => Boolean(getContext()),
     list: async (project, start) => {
-      const { data, error } = await db.rpc('sbuild_client_operation_receipt_candidates', {
-        project, start_day: start, end_day: loaded.end,
-      }, { get: true });
+      const args = { project, start_day: start, end_day: loaded.end };
+      let { data, error } = await db.rpc('sbuild_client_operation_document_candidates', args, { get: true });
+      if (error?.code === 'PGRST202') {
+        ({ data, error } = await db.rpc('sbuild_client_operation_receipt_candidates', args, { get: true }));
+      }
       if (error) throw error;
       return data;
     },
@@ -113,7 +115,7 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
     const operation = operations.value;
     const receiptSelection = selectedReceipts;
     if (receiptSelection.length > 4 || receiptSelection.some(item => item.blob.size > 512 * 1024)) {
-      status.textContent = 'Дозволено до чотирьох чеків розміром до 512 КіБ кожен.';
+      status.textContent = 'Дозволено до чотирьох документів розміром до 512 КіБ кожен.';
       return;
     }
     const chargeIds = [...charges.querySelectorAll('input:checked')].map(input => input.value);

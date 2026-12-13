@@ -849,7 +849,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div id="clientReportResult"></div>
 <div id="clientReportPhotos"></div>
 <details id="clientReportReceipts" class="sbuild-department-fold" hidden>
-<summary>Чеки для PDF</summary>
+<summary>Документи для PDF</summary>
 <div><p>Перегляньте фотографії чеків і погодьте лише ті, які можна показати замовнику.</p>
 <p data-receipt-status role="status"></p><div data-receipt-rows></div></div>
 </details>
@@ -887,7 +887,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div id="assignmentList"></div>
 </div>
 </details>
-<details id="sbuildOperations"><summary>Завдання, проблеми та відвідуваність</summary><div style="padding:12px"><label>Об'єкт<select id="opsProject"></select></label><h3>Повідомити про проблему / питання</h3><form id="opsIssueForm"><input name="title" placeholder="Коротка назва проблеми" minlength="3" required><textarea name="description" placeholder="Опис, що потрібно вирішити"></textarea><label>Категорія<select name="category"><option value="problem">Проблема</option><option value="design">Питання до проєктувальника</option><option value="quality">Якість</option><option value="safety">Безпека</option><option value="other">Інше</option></select></label><label>Пріоритет<select name="priority"><option value="normal">Звичайний</option><option value="high">Високий</option><option value="urgent">Терміновий</option><option value="low">Низький</option></select></label><button>Створити питання</button></form><h3>Відкриті та виконані питання</h3><div id="opsIssues"></div><button type="button" id="opsOpenAttendance">Відкрити табель відвідуваності</button><p id="opsStatus" role="status"></p><button type="button" id="opsReload">Оновити</button></div></details><details id="sbuildMaterials"><summary>Матеріали, закупівлі, склад, витрати</summary><div style="padding:12px"><label>Об'єкт<select id="matProject"></select></label><label>Зона<select id="matZone"></select></label><h3>Заявка на матеріал</h3><form id="matRequestForm"><input name="material" placeholder="Матеріал" required><input name="work" placeholder="Вид робіт" required><input name="unit" placeholder="Одиниця" required><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" required><button>Надіслати заявку</button></form><p id="matRequestDraftStatus" role="status"></p><div id="matRequests"></div><h3>Рух матеріалів</h3><form id="matMoveForm"><select name="kind"><option value="receipt">Прихід / закупівля</option><option value="issue">Видача</option><option value="writeoff">Списання</option><option value="transfer">Переміщення</option></select><input name="material" placeholder="Матеріал" required><input name="unit" placeholder="Одиниця" required><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" required><input name="cost" type="number" min="0" step=".01" placeholder="Ціна закупівлі за одиницю"><input name="retail" type="number" min="0" step=".01" placeholder="Ціна замовнику за одиницю"><label>Куди перемістити<select id="matDest"></select></label><label>Заявка<select id="matMoveRequest"><option value="">Без заявки</option></select></label><input name="receipt" placeholder="Номер чека або посилання"><label>Фото чека / PDF<input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button>Записати рух</button></form><h3>Інші витрати</h3><form id="matExpenseForm"><input name="description" placeholder="Опис" required><input name="amount" type="number" min="0" step=".01" placeholder="Сума" required><input name="receipt" placeholder="Чек або посилання"><label>Фото чека / PDF<input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button>Зберегти витрату</button></form><p id="matStatus" role="status"></p><button type="button" id="matReload">Оновити</button><h3>Залишки</h3><div id="matStock" style="white-space:pre-line"></div><h3>Бюджет матеріалів і витрат</h3><form id="matBudgetForm"><label>Ліміт витрат на об’єкт, грн<input name="budget" type="number" min="0" step=".01" required></label><button>Зберегти ліміт</button></form><p id="matBudgetStatus"></p><h3>Витрати</h3><div id="matExpenses" style="white-space:pre-line"></div><h3>Рух матеріалів</h3><div id="matHistory" style="white-space:pre-line"></div></div></details><details id="sbuildMaterialCalculator" class="sbuild-department-fold" style="margin:14px 0">
+<details id="sbuildOperations"><summary>Завдання, проблеми та відвідуваність</summary><div style="padding:12px"><label>Об'єкт<select id="opsProject"></select></label><h3>Повідомити про проблему / питання</h3><form id="opsIssueForm"><input name="title" placeholder="Коротка назва проблеми" minlength="3" required><textarea name="description" placeholder="Опис, що потрібно вирішити"></textarea><label>Категорія<select name="category"><option value="problem">Проблема</option><option value="design">Питання до проєктувальника</option><option value="quality">Якість</option><option value="safety">Безпека</option><option value="other">Інше</option></select></label><label>Пріоритет<select name="priority"><option value="normal">Звичайний</option><option value="high">Високий</option><option value="urgent">Терміновий</option><option value="low">Низький</option></select></label><button>Створити питання</button></form><h3>Відкриті та виконані питання</h3><div id="opsIssues"></div><button type="button" id="opsOpenAttendance">Відкрити табель відвідуваності</button><p id="opsStatus" role="status"></p><button type="button" id="opsReload">Оновити</button></div></details><details id="sbuildMaterials"><summary>Матеріали, закупівлі, склад, витрати</summary><div style="padding:12px"><label>Об'єкт<select id="matProject"></select></label><label>Зона<select id="matZone"></select></label><h3>Заявка на матеріал</h3><form id="matRequestForm"><input name="material" placeholder="Матеріал" required><input name="work" placeholder="Вид робіт" required><input name="unit" placeholder="Одиниця" required><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" required><button>Надіслати заявку</button></form><p id="matRequestDraftStatus" role="status"></p><div id="matRequests"></div><h3>Рух матеріалів</h3><form id="matMoveForm"><select name="kind"><option value="receipt">Прихід / закупівля</option><option value="issue">Видача</option><option value="writeoff">Списання</option><option value="transfer">Переміщення</option></select><input name="material" placeholder="Матеріал" required><input name="unit" placeholder="Одиниця" required><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" required><input name="cost" type="number" min="0" step=".01" placeholder="Ціна закупівлі за одиницю"><input name="retail" type="number" min="0" step=".01" placeholder="Ціна замовнику за одиницю"><label>Куди перемістити<select id="matDest"></select></label><label>Заявка<select id="matMoveRequest"><option value="">Без заявки</option></select></label><input name="receipt" placeholder="Номер чека або посилання"><label>Фото чека / PDF<input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button>Записати рух</button></form><h3>Інші витрати</h3><form id="matExpenseForm"><label>Тип документа<select name="document_type"><option value="receipt">Чек</option><option value="invoice">Рахунок</option><option value="delivery_note">Накладна</option></select></label><input name="description" placeholder="Опис" required><input name="amount" type="number" min="0" step=".01" placeholder="Сума" required><input name="receipt" placeholder="Чек або посилання"><label>Фото чека / PDF<input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button>Зберегти витрату</button></form><p id="matStatus" role="status"></p><button type="button" id="matReload">Оновити</button><h3>Залишки</h3><div id="matStock" style="white-space:pre-line"></div><h3>Бюджет матеріалів і витрат</h3><form id="matBudgetForm"><label>Ліміт витрат на об’єкт, грн<input name="budget" type="number" min="0" step=".01" required></label><button>Зберегти ліміт</button></form><p id="matBudgetStatus"></p><h3>Витрати</h3><div id="matExpenses" style="white-space:pre-line"></div><h3>Рух матеріалів</h3><div id="matHistory" style="white-space:pre-line"></div></div></details><details id="sbuildMaterialCalculator" class="sbuild-department-fold" style="margin:14px 0">
 <summary>Калькулятор матеріалів</summary>
 <form id="materialCalculatorForm" style="padding:12px">
 <label>Матеріал<select name="kind"></select></label>
@@ -1972,8 +1972,29 @@ e("matMoveForm").onsubmit=async ev=>{
  finally{button.disabled=false}
 };
 e("matBudgetForm").onsubmit=async ev=>{ev.preventDefault();if(profile?.role!=="owner")return;const value=Number(new FormData(ev.currentTarget).get("budget"));const {error}=await sb.from("sbuild_material_budgets").upsert({project_id:e("matProject").value,budget_amount:value,updated_by:user.id},{onConflict:"project_id"});m.textContent=error?.message||"Ліміт збережено";if(!error)load()};
-e("matExpenseForm").onsubmit=async ev=>{ev.preventDefault();const f=ev.currentTarget,d=new FormData(f);let receipt=d.get("receipt")||null;try{const file=d.get("receiptFile");if(file&&file.size)receipt=await uploadReceipt(file,e("matProject").value)}catch(ex){m.textContent=ex.message;return}
-const x=await sb.from("sbuild_expenses").insert({project_id:e("matProject").value,description:d.get("description"),amount:Number(d.get("amount")),receipt_path:receipt,entered_by:user.id,incurred_on:new Date().toISOString().slice(0,10)});m.textContent=x.error?.message||"Витрату збережено";if(!x.error){f.reset();load()}};
+e("matExpenseForm").onsubmit=async ev=>{
+ ev.preventDefault();
+ const form=ev.currentTarget, data=new FormData(form), actor=user?.id, project=e("matProject").value;
+ const current=()=>actor===user?.id&&project===e("matProject").value&&hasPrivateExpenseAccess();
+ const button=form.querySelector("button");
+ if(!actor||!project||!current()||button.disabled)return;
+ const file=data.get("receiptFile"), type=data.get("document_type");
+ if(!file?.size&&type!=="receipt"){m.textContent="Додайте файл рахунка або накладної.";return}
+ button.disabled=true;
+ try{
+  const path=file?.size?await uploadReceipt(file,project):data.get("receipt")||null;
+  if(!current())return;
+  const result=await sb.from("sbuild_expenses").insert({
+   project_id:project,description:data.get("description"),amount:Number(data.get("amount")),receipt_path:path,
+   entered_by:actor,incurred_on:new Date().toISOString().slice(0,10),
+   ...(file?.size&&type!=="receipt"?{document_type:type}:{})
+  });
+  if(!current())return;
+  m.textContent=result.error?.message||"Витрату збережено";
+  if(!result.error){form.reset();await load()}
+ }catch(error){if(current())m.textContent=error.message}
+ finally{button.disabled=false}
+};
 })();
 
 
@@ -2436,7 +2457,11 @@ clientBuild.onclick=async()=>{
     {projectId:pid,start:period.start,end:period.end}).then(rows=>rows.sort((a,b)=>a.work_date.localeCompare(b.work_date))),
    published?[]:readProjectRows(()=>sb.from("sbuild_zones").select("id,name,parent_id").eq("project_id",pid).order("id")),
    published?extras("sbuild_client_operation_charges"):readClientCharges(pid,period),
-   published?extras("sbuild_client_operation_receipts"):[],
+   published?readPublishedExtras("sbuild_client_operation_documents",pid,period)
+    .catch(error=>{
+     if(error.code==="PGRST202")return extras("sbuild_client_operation_receipts");
+     throw new Error("Не вдалося завантажити погоджені документи. Повторіть формування звіту.");
+    }):[],
   ]);
   if(version!==clientVersion)return;
   const [headings,locations]=published&&work.length?await Promise.all([

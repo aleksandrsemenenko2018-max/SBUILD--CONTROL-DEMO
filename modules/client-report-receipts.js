@@ -1,5 +1,17 @@
 import { privateReceiptMime } from './private-receipts.js';
 
+export const documentLabels = Object.freeze({
+  receipt: { name: 'Чек', preview: 'чек', approved: 'Погоджений чек' },
+  invoice: { name: 'Рахунок', preview: 'рахунок', approved: 'Погоджений рахунок' },
+  delivery_note: { name: 'Накладна', preview: 'накладну', approved: 'Погоджена накладна' }
+});
+
+export function documentLabel(type) {
+  const key = type ?? 'receipt';
+  if (!Object.hasOwn(documentLabels, key)) throw new Error('Некоректний тип документа.');
+  return documentLabels[key];
+}
+
 export function clientReceiptImageMime(path, projectId) {
   const mime = privateReceiptMime(path, projectId);
   return mime?.startsWith('image/') && !path.slice(projectId.length + 1).includes('/') ? mime : null;
@@ -48,11 +60,12 @@ export function mountClientReportReceipts(root, { list, download, isOwner, onCha
   }
 
   function show(record, index, current, projectId) {
-    const label = `Чек ${index + 1} · ${record.receipt_date}`;
+    const type = documentLabel(record.document_type);
+    const label = `${type.name} ${index + 1} · ${record.receipt_date}`;
     const row = document.createElement('article');
     const preview = document.createElement('button');
     preview.type = 'button';
-    preview.textContent = `Переглянути ${label.toLowerCase()}`;
+    preview.textContent = `Переглянути ${type.preview} ${index + 1} · ${record.receipt_date}`;
     const message = document.createElement('p');
     message.setAttribute('role', 'status');
     row.append(preview, message);
@@ -92,7 +105,7 @@ export function mountClientReportReceipts(root, { list, download, isOwner, onCha
         checkbox.type = 'checkbox';
         approval.append(checkbox, ' Погоджую це зображення для звіту замовнику');
         const instructions = document.createElement('p');
-        instructions.textContent = 'Перевірте приватні дані на чеку. Проведіть по зображенню, щоб закрити їх чорним прямокутником.';
+        instructions.textContent = 'Перевірте приватні дані в документі. Проведіть по зображенню, щоб закрити їх чорним прямокутником.';
         row.insertBefore(instructions, message);
         row.insertBefore(canvas, message);
         row.insertBefore(approval, message);
@@ -145,7 +158,7 @@ export function mountClientReportReceipts(root, { list, download, isOwner, onCha
           message.textContent = 'Зображення додано до PDF.';
         };
       } catch {
-        if (eligible()) message.textContent = 'Не вдалося завантажити або прочитати зображення чека.';
+        if (eligible()) message.textContent = 'Не вдалося завантажити або прочитати зображення документа.';
       } finally { preview.disabled = false; }
     };
   }

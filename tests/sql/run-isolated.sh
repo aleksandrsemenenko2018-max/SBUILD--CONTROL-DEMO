@@ -113,7 +113,8 @@ run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-operation-attachments-fixture.sql supabase/staged/client_operation_attachments.sql \
   tests/sql/client-operation-attachments.sql supabase/staged/zone_hierarchy.sql \
   tests/sql/client-operation-dimensions-fixture.sql supabase/staged/client_operation_dimensions.sql \
-  tests/sql/client-operation-dimensions.sql | tee "$publication_log"
+  tests/sql/client-operation-dimensions.sql tests/sql/client-operation-document-types-fixture.sql \
+  supabase/staged/client_operation_document_types.sql tests/sql/client-operation-document-types.sql | tee "$publication_log"
 sed -n 's/^SBUILD_PUBLICATION_FIXTURE //p' "$publication_log" | node tests/client-publication-db-export.integration.mjs
 rm -f -- "$publication_log"
 trap - EXIT
