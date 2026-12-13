@@ -72,7 +72,8 @@ test('issues to a named worker, records usage and returns stock against an appro
     await page.locator('#email').fill(role + '@example.invalid');
     await page.locator('#password').fill('mock-password');
     await page.locator('#login button').first().click();
-    await page.locator('[data-open="materials"]').click();
+    await page.locator('nav button[data-tab="reports"]').first().click();
+    await page.locator('#sbuildMaterials > summary').click();
     await page.locator('#matStock').filter({ hasText: 'Суміш' }).waitFor();
     await page.locator('summary').filter({ hasText: 'Матеріали у працівників' }).click();
     return page;
