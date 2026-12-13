@@ -125,8 +125,22 @@ test(`${device} project navigation isolates contacts and questions across 15 pro
       assert.equal(await activeQuestion(0).count(), 0);
       assert.equal(await page.locator('#sbuildQuestionProject').inputValue(), projects[14].id);
 
-      await page.locator('[data-tab="reports"]:visible').first().tap();
-      await page.locator('[data-tab="projects"]:visible').first().tap();
+      const bottomNav = page.locator('#workspace > nav');
+      const bounds = await bottomNav.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        return { position: getComputedStyle(element).position, left: rect.left, right: rect.right,
+          bottomGap: innerHeight - rect.bottom, viewportWidth: innerWidth };
+      });
+      assert.equal(bounds.position, 'fixed');
+      assert.ok(bounds.left >= 0 && bounds.right <= bounds.viewportWidth + 1, 'bottom navigation fits the viewport');
+      assert.ok(bounds.bottomGap >= 0 && bounds.bottomGap <= 24, 'navigation is anchored to the bottom');
+      await bottomNav.locator('#navMenu').tap();
+      await page.locator('#navMore').waitFor({ state: 'visible' });
+      await page.locator('#closeNavMore').tap();
+      await page.locator('#navMore').waitFor({ state: 'hidden' });
+      await bottomNav.locator('[data-tab="reports"]').tap();
+      await page.locator('#reports').waitFor({ state: 'visible' });
+      await bottomNav.locator('[data-tab="projects"]').tap();
       await panel.waitFor({ state: 'hidden' });
       assert.equal(await nav.locator('.sbuild-object-tile.selected').count(), 0);
       assert.equal(await panel.locator('details[open]').count(), 0);
