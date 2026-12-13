@@ -412,7 +412,17 @@ test('replays the same report after a lost acknowledgement and reload only in th
       assert.deepEqual(requests, [requests[0], requests[0]]);
 
       await form.locator('[name=description]').fill('Робота без мережі');
-      await form.locator('[name=quantity]').fill('4');
+      for (let index = 0; index < 35; index++) {
+        if (index) await form.locator('#addMeasure').click();
+        await form.locator('[name=measureDescription]').last().fill('Операція ' + (index + 1));
+        await form.locator('[name=quantity]').last().fill(String(index + 1));
+      }
+      await form.locator('#reportDraftSave').click();
+      await project.selectOption(projects[1].id);
+      await project.selectOption(projects[0].id);
+      await form.locator('#reportDraftRestore').click();
+      assert.equal(await form.locator('[name=measureDescription]').count(), 35);
+      assert.equal(await form.locator('[name=measureDescription]').last().inputValue(), 'Операція 35');
       await flow.context.setOffline(true);
       await form.locator('#reportSubmit').click();
       await form.locator('#reportSubmissionStatus').filter({ hasText: 'Звіт збережено в цій вкладці.' }).waitFor();
@@ -421,7 +431,14 @@ test('replays the same report after a lost acknowledgement and reload only in th
       await form.locator('#reportSubmissionStatus').filter({ hasText: 'Звіт підтверджено сервером.' }).waitFor();
       assert.equal(requests.length, 3);
       assert.equal(saved.size, 2);
-      assert.equal(requests[2].p_measures[0].description, 'Робота без мережі');
+      assert.equal(requests[2].p_measures.length, 35);
+      assert.deepEqual(requests[2].p_measures.map(row => row.description),
+        Array.from({ length: 35 }, (_, index) => 'Операція ' + (index + 1)));
+      const periods = page.locator('#workerReportPeriods');
+      await periods.locator('summary').click();
+      await periods.getByLabel('Об’єкт', { exact: true }).selectOption(projects[0].id);
+      await periods.getByRole('button', { name: 'Показати виробіток' }).click();
+      await periods.getByText(/За цей період звітів немає/).waitFor();
       assert.ok(!flow.seen.some(request => request.method === 'POST' && request.pathname.endsWith('/sbuild_work_reports')));
       flow.assertClean();
     } finally {

@@ -62,12 +62,25 @@ export function mountAttendance({ sb, panel, getState }) {
   const message = panel.querySelector('#attendanceFeedback');
   const output = panel.querySelector('#attendanceSummary');
   const save = form.querySelector('button[type="submit"]');
+  const dayStatus = form.querySelector('#attendancePresent');
+  const dayOff = new Option('Вихідний', 'day_off');
+  dayStatus.add(dayOff);
   let generation = 0;
+  let classifiedAttendance = false;
+
+  function setDayOffAvailable(available) {
+    classifiedAttendance = available;
+    if (!available && dayStatus.value === dayOff.value) dayStatus.value = 'true';
+    dayOff.disabled = dayOff.hidden = !available;
+  }
+
+  setDayOffAvailable(false);
 
   function reset() {
     generation += 1;
     panel.open = false;
     form.reset();
+    setDayOffAvailable(false);
     form.classList.add('hidden');
     project.replaceChildren();
     worker.replaceChildren();
@@ -98,17 +111,23 @@ export function mountAttendance({ sb, panel, getState }) {
     }
     message.textContent = 'Завантаження…';
     try {
-      const [attendance, roster] = await Promise.all([
-        sb.from('sbuild_attendance_daily').select('worker_id,work_date,present,notes')
-          .eq('project_id', projectId).gte('work_date', start).lt('work_date', addDays(start, 7)).order('work_date'),
+      const columns = 'worker_id,work_date,present,notes';
+      const read = fields => sb.from('sbuild_attendance_daily').select(fields)
+        .eq('project_id', projectId).gte('work_date', start).lt('work_date', addDays(start, 7)).order('work_date');
+      let [attendance, roster] = await Promise.all([
+        read(columns + ',day_off'),
         manager ? sb.rpc('sbuild_work_assignment_roster', { p_project_id: projectId }) : { data: [] },
       ]);
+      if (request !== generation || user.id !== getState().user?.id) return;
+      const legacy = ['42703', 'PGRST204'].includes(attendance.error?.code);
+      if (legacy) attendance = await read(columns);
       if (request !== generation || user.id !== getState().user?.id) return;
       const error = attendance.error || roster.error;
       if (error) {
         message.textContent = error.message;
         return;
       }
+      setDayOffAvailable(!legacy);
       const people = new Map((roster.data || []).map(person => [person.user_id, person.full_name || 'Працівник']));
       people.set(user.id, profile.full_name || 'Я');
       if (manager) fill(worker, (roster.data || []).map(person => ({
@@ -118,15 +137,21 @@ export function mountAttendance({ sb, panel, getState }) {
       const totals = new Map();
       const days = [];
       for (const row of attendance.data || []) {
-        const counts = totals.get(row.worker_id) || { present: 0, absent: 0 };
-        counts[row.present ? 'present' : 'absent'] += 1;
+        const counts = totals.get(row.worker_id) || { present: 0, absent: 0, dayOff: 0 };
+        const state = row.day_off ? 'dayOff' : row.present ? 'present' : 'absent';
+        counts[state] += 1;
         totals.set(row.worker_id, counts);
         days.push([row.work_date, people.get(row.worker_id) || 'Працівник',
-          row.present ? 'Присутній' : 'Відсутній', row.notes || '']);
+          { present: 'Присутній', absent: 'Відсутній', dayOff: 'Вихідний' }[state], row.notes || '']);
       }
       if (days.length) {
-        output.append(table(['Працівник', 'Людино-дні', 'Дні відсутності'],
-          [...totals].map(([id, counts]) => [people.get(id) || 'Працівник', counts.present, counts.absent])));
+        const headers = ['Працівник', 'Людино-дні', 'Дні відсутності'];
+        if (classifiedAttendance) headers.push('Вихідні');
+        output.append(table(headers, [...totals].map(([id, counts]) => {
+          const values = [people.get(id) || 'Працівник', counts.present, counts.absent];
+          if (classifiedAttendance) values.push(counts.dayOff);
+          return values;
+        })));
         output.append(table(['Дата', 'Працівник', 'Присутність', 'Примітка'], days));
       }
       message.textContent = days.length ? '' : 'За цей тиждень записів немає.';
@@ -147,11 +172,16 @@ export function mountAttendance({ sb, panel, getState }) {
     }
     save.disabled = true;
     try {
-      const { error } = await sb.rpc('sbuild_record_daily_attendance', {
+      const params = {
         p_project_id: projectId, p_worker_id: worker.value, p_date: workDate,
-        p_present: form.querySelector('#attendancePresent').value === 'true',
         p_note: form.querySelector('#attendanceNotes').value.trim(),
-      });
+      };
+      const meansPresent = dayStatus.value === 'true';
+      const { error } = classifiedAttendance
+        ? await sb.rpc('sbuild_record_daily_attendance_status', {
+          ...params, p_status: dayStatus.value === 'day_off' ? 'day_off' : meansPresent ? 'present' : 'absent',
+        })
+        : await sb.rpc('sbuild_record_daily_attendance', { ...params, p_present: meansPresent });
       if (user.id !== getState().user?.id || projectId !== project.value) return;
       if (error) {
         message.textContent = error.message;

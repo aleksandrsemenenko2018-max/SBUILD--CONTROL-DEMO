@@ -118,6 +118,12 @@
       "after": []
     },
     {
+      "file": "staged/attendance_days_off.sql",
+      "after": [
+        "staged/attendance_weekly_payroll.sql"
+      ]
+    },
+    {
       "file": "staged/brigade_pay.sql",
       "after": [
         "staged/attendance_weekly_payroll.sql"

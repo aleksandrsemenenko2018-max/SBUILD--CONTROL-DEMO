@@ -1,0 +1,110 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
+
+test('attendance counts days off separately and keeps the legacy two-state RPC for older schemas', async () => {
+  const browser = await launchBrowser();
+  try {
+    const flow = await openPage(browser);
+    try {
+      const { page } = flow;
+      await page.route(siteOrigin + '/attendance-fixture.html', route => route.fulfill({
+        contentType: 'text/html',
+        body: `<style>.hidden { display: none }</style><details><summary>Відвідуваність</summary>
+          <label>Об’єкт <select id="attendanceProject"></select></label>
+          <label>Тиждень <input id="attendanceWeek" type="date"></label>
+          <form id="sbuildAttendanceForm">
+            <label>Дата <input id="attendanceDate" type="date" required></label>
+            <label>Працівник <select id="attendanceWorker"></select></label>
+            <label>Статус <select id="attendancePresent"><option value="true">Присутній</option>
+              <option value="false">Відсутній</option></select></label>
+            <label>Примітка <input id="attendanceNotes"></label>
+            <button type="submit">Зберегти</button>
+          </form>
+          <button id="attendanceReload">Оновити</button>
+          <p id="attendanceFeedback"></p><div id="attendanceSummary"></div>
+        </details>`
+      }));
+      await page.goto(siteOrigin + '/attendance-fixture.html');
+      await page.evaluate(async () => {
+        const { mountAttendance } = await import('/modules/timekeeping-payroll.js');
+        const visible = [
+          { worker_id: 'worker', work_date: '2025-06-09', present: true, day_off: false, notes: '' },
+          { worker_id: 'worker', work_date: '2025-06-10', present: false, day_off: false, notes: '' }
+        ];
+        const rpcCalls = [];
+        window.rpcCalls = rpcCalls;
+        const panel = document.querySelector('details');
+        const controller = mountAttendance({
+          panel,
+          getState: () => ({ user: { id: 'owner' }, profile: { active: true, role: 'owner' }, projects: [
+            { id: 'staged', name: 'Новий об’єкт' }, { id: 'legacy', name: 'Старий об’єкт' }
+          ] }),
+          sb: {
+            from() {
+              let selectColumns, projectId, start, end;
+              const query = {
+                select(fields) { selectColumns = fields; return this; },
+                eq(field, value) { projectId = value; return this; },
+                gte(field, value) { start = value; return this; },
+                lt(field, value) { end = value; return this; },
+                order() {
+                  if (projectId === 'legacy' && selectColumns.includes('day_off')) {
+                    return { error: { code: '42703', message: 'Column day_off does not exist' } };
+                  }
+                  return { data: visible.filter(row => row.work_date >= start && row.work_date < end)
+                    .map(row => projectId === 'legacy' ? { ...row, day_off: undefined } : row) };
+                }
+              };
+              return query;
+            },
+            async rpc(name, params) {
+              if (name === 'sbuild_work_assignment_roster') {
+                return { data: [{ user_id: 'worker', full_name: 'Майстер' }] };
+              }
+              rpcCalls.push({ name, params });
+              if (name === 'sbuild_record_daily_attendance_status') visible.push({
+                worker_id: params.p_worker_id, work_date: params.p_date, present: false,
+                day_off: params.p_status === 'day_off', notes: params.p_note
+              });
+              return { data: null };
+            }
+          }
+        });
+        controller.open('staged');
+      });
+
+      await page.locator('#attendanceWeek').fill('2025-06-09');
+      const status = page.locator('#attendancePresent');
+      await page.getByRole('columnheader', { name: 'Вихідні' }).waitFor();
+      await page.locator('#attendanceWorker').selectOption('worker');
+      await page.locator('#attendanceDate').fill('2025-06-11');
+      await status.selectOption('day_off');
+      await page.locator('#attendanceNotes').fill('Погоджений вихідний');
+      await page.getByRole('button', { name: 'Зберегти' }).click();
+      await page.getByRole('cell', { name: 'Погоджений вихідний' }).waitFor();
+      assert.deepEqual(await page.locator('#attendanceSummary table').first().locator('tbody tr td').allTextContents(),
+        ['Майстер', '1', '1', '1']);
+      assert.equal((await page.evaluate(() => window.rpcCalls))[0].params.p_status, 'day_off');
+
+      await page.locator('#attendanceProject').selectOption('legacy');
+      await page.locator('#sbuildAttendanceForm').waitFor();
+      assert.equal(await page.getByRole('columnheader', { name: 'Вихідні' }).count(), 0);
+      assert.equal(await status.locator('option[value="day_off"]').isDisabled(), true);
+      await page.locator('#attendanceWorker').selectOption('worker');
+      await status.selectOption('false');
+      await page.getByRole('button', { name: 'Зберегти' }).click();
+      await page.getByText('День збережено.').waitFor();
+      const calls = await page.evaluate(() => window.rpcCalls);
+      assert.equal(calls[0].name, 'sbuild_record_daily_attendance_status');
+      assert.equal(calls[1].name, 'sbuild_record_daily_attendance');
+      assert.equal(calls[1].params.p_present, false);
+      assert.equal(calls[1].params.p_project_id, 'legacy');
+      flow.assertClean();
+    } finally {
+      await flow.context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});

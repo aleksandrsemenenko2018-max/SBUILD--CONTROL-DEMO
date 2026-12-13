@@ -1,6 +1,12 @@
 const prefix = 'sbuild:report-draft:v1:';
 const units = new Set(['м²', 'м.п.', 'м³', 'шт', 'комплект']);
-const maxMeasures = 20;
+export const maxReportMeasures = 50;
+const draftQuantity = /^\d{0,12}(?:\.\d{0,2})?$/;
+
+function validMeasure(row) {
+  return units.has(row?.unit) && draftQuantity.test(row.quantity) &&
+    (row.description === undefined || typeof row.description === 'string' && row.description.length <= 150);
+}
 
 export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save, restore, remove, status }) {
   const project = form.querySelector('#reportProject');
@@ -22,8 +28,7 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
       const data = JSON.parse(sessionStorage.getItem(id));
       if (data && typeof data.description === 'string' && data.description.length <= 150 &&
           typeof data.zone === 'string' && Array.isArray(data.measures) &&
-          data.measures.length > 0 && data.measures.length <= maxMeasures &&
-          data.measures.every(row => units.has(row.unit) && /^\d{0,12}(?:\.\d{0,2})?$/.test(row.quantity))) {
+          data.measures.length > 0 && data.measures.length <= maxReportMeasures && data.measures.every(validMeasure)) {
         return data;
       }
     } catch {}
@@ -101,10 +106,12 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
     if (!id) return;
     const data = new FormData(form);
     const quantities = data.getAll('quantity');
-    const measures = data.getAll('unit').map((unit, index) => ({ unit, quantity: quantities[index] }));
-    if (measures.length > maxMeasures ||
-        !measures.every(row => units.has(row.unit) && /^\d{0,12}(?:\.\d{0,2})?$/.test(row.quantity))) {
-      sync('Чернетка підтримує до 20 обсягів і не більш як два десяткові знаки.');
+    const descriptions = data.getAll('measureDescription');
+    const measures = data.getAll('unit').map((unit, index) => ({
+      unit, quantity: quantities[index], description: descriptions[index] || undefined
+    }));
+    if (measures.length > maxReportMeasures || !measures.every(validMeasure)) {
+      sync('Чернетка підтримує до ' + maxReportMeasures + ' позицій і не більш як два десяткові знаки.');
       return;
     }
     try {
@@ -135,6 +142,7 @@ export function mountReportDraft({ form, measureBox, addMeasure, loadZones, save
       const row = measureBox.querySelectorAll('.measure-row')[index];
       row.querySelector('[name=unit]').value = measure.unit;
       row.querySelector('[name=quantity]').value = measure.quantity;
+      row.querySelector('[name=measureDescription]').value = measure.description || '';
     }
     if (!pending) {
       sync('Чернетку відновлено. Перевірте дані перед поданням.');

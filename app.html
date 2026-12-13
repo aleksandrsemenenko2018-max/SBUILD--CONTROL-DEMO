@@ -593,7 +593,7 @@ box-shadow:inset 0 2px 1px #f2f6f5a0,inset 0 5px 9px #b7c5c218,inset 0 -3px 5px 
 #projects #projectForm>button,#reports #reportForm>button:not(.add-measure){width:100%!important;min-height:48px!important;border-radius:14px!important;background:linear-gradient(160deg,#e9c985,#b88942)!important;border:1px solid #ffdea0!important;color:#192129!important;font-weight:800!important;box-shadow:inset 0 2px 1px #fff2c3,0 5px 12px #0008!important}
 #reports .measure-heading{font-size:14px;font-weight:750;color:#f3d8a3;margin:8px 0 13px}
 #reports .measure-heading span{display:block;font-size:12px;font-weight:400;color:#aebbc0;margin-top:4px}
-#reports .measure-row{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto!important;gap:9px!important;align-items:end!important;margin:0 0 9px!important}
+#reports .measure-row{display:grid!important;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto!important;gap:9px!important;align-items:end!important;margin:0 0 9px!important}
 #reports .measure-row label{min-width:0!important;margin-bottom:0!important}
 #reports .measure-row select,#reports .measure-row input{margin-top:6px!important}
 #reports .add-measure{width:100%!important;min-height:42px!important;margin:6px 0 16px!important;border:1px dashed #ae925f!important;border-radius:13px!important;background:#c19b5520!important;color:#f5d79a!important;font-weight:700!important}
@@ -606,7 +606,7 @@ box-shadow:inset 0 2px 1px #f2f6f5a0,inset 0 5px 9px #b7c5c218,inset 0 -3px 5px 
 #navMore>button>span:nth-child(2){flex:1;font-weight:750;color:#f1f4f3}
 #navMore small{display:block;margin-top:3px;color:#b1bdc2;font-size:11px;font-weight:400}
 #navMore .menu-chevron{color:#e8bd75;font-size:25px}
-@media(max-width:599px){#projects #projectList>.item{height:auto!important;min-height:0!important}#reports .measure-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto!important}}
+@media(max-width:599px){#projects #projectList>.item{height:auto!important;min-height:0!important}#reports .measure-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto!important}#reports .measure-work{grid-column:1/-1}}
 
 /* v23 force compact project rows over all legacy section selectors */
 html body #workspace #projects #projectList>.item.compact-project{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:wrap!important;position:relative!important;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;overflow:visible!important;padding:14px!important;gap:10px!important;background:linear-gradient(165deg,#343e42,#152127 55%,#0b141a)!important}
@@ -714,7 +714,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div id="zoneHierarchyList"></div>
 </div>
 </details>
-<div id="sbuildComms" class="sbuild-comms"><h3>Контакти та погодження</h3><p>Додайте відповідальних осіб, створюйте питання з фото та відео й отримуйте відповіді з Telegram.</p><div id="sbuildBotSetup" class="hidden"><button type="button" id="sbuildConnectBot">Підключити Telegram-бота</button></div><form id="sbuildContactForm" class="sbuild-comms-form"><h4>Додати контакт об’єкта</h4><label>Об’єкт<select id="sbuildContactProject"></select></label><label class="sbuild-contact-inline"><span>Ім’я</span><input name="name" required maxlength="120" placeholder="Ім’я контакту" aria-label="Ім’я контакту"></label><label class="sbuild-contact-inline"><span>Посада</span><select name="role" aria-label="Кому адресувати"><option value="designer">Дизайнер</option><option value="foreman">Виконроб</option><option value="director">Директор</option><option value="customer">Замовник</option><option value="architect">Архітектор</option><option value="other">Інший спеціаліст</option></select></label><label class="sbuild-contact-inline"><span>Телефон</span><input name="phone" type="tel" placeholder="+380…" maxlength="35"></label><button type="submit">＋ Додати контакт</button></form><div id="sbuildContactList"></div><form id="sbuildQuestionForm" class="sbuild-comms-form"><h4>Нове питання / погодження</h4><label>Об’єкт<select id="sbuildQuestionProject"></select></label><label>Адресат<select id="sbuildQuestionContact"></select></label><label>Тип<select name="kind"><option value="question">Питання</option><option value="approval">Погодження</option><option value="problem">Проблема / недоробка</option><option value="task">Завдання</option></select></label><label>Опис<textarea name="description" rows="3" required maxlength="4000" placeholder="Опишіть питання"></textarea></label><label>Фото, відео або PDF<input name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf" multiple></label><button type="submit">Зберегти звернення</button></form><div id="sbuildQuestionList"></div></div></section><section id="reports" class="hidden"><h2>Звіти робіт</h2><details id="sbuildControlAnalytics"><summary>Кошторис · перевитрати · чеклісти · фінансова аналітика</summary><div style="padding:12px"><label>Об'єкт<select id="controlProject"></select></label><button type="button" id="controlReload">Оновити аналітику</button><p id="controlStatus" role="status"></p><h3>Кошторисні обсяги робіт</h3><div id="controlWork"></div><h3>Ліміти матеріалів</h3><form id="controlMaterialForm"><label>Зона<select id="controlZone"></select></label><input name="material" placeholder="Матеріал" required><input name="unit" placeholder="Одиниця" required><input name="quantity" type="number" min="0" step=".001" placeholder="Планова кількість" required><button>Додати ліміт</button></form><div id="controlMaterial"></div><h3>Чекліст якості</h3><form id="controlQualityForm"><label>Спеціальність<select name="specialty"><option value="plaster">Штукатурні роботи</option><option value="drywall">Гіпсокартон</option><option value="plumbing">Сантехніка</option><option value="electrical">Електрика</option><option value="roofing">Покрівля</option><option value="painting">Малярні роботи</option><option value="tiling">Облицювання плиткою</option><option value="concrete">Бетонні роботи</option><option value="masonry">Мурування</option><option value="flooring">Улаштування підлог</option><option value="facade">Фасадні роботи</option><option value="waterproofing">Гідроізоляція</option><option value="general">Загальнобудівельні</option></select></label><label>Назва перевірки<input name="title" maxlength="150" required></label><label>Звіт про роботу<select id="qualityReport"><option value="">Загальна перевірка</option></select></label><label>Зона<select id="qualityZone"></select></label><label><input type="checkbox" name="ordered_steps"> Перевіряти кроки послідовно</label><button>Створити чекліст</button></form><div id="controlQuality"></div><details id="qualityDefects" class="sbuild-department-fold" hidden>
+<div id="sbuildComms" class="sbuild-comms"><h3>Контакти та погодження</h3><p>Додайте відповідальних осіб, створюйте питання з фото та відео й отримуйте відповіді з Telegram.</p><div id="sbuildBotSetup" class="hidden"><button type="button" id="sbuildConnectBot">Підключити Telegram-бота</button></div><form id="sbuildContactForm" class="sbuild-comms-form"><h4>Додати контакт об’єкта</h4><label>Об’єкт<select id="sbuildContactProject"></select></label><label class="sbuild-contact-inline"><span>Ім’я</span><input name="name" required maxlength="120" placeholder="Ім’я контакту" aria-label="Ім’я контакту"></label><label class="sbuild-contact-inline"><span>Посада</span><select name="role" aria-label="Кому адресувати"><option value="designer">Дизайнер</option><option value="foreman">Виконроб</option><option value="director">Директор</option><option value="customer">Замовник</option><option value="architect">Архітектор</option><option value="other">Інший спеціаліст</option></select></label><label class="sbuild-contact-inline"><span>Телефон</span><input name="phone" type="tel" placeholder="+380…" maxlength="35"></label><button type="submit">＋ Додати контакт</button></form><div id="sbuildContactList"></div><form id="sbuildQuestionForm" class="sbuild-comms-form"><h4>Нове питання / погодження</h4><label>Об’єкт<select id="sbuildQuestionProject"></select></label><label>Адресат<select id="sbuildQuestionContact"></select></label><label>Тип<select name="kind"><option value="question">Питання</option><option value="approval">Погодження</option><option value="problem">Проблема / недоробка</option><option value="task">Завдання</option></select></label><label>Опис<textarea name="description" rows="3" required maxlength="4000" placeholder="Опишіть питання"></textarea></label><label>Фото, відео або PDF<input name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,application/pdf" multiple></label><button type="submit">Зберегти звернення</button></form><div id="sbuildQuestionList"></div></div></section><section id="reports" class="hidden"><h2>Звіти робіт</h2><details id="workerReportPeriods" class="sbuild-department-fold" hidden></details><details id="sbuildControlAnalytics"><summary>Кошторис · перевитрати · чеклісти · фінансова аналітика</summary><div style="padding:12px"><label>Об'єкт<select id="controlProject"></select></label><button type="button" id="controlReload">Оновити аналітику</button><p id="controlStatus" role="status"></p><h3>Кошторисні обсяги робіт</h3><div id="controlWork"></div><h3>Ліміти матеріалів</h3><form id="controlMaterialForm"><label>Зона<select id="controlZone"></select></label><input name="material" placeholder="Матеріал" required><input name="unit" placeholder="Одиниця" required><input name="quantity" type="number" min="0" step=".001" placeholder="Планова кількість" required><button>Додати ліміт</button></form><div id="controlMaterial"></div><h3>Чекліст якості</h3><form id="controlQualityForm"><label>Спеціальність<select name="specialty"><option value="plaster">Штукатурні роботи</option><option value="drywall">Гіпсокартон</option><option value="plumbing">Сантехніка</option><option value="electrical">Електрика</option><option value="roofing">Покрівля</option><option value="painting">Малярні роботи</option><option value="tiling">Облицювання плиткою</option><option value="concrete">Бетонні роботи</option><option value="masonry">Мурування</option><option value="flooring">Улаштування підлог</option><option value="facade">Фасадні роботи</option><option value="waterproofing">Гідроізоляція</option><option value="general">Загальнобудівельні</option></select></label><label>Назва перевірки<input name="title" maxlength="150" required></label><label>Звіт про роботу<select id="qualityReport"><option value="">Загальна перевірка</option></select></label><label>Зона<select id="qualityZone"></select></label><label><input type="checkbox" name="ordered_steps"> Перевіряти кроки послідовно</label><button>Створити чекліст</button></form><div id="controlQuality"></div><details id="qualityDefects" class="sbuild-department-fold" hidden>
 <summary>Дефекти та повторне приймання</summary>
 <form data-open-defect>
 <label>Зона<select name="zone" required></select></label>
@@ -976,7 +976,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="button" data-load-estimate-items>Показати позиції кошторису цієї зони</button>
 <label data-estimate-item-field hidden>Позиція кошторису для одного обсягу<select data-estimate-item></select></label>
 <p data-estimate-item-status role="status"></p>
-</div><label>Розцінка працівнику, грн за одиницю<input name="worker_rate" type="number" min="0" step=".01" placeholder="За погодженням"></label><label>Розцінка замовнику, грн за одиницю<input name="client_rate" type="number" min="0" step=".01" placeholder="За погодженням"></label><div class="measure-heading">Обсяги виконаних робіт <span>Можна додати декілька одиниць до одного виду робіт</span></div><div class="report-measures" id="reportMeasures"><div class="measure-row"><label>Одиниця<select name="unit"><option>м²</option><option>м.п.</option><option>м³</option><option>шт</option><option>комплект</option></select></label><label>Кількість<input name="quantity" type="number" min=".01" step=".01" required placeholder="0,00"></label></div></div><button type="button" id="addMeasure" class="add-measure">＋ Додати іншу одиницю</button><div><button id="reportDraftSave" type="button">Зберегти чернетку в цій вкладці</button>
+</div><label>Розцінка працівнику, грн за одиницю<input name="worker_rate" type="number" min="0" step=".01" placeholder="За погодженням"></label><label>Розцінка замовнику, грн за одиницю<input name="client_rate" type="number" min="0" step=".01" placeholder="За погодженням"></label><div class="measure-heading">Позиції виконаних робіт <span>Усі позиції належать до вибраної зони</span></div><div class="report-measures" id="reportMeasures"><div class="measure-row"><label class="measure-work">Назва окремої роботи<input name="measureDescription" maxlength="150" placeholder="За потреби"></label><label>Одиниця<select name="unit"><option>м²</option><option>м.п.</option><option>м³</option><option>шт</option><option>комплект</option></select></label><label>Кількість<input name="quantity" type="number" min=".01" step=".01" required placeholder="0,00"></label></div></div><button type="button" id="addMeasure" class="add-measure">＋ Додати позицію</button><div><button id="reportDraftSave" type="button">Зберегти чернетку в цій вкладці</button>
 <button id="reportDraftRestore" type="button" hidden>Відновити чернетку</button>
 <button id="reportDraftDelete" type="button" hidden>Видалити чернетку</button>
 <p id="reportDraftStatus" role="status"></p></div>
@@ -1072,8 +1072,10 @@ import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
 import { mountProjectTransportTrips } from "./modules/project-transport-trips.js";
 import { mountProjectLedger } from "./modules/project-finance-ledger.js";
 import { mountCashProjection } from "./modules/cash-projection-ui.js";
+import { mountWorkerReportPeriods } from "./modules/worker-report-periods.js";
+import { renderWorkProgress } from "./modules/work-progress.js";
 import { createReportSubmission } from "./modules/report-submission.js";
-import { mountReportDraft } from "./modules/report-draft.js";
+import { mountReportDraft, maxReportMeasures } from "./modules/report-draft.js";
 import { readOwnerWorkReportRates } from "./modules/work-report-rates.js";
 import { mountReportEstimateLink } from "./modules/report-estimate-link.js";
 import { mountReportDelegation } from "./modules/report-delegation.js";
@@ -1122,7 +1124,7 @@ let resetOperationsView=()=>{};
 const hasPrivateExpenseAccess=()=>profile?.active===true&&profile.role==="owner";
 const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");if(inviteToken)$("joinHint").textContent="Ви отримали запрошення S-BUILD. Увійдіть або створіть обліковий запис, потім надішліть заявку на приєднання.";
 const err=e=>{const m=e?.message||String(e);status("Помилка: "+(m==="Invalid login credentials"?"Невірний email або пароль. Якщо ви ще не реєструвалися, натисніть «Створити обліковий запис працівника».":m))};
-async function refresh(){const {data:{user:u}}=await sb.auth.getUser();if(u?.id!==user?.id){$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(new Option("Без зони",""));reportDelegation.reset();workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor()}user=u;projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u);if(!u){status("Увійдіть для роботи");return}const p=await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();if(u.id!==user?.id)return;profile=p.data;projectEstimateImports.sync();if(!hasPrivateExpenseAccess())resetPrivateReceiptRows();ownerDailySummary.setAccess(hasPrivateExpenseAccess());$("identity").textContent=profile?.active?profile.full_name+" · "+({owner:"Директор",worker:"Працівник",brigadier:"Бригадир",foreman:"Виконроб",accountant:"Бухгалтер"}[profile.role]||profile.role):"Обліковий запис очікує підтвердження адміністратором";$("projectForm").classList.add("hidden");status("Підключено до Supabase");await loadProjects();if(u.id===user?.id)reportDraft.setActor(profile?.active?u.id:null);if(u.id===user?.id)updatePlanClassification(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)?projects:[]);await loadReports();updateDashboard();if(inviteToken&&!profile?.active){document.querySelector('[data-tab="invite"]').click();$("redeemForm").querySelector('input[name="code"]').value=inviteToken;status("Запрошення отримано. Введіть ім’я та натисніть «Надіслати заявку»")}}
+async function refresh(){const {data:{user:u}}=await sb.auth.getUser();if(u?.id!==user?.id){$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(new Option("Без зони",""));reportDelegation.reset();workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset()}user=u;projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u);if(!u){status("Увійдіть для роботи");return}const p=await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();if(u.id!==user?.id)return;profile=p.data;projectEstimateImports.sync();if(!hasPrivateExpenseAccess())resetPrivateReceiptRows();ownerDailySummary.setAccess(hasPrivateExpenseAccess());$("identity").textContent=profile?.active?profile.full_name+" · "+({owner:"Директор",worker:"Працівник",brigadier:"Бригадир",foreman:"Виконроб",accountant:"Бухгалтер"}[profile.role]||profile.role):"Обліковий запис очікує підтвердження адміністратором";$("projectForm").classList.add("hidden");status("Підключено до Supabase");await loadProjects();if(u.id===user?.id)reportDraft.setActor(profile?.active?u.id:null);if(u.id===user?.id)updatePlanClassification(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)?projects:[]);await loadReports();updateDashboard();if(inviteToken&&!profile?.active){document.querySelector('[data-tab="invite"]').click();$("redeemForm").querySelector('input[name="code"]').value=inviteToken;status("Запрошення отримано. Введіть ім’я та натисніть «Надіслати заявку»")}}
 function mountProjectEdit(card,project,actor){
   const edit=document.createElement("button");
   edit.type="button";
@@ -1298,14 +1300,28 @@ $("verifyPhoneForm").onsubmit=async e=>{
 $("logout").onclick=async()=>{await sb.auth.signOut();await refresh()};
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{$("navMore").classList.add("hidden");document.querySelectorAll("[data-tab]").forEach(x=>x.classList.toggle("on",x===b));["dashboard","projects","reports","invite","drawings"].forEach(x=>$(x).classList.toggle("hidden",x!==b.dataset.tab));if(b.dataset.tab==="dashboard")updateDashboard()});
 $("projectForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {error}=await sb.from("sbuild_projects").insert({name:String(f.get("name")),address:String(f.get("address")),created_by:user.id});if(error)return err(error);e.target.reset();await loadProjects();status("Об'єкт створено")};
-$("addMeasure").onclick=()=>{const row=document.createElement("div");row.className="measure-row";row.innerHTML='<label>Одиниця<select name="unit"><option>м²</option><option>м.п.</option><option>м³</option><option>шт</option><option>комплект</option></select></label><label>Кількість<input name="quantity" type="number" min=".01" step=".01" required placeholder="0,00"></label><button type="button" class="remove-measure" aria-label="Видалити одиницю">×</button>';row.querySelector(".remove-measure").onclick=()=>row.remove();$("reportMeasures").append(row)};
+$("addMeasure").onclick=()=>{
+  const measureBox=$("reportMeasures");
+  if(measureBox.children.length>=maxReportMeasures)return status("У звіті до "+maxReportMeasures+" позицій");
+  const row=measureBox.firstElementChild.cloneNode(true);
+  for(const input of row.querySelectorAll("input"))input.value="";
+  row.querySelector("select").selectedIndex=0;
+  const remove=document.createElement("button");
+  remove.type="button";
+  remove.className="remove-measure";
+  remove.setAttribute("aria-label","Видалити позицію");
+  remove.textContent="×";
+  remove.onclick=()=>row.remove();
+  row.append(remove);
+  measureBox.append(row);
+};
 async function sbuildLoadReportZones(){const request=++reportZoneRequest,actor=user?.id,projectId=$("reportProject").value,select=$("reportZone");select.replaceChildren(new Option("Без зони",""));if(!actor||!projectId)return;const {data,error}=await sb.from("sbuild_zones").select("id,name,parent_id").eq("project_id",projectId).order("name");if(request!==reportZoneRequest||actor!==user?.id||projectId!==$("reportProject").value)return;if(error){console.warn("Zones",error);return}const map=new Map((data||[]).map(z=>[z.id,z]));const label=z=>{const names=[z.name],visited=new Set([z.id]);let p=map.get(z.parent_id);while(p&&!visited.has(p.id)){names.unshift(p.name);visited.add(p.id);p=map.get(p.parent_id)}return names.join(" / ")};for(const z of data||[])select.add(new Option(label(z),z.id))}
 let pendingReportZones;
 $("reportProject").addEventListener("change",()=>{
   pendingReportZones=sbuildLoadReportZones().catch(console.warn);
 });
 const sbuildOriginalLoadProjectsForZones=loadProjects;
-loadProjects=async function(){await sbuildOriginalLoadProjectsForZones();await sbuildLoadReportZones()};
+loadProjects=async function(){await sbuildOriginalLoadProjectsForZones();await sbuildLoadReportZones();reportSubmission.sync()};
 const reportDraft=mountReportDraft({
   form:$("reportForm"), measureBox:$("reportMeasures"), addMeasure:()=>$("addMeasure").click(),
   loadZones:sbuildLoadReportZones, save:$("reportDraftSave"), restore:$("reportDraftRestore"),
@@ -1314,6 +1330,10 @@ const reportDraft=mountReportDraft({
 const reportEstimateLink=mountReportEstimateLink(sb,$("reportEstimateLink"),()=>({actor:profile?.active?user?.id:null,project:$("reportProject").value,zone:$("reportZone").value||null}));
 $("reportProject").addEventListener("change",reportEstimateLink.reset);
 $("reportZone").addEventListener("change",reportEstimateLink.reset);
+const workerReportPeriods=mountWorkerReportPeriods({
+  db:sb,panel:$("workerReportPeriods"),getState:()=>({user,profile,projects})
+});
+document.addEventListener("sbuild:projects-loaded",workerReportPeriods.sync);
 const getReportSubmissionScope=()=>profile?.active&&user ? {actor:user.id,projectId:$("reportProject").value} : null;
 let reportSubmitting=false;
 let reportSubmissionPending=false;
@@ -1349,11 +1369,17 @@ $("reportForm").onsubmit=async e=>{
   if(!ticket||!user||reportSubmitting)return;
   const f=new FormData(e.target);
   const units=f.getAll("unit"),quantities=f.getAll("quantity");
+  const descriptions=f.getAll("measureDescription").map(value=>String(value).trim());
+  const separateWork=descriptions.some(Boolean);
+  if(separateWork&&(f.get("worker_rate")!==""||f.get("client_rate")!=="")){
+    return err("Для різних робіт подавайте розцінки в окремих звітах.");
+  }
   let estimateLink;
   try{estimateLink=reportEstimateLink.dataFor(units)}catch(error){return err(error.message)}
+  if(separateWork&&estimateLink.estimate_item_id)return err("Позиція кошторису потребує окремого звіту.");
   const rows=units.map((unit,i)=>({
     project_id:ticket.scope,zone_id:$("reportZone").value||null,worker_id:user.id,
-    description:String(f.get("description")).trim(),unit:String(unit),quantity:Number(quantities[i]),
+    description:descriptions[i]||String(f.get("description")).trim(),unit:String(unit),quantity:Number(quantities[i]),
     worker_rate:f.get("worker_rate")===""?null:Number(f.get("worker_rate")),
     client_rate:f.get("client_rate")===""?null:Number(f.get("client_rate")),
     work_date:new Date().toISOString().slice(0,10),status:"submitted",...estimateLink
@@ -2765,6 +2791,7 @@ function selectQualityReport(){
 async function load(){
  const version=++analyticsVersion;
  costPlan.reset();
+ e("controlWork").replaceChildren();
  const actor=user?.id;
  const form=e("controlQualityForm");
  const owner=Boolean(user&&profile?.active&&profile.role==="owner");
@@ -2812,7 +2839,7 @@ async function load(){
    "Рентабельність витрат: "+percent(amounts.costReturn)
   ].join("\n");
  }
- const error=[z,w,m,q,qualityReports].find(x=>x.error);if(error){message.textContent=error.error.message;return}
+ const error=[z,w,m,q,qualityReports].find(x=>x.error);if(error){message.textContent=error.error.message;if(w.error)e("controlWork").textContent="Прогрес робіт недоступний.";return}
  fill("controlZone",z.data||[],"Загалом по об'єкту");fill("qualityZone",z.data||[],"Загалом по об'єкту");
  const qualityById=new Map((qualityReports.data||[]).map(report=>[report.id,report]));
  availableQualityReports=new Map([...qualityById].filter(([,report])=>report.status!=="owner_approved"));
@@ -2821,9 +2848,7 @@ async function load(){
  })),"Загальна перевірка");
  selectQualityReport();
  form.querySelector("button").disabled=false;
- const work=e("controlWork");work.replaceChildren();
- for(const x of w.data||[]){const p=document.createElement("p");const delta=Number(x.approved_quantity)-Number(x.planned_quantity);p.textContent=x.description+" · "+x.approved_quantity+"/"+x.planned_quantity+" "+x.unit+(delta>0?" · ПЕРЕВИЩЕННЯ +"+delta:"");if(delta>0)p.style.color="#ff9d8c";work.append(p)}
- if(!w.data?.length)work.textContent="Кошторисні позиції відсутні. Зіставлення відбувається за зоною, точною назвою та одиницею виміру.";
+ renderWorkProgress(e("controlWork"),w.data||[]);
  const materials=e("controlMaterial");materials.replaceChildren();
  for(const x of m.data||[]){const p=document.createElement("p");const diff=Number(x.consumed_quantity)-Number(x.planned_quantity);p.textContent=x.material_name+" · "+x.consumed_quantity+"/"+x.planned_quantity+" "+x.unit+(diff>0?" · ПЕРЕВИТРАТА +"+diff:"");if(diff>0)p.style.color="#ff9d8c";materials.append(p)}
  if(!m.data?.length)materials.textContent="Ліміти матеріалів не встановлено.";
