@@ -262,6 +262,24 @@ test('requires consent to stage calculator output and a separate submit for proc
     assert.equal(await material.inputValue(), 'Підсилення · UA 75');
     assert.equal(await request.locator('[name="qty"]').inputValue(), '5.2');
     assert.equal(await request.locator('[name="unit"]').inputValue(), 'м');
+    for (const [calculatorKind, inputs, name, mass] of [
+      ['starterPutty', { area: '20', thickness: '3', rate: '1.25', packageSize: '20', reserve: '10' },
+        'Стартова шпаклівка', '82.5'],
+      ['finishingPutty', { area: '20', thickness: '0.5', rate: '0.8', packageSize: '8', reserve: '5' },
+        'Фінішна шпаклівка', '8.4']
+    ]) {
+      await kind.selectOption(calculatorKind);
+      for (const [field, value] of Object.entries(inputs)) {
+        await calculator.locator('[name="' + field + '"]').fill(value);
+      }
+      await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+      await mode.selectOption('measured');
+      page.once('dialog', dialog => dialog.accept());
+      await transfer.click();
+      assert.equal(await material.inputValue(), name);
+      assert.equal(await request.locator('[name="qty"]').inputValue(), mass);
+      assert.equal(await request.locator('[name="unit"]').inputValue(), 'кг');
+    }
     assert.equal(submissions.length, 1);
     flow.assertClean();
   } finally {

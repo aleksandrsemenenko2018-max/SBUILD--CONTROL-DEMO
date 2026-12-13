@@ -17,6 +17,24 @@ test('calculates plaster and putty from the manufacturer rate, reserve and bag s
   }
 });
 
+test('keeps starter and finishing putty rates, packages and procurement names separate', () => {
+  // Synthetic documented inputs, with no implicit manufacturer default.
+  const starterInput = { area: 20, thickness: 3, rate: 1.25, packageSize: 20, reserve: 10 };
+  const finishInput = { area: 20, thickness: 0.5, rate: 0.8, packageSize: 8, reserve: 5 };
+  const starter = calculateMaterial('starterPutty', starterInput);
+  const finish = calculateMaterial('finishingPutty', finishInput);
+  assert.equal(starter.packageCount, 5);
+  assert.equal(finish.packageCount, 2);
+  assert.deepEqual(materialRequestOptions('starterPutty', starter),
+    [{ id: 'measured', material: 'Стартова шпаклівка', unit: 'кг', quantity: 82.5 },
+      { id: 'packaged', material: 'Стартова шпаклівка', unit: 'міш.', quantity: 5 }]);
+  assert.deepEqual(materialRequestOptions('finishingPutty', finish),
+    [{ id: 'measured', material: 'Фінішна шпаклівка', unit: 'кг', quantity: 8.4 },
+      { id: 'packaged', material: 'Фінішна шпаклівка', unit: 'міш.', quantity: 2 }]);
+  assert.throws(() => calculateMaterial('starterPutty', { ...starterInput, rate: '' }), /Витрата/);
+  assert.throws(() => calculateMaterial('finishingPutty', { ...finishInput, thickness: 0 }), /Товщина/);
+});
+
 test('rounds profiles up to whole pieces', () => {
   const result = calculateMaterial('profiles', { area: 6, rate: 2.1, packageSize: 3 });
   assert.ok(Math.abs(result.quantity - 12.6) < 1e-10);
