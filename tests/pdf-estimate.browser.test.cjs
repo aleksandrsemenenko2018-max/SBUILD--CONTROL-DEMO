@@ -4,7 +4,7 @@ const { join } = require('node:path');
 const { test } = require('node:test');
 const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
 
-function fixture() {
+function fixture(secondPage = false) {
   const commands = 'BT /F1 12 Tf 40 150 Td (Painting 12 m2) Tj ET';
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
@@ -13,6 +13,14 @@ function fixture() {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     '<< /Length ' + Buffer.byteLength(commands) + ' >>\nstream\n' + commands + '\nendstream'
   ];
+  if (secondPage) {
+    const drawing = '0 0 1 rg 0 0 300 200 re f';
+    objects[1] = '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>';
+    objects.push(
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 7 0 R >>',
+      '<< /Length ' + Buffer.byteLength(drawing) + ' >>\nstream\n' + drawing + '\nendstream'
+    );
+  }
   let pdf = '%PDF-1.4\n';
   const offsets = objects.map((body, index) => {
     const offset = Buffer.byteLength(pdf);
@@ -20,8 +28,8 @@ function fixture() {
     return offset;
   });
   const cross = Buffer.byteLength(pdf);
-  pdf += 'xref\n0 6\n0000000000 65535 f \n' + offsets.map(offset => String(offset).padStart(10, '0') + ' 00000 n \n').join('');
-  pdf += 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + cross + '\n%%EOF\n';
+  pdf += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n' + offsets.map(offset => String(offset).padStart(10, '0') + ' 00000 n \n').join('');
+  pdf += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + cross + '\n%%EOF\n';
   return Buffer.from(pdf);
 }
 
@@ -62,6 +70,19 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
     try {
       const { page } = flow;
       await openEstimate(page);
+      await page.locator('#pdf').setInputFiles({ name: 'two-pages.pdf', mimeType: 'application/pdf', buffer: fixture(true) });
+      for (const [number, expected] of [[1, [255, 255, 255, 255]], [2, [0, 0, 255, 255]]]) {
+        await page.locator('#page').fill(String(number));
+        await page.locator('#openPdf').click();
+        const canvas = page.locator('#drawingPagePreview canvas[aria-label="Сторінка ' + number + ' з 2"]');
+        await canvas.waitFor({ timeout: 20000 });
+        const pixel = await canvas.evaluate(element => Array.from(element.getContext('2d').getImageData(5, 5, 1, 1).data));
+        assert.deepEqual(pixel, expected);
+      }
+      await page.locator('#page').fill('3');
+      await page.locator('#openPdf').click();
+      await page.locator('#drawingPageStatus').filter({ hasText: 'У PDF сторінок: 2.' }).waitFor();
+      assert.equal(await page.locator('#drawingPagePreview canvas').count(), 0);
       await page.locator('#pdf').setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: fixture() });
       await page.locator('#analysePdf').click();
       await page.locator('#pdfEstimateStatus').filter({ hasText: 'Знайдено позицій: 1' }).waitFor({ timeout: 20000 });

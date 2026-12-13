@@ -1,0 +1,73 @@
+import { pdfPreviewBlob } from './upload-safety.js';
+
+const endpoint = 'https://esm.sh/pdfjs-dist@4.10.38/legacy/build/';
+
+async function loadLocalPdf(file) {
+  if (!file || file.size > 20 * 1024 * 1024) throw new Error('Оберіть PDF до 20 МБ.');
+  const blob = await pdfPreviewBlob(file);
+  const pdfjs = await import(endpoint + 'pdf.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = endpoint + 'pdf.worker.mjs';
+  return { loading: pdfjs.getDocument({
+    data: new Uint8Array(await blob.arrayBuffer()),
+    isEvalSupported: false,
+    disableFontFace: true,
+    useSystemFonts: false,
+    maxImageSize: 16_000_000
+  }) };
+}
+
+export function bindPdfPagePreview({ input, number, button, output, status }) {
+  let selection = 0;
+  let activeRender;
+  const clear = () => {
+    selection++;
+    activeRender?.cancel();
+    output.replaceChildren();
+    status.textContent = '';
+    button.disabled = false;
+  };
+  input.addEventListener('change', clear);
+  number.addEventListener('input', clear);
+
+  button.addEventListener('click', async () => {
+    clear();
+    const current = selection;
+    const pageNumber = number.valueAsNumber;
+    if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) {
+      status.textContent = 'Вкажіть цілий номер сторінки від 1.';
+      return;
+    }
+    button.disabled = true;
+    status.textContent = 'Відкриваємо сторінку…';
+    let loading;
+    let render;
+    try {
+      ({ loading } = await loadLocalPdf(input.files[0]));
+      const pdf = await loading.promise;
+      if (current !== selection) return;
+      if (pageNumber > pdf.numPages) throw new Error('У PDF сторінок: ' + pdf.numPages + '.');
+      const page = await pdf.getPage(pageNumber);
+      if (current !== selection) return;
+      const size = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(2, 1800 / Math.max(size.width, size.height)) });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      canvas.style.maxWidth = '100%';
+      canvas.style.height = 'auto';
+      canvas.setAttribute('aria-label', 'Сторінка ' + pageNumber + ' з ' + pdf.numPages);
+      render = page.render({ canvasContext: canvas.getContext('2d'), viewport });
+      activeRender = render;
+      await render.promise;
+      if (current !== selection) return;
+      output.replaceChildren(canvas);
+      status.textContent = canvas.getAttribute('aria-label');
+    } catch (error) {
+      if (current === selection) status.textContent = error.message;
+    } finally {
+      if (render === activeRender) activeRender = undefined;
+      if (current === selection) button.disabled = false;
+      await loading?.destroy().catch(() => {});
+    }
+  });
+}
