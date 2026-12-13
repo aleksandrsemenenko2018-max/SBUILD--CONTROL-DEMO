@@ -17,9 +17,12 @@ reference, credentials, workers or outside services are required.
 
 The SQL verifies that a worker cannot see another project's zones or finally
 approve their own technically reviewed report. It then submits and approves a
-report, records independent accountant review and owner approval, retries the
-payout, and captures the client-facing snapshot. A separate connection verifies
-committed report, review and approval records, exactly one synthetic payout
+report, verifies that missing photo evidence blocks final approval, and has the
+worker register before, during and after photos against synthetic Storage
+metadata. The workflow records independent accountant review and owner
+approval, retries the payout, and captures the client-facing snapshot. A
+separate connection verifies committed report, photo provenance, review and
+approval records, exactly one synthetic payout
 with the expected amount, and a client snapshot with the expected total and
 fields.
 

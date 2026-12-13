@@ -1,3 +1,4 @@
+import { mountServiceNightIntervals } from './service-night-intervals.js';
 import { mountServiceVisitRates } from './service-visit-rates.js';
 
 const visitStatuses = {
@@ -13,8 +14,13 @@ export function mountServiceVisits({ sb, panel, getState }) {
   const form = panel.querySelector('form');
   const list = panel.querySelector('[data-service-visits]');
   const feedback = panel.querySelector('[role="status"]');
-  const ratesPanel = panel.querySelector('[data-service-visit-rates]');
-  const rates = mountServiceVisitRates({ sb, panel: ratesPanel });
+  const sections = [
+    { panel: panel.querySelector('[data-service-visit-rates]'), mount: mountServiceVisitRates },
+    { panel: panel.querySelector('[data-service-night-intervals]'), mount: mountServiceNightIntervals }
+  ].map(({ panel, mount }) => ({ panel, controller: mount({ sb, panel }) }));
+  const clearSections = () => {
+    for (const { controller } of sections) void controller.setScope(null);
+  };
   let sequence = 0;
   let current;
   const pendingVisits = new Map();
@@ -33,7 +39,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
     const request = sequence;
     const { user, profile, projects } = getState();
     if (!user || !profile?.active) {
-      void rates.setScope(null);
+      clearSections();
       return;
     }
     const actor = user.id;
@@ -42,7 +48,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
     const categories = await sb.from('sbuild_service_projects').select('project_id');
     if (!active()) return;
     if (categories.error) {
-      void rates.setScope(null);
+      clearSections();
       project.replaceChildren();
       feedback.textContent = 'Сервісні об’єкти недоступні.';
       return;
@@ -57,12 +63,12 @@ export function mountServiceVisits({ sb, panel, getState }) {
     if (choices.some(item => item.id === previous)) project.value = previous;
     const projectId = project.value;
     if (!projectId) {
-      void rates.setScope(null);
+      clearSections();
       feedback.textContent = 'Немає доступних сервісних об’єктів.';
       return;
     }
     if (!enabled.has(projectId)) {
-      void rates.setScope(null);
+      clearSections();
       current = { actor, projectId };
       enable.classList.toggle('hidden', profile.role !== 'owner');
       feedback.textContent = 'Для цього об’єкта сервісне обслуговування ще не ввімкнено.';
@@ -76,7 +82,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
     ]);
     if (!active()) return;
     if (visits.error || roster.error) {
-      void rates.setScope(null);
+      clearSections();
       feedback.textContent = 'Не вдалося завантажити сервісні виїзди.';
       return;
     }
@@ -106,8 +112,10 @@ export function mountServiceVisits({ sb, panel, getState }) {
       list.append(card);
     }
     feedback.textContent = visits.data?.length ? '' : 'На цьому об’єкті виїздів ще немає.';
-    await rates.setScope({ actor, profile, projectId, enabled: true });
-    if (active() && ratesPanel.open) await rates.refresh();
+    await Promise.all(sections.map(async ({ panel, controller }) => {
+      await controller.setScope({ actor, profile, projectId, enabled: true });
+      if (active() && panel.open) await controller.refresh();
+    }));
   }
 
   const refresh = () => load().catch(() => {
@@ -152,7 +160,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
     });
   };
   const changeSelection = () => {
-    rates.suspend();
+    for (const { controller } of sections) controller.suspend();
     form.reset();
     void refresh();
   };
@@ -162,7 +170,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
   document.addEventListener('sbuild:projects-loaded', refreshOpenPanel);
   return {
     reset() {
-      void rates.setScope(null);
+      clearSections();
       pendingVisits.clear();
       form.reset();
       project.replaceChildren();

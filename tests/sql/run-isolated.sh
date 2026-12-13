@@ -24,7 +24,8 @@ run_suite sbuild_warehouse_test tests/sql/warehouse-fixture.sql \
 run_suite sbuild_service_visits_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/work_assignments.sql \
   supabase/staged/service_visits.sql tests/sql/service-visits.sql \
-  supabase/staged/service_visit_rates.sql tests/sql/service-visit-rates.sql
+  supabase/staged/service_visit_rates.sql tests/sql/service-visit-rates.sql \
+  supabase/staged/service_night_intervals.sql tests/sql/service-night-intervals.sql
 run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/work-assignments.sql \
   supabase/staged/zone_hierarchy.sql tests/sql/zone-hierarchy.sql \

@@ -331,6 +331,12 @@
       ]
     },
     {
+      "file": "staged/service_night_intervals.sql",
+      "after": [
+        "staged/service_visits.sql"
+      ]
+    },
+    {
       "file": "staged/service_visit_rates.sql",
       "after": [
         "staged/service_visits.sql"

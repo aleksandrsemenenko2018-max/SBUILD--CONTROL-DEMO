@@ -88,6 +88,10 @@ test('owner marks a completed site for service and retries a one-off visit witho
       await rates.locator('summary').click();
       await rates.getByLabel('Виїзд для кошторису').selectOption({ label: '2026-12-22 · Перевірка опалення' });
       await rates.getByText('Для цього виїзду кошторисів ще немає.').waitFor();
+      const night = panel.locator('[data-service-night-intervals]');
+      await night.locator('summary').click();
+      await night.getByLabel('Виїзд для нічних робіт').selectOption({ label: '2026-12-22 · Перевірка опалення' });
+      await night.getByRole('button', { name: 'Записати нічний інтервал' }).waitFor();
       flow.assertClean();
     } finally {
       await flow.context.close();

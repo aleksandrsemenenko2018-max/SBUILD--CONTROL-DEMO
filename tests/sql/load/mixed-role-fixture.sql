@@ -21,5 +21,16 @@ begin
   end if;
 end;
 $$;
+create function sbuild_mixed_load.check_missing_photos(report_id uuid)
+returns void language plpgsql as $$
+begin
+  perform public.sbuild_finalize_work_report(report_id);
+  raise exception 'Mixed-role load invariant: missing evidence did not block final approval';
+exception when check_violation then
+  if sqlerrm <> 'Required photos are missing' then raise; end if;
+end;
+$$;
+revoke execute on function sbuild_mixed_load.check_missing_photos(uuid) from public;
+grant execute on function sbuild_mixed_load.check_missing_photos(uuid) to authenticated;
 grant usage on schema sbuild_mixed_load to authenticated, service_role;
 grant execute on function sbuild_mixed_load.require(boolean, text) to authenticated, service_role;
