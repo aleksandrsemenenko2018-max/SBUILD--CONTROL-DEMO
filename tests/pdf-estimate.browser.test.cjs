@@ -497,6 +497,12 @@ test('opens a private project PDF in the page viewer and removes it when the pro
       if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
         if (pathname.endsWith('/sbuild_profiles')) return { json: [{ role: 'worker', active: true, full_name: 'QA' }] };
         if (pathname.endsWith('/sbuild_projects')) return { json: [first, second] };
+        if (pathname.endsWith('/sbuild_project_pdf_remarks')) {
+          assert.equal(searchParams.get('pdf_id'), 'eq.' + record.id);
+          assert.equal(searchParams.get('page_number'), 'eq.1');
+          return { json: [{ id: id(906), pdf_id: record.id, page_number: 1,
+            x: 0.5, y: 0.25, note: 'Перевірити примикання' }] };
+        }
         if (pathname.endsWith('/sbuild_project_pdfs')) {
           return { json: searchParams.get('project_id') === 'eq.' + first.id ? [record] : [] };
         }
@@ -512,12 +518,16 @@ test('opens a private project PDF in the page viewer and removes it when the pro
       await page.locator('#drawingOpenedName').filter({ hasText: record.title }).waitFor();
       await page.locator('#openPdf').click();
       await page.locator('#drawingPagePreview canvas[aria-label="Сторінка 1 з 1"]').waitFor({ timeout: 20000 });
+      const remarks = page.locator('#drawingPageRemarks');
+      await remarks.getByText('Перевірити примикання', { exact: true }).waitFor();
+      assert.equal(await remarks.locator('[data-remark-editor]').isVisible(), false);
       assert.equal(downloads.length, 1);
       await archive.locator(':scope > summary').click();
       await page.locator('#privateDrawingProject').selectOption(second.id);
       await archive.getByText('Збережених PDF ще немає.').waitFor();
       assert.equal(await page.locator('#drawingPagePreview canvas').count(), 0);
       assert.equal(await page.locator('#drawingOpenedName').textContent(), '');
+      assert.equal(await remarks.isVisible(), false);
       flow.assertClean();
     } finally {
       await flow.context.close();

@@ -31,7 +31,8 @@ run_suite sbuild_service_visits_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_currency.sql tests/sql/project-currency.sql
 run_suite sbuild_project_pdf_catalog_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/zone_hierarchy.sql tests/sql/project-pdf-catalog-fixture.sql \
-  supabase/staged/project_pdf_catalog.sql tests/sql/project-pdf-catalog.sql
+  supabase/staged/project_pdf_catalog.sql tests/sql/project-pdf-catalog.sql \
+  supabase/staged/project_pdf_remarks.sql tests/sql/project-pdf-remarks.sql
 run_suite sbuild_open_job_listings_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/work_assignments.sql \
   supabase/staged/work_instruction_acknowledgement.sql \

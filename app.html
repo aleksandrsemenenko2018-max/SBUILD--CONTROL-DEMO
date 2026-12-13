@@ -1044,7 +1044,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <summary>Приватний архів креслень</summary>
 <label>Об’єкт архіву<select id="privateDrawingProject"></select></label>
 <section id="sbuildPrivateProjectPdfs"></section>
-</details><label>PDF<input id="pdf" type="file" accept="application/pdf"></label><label>Номер сторінки<input id="page" type="number" value="1" min="1"></label><button id="openPdf">Відкрити сторінку</button><button id="openPdfNative" type="button">Відкрити PDF в окремому вікні</button><p id="drawingOpenedName"></p><p id="drawingPageStatus" role="status"></p><div id="drawingPagePreview"></div><details class="sbuild-department-fold">
+</details><label>PDF<input id="pdf" type="file" accept="application/pdf"></label><label>Номер сторінки<input id="page" type="number" value="1" min="1"></label><button id="openPdf">Відкрити сторінку</button><button id="openPdfNative" type="button">Відкрити PDF в окремому вікні</button><p id="drawingOpenedName"></p><p id="drawingPageStatus" role="status"></p><div id="drawingPagePreview"></div><section id="drawingPageRemarks" hidden></section><details class="sbuild-department-fold">
 <summary>Попередній кошторис із PDF</summary>
 <p class="muted">Текст і таблиці обробляються в браузері. Перевірте обсяги за кресленням, введіть розцінки та погодьте потрібні рядки.</p>
 <div class="grid"><button type="button" id="analysePdf">Прочитати PDF</button><button type="button" id="addPdfEstimateRow">Додати позицію</button></div>
@@ -1094,6 +1094,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div class="grid"><button type="button" id="exportPdfWorkerXlsx">Кошторис виконавця · Excel</button><button type="button" id="exportPdfCustomerXlsx">Кошторис замовника · Excel</button></div>
 <div class="grid"><button type="button" id="printPdfWorkerEstimate">Кошторис виконавця · PDF</button><button type="button" id="printPdfCustomerEstimate">Кошторис замовника · PDF</button></div>
 </details></section></div></main><script type="module">
+import {mountProjectPdfRemarks} from "./modules/project-pdf-remarks.js";
 import {mountPrivateProjectPdfs} from "./modules/private-project-pdfs.js";
 import {bindPdfPagePreview} from "./modules/pdf-page-preview.js";
 import {openPdfPreview,isStorageObjectPath,signedStorageUrl} from "./modules/upload-safety.js";
@@ -1612,17 +1613,16 @@ $("inviteForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.tar
 $("copyInvite").onclick=async()=>{try{await navigator.clipboard.writeText($("inviteLink").value);status("Посилання скопійовано")}catch{ $("inviteLink").select();status("Скопіюйте виділене посилання")}};
 $("sendTelegram").onclick=()=>{const url=$("inviteLink").value;window.open("https://t.me/share/url?url="+encodeURIComponent(url)+"&text="+encodeURIComponent("Запрошення до S-BUILD Control. Відкрийте посилання, зареєструйтеся та подайте заявку."),"_blank","noopener")};
 $("redeemForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {data,error}=await sb.functions.invoke("sbuild-invitations",{body:{action:"redeem",...(inviteToken?{token:inviteToken}:{code:f.get("code")}),name:f.get("name")}});if(error||data?.error)return err(error||data.error);status("Заявку подано: "+data.status)};
-bindPdfPagePreview({
-  input:$("pdf"),number:$("page"),button:$("openPdf"),output:$("drawingPagePreview"),status:$("drawingPageStatus"),getFile:getSelectedPdf
-});
 const privateDrawingProject=$("privateDrawingProject");
 const privateDrawingArchive=$("privateDrawingArchive");
 let privateDrawingRequest=0;
 let privateDrawingRooms=[];
 let privateDrawingScopeKey="";
 let storedDrawingProject=null;
+let storedDrawing=null;
 $("pdf").addEventListener("change",()=>{
   storedDrawingProject=null;
+  storedDrawing=null;
   $("drawingOpenedName").textContent="";
 });
 const privateDrawingScope=()=>{
@@ -1630,12 +1630,29 @@ const privateDrawingScope=()=>{
   return profile?.active&&user?.id&&projects.some(project=>project.id===projectId)
     ?{actor:user.id,role:profile.role,projectId,rooms:privateDrawingRooms}:null;
 };
+const projectPdfRemarks=mountProjectPdfRemarks({
+  db:sb,panel:$("drawingPageRemarks"),
+  getScope:()=>{
+    const scope=privateDrawingScope();
+    return scope?{...scope,zones:privateDrawingRooms}:null;
+  }
+});
+bindPdfPagePreview({
+  input:$("pdf"),number:$("page"),button:$("openPdf"),output:$("drawingPagePreview"),
+  status:$("drawingPageStatus"),getFile:getSelectedPdf,onClear:projectPdfRemarks.detach,
+  onPageRendered({file,frame,page}){
+    if(file!==storedDrawing?.blob)return;
+    const {id,projectId}=storedDrawing;
+    void projectPdfRemarks.attach({frame,page,pdfId:id,projectId});
+  }
+});
 const projectPdfs=mountPrivateProjectPdfs({
   sb,panel:$("sbuildPrivateProjectPdfs"),getScope:privateDrawingScope,
-  onOpen({blob,projectId,title}){
+  onOpen({blob,id,projectId,title}){
     if(privateDrawingScope()?.projectId!==projectId)return;
     setStoredPdf(blob);
     storedDrawingProject=projectId;
+    storedDrawing={blob,id,projectId};
     $("page").value="1";
     $("drawingOpenedName").textContent=title;
     const viewer=$("openPdf").closest("details");
@@ -1649,6 +1666,7 @@ function resetPrivateDrawings(){
   privateDrawingProject.replaceChildren();
   privateDrawingArchive.open=false;
   projectPdfs.reset();
+  projectPdfRemarks.reset();
 }
 async function refreshPrivateDrawings(){
   if(!privateDrawingArchive.open)return;
@@ -2075,7 +2093,7 @@ function sbuildCompactDepartmentNavigation(){
  };
  add("reports",[{label:"＋ Новий звіт",ids:["reportForm","dictatedWorkFold","workCatalogFold"]},{label:"Звіти та погодження",ids:["reportList"]}]);
  add("invite",[{label:"＋ Запросити працівника",ids:["inviteForm","inviteResult","inviteShare"]},{label:"Заявки на підключення",ids:["loadApprovals","approvalList"]},{label:"Приєднатися за кодом",ids:["redeemForm"]}]);
- add("drawings",[{label:"Креслення та перегляд PDF",ids:["pdf","page","openPdf","openPdfNative","drawingOpenedName","drawingPageStatus","drawingPagePreview"]}]);
+ add("drawings",[{label:"Креслення та перегляд PDF",ids:["pdf","page","openPdf","openPdfNative","drawingOpenedName","drawingPageStatus","drawingPagePreview","drawingPageRemarks"]}]);
  const pf=document.getElementById("projectForm");
  if(pf&&!pf.closest("details")&&pf.parentElement){
   const d=document.createElement("details");d.className="sbuild-department-fold";

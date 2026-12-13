@@ -381,6 +381,12 @@
       ]
     },
     {
+      "file": "staged/project_pdf_remarks.sql",
+      "after": [
+        "staged/project_pdf_catalog.sql"
+      ]
+    },
+    {
       "file": "staged/open_job_listings.sql",
       "after": [
         "staged/work_instruction_acknowledgement.sql"
