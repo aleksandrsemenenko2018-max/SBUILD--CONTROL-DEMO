@@ -1,0 +1,156 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
+
+const siteA = '00000000-0000-4000-8000-000000000801';
+const siteB = '00000000-0000-4000-8000-000000000802';
+const roomA = '00000000-0000-4000-8000-000000000811';
+const segmentA = '00000000-0000-4000-8000-000000000812';
+
+const html = `<!doctype html><html lang="uk"><meta charset="utf-8"><section id="pdfs"></section>
+<script type="module">
+import { mountPrivateProjectPdfs } from '/modules/private-project-pdfs.js';
+const a=${JSON.stringify(siteA)}, b=${JSON.stringify(siteB)}, room=${JSON.stringify(roomA)}, segment=${JSON.stringify(segmentA)};
+const actor='internal-user';
+const rooms=[{id:room,project_id:a,kind:'room',name:'Кімната 1'},
+  {id:segment,project_id:a,kind:'segment',name:'Ділянка А'},
+  {id:'00000000-0000-4000-8000-000000000813',project_id:b,kind:'room',name:'Інша кімната'}];
+const records=[];
+const files=new Map();
+let snapshot={actor,role:'owner',projectId:a,rooms};
+window.events={uploads:[],downloads:[],register:[],opens:[]};
+window.configuration={};
+window.addPdf=(projectId, suffix, title, content, overridePath) => {
+  const id='00000000-0000-4000-8000-'+suffix;
+  const storage_path=overridePath || projectId+'/project/'+id+'.pdf';
+  const blob=new Blob([content],{type:'application/pdf'});
+  records.push({id,project_id:projectId,room_id:null,storage_path,title,file_size:blob.size});
+  files.set(storage_path,blob);
+  return storage_path;
+};
+const sb={
+  from(){
+    let projectId;
+    return {select(){return this;},eq(_,value){projectId=value;return this;},order(){return this;},
+      async limit(){return {data:records.filter(row=>row.project_id===projectId)};}};
+  },
+  storage:{ from(bucket) {return {
+    async upload(path, blob, options){
+      window.events.uploads.push({bucket,path,options});
+      files.set(path,blob);
+      if(window.configuration.loseUpload){
+        window.configuration.loseUpload=false;
+        return {error:{statusCode:'409'}};
+      }
+      return {data:{path}};
+    },
+    async download(path){
+      window.events.downloads.push({bucket,path});
+      if(window.configuration.holdPath===path){
+        await new Promise(resolve=>{window.releaseDownload=resolve;});
+      }
+      return files.has(path) ? {data:files.get(path)} : {error:{statusCode:'404'}};
+    },
+  };}},
+  async rpc(name,params){
+    window.events.register.push({name,params});
+    const id='00000000-0000-4000-8000-000000001001';
+    if(!records.some(row=>row.storage_path===params.p_storage_path)) records.push({
+      id,project_id:params.p_project_id,room_id:params.p_room_id,storage_path:params.p_storage_path,
+      title:params.p_title,file_size:files.get(params.p_storage_path).size
+    });
+    if(window.configuration.loseRegister){
+      window.configuration.loseRegister=false;
+      return {error:{status:503}};
+    }
+    return {data:id};
+  }
+};
+const cabinet=mountPrivateProjectPdfs({sb,panel:document.getElementById('pdfs'),getScope:()=>snapshot,
+  async onOpen({blob,...record}){
+    window.events.opens.push({...record,type:blob.type,head:await blob.slice(0,5).text()});
+  }});
+window.setScope=async (projectId,role)=>{snapshot={actor,role,projectId,rooms};await cabinet.refresh();};
+await cabinet.refresh();
+</script>`;
+
+async function withPdfCabinet(run) {
+  const browser = await launchBrowser();
+  const flow = await openPage(browser, () => undefined);
+  try {
+    const { page } = flow;
+    await page.route(siteOrigin + '/private-project-pdf-test.html', route => route.fulfill({
+      contentType:'text/html; charset=utf-8',body:html,
+    }));
+    await page.goto(siteOrigin + '/private-project-pdf-test.html');
+    await page.getByRole('heading',{name:'Приватні PDF проєкту'}).waitFor();
+    await run(page);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+}
+
+test('owner retries a privately stored PDF at the same path after interrupted upload and registration', async () => {
+  await withPdfCabinet(async page => {
+    const form = page.getByRole('group',{name:'Додати PDF'});
+    const room = form.getByLabel('Приміщення');
+    assert.deepEqual(await room.locator('option').allTextContents(), ['Об’єкт загалом','Кімната 1']);
+    await room.selectOption(roomA);
+    await form.getByLabel('Назва документа').fill('План поверху');
+    const file = form.getByLabel('Файл PDF');
+    await file.setInputFiles({ name:'not-really.pdf',mimeType:'application/pdf',buffer:Buffer.from('not PDF data') });
+    await form.getByRole('button',{name:'Завантажити PDF',exact:true}).click();
+    await page.getByRole('status').getByText(/Оберіть дійсний файл PDF/).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.events.uploads),[]);
+    await page.evaluate(() => {window.configuration.loseUpload=true;window.configuration.loseRegister=true;});
+    await file.setInputFiles({ name:'plan.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n synthetic local PDF') });
+    await form.getByRole('button',{name:'Завантажити PDF',exact:true}).click();
+    await page.getByRole('status').getByText(/Не вдалося підтвердити PDF/).waitFor();
+    await form.getByRole('button',{name:'Повторити завантаження PDF'}).click();
+    await page.getByRole('status').getByText('Приватний PDF зареєстровано.').waitFor();
+    const events = await page.evaluate(() => window.events);
+    assert.equal(events.uploads.length,1);
+    assert.equal(events.uploads[0].bucket,'sbuild-project-pdfs');
+    assert.equal(events.uploads[0].options.upsert,false);
+    assert.ok(events.uploads[0].path.startsWith(siteA + '/' + roomA + '/'));
+    assert.deepEqual(events.downloads,[{bucket:'sbuild-project-pdfs',path:events.uploads[0].path}]);
+    assert.equal(events.register.length,2);
+    assert.deepEqual(events.register[0],events.register[1]);
+    assert.deepEqual(events.register[0].params,{
+      p_project_id:siteA,p_room_id:roomA,p_storage_path:events.uploads[0].path,p_title:'План поверху',
+    });
+    assert.equal(await page.getByRole('listitem').count(),1);
+  });
+});
+
+test('internal member opens only scoped valid blobs and ignores late downloads after switching projects', async () => {
+  await withPdfCabinet(async page => {
+    await page.evaluate(async ({ siteA,siteB,segmentA }) => {
+      window.configuration.holdPath=window.addPdf(siteA,'000000000901','План А','%PDF-1.4 A synthetic PDF');
+      window.addPdf(siteB,'000000000902','План Б','%PDF-1.4 B synthetic PDF');
+      window.addPdf(siteB,'000000000903','Пошкоджений PDF','not pdf at all');
+      window.addPdf(siteA,'000000000904','Чужий шлях','%PDF-1.4 foreign PDF',
+        siteB+'/project/00000000-0000-4000-8000-000000000904.pdf');
+      window.addPdf(siteA,'000000000905','Недозволена ділянка','%PDF-1.4 invalid zone',
+        siteA+'/'+segmentA+'/00000000-0000-4000-8000-000000000905.pdf');
+      await window.setScope(siteA,'worker');
+    },{ siteA,siteB,segmentA });
+    assert.equal(await page.getByRole('group',{name:'Додати PDF'}).count(),0);
+    assert.equal(await page.getByText('Чужий шлях',{exact:false}).count(),0);
+    assert.equal(await page.getByText('Недозволена ділянка',{exact:false}).count(),0);
+    await page.getByRole('listitem').filter({hasText:'План А'}).getByRole('button',{name:'Відкрити PDF'}).click();
+    await page.waitForFunction(() => typeof window.releaseDownload === 'function');
+    await page.evaluate(async siteB => { await window.setScope(siteB,'worker'); window.releaseDownload(); },siteB);
+    await page.getByRole('listitem').filter({hasText:'Пошкоджений PDF'}).getByRole('button',{name:'Відкрити PDF'}).click();
+    await page.getByRole('status').getByText('Не вдалося відкрити підтверджений PDF.').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.events.opens),[]);
+    await page.getByRole('listitem').filter({hasText:'План Б'}).getByRole('button',{name:'Відкрити PDF'}).click();
+    await page.waitForFunction(() => window.events.opens.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.events.opens), [{
+      id:'00000000-0000-4000-8000-000000000902',projectId:siteB,roomId:null,title:'План Б',
+      type:'application/pdf',head:'%PDF-',
+    }]);
+  });
+});

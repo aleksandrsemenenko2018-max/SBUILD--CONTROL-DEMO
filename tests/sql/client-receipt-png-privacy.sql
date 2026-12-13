@@ -2,7 +2,7 @@
 begin;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000911',true);
 select set_config('test.receipt.clean_png',
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAFElEQVR4nGP4z8DAwMDAxAADAA0HAQAdL1IpAAAAAElFTkSuQmCC',true);
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC',true);
 
 -- Both synthetic metadata chunks have valid lengths and CRCs. Nothing has been changed in IDAT.
 do $$

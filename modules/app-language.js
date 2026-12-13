@@ -106,6 +106,36 @@ const translations = Object.freeze({
     'Приглашение получено. Введите имя и нажмите «Отправить заявку».', 'Invitation received. Enter your name and submit your request.'],
   'status.loading': ['Завантаження…', 'Загрузка…', 'Loading…'],
   'status.error': ['Помилка: {message}', 'Ошибка: {message}', 'Error: {message}'],
+  'workerReports.heading': ['Виробіток за період', 'Выработка за период', 'Work output by period'],
+  'workerReports.project': ['Об’єкт', 'Объект', 'Project'],
+  'workerReports.period': ['Період', 'Период', 'Period'],
+  'workerReports.week': ['Тиждень', 'Неделя', 'Week'],
+  'workerReports.custom': ['Власний період', 'Произвольный период', 'Custom period'],
+  'workerReports.weekDate': ['Дата в тижні', 'Дата в пределах недели', 'Date within the week'],
+  'workerReports.inclusive': ['Дати включно', 'Даты включительно', 'Dates inclusive'],
+  'workerReports.from': ['З', 'С', 'From'],
+  'workerReports.to': ['До', 'По', 'To'],
+  'workerReports.submit': ['Показати виробіток', 'Показать выработку', 'Show work output'],
+  'workerReports.totals': ['Обсяги за одиницями', 'Объёмы по единицам', 'Totals by unit'],
+  'workerReports.chooseProject': ['Оберіть об’єкт', 'Выберите объект', 'Choose a project'],
+  'workerReports.noProjects': ['Немає доступних об’єктів.', 'Нет доступных объектов.', 'No projects available.'],
+  'workerReports.selectAccessible': ['Оберіть доступний об’єкт.', 'Выберите доступный объект.', 'Choose an available project.'],
+  'workerReports.invalidPeriod': ['Перевірте дати періоду.', 'Проверьте даты периода.', 'Check the dates for this period.'],
+  'workerReports.loadError': ['Не вдалося завантажити виробіток. Спробуйте ще раз.',
+    'Не удалось загрузить выработку. Повторите попытку.', 'Could not load work output. Please try again.'],
+  'workerReports.results': ['{start} — {end}. Звітів: {count}', '{start} — {end}. Отчётов: {count}', '{start} – {end}. Reports: {count}'],
+  'workerReports.empty': ['{start} — {end}. За цей період звітів немає.',
+    '{start} — {end}. За этот период отчётов нет.', '{start} – {end}. No reports for this period.'],
+  'workerReports.date': ['Дата', 'Дата', 'Date'],
+  'workerReports.work': ['Робота', 'Работа', 'Work'],
+  'workerReports.quantity': ['Обсяг', 'Объём', 'Quantity'],
+  'workerReports.state': ['Стан', 'Статус', 'Status'],
+  'workerReports.status.submitted': ['Подано на погодження', 'Отправлено на согласование', 'Submitted for approval'],
+  'workerReports.status.foreman_approved': ['Погоджено виконробом', 'Согласовано прорабом', 'Approved by the foreman'],
+  'workerReports.status.owner_approved': ['Затверджено директором', 'Утверждено директором', 'Approved by the director'],
+  'workerReports.status.returned': ['Повернуто на виправлення', 'Возвращено на исправление', 'Returned for correction'],
+  'workerReports.dateValue': ['{date}', '{date}', '{date}'],
+  'workerReports.quantityValue': ['{quantity} {unit}', '{quantity} {unit}', '{quantity} {unit}'],
 });
 
 export const appLanguageKeys = Object.freeze(Object.keys(translations));
@@ -125,6 +155,12 @@ const translatedAttributes = [
   ['data-i18n-label', 'aria-label'],
   ['data-i18n-placeholder', 'placeholder'],
 ];
+
+const appLanguages = new WeakMap();
+
+export function getAppLanguage(document = globalThis.document) {
+  return appLanguages.get(document);
+}
 
 export function mountAppLanguage({ document: doc = globalThis.document, storage } = {}) {
   const root = doc.documentElement;
@@ -192,9 +228,14 @@ export function mountAppLanguage({ document: doc = globalThis.document, storage 
   doc.addEventListener('change', onChange);
   render();
 
-  return {
+  const controller = {
     get language() { return language; },
     translate, setLanguage, setText, setPlainText, render,
-    destroy: () => doc.removeEventListener('change', onChange),
+    destroy() {
+      doc.removeEventListener('change', onChange);
+      if (appLanguages.get(doc) === controller) appLanguages.delete(doc);
+    },
   };
+  appLanguages.set(doc, controller);
+  return controller;
 }

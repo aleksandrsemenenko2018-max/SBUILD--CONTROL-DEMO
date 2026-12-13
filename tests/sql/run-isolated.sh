@@ -29,6 +29,13 @@ run_suite sbuild_service_visits_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/service_visit_recognition.sql supabase/staged/project_finance_ledger.sql \
   tests/sql/service-visit-recognition.sql \
   supabase/staged/project_currency.sql tests/sql/project-currency.sql
+run_suite sbuild_project_pdf_catalog_test tests/sql/work-assignments-fixture.sql \
+  supabase/staged/zone_hierarchy.sql tests/sql/project-pdf-catalog-fixture.sql \
+  supabase/staged/project_pdf_catalog.sql tests/sql/project-pdf-catalog.sql
+run_suite sbuild_open_job_listings_test tests/sql/work-assignments-fixture.sql \
+  tests/sql/client-report-snapshot-fixture.sql supabase/staged/work_assignments.sql \
+  supabase/staged/work_instruction_acknowledgement.sql \
+  supabase/staged/open_job_listings.sql tests/sql/open-job-listings.sql
 run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/work-assignments.sql \
   supabase/staged/zone_hierarchy.sql tests/sql/zone-hierarchy.sql \

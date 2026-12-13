@@ -24,7 +24,7 @@ do $$
 declare
   pid constant uuid := '00000000-0000-4000-8000-000000009701';
   op constant uuid := '00000000-0000-4000-8000-000000009722';
-  png constant text := 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAFElEQVR4nGP4z8DAwMDAxAADAA0HAQAdL1IpAAAAAElFTkSuQmCC';
+  png constant text := 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC';
   start_at constant date := '2026-01-01';
   end_at constant date := '2026-01-07';
 begin

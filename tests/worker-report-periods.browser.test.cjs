@@ -28,9 +28,15 @@ test('worker period panel clears data across project and account switches', { ti
       return data(filter.project_id, filter.worker_id, filter.end, 'Чинний звіт ' + filter.project_id);
     });
     await page.route(siteOrigin + '/worker-period-test.html', route => route.fulfill({ contentType: 'text/html', body: `
-      <!DOCTYPE html><meta charset="utf-8"><details id="panel" hidden></details>
+      <!DOCTYPE html><meta charset="utf-8">
+      <select id="language" data-app-language>
+        <option value="uk">Українська</option><option value="ru">Русский</option><option value="en">English</option>
+      </select>
+      <details id="panel" hidden></details>
       <script type="module">
+        import { mountAppLanguage } from '/modules/app-language.js';
         import { mountWorkerReportPeriods } from '/modules/worker-report-periods.js';
+        mountAppLanguage({ storage: null });
         let user = { id: 'worker-1' };
         let projects = [{ id: 'A', name: 'Перший об’єкт' }, { id: 'B', name: 'Другий об’єкт' }];
         let gate = null;
@@ -78,6 +84,29 @@ test('worker period panel clears data across project and account switches', { ti
     assert.deepEqual(seen[0], { worker_id: 'worker-1', project_id: 'A', start: '2025-12-29', end: '2026-01-04' });
     assert.equal(await panel.locator('ul li').textContent(), '7,5 м²');
     assert.doesNotMatch(await panel.textContent(), /8888|9999/);
+    assert.equal(await panel.locator('time').getAttribute('datetime'), '2026-01-04');
+
+    await page.locator('#language').selectOption('ru');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'ru');
+    assert.equal(await panel.locator('summary').textContent(), 'Выработка за период');
+    assert.equal(await panel.locator('select[name=project] option').first().textContent(), 'Выберите объект');
+    assert.equal(await panel.locator('[role=status]').textContent(), '29.12.2025 — 04.01.2026. Отчётов: 1');
+    assert.equal(await panel.getByRole('cell', { name: 'Отправлено на согласование' }).count(), 1);
+
+    await page.locator('#language').selectOption('en');
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    assert.equal(await panel.locator('summary').textContent(), 'Work output by period');
+    assert.equal(await panel.locator('ul').getAttribute('aria-label'), 'Totals by unit');
+    assert.equal(await panel.locator('ul li').textContent(), '7.5 м²');
+    assert.equal(await panel.locator('time').textContent(), '04/01/2026');
+    assert.equal(await panel.locator('[role=status]').textContent(), '29/12/2025 – 04/01/2026. Reports: 1');
+    assert.equal(await panel.getByRole('columnheader', { name: 'Quantity' }).count(), 1);
+    assert.equal(await panel.getByRole('cell', { name: 'Submitted for approval' }).count(), 1);
+    assert.equal(await project.locator('option:checked').textContent(), 'Перший об’єкт');
+    assert.equal(await report('Чинний звіт A').count(), 1);
+    assert.equal(await panel.locator('input[name=week]').inputValue(), '2025-12-29');
+    assert.equal(seen.length, 1, 'changing language does not fetch or resubmit a report');
+    await page.locator('#language').selectOption('uk');
 
     await page.evaluate(() => window.hold('period'));
     await load.click();

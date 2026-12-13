@@ -375,6 +375,18 @@
       ]
     },
     {
+      "file": "staged/project_pdf_catalog.sql",
+      "after": [
+        "staged/zone_hierarchy.sql"
+      ]
+    },
+    {
+      "file": "staged/open_job_listings.sql",
+      "after": [
+        "staged/work_instruction_acknowledgement.sql"
+      ]
+    },
+    {
       "file": "staged/work_assignment_priority.sql",
       "after": [
         "staged/work_assignments.sql"

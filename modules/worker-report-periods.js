@@ -1,14 +1,16 @@
+import { getAppLanguage, mountAppLanguage } from './app-language.js';
 import { todayInKyiv } from './timekeeping-payroll.js';
 
 const reportFields = 'id,project_id,worker_id,work_date,description,quantity,unit,status';
 const pageSize = 200;
-const quantities = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 6 });
-const statusLabels = {
-  submitted: 'Подано на погодження',
-  foreman_approved: 'Погоджено виконробом',
-  owner_approved: 'Затверджено директором',
-  returned: 'Повернуто на виправлення',
-};
+const supportedStatuses = new Set(['submitted', 'foreman_approved', 'owner_approved', 'returned']);
+const presentationLocales = { uk: 'uk-UA', ru: 'ru-RU', en: 'en-GB' };
+const dates = new Map();
+const quantities = new Map();
+for (const [language, locale] of Object.entries(presentationLocales)) {
+  dates.set(language, new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' }));
+  quantities.set(language, new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }));
+}
 
 function calendarDate(value) {
   if (typeof value !== 'string' || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) || value.startsWith('0000-')) return null;
@@ -68,23 +70,26 @@ export function summarizeWorkerReports(rows) {
 }
 
 export function mountWorkerReportPeriods({ db, panel, getState }) {
+  const document = panel.ownerDocument;
+  const i18n = getAppLanguage(document) ?? mountAppLanguage({ document });
   panel.innerHTML = `
-    <summary>Виробіток за період</summary>
+    <summary data-i18n="workerReports.heading"></summary>
     <form>
-      <label>Об’єкт<select name="project" aria-label="Об’єкт" required></select></label>
-      <label>Період<select name="mode">
-        <option value="week">Тиждень</option><option value="custom">Власний період</option>
+      <label><span data-i18n="workerReports.project"></span><select name="project" data-i18n-label="workerReports.project" required></select></label>
+      <label><span data-i18n="workerReports.period"></span><select name="mode">
+        <option value="week" data-i18n="workerReports.week"></option>
+        <option value="custom" data-i18n="workerReports.custom"></option>
       </select></label>
-      <label>Дата в тижні<input name="week" type="date"></label>
+      <label><span data-i18n="workerReports.weekDate"></span><input name="week" type="date"></label>
       <fieldset hidden>
-        <legend>Дати включно</legend>
-        <label>З<input name="start" type="date"></label>
-        <label>До<input name="end" type="date"></label>
+        <legend data-i18n="workerReports.inclusive"></legend>
+        <label><span data-i18n="workerReports.from"></span><input name="start" type="date"></label>
+        <label><span data-i18n="workerReports.to"></span><input name="end" type="date"></label>
       </fieldset>
-      <button type="submit">Показати виробіток</button>
+      <button type="submit" data-i18n="workerReports.submit"></button>
     </form>
     <p role="status"></p>
-    <ul aria-label="Обсяги за одиницями"></ul>
+    <ul data-i18n-label="workerReports.totals"></ul>
     <div data-period-reports></div>`;
   const form = panel.querySelector('form');
   const message = panel.querySelector('[role="status"]');
@@ -99,7 +104,7 @@ export function mountWorkerReportPeriods({ db, panel, getState }) {
 
   function clear() {
     generation++;
-    message.textContent = '';
+    i18n.setPlainText(message, '');
     summary.replaceChildren();
     result.replaceChildren();
     button.disabled = false;
@@ -134,7 +139,9 @@ export function mountWorkerReportPeriods({ db, panel, getState }) {
     if (accessKey !== nextKey) clear();
     accessKey = nextKey;
     const previous = project.value;
-    project.replaceChildren(new Option('Оберіть об’єкт', ''), ...access.projects.map(item => new Option(item.name, item.id)));
+    const prompt = new Option('', '');
+    i18n.setText(prompt, 'workerReports.chooseProject');
+    project.replaceChildren(prompt, ...access.projects.map(item => new Option(item.name, item.id)));
     if (actor !== access.worker) {
       actor = access.worker;
       panel.open = false;
@@ -142,30 +149,48 @@ export function mountWorkerReportPeriods({ db, panel, getState }) {
     } else if (access.projects.some(item => item.id === previous)) project.value = previous;
     panel.hidden = !actor;
     form.hidden = !access.projects.length;
-    if (actor && !access.projects.length) message.textContent = 'Немає доступних об’єктів.';
+    if (actor && !access.projects.length) i18n.setText(message, 'workerReports.noProjects');
+  }
+
+  function formatDate(value) {
+    return dates.get(i18n.language).format(calendarDate(value));
+  }
+
+  function setQuantity(element, value, unit) {
+    const numeric = value == null || String(value).trim() === '' ? NaN : Number(value);
+    i18n.setText(element, 'workerReports.quantityValue', () => ({
+      quantity: Number.isFinite(numeric) ? quantities.get(i18n.language).format(numeric) : '—',
+      unit: unit ?? '',
+    }));
   }
 
   function renderRows(rows) {
-    const document = panel.ownerDocument;
     for (const [unit, total] of summarizeWorkerReports(rows)) {
       const item = document.createElement('li');
-      item.textContent = quantities.format(total) + ' ' + unit;
+      setQuantity(item, total, unit);
       summary.append(item);
     }
     if (!rows.length) return;
     const table = document.createElement('table');
     const header = table.createTHead().insertRow();
-    for (const label of ['Дата', 'Робота', 'Обсяг', 'Стан']) {
+    for (const key of ['date', 'work', 'quantity', 'state']) {
       const cell = document.createElement('th');
       cell.scope = 'col';
-      cell.textContent = label;
+      i18n.setText(cell, 'workerReports.' + key);
       header.append(cell);
     }
     const body = table.createTBody();
     for (const item of rows) {
       const row = body.insertRow();
-      for (const value of [item.work_date, item.description, item.quantity + ' ' + item.unit,
-        Object.hasOwn(statusLabels, item.status) ? statusLabels[item.status] : '—']) row.insertCell().textContent = value;
+      const date = document.createElement('time');
+      date.dateTime = item.work_date;
+      i18n.setText(date, 'workerReports.dateValue', () => ({ date: formatDate(item.work_date) }));
+      row.insertCell().append(date);
+      row.insertCell().textContent = item.description;
+      setQuantity(row.insertCell(), item.quantity, item.unit);
+      const state = row.insertCell();
+      if (supportedStatuses.has(item.status)) i18n.setText(state, 'workerReports.status.' + item.status);
+      else state.textContent = '—';
     }
     result.replaceChildren(table);
   }
@@ -184,12 +209,12 @@ export function mountWorkerReportPeriods({ db, panel, getState }) {
     const { worker, projects } = getAccess();
     const projectId = project.value;
     if (!worker || !projects.some(item => item.id === projectId)) {
-      message.textContent = 'Оберіть доступний об’єкт.';
+      i18n.setText(message, 'workerReports.selectAccessible');
       return;
     }
     const period = selectedPeriod();
     if (!period) {
-      message.textContent = 'Перевірте дати періоду.';
+      i18n.setText(message, 'workerReports.invalidPeriod');
       return;
     }
     const request = generation;
@@ -201,14 +226,17 @@ export function mountWorkerReportPeriods({ db, panel, getState }) {
         selected?.start === period.start && selected.end === period.end;
     }
     button.disabled = true;
-    message.textContent = 'Завантаження…';
+    i18n.setText(message, 'status.loading');
     try {
       const rows = await readWorkerReportPeriod(db, { actor: worker, project: projectId, ...period }, isCurrent);
       if (!isCurrent()) return;
       renderRows(rows);
-      message.textContent = period.start + ' — ' + period.end + (rows.length ? '. Звітів: ' + rows.length : '. За цей період звітів немає.');
+      i18n.setText(message, rows.length ? 'workerReports.results' : 'workerReports.empty', () => ({
+        start: formatDate(period.start), end: formatDate(period.end),
+        count: quantities.get(i18n.language).format(rows.length),
+      }));
     } catch {
-      if (isCurrent()) message.textContent = 'Не вдалося завантажити виробіток. Спробуйте ще раз.';
+      if (isCurrent()) i18n.setText(message, 'workerReports.loadError');
     } finally {
       if (isCurrent()) button.disabled = false;
     }
@@ -226,5 +254,6 @@ export function mountWorkerReportPeriods({ db, panel, getState }) {
 
   defaultDates();
   sync();
+  i18n.render();
   return { sync, reset };
 }

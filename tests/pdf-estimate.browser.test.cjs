@@ -469,3 +469,60 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
     await browser.close();
   }
 });
+
+test('opens a private project PDF in the page viewer and removes it when the project changes', async () => {
+  const browser = await launchBrowser();
+  const id = number => '10000000-0000-4000-8000-' + String(number).padStart(12, '0');
+  const user = { id: id(901), aud: 'authenticated' };
+  const first = { id: id(902), name: 'Архів А', status: 'active' };
+  const second = { id: id(903), name: 'Архів Б', status: 'active' };
+  const drawing = fixture();
+  const path = first.id + '/project/' + id(905) + '.pdf';
+  const record = {
+    id: id(904), project_id: first.id, room_id: null, title: 'Приватний план',
+    storage_path: path, file_size: drawing.length
+  };
+  const downloads = [];
+  try {
+    const flow = await openPage(browser, ({ method, pathname, searchParams, authorization }) => {
+      if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
+        user, access_token: 'mock-access', refresh_token: 'mock-refresh', token_type: 'bearer', expires_in: 3600
+      } };
+      if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+      if (method === 'GET' && pathname === '/storage/v1/object/sbuild-project-pdfs/' + path) {
+        assert.equal(authorization, 'Bearer mock-access');
+        downloads.push(pathname);
+        return { body: drawing, headers: { 'content-type': 'application/pdf' } };
+      }
+      if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+        if (pathname.endsWith('/sbuild_profiles')) return { json: [{ role: 'worker', active: true, full_name: 'QA' }] };
+        if (pathname.endsWith('/sbuild_projects')) return { json: [first, second] };
+        if (pathname.endsWith('/sbuild_project_pdfs')) {
+          return { json: searchParams.get('project_id') === 'eq.' + first.id ? [record] : [] };
+        }
+        return { json: [] };
+      }
+    });
+    try {
+      const { page } = flow;
+      await openEstimate(page);
+      const archive = page.locator('#privateDrawingArchive');
+      await archive.locator(':scope > summary').click();
+      await archive.getByRole('button', { name: 'Відкрити PDF' }).click();
+      await page.locator('#drawingOpenedName').filter({ hasText: record.title }).waitFor();
+      await page.locator('#openPdf').click();
+      await page.locator('#drawingPagePreview canvas[aria-label="Сторінка 1 з 1"]').waitFor({ timeout: 20000 });
+      assert.equal(downloads.length, 1);
+      await archive.locator(':scope > summary').click();
+      await page.locator('#privateDrawingProject').selectOption(second.id);
+      await archive.getByText('Збережених PDF ще немає.').waitFor();
+      assert.equal(await page.locator('#drawingPagePreview canvas').count(), 0);
+      assert.equal(await page.locator('#drawingOpenedName').textContent(), '');
+      flow.assertClean();
+    } finally {
+      await flow.context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});

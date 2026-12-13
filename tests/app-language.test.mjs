@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { appLanguageKeys, appLanguageOptions, appLanguageStorageKey,
-  mountAppLanguage, translateAppText } from '../modules/app-language.js';
+  getAppLanguage, mountAppLanguage, translateAppText } from '../modules/app-language.js';
 
 function element(markers = {}, options = {}) {
   const attributes = new Map(Object.entries(markers));
@@ -36,7 +36,10 @@ test('every semantic UI key has Ukrainian, Russian and English text', () => {
   assert.deepEqual(languages, ['uk', 'ru', 'en']);
   for (const key of appLanguageKeys) {
     for (const language of languages) {
-      const message = translateAppText(language, key, { name: '<b>', role: 'QA', count: 0, message: 'test' });
+      const message = translateAppText(language, key, {
+        name: '<b>', role: 'QA', count: 0, message: 'test', start: '01.02.2026', end: '02.02.2026',
+        date: '02.02.2026', quantity: '7.5', unit: 'м²',
+      });
       assert.match(message, /\S/);
       assert.doesNotMatch(message, /\{[a-z]+\}/i);
     }
@@ -62,6 +65,7 @@ test('language changes repaint marked UI and accessibility attributes without mo
   const content = element({}, { textContent: 'Синтетичний об’єкт' });
   const { document, change } = documentFixture([nav, unknown, wrapper, button, select, password, content]);
   const i18n = mountAppLanguage({ document, storage });
+  assert.equal(getAppLanguage(document), i18n);
   assert.equal(document.documentElement.lang, 'uk');
   assert.equal(select.value, 'uk');
   assert.equal(nav.textContent, 'Головна');
@@ -86,6 +90,7 @@ test('language changes repaint marked UI and accessibility attributes without mo
   assert.equal(i18n.setLanguage('es'), false);
   assert.equal(document.documentElement.lang, 'ru');
   i18n.destroy();
+  assert.equal(getAppLanguage(document), undefined);
   select.value = 'en';
   change(select);
   assert.equal(document.documentElement.lang, 'ru');
