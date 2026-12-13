@@ -1021,7 +1021,7 @@ test('foreman sets and edits a same-zone predecessor without offering cancelled 
       created = { ...created, ...body };
       return { json: [{ id: assignmentId }] };
     }
-  }, async panel => {
+  }, async (panel, page) => {
     const form = panel.locator('#assignmentForm');
     await form.getByLabel('Назва роботи').fill(title);
     await form.getByLabel('Технологія виконання роботи').fill(instruction);
@@ -1032,7 +1032,7 @@ test('foreman sets and edits a same-zone predecessor without offering cancelled 
       ['Без попереднього завдання', prior.title, alternative.title]);
     await initialChoice.selectOption(prior.id);
     await form.getByRole('button', { name: 'Призначити роботу' }).click();
-    const createdCard = panel.locator('article').filter({ has: panel.getByText(title, { exact: true }) });
+    const createdCard = panel.locator('article').filter({ has: page.locator('strong').filter({ hasText: /^Шпаклювання стіни$/ }) });
     await createdCard.getByText('Попереднє завдання: ' + prior.title + ' · Очікує остаточного погодження').waitFor();
     assert.equal(posted.predecessor_assignment_id, prior.id);
     const editedChoice = createdCard.getByLabel('Попереднє завдання');
