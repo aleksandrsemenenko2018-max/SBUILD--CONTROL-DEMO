@@ -33,14 +33,14 @@ insert into public.sbuild_expenses (id, project_id, incurred_on, receipt_path) v
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000911',true);
 insert into public.sbuild_client_report_charges
-  (id, project_id, charge_date, kind, description, amount_cents)
+  (id, project_id, charge_date, kind, description, amount_cents, unit, quantity, unit_price_cents)
 values
  ('00000000-0000-4000-8000-000000008631','00000000-0000-4000-8000-000000008601',
-  current_setting('test.attachment.date')::date,'material','Approved material',12050),
+  current_setting('test.attachment.date')::date,'material','Approved material',12050,'кг',2.5,4820),
  ('00000000-0000-4000-8000-000000008632','00000000-0000-4000-8000-000000008602',
-  current_setting('test.attachment.date')::date,'material','Foreign material',25000),
+  current_setting('test.attachment.date')::date,'material','Foreign material',25000,null,null,null),
  ('00000000-0000-4000-8000-000000008633','00000000-0000-4000-8000-000000008601',
-  current_setting('test.attachment.date')::date,'other','Revoked charge',25000);
+  current_setting('test.attachment.date')::date,'other','Revoked charge',25000,null,null,null);
 select public.sbuild_revoke_client_report_charge('00000000-0000-4000-8000-000000008633');
 
 select public.sbuild_enable_client_operations('00000000-0000-4000-8000-000000008601','2025-12-29');
@@ -71,6 +71,13 @@ declare
   today constant date := current_setting('test.attachment.date')::date;
   rejected_charge uuid;
 begin
+  begin
+    insert into public.sbuild_client_report_charges
+      (id, project_id, charge_date, kind, description, amount_cents, unit, quantity, unit_price_cents)
+    values ('00000000-0000-4000-8000-000000008634',project,today,'material','Wrong total',1,'кг',2.5,4820);
+    raise exception 'An incorrect client material subtotal was accepted';
+  exception when check_violation then null;
+  end;
   assert (select count(*) from public.sbuild_client_operation_receipt_candidates(project, today-3, today)) = 2;
   foreach rejected_charge in array array[foreign_charge, revoked_charge] loop
     begin
@@ -125,7 +132,9 @@ declare
   project constant uuid := '00000000-0000-4000-8000-000000008601';
   today constant date := current_setting('test.attachment.date')::date;
 begin
-  assert (select subtotal from public.sbuild_client_operation_charges(project, today-6,today)) = '12050';
+  assert exists (select 1 from public.sbuild_client_operation_charge_details(project, today-6,today)
+    where operation_id = first_op and description = 'Approved material' and subtotal = '12050'
+      and unit = 'кг' and quantity = '2.5' and unit_price_cents = '4820');
   assert (select image_base64 from public.sbuild_client_operation_receipts(project, today-6,today))
     = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC';
   perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000008604',true);

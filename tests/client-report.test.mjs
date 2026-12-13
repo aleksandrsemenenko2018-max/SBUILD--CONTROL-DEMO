@@ -194,3 +194,20 @@ test('issued reports use frozen zone labels and reject incomplete headings', asy
   assert.throws(() => frozenPublicationHeadings(operations, []), /недоступні/);
   assert.throws(() => frozenPublicationHeadings(operations, [...headings, ...headings]), /некоректні/);
 });
+
+test('exports approved material quantities and unit prices without changing the payable total', () => {
+  const material = {
+    date: period.start, kind: 'material', description: 'Шпаклівка', subtotal: 306128,
+    unit: 'кг', quantity: '24.5', unitPriceCents: 12495, purchase_price: 100000
+  };
+  const report = buildClientReport('Об’єкт', period, [], [], [material]);
+  assert.deepEqual(clientReportRows(report)[1].slice(5), [
+    'Матеріали · Шпаклівка', '24.5', 'кг', 3061.28, '', 124.95
+  ]);
+  const sheet = workbookParts(clientReportXlsxRows(report))['xl/worksheets/sheet1.xml'];
+  assert.match(sheet, /<c r="G2"><v>24\.5<\/v><\/c>/);
+  assert.match(sheet, /<c r="K2"><v>124\.95<\/v><\/c>/);
+  assert.match(clientReportCsv(report), /"24\.5","кг","3061\.28","","124\.95"/);
+  assert.doesNotMatch(sheet, /purchase_price|100000/);
+  assert.throws(() => buildClientReport('Об’єкт', period, [], [], [{ ...material, subtotal: 1 }]), /сума/i);
+});

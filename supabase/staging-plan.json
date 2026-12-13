@@ -445,6 +445,10 @@
       "after": [
         "staged/client_operation_project_scope.sql"
       ]
+    },
+    {
+      "file": "staged/client_material_detail.sql",
+      "after": ["staged/client_operation_project_scope.sql"]
     }
   ],
   "activation": [

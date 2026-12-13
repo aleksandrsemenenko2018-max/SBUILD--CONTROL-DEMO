@@ -136,13 +136,14 @@ run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/client_operation_headings.sql \
   tests/sql/client-operation-publication.sql supabase/staged/client_report_charges.sql \
   tests/sql/client-operation-attachments-fixture.sql supabase/staged/client_operation_attachments.sql \
-  tests/sql/client-operation-attachments.sql supabase/staged/zone_hierarchy.sql \
+  supabase/staged/zone_hierarchy.sql \
   tests/sql/client-operation-dimensions-fixture.sql supabase/staged/client_operation_dimensions.sql \
   tests/sql/client-operation-dimensions.sql tests/sql/client-operation-document-types-fixture.sql \
   supabase/staged/client_operation_document_types.sql tests/sql/client-operation-document-types.sql \
   supabase/staged/client_operation_work_types.sql tests/sql/client-operation-work-types.sql \
   supabase/staged/client_operation_project_scope.sql tests/sql/client-operation-project-scope.sql \
-  supabase/staged/client_receipt_png_privacy.sql tests/sql/client-receipt-png-privacy.sql | tee "$publication_log"
+  supabase/staged/client_receipt_png_privacy.sql tests/sql/client-receipt-png-privacy.sql \
+  supabase/staged/client_material_detail.sql tests/sql/client-operation-attachments.sql | tee "$publication_log"
 sed -n 's/^SBUILD_PUBLICATION_FIXTURE //p' "$publication_log" | node tests/client-publication-db-export.integration.mjs
 rm -f -- "$publication_log"
 trap - EXIT

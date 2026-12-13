@@ -530,7 +530,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
         quantity: 100, unit: 'м²', subtotal: 1250001,
       }] : [] };
     }
-    if (pathname.endsWith('/sbuild_client_operation_charges')) {
+    if (/\/sbuild_client_operation_charge(?:_details|s)$/.test(pathname)) {
       return { json: searchParams.get('start_day') === '2026-11-23' && searchParams.get('end_day') === '2026-11-29' ? [{
         operation_id: approvedId, charge_date: '2026-11-27', kind: 'other', description: 'Погоджена доплата',
         subtotal: '1050',
@@ -777,7 +777,7 @@ test('blocks published report exports when charges or receipts are unavailable a
       operation_id: approvedId, zone_id: 'zone', description: workLabel,
       quantity: 2, unit: 'м²', subtotal: 25000
     }] };
-    if (pathname.endsWith('/sbuild_client_operation_charges')) {
+    if (/\/sbuild_client_operation_charge(?:_details|s)$/.test(pathname)) {
       assert.equal(searchParams.get('project'), projectId);
       assert.equal(searchParams.get('start_day'), start);
       assert.equal(searchParams.get('end_day'), end);

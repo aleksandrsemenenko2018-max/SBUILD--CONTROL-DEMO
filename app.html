@@ -880,7 +880,12 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label>Тип позиції<select name="kind"><option value="material">Матеріали</option><option value="other">Додаткові послуги та витрати</option></select></label>
 <label>Дата<input name="date" type="date" required></label>
 <label>Опис для замовника<input name="description" required maxlength="200"></label>
-<label>Сума для замовника, грн<input name="amount" inputmode="decimal" required maxlength="17"></label>
+<label>Сума для замовника, грн (якщо без деталізації)<input name="amount" inputmode="decimal" maxlength="17"></label>
+<div id="clientChargeMaterialDetails">
+<label>Одиниця матеріалу<input name="unit" maxlength="24"></label>
+<label>Кількість матеріалу<input name="quantity" inputmode="decimal" maxlength="13"></label>
+<label>Ціна матеріалу за одиницю, грн<input name="unitPrice" inputmode="decimal" maxlength="17"></label>
+</div>
 </div>
 <label><input name="approved" type="checkbox" required> Погоджено для передачі замовнику</label>
 <button type="submit">Погодити й додати</button>
@@ -2653,6 +2658,7 @@ function clearClientReport(){
 
 function clearClientChargeForm(){
  clientChargeForm.reset();
+ clientChargeForm.elements.kind.onchange?.();
  clientChargeForm.elements.date.value=e("clientWeek").value;
  clientChargeStatus.textContent="";
 }
@@ -2737,10 +2743,16 @@ function addClientPhoto(photo,work,caption,version){
 
 async function readClientCharges(pid,period){
  try{
-  return await readProjectRows(()=>sb.from("sbuild_client_report_charges")
-   .select("id,charge_date,kind,description,amount_cents")
-   .eq("project_id",pid).is("revoked_at",null)
+  const fields="id,charge_date,kind,description,amount_cents";
+  const read=columns=>readProjectRows(()=>sb.from("sbuild_client_report_charges")
+   .select(columns).eq("project_id",pid).is("revoked_at",null)
    .gte("charge_date",period.start).lte("charge_date",period.end).order("charge_date").order("id"));
+  try{
+   return await read(fields+",unit,quantity,unit_price_cents");
+  }catch(error){
+   if(error.code!=="42703")throw error;
+   return await read(fields);
+  }
  }catch(error){
   if(["42P01","PGRST205"].includes(error.code))return null;
   throw error;
@@ -2768,6 +2780,9 @@ function showClientCharges(charges,pid,version){
  }
 }
 
+clientChargeForm.elements.kind.onchange=()=>{
+ e("clientChargeMaterialDetails").hidden=clientChargeForm.elements.kind.value!=="material";
+};
 clientChargeForm.onsubmit=async event=>{
  event.preventDefault();
  if(!clientIsOwner())return;
@@ -2844,7 +2859,10 @@ clientBuild.onclick=async()=>{
    readOwnerWorkReportRates(sb,()=>version===clientVersion&&clientIsOwner(),
     {projectId:pid,start:period.start,end:period.end}).then(rows=>rows.sort((a,b)=>a.work_date.localeCompare(b.work_date))),
    published?[]:readProjectRows(()=>sb.from("sbuild_zones").select("id,name,parent_id").eq("project_id",pid).order("id")),
-   published?extras("sbuild_client_operation_charges"):readClientCharges(pid,period),
+   published?readPublishedExtras("sbuild_client_operation_charge_details",pid,period).catch(error=>{
+    if(error.code==="PGRST202")return extras("sbuild_client_operation_charges");
+    throw new Error("Не вдалося завантажити погоджені позиції. Повторіть формування звіту.");
+   }):readClientCharges(pid,period),
    published?readPublishedExtras("sbuild_client_operation_documents",pid,period)
     .catch(error=>{
      if(error.code==="PGRST202")return extras("sbuild_client_operation_receipts");
@@ -2862,7 +2880,9 @@ clientBuild.onclick=async()=>{
   if(version!==clientVersion||!clientIsOwner())return;
   const frozen=published?frozenPublicationHeadings(work,headings):null;
   const chargeRows=(charges||[]).map(charge=>({
-   date:charge.charge_date,kind:charge.kind,description:charge.description,subtotal:published?Number(charge.subtotal):charge.amount_cents
+   date:charge.charge_date,kind:charge.kind,description:charge.description,subtotal:published?Number(charge.subtotal):charge.amount_cents,
+   unit:charge.unit,quantity:charge.quantity,
+   unitPriceCents:charge.unit_price_cents==null?null:Number(charge.unit_price_cents)
   }));
   if(published){
    const clean=publishedReceiptImages(receipts);
