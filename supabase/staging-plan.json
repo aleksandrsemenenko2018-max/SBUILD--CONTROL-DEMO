@@ -317,6 +317,13 @@
       "after": [
         "staged/zone_hierarchy.sql"
       ]
+    },
+    {
+      "file": "staged/work_assignment_predecessors.sql",
+      "after": [
+        "staged/work_assignments.sql",
+        "staged/work_report_final_delegation.sql"
+      ]
     }
   ],
   "activation": [
