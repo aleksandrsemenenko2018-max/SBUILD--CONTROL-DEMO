@@ -951,3 +951,30 @@ test('assignment report survives project rename and completes two-stage approval
     await browser.close();
   }
 });
+
+test('final approval changes only the assignment linked to the approved report', async () => {
+  let reportStatus = 'submitted';
+  const otherTitle = 'Монтаж плінтуса в тій самій кімнаті';
+  const other = { ...assignment, id: '00000000-0000-4000-8000-000000000402', title: otherTitle,
+    status: 'in_progress' };
+  await openRolePanel('worker', ({ method, pathname, searchParams }) => {
+    if (method !== 'GET' || pathname !== assignmentPath) return;
+    assert.match(searchParams.get('select'), /report:sbuild_work_reports!sbuild_work_assignments_report_id_fkey\(status\)/);
+    return { json: [
+      { ...assignment, status: 'submitted', report_id: reportId, report: { status: reportStatus } },
+      other,
+    ] };
+  }, async panel => {
+    const completed = panel.locator('article').filter({ hasText: title });
+    const unaffected = panel.locator('article').filter({ hasText: otherTitle });
+    await completed.getByText(/Кімната 5 · Звіт подано/).waitFor();
+    await unaffected.getByText(/Кімната 5 · У роботі/).waitFor();
+    assert.equal(await completed.getByText(/Затверджено директором/).count(), 0);
+    reportStatus = 'owner_approved';
+    await panel.getByRole('button', { name: 'Оновити завдання' }).click();
+    await completed.getByText(/Кімната 5 · Затверджено директором/).waitFor();
+    await unaffected.getByText(/Кімната 5 · У роботі/).waitFor();
+    assert.equal(await completed.getByRole('button', { name: 'Повернути в роботу' }).count(), 0);
+    assert.equal(await unaffected.getByRole('button', { name: 'Створити звіт' }).count(), 1);
+  });
+});

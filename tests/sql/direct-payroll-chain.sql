@@ -101,6 +101,14 @@ do $$ begin
     where report_id = current_setting('test.chain.direct_report')::uuid) then
     raise exception 'Blocked direct approval left an audit record';
   end if;
+  if not exists (select 1 from public.sbuild_work_assignments operation
+      join public.sbuild_work_reports report on report.id = operation.report_id
+      where operation.id = current_setting('test.chain.direct_task')::uuid and report.status = 'submitted')
+    or not exists (select 1 from public.sbuild_work_assignments operation
+      where operation.id = current_setting('test.chain.successor_task')::uuid and operation.status = 'assigned'
+        and operation.report_id is null) then
+    raise exception 'Blocked approval changed either operation in the shared zone';
+  end if;
 end $$;
 select public.sbuild_review_work_photo_recheck(current_setting('test.chain.direct_report')::uuid,
  current_setting('test.chain.direct_proof')::uuid,true,'Accepted by director');
@@ -115,6 +123,26 @@ do $$ begin
       where report_id = current_setting('test.chain.report')::uuid and approval_route = 'two_stage') then
     raise exception 'The two sites did not retain distinct final approval routes';
   end if;
+  if not exists (select 1 from public.sbuild_work_assignments operation
+      join public.sbuild_work_reports report on report.id = operation.report_id
+      where operation.id = current_setting('test.chain.direct_task')::uuid
+        and operation.status = 'submitted' and report.status = 'owner_approved')
+    or not exists (select 1 from public.sbuild_work_assignments operation
+      where operation.id = current_setting('test.chain.successor_task')::uuid and operation.status = 'assigned'
+        and operation.report_id is null and operation.zone_id = current_setting('test.chain.direct_zone')::uuid) then
+    raise exception 'Approval did not close only the operation attached to the approved report';
+  end if;
+end $$;
+
+select set_config('request.jwt.claim.sub',current_setting('test.chain.direct_worker'),true);
+do $$ begin
+  begin
+    update public.sbuild_work_assignments set status = 'in_progress',report_id = null
+    where id = current_setting('test.chain.direct_task')::uuid;
+    raise exception 'An assignee detached the final report and reopened the completed work';
+  exception when check_violation then
+    if sqlerrm <> 'Invalid assignment status transition' then raise; end if;
+  end;
 end $$;
 
 select set_config('request.jwt.claim.sub',current_setting('test.chain.accountant'),true);
