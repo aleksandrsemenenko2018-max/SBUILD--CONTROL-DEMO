@@ -1052,6 +1052,7 @@ import { mountQualityDefects } from "./modules/quality-defects.js";
 import { mountFinanceRules } from "./modules/finance-rules-ui.js";
 import { mountFinanceAdjustment } from "./modules/finance-adjustment-ui.js";
 import {createInventoryOperation} from "./modules/inventory-operation.js";
+import { mountMaterialCustody } from "./modules/material-custody-ui.js";
 import {templates as specialtyTemplates} from "./modules/quality-templates.js";
 import {mountZoneHierarchy} from "./modules/zone-hierarchy.js";
 import {mountBrigadePay} from "./modules/brigade-pay.js";
@@ -1766,9 +1767,25 @@ sbuildCompactDepartmentNavigation();
 (function(){
 const e=id=>document.getElementById(id),m=e("matStatus");
 const fill=(id,rows,placeholder)=>{const x=e(id),old=x.value;x.replaceChildren();if(placeholder)x.add(new Option(placeholder,""));for(const r of rows)x.add(new Option(r.name,r.id));if([...x.options].some(o=>o.value===old))x.value=old;};
-let version=0, displayedProject=null;
+let version=0, displayedProject=null, custodyRequests=[];
+const custodySection=document.createElement("details");
+const custodySummary=document.createElement("summary");
+custodySummary.textContent="Матеріали у працівників";
+const custodyRoot=document.createElement("div");
+custodySection.append(custodySummary,custodyRoot);
+e("matMoveForm").after(custodySection);
+const materialCustody=mountMaterialCustody(sb,custodyRoot,()=>({
+ actor:profile?.active?user?.id:null,
+ project:displayedProject,
+ role:profile?.role,
+ requests:custodyRequests
+}),()=>load(false));
+const refreshCustody=()=>{if(custodySection.open)void materialCustody.refresh();};
+custodySection.addEventListener("toggle",refreshCustody);
 function clearMaterialProject(){
  displayedProject=null;
+ custodyRequests=[];
+ refreshCustody();
  for(const id of ["matRequests","matStock","matHistory"])e(id).replaceChildren();
  fill("matZone",[],"Оберіть зону");
  fill("matDest",[],"Інший об'єкт");
@@ -1785,7 +1802,7 @@ resetPrivateReceiptRows=()=>{
  }
  for(const id of ["matExpenseForm","matBudgetForm"])e(id).classList.add("hidden");
 };
-async function load(){
+async function load(refreshCustodyPanel=true){
  const actor=user?.id;
  fill("matProject",actor?projects:[]);const pid=e("matProject").value;
  if(pid!==displayedProject||!pid)resetPrivateReceiptRows();
@@ -1805,6 +1822,8 @@ async function load(){
  if(current!==version||actor!==user?.id||pid!==e("matProject").value)return;
  const bad=[z,r,inv,bal].find(v=>v.error);if(bad){clearMaterialProject();m.textContent=bad.error.message;return}
  displayedProject=pid;
+ custodyRequests=(r.data||[]).filter(request=>["approved","ordered","delivered"].includes(request.status));
+ if(refreshCustodyPanel)refreshCustody();
  e("matZone").disabled=false;
  for(const id of ["matRequestForm","matMoveForm"])e(id).querySelector("button").disabled=false;
  fill("matZone",z.data||[],"Оберіть зону");fill("matDest",projects.filter(p=>p.id!==pid),"Інший об'єкт");fill("matMoveRequest",(r.data||[]).filter(q=>["approved","ordered","delivered"].includes(q.status)).map(q=>({id:q.id,name:q.material_name+" · "+q.quantity+" "+q.unit+" ("+q.status+")"})),"Без заявки");
