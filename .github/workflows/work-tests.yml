@@ -13,6 +13,12 @@ on:
         default: 'off'
         type: choice
         options: ['off', '20', '50', '100', '200', 'all']
+      mixed_role_load:
+        description: 'Isolated mixed production, payroll and snapshot concurrency'
+        required: true
+        default: 'off'
+        type: choice
+        options: ['off', '20', '50', '100', '200', 'all']
 
 permissions:
   contents: read
@@ -117,3 +123,18 @@ jobs:
         run: |
           docker pull postgres:17-bookworm
           bash tests/sql/run-synthetic-load.sh
+
+  mixed-role-load:
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/codex/mixed-role-load') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/release-integration' && inputs.mixed_role_load != 'off')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Run isolated mixed-role SQL load
+        env:
+          SBUILD_LOAD_LEVELS: ${{ (github.event_name == 'workflow_dispatch' && inputs.mixed_role_load) || 'all' }}
+        run: |
+          docker pull postgres:17-bookworm
+          bash tests/sql/run-mixed-role-load.sh

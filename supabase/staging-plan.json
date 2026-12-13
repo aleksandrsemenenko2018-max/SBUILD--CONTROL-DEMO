@@ -145,6 +145,12 @@
       "after": []
     },
     {
+      "file": "staged/project_transport_trips.sql",
+      "after": [
+        "staged/project_finance_ledger.sql"
+      ]
+    },
+    {
       "file": "staged/project_cost_plan.sql",
       "after": []
     },
@@ -322,6 +328,12 @@
       "file": "staged/service_visits.sql",
       "after": [
         "staged/work_assignments.sql"
+      ]
+    },
+    {
+      "file": "staged/service_visit_rates.sql",
+      "after": [
+        "staged/service_visits.sql"
       ]
     },
     {

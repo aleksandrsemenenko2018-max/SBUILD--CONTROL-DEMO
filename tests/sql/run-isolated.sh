@@ -23,7 +23,8 @@ run_suite sbuild_warehouse_test tests/sql/warehouse-fixture.sql \
   tests/sql/material-request-integrity.sql
 run_suite sbuild_service_visits_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/work_assignments.sql \
-  supabase/staged/service_visits.sql tests/sql/service-visits.sql
+  supabase/staged/service_visits.sql tests/sql/service-visits.sql \
+  supabase/staged/service_visit_rates.sql tests/sql/service-visit-rates.sql
 run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/work-assignments.sql \
   supabase/staged/zone_hierarchy.sql tests/sql/zone-hierarchy.sql \
@@ -95,7 +96,8 @@ run_suite sbuild_quality_checklist_independent_test tests/sql/work-assignments-f
   tests/sql/quality-checklist-review.sql tests/sql/quality-checklist-order.sql tests/sql/quality-checklist-thickness.sql
 
 run_suite sbuild_project_finance_test tests/sql/work-assignments-fixture.sql \
-  supabase/staged/project_finance_ledger.sql tests/sql/project-finance-ledger.sql
+  supabase/staged/project_finance_ledger.sql tests/sql/project-finance-ledger.sql \
+  supabase/staged/project_transport_trips.sql tests/sql/project-transport-trips.sql
 run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/client_report_snapshots.sql \
   tests/sql/client-report-snapshot.sql \

@@ -1,0 +1,237 @@
+import { parseMoney } from './multicurrency.js';
+
+const currencies = ['UAH', 'USD', 'EUR', 'PLN'];
+const maxMinor = 100000000000000n;
+
+function minorUnits(value, currency, optional = false) {
+  if (optional && !value.trim()) return null;
+  if (!currencies.includes(currency) || value.length > 20) throw new Error('Вкажіть підтримувану валюту й точну суму.');
+  const { minor } = parseMoney(value, currency);
+  if (minor < 0n || minor > maxMinor) throw new Error('Сума поза допустимим діапазоном.');
+  return minor.toString();
+}
+
+function amountText(value, currency) {
+  const minor = BigInt(value);
+  return (minor / 100n).toLocaleString('uk-UA') + ',' + String(minor % 100n).padStart(2, '0') + ' ' + currency;
+}
+
+function rateText(row) {
+  return 'Працівник ' + amountText(row.worker_minor, row.currency) +
+    ' · Клієнт ' + amountText(row.client_minor, row.currency);
+}
+
+export function mountServiceVisitRates({ sb, panel }) {
+  panel.innerHTML = `
+    <summary>Тарифи та кошториси виїздів</summary>
+    <form data-service-rate-form>
+      <fieldset>
+        <legend>Нова версія тарифу</legend>
+        <label>Валюта тарифу <select name="currency" required></select></label>
+        <label>Сума працівнику <input name="worker" inputmode="decimal" maxlength="20" required></label>
+        <label>Сума клієнту <input name="client" inputmode="decimal" maxlength="20" required></label>
+        <button type="submit">Зберегти версію тарифу</button>
+      </fieldset>
+    </form>
+    <label>Виїзд для кошторису <select name="visit"></select></label>
+    <form data-service-quote-form hidden>
+      <fieldset>
+        <legend>Нова версія кошторису</legend>
+        <label>Версія тарифу <select name="rate" required></select></label>
+        <label>Індивідуальна сума працівнику <input name="worker" inputmode="decimal" maxlength="20"></label>
+        <label>Індивідуальна сума клієнту <input name="client" inputmode="decimal" maxlength="20"></label>
+        <label>Причина коригування <input name="note" maxlength="500"></label>
+        <button type="submit">Зберегти кошторис виїзду</button>
+      </fieldset>
+    </form>
+    <ul data-service-quotes></ul>
+    <p role="status"></p>`;
+  const rateForm = panel.querySelector('[data-service-rate-form]');
+  const quoteForm = panel.querySelector('[data-service-quote-form]');
+  const visitSelect = panel.querySelector('[name="visit"]');
+  const history = panel.querySelector('[data-service-quotes]');
+  const status = panel.querySelector('[role="status"]');
+  const rates = new Map();
+  const visits = new Map();
+  const pending = new Map();
+  let scope = null;
+  let generation = 0;
+  let quoteGeneration = 0;
+  rateForm.elements.currency.replaceChildren(new Option('Оберіть валюту', ''),
+    ...currencies.map(currency => new Option(currency, currency)));
+
+  function clearQuotes() {
+    quoteGeneration++;
+    history.replaceChildren();
+    quoteForm.hidden = true;
+  }
+
+  function clear() {
+    generation++;
+    clearQuotes();
+    rates.clear();
+    visits.clear();
+    visitSelect.replaceChildren();
+    quoteForm.elements.rate.replaceChildren();
+    rateForm.querySelector('fieldset').disabled = true;
+    status.textContent = '';
+  }
+
+  async function loadQuotes() {
+    clearQuotes();
+    const selection = visits.get(visitSelect.value);
+    if (!scope || !selection) {
+      status.textContent = '';
+      return;
+    }
+    const version = quoteGeneration;
+    status.textContent = 'Завантаження кошторисів…';
+    try {
+      const [quotes, accepted] = await Promise.all([
+        sb.from('sbuild_service_visit_quotes')
+          .select('id,currency,worker_minor,client_minor,note,revision').eq('visit_id', selection.id)
+          .order('revision', { ascending: false }),
+        sb.from('sbuild_service_visit_quote_acceptances').select('quote_id').eq('visit_id', selection.id)
+      ]);
+      if (version !== quoteGeneration) return;
+      if (quotes.error || accepted.error) throw Error('Quote history unavailable');
+      const acceptedId = accepted.data?.[0]?.quote_id;
+      const editable = !acceptedId && selection.status === 'scheduled';
+      quoteForm.hidden = !editable;
+      for (const [index, quote] of (quotes.data ?? []).entries()) {
+        const row = document.createElement('li');
+        const description = document.createElement('span');
+        description.textContent = ['Версія ' + quote.revision, rateText(quote), quote.note,
+          quote.id === acceptedId ? 'Погоджено' : 'Чернетка'].filter(Boolean).join(' · ');
+        row.append(description);
+        if (editable && index === 0) {
+          const accept = document.createElement('button');
+          accept.type = 'button';
+          accept.textContent = 'Погодити останній кошторис';
+          accept.onclick = () => void submit(accept, 'sbuild_accept_service_visit_quote', {
+            p_visit_id: selection.id, p_quote_id: quote.id
+          }, null, 'Кошторис погоджено.', selection.id);
+          row.append(' ', accept);
+        }
+        history.append(row);
+      }
+      status.textContent = quotes.data?.length ? '' : 'Для цього виїзду кошторисів ще немає.';
+    } catch {
+      if (version === quoteGeneration) status.textContent = 'Кошториси виїзду недоступні.';
+    }
+  }
+
+  async function refresh() {
+    const previous = visitSelect.value;
+    clear();
+    if (!scope || !panel.open) return;
+    const version = generation;
+    const { projectId } = scope;
+    status.textContent = 'Завантаження тарифів і виїздів…';
+    try {
+      const [rateResult, visitResult] = await Promise.all([
+        sb.from('sbuild_service_rate_versions')
+          .select('id,version,currency,worker_minor,client_minor').eq('project_id', projectId)
+          .order('version', { ascending: false }),
+        sb.from('sbuild_service_visits').select('id,title,scheduled_on,status')
+          .eq('project_id', projectId).order('scheduled_on', { ascending: false })
+      ]);
+      if (version !== generation) return;
+      if (rateResult.error || visitResult.error) throw Error('Service rates unavailable');
+      for (const rate of rateResult.data ?? []) rates.set(rate.id, rate);
+      for (const visit of visitResult.data ?? []) visits.set(visit.id, visit);
+      quoteForm.elements.rate.replaceChildren(new Option('Оберіть версію', ''),
+        ...Array.from(rates.values(), rate => new Option('Версія ' + rate.version + ' · ' + rateText(rate), rate.id)));
+      visitSelect.replaceChildren(new Option('Оберіть виїзд', ''),
+        ...Array.from(visits.values(), visit => new Option(visit.scheduled_on + ' · ' + visit.title, visit.id)));
+      if (visits.has(previous)) visitSelect.value = previous;
+      rateForm.querySelector('fieldset').disabled = false;
+      await loadQuotes();
+    } catch {
+      if (version === generation) status.textContent = 'Тарифи й виїзди недоступні.';
+    }
+  }
+
+  async function submit(button, rpc, params, idParameter, success, visitId) {
+    const active = scope;
+    if (!active || !panel.open || button.disabled || (visitId && visitSelect.value !== visitId)) return;
+    const ticket = JSON.stringify([active.actor, active.projectId, rpc, params]);
+    if (idParameter && !pending.has(ticket)) pending.set(ticket, crypto.randomUUID());
+    button.disabled = true;
+    const sameScope = () => scope === active && panel.open && (!visitId || visitSelect.value === visitId);
+    try {
+      const { error } = await sb.rpc(rpc, idParameter ? { ...params, [idParameter]: pending.get(ticket) } : params);
+      if (!error) pending.delete(ticket);
+      if (!sameScope()) return;
+      if (error) throw error;
+      if (rpc === 'sbuild_record_service_rate_version') rateForm.reset();
+      if (rpc === 'sbuild_quote_service_visit') quoteForm.reset();
+      await refresh();
+      if (sameScope() && !status.textContent) status.textContent = success;
+    } catch {
+      if (sameScope()) status.textContent = 'Зміни не підтверджено. Повторіть ті самі дані.';
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  rateForm.onsubmit = event => {
+    event.preventDefault();
+    if (!scope) return;
+    const values = rateForm.elements;
+    try {
+      const currency = values.currency.value;
+      const worker = minorUnits(values.worker.value, currency);
+      const client = minorUnits(values.client.value, currency);
+      void submit(rateForm.querySelector('button'), 'sbuild_record_service_rate_version', {
+        p_project_id: scope.projectId, p_currency: currency, p_worker_minor: worker, p_client_minor: client
+      }, 'p_rate_version_id', 'Версію тарифу збережено.');
+    } catch {
+      status.textContent = 'Вкажіть валюту та суми без від’ємних значень, до двох знаків після коми.';
+    }
+  };
+
+  quoteForm.onsubmit = event => {
+    event.preventDefault();
+    if (!scope || quoteForm.hidden) return;
+    const values = quoteForm.elements;
+    const rate = rates.get(values.rate.value);
+    const visit = visits.get(visitSelect.value);
+    if (!rate || visit?.status !== 'scheduled') return;
+    try {
+      const worker = minorUnits(values.worker.value, rate.currency, true);
+      const client = minorUnits(values.client.value, rate.currency, true);
+      const note = values.note.value.trim();
+      if ((worker !== null || client !== null) && !note) {
+        status.textContent = 'Вкажіть причину коригування.';
+        return;
+      }
+      void submit(quoteForm.querySelector('button'), 'sbuild_quote_service_visit', {
+        p_visit_id: visit.id, p_rate_version_id: rate.id, p_worker_minor: worker, p_client_minor: client,
+        p_note: note || null
+      }, 'p_quote_id', 'Версію кошторису збережено.', visit.id);
+    } catch {
+      status.textContent = 'Вкажіть суми без від’ємних значень, до двох знаків після коми.';
+    }
+  };
+
+  visitSelect.onchange = () => { quoteForm.reset(); void loadQuotes(); };
+  panel.addEventListener('toggle', () => void refresh());
+  panel.hidden = true;
+  clear();
+  return {
+    async setScope(next) {
+      const owner = next?.profile?.active && next.profile.role === 'owner';
+      const access = owner && next.actor && next.projectId && next.enabled;
+      if (access && scope?.actor === next.actor && scope.projectId === next.projectId) return;
+      if (!access || scope?.actor !== next.actor) pending.clear();
+      scope = access ? { actor: next.actor, projectId: next.projectId } : null;
+      panel.hidden = !scope;
+      if (!scope) panel.open = false;
+      rateForm.reset();
+      quoteForm.reset();
+      await refresh();
+    },
+    refresh
+  };
+}

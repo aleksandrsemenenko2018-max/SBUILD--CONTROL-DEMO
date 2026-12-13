@@ -1,3 +1,5 @@
+import { mountServiceVisitRates } from './service-visit-rates.js';
+
 const visitStatuses = {
   scheduled: 'Заплановано',
   completed: 'Виконано',
@@ -11,6 +13,8 @@ export function mountServiceVisits({ sb, panel, getState }) {
   const form = panel.querySelector('form');
   const list = panel.querySelector('[data-service-visits]');
   const feedback = panel.querySelector('[role="status"]');
+  const ratesPanel = panel.querySelector('[data-service-visit-rates]');
+  const rates = mountServiceVisitRates({ sb, panel: ratesPanel });
   let sequence = 0;
   let current;
   const pendingVisits = new Map();
@@ -28,13 +32,17 @@ export function mountServiceVisits({ sb, panel, getState }) {
     reset();
     const request = sequence;
     const { user, profile, projects } = getState();
-    if (!user || !profile?.active) return;
+    if (!user || !profile?.active) {
+      void rates.setScope(null);
+      return;
+    }
     const actor = user.id;
     const active = () => request === sequence && getState().user?.id === actor;
     feedback.textContent = 'Завантаження…';
     const categories = await sb.from('sbuild_service_projects').select('project_id');
     if (!active()) return;
     if (categories.error) {
+      void rates.setScope(null);
       project.replaceChildren();
       feedback.textContent = 'Сервісні об’єкти недоступні.';
       return;
@@ -49,10 +57,12 @@ export function mountServiceVisits({ sb, panel, getState }) {
     if (choices.some(item => item.id === previous)) project.value = previous;
     const projectId = project.value;
     if (!projectId) {
+      void rates.setScope(null);
       feedback.textContent = 'Немає доступних сервісних об’єктів.';
       return;
     }
     if (!enabled.has(projectId)) {
+      void rates.setScope(null);
       current = { actor, projectId };
       enable.classList.toggle('hidden', profile.role !== 'owner');
       feedback.textContent = 'Для цього об’єкта сервісне обслуговування ще не ввімкнено.';
@@ -66,6 +76,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
     ]);
     if (!active()) return;
     if (visits.error || roster.error) {
+      void rates.setScope(null);
       feedback.textContent = 'Не вдалося завантажити сервісні виїзди.';
       return;
     }
@@ -95,6 +106,8 @@ export function mountServiceVisits({ sb, panel, getState }) {
       list.append(card);
     }
     feedback.textContent = visits.data?.length ? '' : 'На цьому об’єкті виїздів ще немає.';
+    await rates.setScope({ actor, profile, projectId, enabled: true });
+    if (active() && ratesPanel.open) await rates.refresh();
   }
 
   const refresh = () => load().catch(() => {
@@ -139,6 +152,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
     });
   };
   const changeSelection = () => {
+    void rates.setScope(null);
     form.reset();
     void refresh();
   };
@@ -148,6 +162,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
   document.addEventListener('sbuild:projects-loaded', refreshOpenPanel);
   return {
     reset() {
+      void rates.setScope(null);
       pendingVisits.clear();
       form.reset();
       project.replaceChildren();

@@ -820,6 +820,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button id="projectLedgerReload" type="button">Оновити журнал</button>
 <ol id="projectLedgerHistory"></ol>
 <button id="projectLedgerMore" type="button" hidden>Показати ще</button>
+<details id="projectTransportTrips" class="sbuild-department-fold"></details>
 </div>
 </details></section></div></details><details id="sbuildPhotos"><summary>Фотофіксація робіт · приховані роботи · звіт замовнику</summary><div style="padding:12px"><label>Об'єкт<select id="photoProject"></select></label><label>Звіт про виконану роботу<select id="photoReport"></select></label><form id="photoUploadForm"><label>Етап<select name="stage"><option value="before">До початку</option><option value="during">У процесі</option><option value="after">Після завершення</option><option value="hidden_before_close">Прихована робота перед закриттям</option></select></label><label>Фото<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required></label><input name="note" placeholder="Коментар до фото"><button>Додати фото</button></form><h3>Вимоги до фотозвіту</h3><form id="photoRulesForm" class="hidden"><label><input name="before" type="checkbox" checked> Фото «до» обов'язкове</label><label><input name="during" type="checkbox" disabled> Фото «у процесі» обов'язкове</label><label><input name="after" type="checkbox" checked> Фото «після» обов'язкове</label><label><input name="hidden" type="checkbox"> Приховані роботи — фото перед закриттям</label><label><input name="recheck" type="checkbox"> Повторне фото наступного спеціаліста</label><button>Зберегти вимоги</button></form><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><div id="photoGallery"></div><section id="workPhotoRecheckManager" hidden></section>
 <details id="workPhotoRecheckQueue" class="sbuild-department-fold">
@@ -903,6 +904,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </form>
 <p role="status"></p>
 <div data-service-visits></div>
+<details data-service-visit-rates class="sbuild-department-fold" hidden></details>
 </div>
 </details>
 <details id="sbuildOperations"><summary>Завдання, проблеми та відвідуваність</summary><div style="padding:12px"><label>Об'єкт<select id="opsProject"></select></label><h3>Повідомити про проблему / питання</h3><form id="opsIssueForm"><input name="title" placeholder="Коротка назва проблеми" minlength="3" required><textarea name="description" placeholder="Опис, що потрібно вирішити"></textarea><label>Категорія<select name="category"><option value="problem">Проблема</option><option value="design">Питання до проєктувальника</option><option value="quality">Якість</option><option value="safety">Безпека</option><option value="other">Інше</option></select></label><label>Пріоритет<select name="priority"><option value="normal">Звичайний</option><option value="high">Високий</option><option value="urgent">Терміновий</option><option value="low">Низький</option></select></label><button>Створити питання</button></form><h3>Відкриті та виконані питання</h3><div id="opsIssues"></div><button type="button" id="opsOpenAttendance">Відкрити табель відвідуваності</button><p id="opsStatus" role="status"></p><button type="button" id="opsReload">Оновити</button></div></details><details id="sbuildMaterials"><summary>Матеріали, закупівлі, склад, витрати</summary><div style="padding:12px"><label>Об'єкт<select id="matProject"></select></label><label>Зона<select id="matZone"></select></label><h3>Заявка на матеріал</h3><form id="matRequestForm"><input name="material" placeholder="Матеріал" required><input name="work" placeholder="Вид робіт" required><input name="unit" placeholder="Одиниця" required><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" required><button>Надіслати заявку</button></form><p id="matRequestDraftStatus" role="status"></p><div id="matRequests"></div><h3>Рух матеріалів</h3><form id="matMoveForm"><select name="kind"><option value="receipt">Прихід / закупівля</option><option value="issue">Видача</option><option value="writeoff">Списання</option><option value="transfer">Переміщення</option></select><input name="material" placeholder="Матеріал" required><input name="unit" placeholder="Одиниця" required><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" required><input name="cost" type="number" min="0" step=".01" placeholder="Ціна закупівлі за одиницю"><input name="retail" type="number" min="0" step=".01" placeholder="Ціна замовнику за одиницю"><label>Куди перемістити<select id="matDest"></select></label><label>Заявка<select id="matMoveRequest"><option value="">Без заявки</option></select></label><input name="receipt" placeholder="Номер чека або посилання"><label>Фото чека / PDF<input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button>Записати рух</button></form><h3>Інші витрати</h3><form id="matExpenseForm"><label>Тип документа<select name="document_type"><option value="receipt">Чек</option><option value="invoice">Рахунок</option><option value="delivery_note">Накладна</option></select></label><input name="description" placeholder="Опис" required><input name="amount" type="number" min="0" step=".01" placeholder="Сума" required><input name="receipt" placeholder="Чек або посилання"><label>Фото чека / PDF<input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button>Зберегти витрату</button></form><p id="matStatus" role="status"></p><button type="button" id="matReload">Оновити</button><h3>Залишки</h3><div id="matStock" style="white-space:pre-line"></div><h3>Бюджет матеріалів і витрат</h3><form id="matBudgetForm"><label>Ліміт витрат на об’єкт, грн<input name="budget" type="number" min="0" step=".01" required></label><button>Зберегти ліміт</button></form><p id="matBudgetStatus"></p><h3>Витрати</h3><div id="matExpenses" style="white-space:pre-line"></div><h3>Рух матеріалів</h3><div id="matHistory" style="white-space:pre-line"></div></div></details><details id="sbuildMaterialCalculator" class="sbuild-department-fold" style="margin:14px 0">
@@ -1062,6 +1064,7 @@ import { buildClientReport, buildPublishedClientReport, frozenPublicationHeading
 import { summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
 import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
+import { mountProjectTransportTrips } from "./modules/project-transport-trips.js";
 import { mountProjectLedger } from "./modules/project-finance-ledger.js";
 import { mountCashProjection } from "./modules/cash-projection-ui.js";
 import { mountReportDraft } from "./modules/report-draft.js";
@@ -2658,6 +2661,10 @@ const adjustmentRules=mountFinanceRules(sb,e("financeAdjustmentRules"));
 const defects=mountQualityDefects(sb,e("qualityDefects"));
 const cashProjection=mountCashProjection(e("financeCashProjection"));
 const ledger=mountProjectLedger(sb,()=>Boolean(user&&profile?.active&&profile.role==="owner"),()=>e("controlProject").value);
+const transportTrips=mountProjectTransportTrips({
+ sb,panel:e("projectTransportTrips"),getState:()=>({user,profile,projects}),getProjectId:()=>e("controlProject").value
+});
+e("projectTransportTrips").addEventListener("sbuild:transport-changed",()=>void ledger.load());
 const costPlan=mountProjectCostPlan(sb,e("projectCostPlan"),()=>({
  actor:user?.id,project:e("controlProject").value,owner:profile?.active===true&&profile.role==="owner"
 }));
@@ -2667,6 +2674,7 @@ let analyticsVersion=0;
 e("logout").addEventListener("click",()=>{
  analyticsVersion++;
  ledger.clear();
+ transportTrips.reset();
  adjustment.setScope(null, null);
  adjustmentRules.setScope(null, null);
  cashProjection.setScope(null, null);
@@ -2696,7 +2704,7 @@ async function load(){
  const owner=Boolean(user&&profile?.active&&profile.role==="owner");
  financeSection.hidden=!owner;
  finance.textContent="";
- if(!user||!projects.length){adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);defects.setScope(null,null,null);if(owner)finance.textContent="Немає об’єктів.";return}
+ if(!user||!projects.length){transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);defects.setScope(null,null,null);if(owner)finance.textContent="Немає об’єктів.";return}
  if(owner)finance.textContent="Завантаження…";
  fill("controlProject",projects);const pid=e("controlProject").value;
  adjustment.setScope(owner?actor:null,pid);
@@ -2704,6 +2712,7 @@ async function load(){
  cashProjection.setScope(owner?actor:null,pid);
  defects.setScope(profile?.active?actor:null,pid,profile?.role);
  if(e("projectLedger").open)void ledger.load();
+ void transportTrips.refresh();
  availableQualityReports.clear();
  form.querySelector("button").disabled=true;
  const financialData=owner?Promise.all([

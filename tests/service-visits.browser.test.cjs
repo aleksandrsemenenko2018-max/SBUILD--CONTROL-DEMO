@@ -84,6 +84,10 @@ test('owner marks a completed site for service and retries a one-off visit witho
       await panel.getByText(/Перевірка опалення.*Виконано/).waitFor();
       assert.equal(await panel.getByRole('button', { name: 'Позначити виконаним' }).count(), 0);
       assert.equal(completed.status, 'completed');
+      const rates = panel.locator('[data-service-visit-rates]');
+      await rates.locator('summary').click();
+      await rates.getByLabel('Виїзд для кошторису').selectOption({ label: '2026-12-22 · Перевірка опалення' });
+      await rates.getByText('Для цього виїзду кошторисів ще немає.').waitFor();
       flow.assertClean();
     } finally {
       await flow.context.close();
