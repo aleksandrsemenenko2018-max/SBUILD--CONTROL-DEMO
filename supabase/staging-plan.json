@@ -287,6 +287,12 @@
       "after": [
         "staged/material_request_integrity.sql"
       ]
+    },
+    {
+      "file": "staged/warehouse_private_price_history.sql",
+      "after": [
+        "migrations/20261128003000_warehouse_operations.sql"
+      ]
     }
   ],
   "activation": [

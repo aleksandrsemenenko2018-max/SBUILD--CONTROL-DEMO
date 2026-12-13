@@ -92,7 +92,9 @@ run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.
 
 run_suite sbuild_material_issue_margin_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql tests/sql/warehouse-tables-fixture.sql \
-  supabase/staged/material_issue_margin.sql tests/sql/material-issue-margin.sql
+  supabase/staged/material_issue_margin.sql tests/sql/material-issue-margin.sql \
+  supabase/migrations/20261128003000_warehouse_operations.sql \
+  supabase/staged/warehouse_private_price_history.sql tests/sql/warehouse-private-price-history.sql
 
 publication_log=$(mktemp)
 trap 'rm -f -- "$publication_log"' EXIT
