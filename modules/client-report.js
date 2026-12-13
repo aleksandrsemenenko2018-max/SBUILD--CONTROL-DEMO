@@ -53,6 +53,28 @@ function lineAmount(quantity, rate) {
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
+export function frozenPublicationHeadings(operations, headings) {
+  const index = new Map();
+  let projectName;
+  for (const row of headings) {
+    const { operation_id: id, project_name: name, zone_label: zone } = row;
+    if (!id || index.has(id) || typeof name !== 'string' || !name.trim() ||
+        typeof zone !== 'string' || !zone.trim() || (projectName !== undefined && projectName !== name)) {
+      throw new Error('Збережені заголовки публікації некоректні.');
+    }
+    projectName = name;
+    index.set(id, zone);
+  }
+  if (operations.length !== index.size || operations.some(row => !index.has(row.operation_id))) {
+    throw new Error('Збережені заголовки публікації недоступні.');
+  }
+  return {
+    projectName,
+    operations: operations.map(row => ({ ...row, zone_id: row.operation_id })),
+    zones: [...index].map(([id, name]) => ({ id, name, parent_id: null })),
+  };
+}
+
 export function buildPublishedClientReport(project, period, operations, zones, charges = []) {
   const ids = new Set();
   const work = operations.map(({ operation_id, zone_id, description, quantity, unit, subtotal }) => {

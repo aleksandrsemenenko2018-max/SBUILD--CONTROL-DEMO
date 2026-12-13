@@ -1038,7 +1038,7 @@ import {createClient} from "https://esm.sh/@supabase/supabase-js@2.119.2";
 import { clientChargeLabels, reportChargeInput } from "./modules/client-report-charges.js";
 import { mountWorkPhotoRechecks } from "./modules/work-photo-rechecks.js";
 import { mountOperationPublication, publishedReceiptImages } from "./modules/client-operation-publication-ui.js";
-import { buildClientReport, buildPublishedClientReport, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, readClientReportSnapshot, renderClientReport, reportPeriod, reportWeek } from "./modules/client-report.js";
+import { buildClientReport, buildPublishedClientReport, frozenPublicationHeadings, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, readClientReportSnapshot, renderClientReport, reportPeriod, reportWeek } from "./modules/client-report.js";
 import { summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
 import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
@@ -2272,7 +2272,6 @@ for(const id of ["photoProject","clientWeek","clientEnd","logout"]){
 
 async function readPublishedExtras(procedure,pid,period){
  const {data,error}=await sb.rpc(procedure,{project:pid,start_day:period.start,end_day:period.end},{get:true});
- if(error?.code==="PGRST202")return null;
  if(error)throw error;
  if(!Array.isArray(data))throw new Error("Некоректні дані публікації.");
  return data;
@@ -2297,27 +2296,35 @@ clientBuild.onclick=async()=>{
   if(cutover&&period.start<cutover&&period.end>=cutover)throw new Error("Оберіть період в одному режимі публікації.");
   const published=Boolean(cutover&&period.start>=cutover);
   if(end&&!published)throw new Error("Довільний період доступний для опублікованих операцій.");
+  const extras=(procedure)=>readPublishedExtras(procedure,pid,period).catch(()=>{
+   throw new Error("Не вдалося завантажити доплати або чеки. Повторіть формування звіту.");
+  });
   const [work,zones,charges,receipts]=await Promise.all([
-   published?sb.rpc("sbuild_client_operation_lines",{project:pid,start_day:period.start,end_day:period.end},{get:true})
-    .then(({data,error})=>{if(error)throw error;return data||[]}):
+   published?readPublishedExtras("sbuild_client_operation_lines",pid,period):
    readOwnerWorkReportRates(sb,()=>version===clientVersion&&clientIsOwner(),
     {projectId:pid,start:period.start,end:period.end}).then(rows=>rows.sort((a,b)=>a.work_date.localeCompare(b.work_date))),
-   readProjectRows(()=>sb.from("sbuild_zones").select("id,name,parent_id").eq("project_id",pid).order("id")),
-   published?readPublishedExtras("sbuild_client_operation_charges",pid,period):readClientCharges(pid,period),
-   published?readPublishedExtras("sbuild_client_operation_receipts",pid,period):[],
+   published?[]:readProjectRows(()=>sb.from("sbuild_zones").select("id,name,parent_id").eq("project_id",pid).order("id")),
+   published?extras("sbuild_client_operation_charges"):readClientCharges(pid,period),
+   published?extras("sbuild_client_operation_receipts"):[],
   ]);
   if(version!==clientVersion)return;
-  clientReport=(published?buildPublishedClientReport:buildClientReport)(project.name,period,work,zones,(charges||[]).map(charge=>({
+  const headings=published&&work.length?await readPublishedExtras("sbuild_client_operation_headings",pid,period):[];
+  if(version!==clientVersion||!clientIsOwner())return;
+  const frozen=published?frozenPublicationHeadings(work,headings):null;
+  const chargeRows=(charges||[]).map(charge=>({
    date:charge.charge_date,kind:charge.kind,description:charge.description,subtotal:published?Number(charge.subtotal):charge.amount_cents
-  })));
-  if(end)clientReport.customPeriod=true;
+  }));
   if(published){
-   selectedClientReceipts=publishedReceiptImages(receipts||[]);
-   for(const receipt of selectedClientReceipts)clientPhotoUrls.add(receipt.src);
-   if(charges===null||receipts===null)clientStatus.textContent="Опубліковані доплати або чеки недоступні у цій версії схеми.";
+   const clean=publishedReceiptImages(receipts);
+   for(const receipt of clean)clientPhotoUrls.add(receipt.src);
+   clientReport=buildPublishedClientReport(frozen.projectName??project.name,period,frozen.operations,frozen.zones,chargeRows);
+   selectedClientReceipts=clean;
+  }else{
+   clientReport=buildClientReport(project.name,period,work,zones,chargeRows);
+   if(charges)showClientCharges(charges,pid,version);
+   else clientStatus.textContent="Сховище додаткових позицій недоступне.";
   }
-  else if(charges)showClientCharges(charges,pid,version);
-  else clientStatus.textContent="Сховище додаткових позицій недоступне.";
+  if(end)clientReport.customPeriod=true;
   renderClientPreview();
   clientPrint.disabled=false;
   clientCsv.disabled=!clientHasRows();

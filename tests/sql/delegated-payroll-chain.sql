@@ -88,7 +88,7 @@ end $$;
 select set_config('request.jwt.claim.sub',current_setting('test.chain.worker'),true);
 insert into public.sbuild_work_reports (id,project_id,zone_id,worker_id,status,work_date,description,quantity,unit,worker_rate,client_rate)
 values (current_setting('test.chain.report')::uuid,current_setting('test.chain.project')::uuid,current_setting('test.chain.zone')::uuid,
- auth.uid(),'submitted','2025-06-11','Commissioning installation',3,'шт',125,410);
+ auth.uid(),'submitted','2025-06-11','Uncorrected commissioning installation',4,'шт',125,410);
 update public.sbuild_work_assignments set status = 'submitted', report_id = current_setting('test.chain.report')::uuid
 where id = current_setting('test.chain.task')::uuid;
 
@@ -139,6 +139,44 @@ select set_config('request.jwt.claim.sub',current_setting('test.chain.first'),tr
 update public.sbuild_quality_checklists set status = 'approved'
 where id = current_setting('test.chain.checklist')::uuid;
 
+-- Return the same report after technical review without detaching the assignment or accepting a stale approval.
+select public.sbuild_return_work_report(current_setting('test.chain.report')::uuid,'Exclude the unfinished unit');
+select set_config('request.jwt.claim.sub',current_setting('test.chain.worker'),true);
+do $$
+declare
+  target_report constant uuid := current_setting('test.chain.report')::uuid;
+begin
+  if not exists (select 1 from public.sbuild_work_reports r
+    where r.id = target_report and r.status = 'returned' and r.return_reason = 'Exclude the unfinished unit') then
+    raise exception 'The assignee could not read the return reason for their report';
+  end if;
+  if public.sbuild_resubmit_work_report(target_report,'Commissioning installation',3) is distinct from true then
+    raise exception 'The assignee could not resubmit the report';
+  end if;
+  if public.sbuild_resubmit_work_report(target_report,'Duplicate resubmission',3) is distinct from false then
+    raise exception 'A retry resubmitted the report a second time';
+  end if;
+  if not exists (select 1 from public.sbuild_work_assignments a
+    where a.id = current_setting('test.chain.task')::uuid and a.report_id = target_report and a.status = 'submitted')
+    or not exists (select 1 from public.sbuild_work_photos p
+      where p.report_id = target_report and p.storage_path = current_setting('test.chain.photo'))
+    or not exists (select 1 from storage.objects where name = current_setting('test.chain.photo')) then
+    raise exception 'Correcting the report lost the existing assignment or private work evidence';
+  end if;
+end $$;
+
+select set_config('request.jwt.claim.sub',current_setting('test.chain.delegate'),true);
+do $$
+begin
+  begin
+    perform public.sbuild_finalize_work_report(current_setting('test.chain.report')::uuid);
+    raise exception 'The previous first-stage approval survived resubmission';
+  exception when insufficient_privilege then null; end;
+end $$;
+
+select set_config('request.jwt.claim.sub',current_setting('test.chain.first'),true);
+update public.sbuild_work_reports set status = 'foreman_approved', foreman_approved_by = auth.uid()
+where id = current_setting('test.chain.report')::uuid;
 
 select set_config('request.jwt.claim.sub',current_setting('test.chain.delegate'),true);
 do $$
@@ -244,6 +282,18 @@ do $$ begin
       where a.entity_table = 'sbuild_material_requests' and a.entity_id = current_setting('test.chain.request')::uuid
         and a.actor_id = current_setting('test.chain.owner')::uuid and a.details->>'current' = 'approved') then
     raise exception 'The staged assignment, review or procurement audit chain lost its trace';
+  end if;
+  if (select count(*) from public.sbuild_work_report_return_events e
+      where e.report_id = current_setting('test.chain.report')::uuid) <> 2
+    or not exists (select 1 from public.sbuild_work_report_return_events e
+      where e.report_id = current_setting('test.chain.report')::uuid and e.action = 'returned'
+        and e.actor_id = current_setting('test.chain.first')::uuid and e.previous_status = 'foreman_approved'
+        and e.reason = 'Exclude the unfinished unit')
+    or not exists (select 1 from public.sbuild_work_report_return_events e
+      where e.report_id = current_setting('test.chain.report')::uuid and e.action = 'resubmitted'
+        and e.actor_id = current_setting('test.chain.worker')::uuid and e.previous_status = 'returned'
+        and e.changes #>> '{before,quantity}' = '4' and e.changes #>> '{after,quantity}' = '3') then
+    raise exception 'The completed production chain lost its report return or correction history';
   end if;
 end $$;
 \ir direct-payroll-chain.sql

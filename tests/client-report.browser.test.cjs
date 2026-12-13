@@ -492,6 +492,9 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
       assert.equal(searchParams.get('project'), projectId);
       return { json: '2026-11-23' };
     }
+    if (pathname.endsWith('/sbuild_client_operation_headings')) return { json: [
+      { operation_id: approvedId, project_name: 'Первинна назва об’єкта', zone_label: 'Первинна зона A1' },
+    ] };
     if (pathname.endsWith('/sbuild_client_operation_lines')) {
       assert.equal(searchParams.get('project'), projectId);
       const start = searchParams.get('start_day');
@@ -561,6 +564,8 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     assert.equal(await preview.getByText(label, { exact: true }).count(), 1);
     await preview.getByText(/Погоджена доплата/).waitFor();
     assert.match(await preview.innerText(), /12[\s\u00a0]510,51/u);
+    assert.match(await preview.innerText(), /Первинна назва об’єкта.*Первинна зона A1/su);
+    assert.doesNotMatch(await preview.innerText(), /Тестовий об’єкт/);
     await preview.getByAltText('Погоджений чек · 2026-11-27').waitFor();
 
     const photos = page.locator('#clientReportPhotos');
@@ -628,6 +633,9 @@ test('uses exact custom publication periods and prevents reports crossing the cu
       assert.equal(searchParams.get('project'), projectId);
       return [searchParams.get('start_day'), searchParams.get('end_day')];
     };
+    if (pathname.endsWith('/sbuild_client_operation_headings')) return { json: [
+      { operation_id: approvedId, project_name: 'Первинна назва об’єкта', zone_label: 'Первинна зона A1' },
+    ] };
     if (pathname.endsWith('/sbuild_client_operation_lines')) {
       const bounds = publicationBounds();
       published.push(bounds);
@@ -701,6 +709,101 @@ test('uses exact custom publication periods and prevents reports crossing the cu
     assert.equal(await preview.locator('article').count(), 0);
     assert.equal(published.length, 3);
     assert.equal(photos.length, 2);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
+
+test('blocks published report exports when charges or receipts are unavailable and retries empty results', async () => {
+  const browser = await launchBrowser();
+  const start = '2026-11-23';
+  const end = '2026-12-10';
+  const workLabel = 'Опубліковане оздоблення';
+  const chargeLabel = 'Попередня опублікована доплата';
+  let extras = 'present';
+  const flow = await openPage(browser, request => {
+    const { pathname, searchParams } = request;
+    if (pathname.endsWith('/sbuild_client_operation_cutover')) return { json: start };
+    if (pathname.endsWith('/sbuild_client_operation_headings')) return { json: [
+      { operation_id: approvedId, project_name: 'Первинна назва об’єкта', zone_label: 'Первинна зона A1' },
+    ] };
+    if (pathname.endsWith('/sbuild_client_operation_lines')) return { json: [{
+      operation_id: approvedId, zone_id: 'zone', description: workLabel,
+      quantity: 2, unit: 'м²', subtotal: 25000
+    }] };
+    if (pathname.endsWith('/sbuild_client_operation_charges')) {
+      assert.equal(searchParams.get('project'), projectId);
+      assert.equal(searchParams.get('start_day'), start);
+      assert.equal(searchParams.get('end_day'), end);
+      if (extras === 'missing-charges') return { status: 404, json: {
+        code: 'PGRST202', message: 'Could not find function'
+      } };
+      return { json: extras === 'present' ? [{
+        charge_date: start, kind: 'material', description: chargeLabel, subtotal: 4237
+      }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_client_operation_receipts')) {
+      assert.equal(searchParams.get('project'), projectId);
+      assert.equal(searchParams.get('start_day'), start);
+      assert.equal(searchParams.get('end_day'), end);
+      if (extras === 'failed-receipts') return { status: 400, json: {
+        code: '22023', message: 'Receipt data could not be read'
+      } };
+      return { json: extras === 'present' ? [{
+        operation_id: approvedId, receipt_date: start, image_base64: image.toString('base64')
+      }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_client_operation_photos')) return { json: [] };
+    return mock(request);
+  });
+  try {
+    const { page, seen } = flow;
+    await signIn(page);
+    await page.locator('[data-tab="reports"]').click();
+    await page.locator('#sbuildPhotos > summary').click();
+    await page.locator('#photoProject option').filter({ hasText: 'Тестовий об’єкт' }).waitFor({ state: 'attached' });
+    await page.locator('#clientWeek').fill(start);
+    await page.locator('#clientEnd').fill(end);
+    const build = page.locator('#clientReportBuild');
+    const preview = page.locator('#clientReportResult');
+    const status = page.locator('#clientReportStatus');
+    const receipt = preview.getByAltText('Погоджений чек · ' + start);
+    const exports = ['#clientReportCsv', '#clientReportXlsx', '#clientReportPrint'];
+    const failed = 'Не вдалося завантажити доплати або чеки. Повторіть формування звіту.';
+
+    for (const failure of ['missing-charges', 'failed-receipts']) {
+      extras = 'present';
+      await build.click();
+      await preview.getByText(workLabel, { exact: true }).waitFor();
+      await preview.getByText(chargeLabel, { exact: false }).waitFor();
+      await receipt.waitFor();
+      for (const selector of exports) assert.ok(await page.locator(selector).isEnabled());
+
+      extras = failure;
+      await build.click();
+      await status.filter({ hasText: failed }).waitFor();
+      assert.equal(await preview.locator('article').count(), 0);
+      assert.equal(await receipt.count(), 0);
+      assert.doesNotMatch(await preview.innerText(), new RegExp(workLabel + '|' + chargeLabel, 'u'));
+      for (const selector of exports) assert.ok(await page.locator(selector).isDisabled());
+
+      extras = 'empty';
+      await build.click();
+      await preview.getByText(workLabel, { exact: true }).waitFor();
+      assert.doesNotMatch(await preview.innerText(), new RegExp(chargeLabel, 'u'));
+      assert.equal(await receipt.count(), 0);
+      assert.doesNotMatch(await status.innerText(), /Не вдалося/u);
+      for (const selector of exports) assert.ok(await page.locator(selector).isEnabled());
+    }
+
+    const download = page.waitForEvent('download');
+    await page.locator('#clientReportCsv').click();
+    const csv = await readFile(await (await download).path(), 'utf8');
+    assert.match(csv, new RegExp(workLabel, 'u'));
+    assert.doesNotMatch(csv, new RegExp(chargeLabel, 'u'));
+    assert.ok(!seen.some(({ pathname }) => pathname.endsWith('/sbuild_client_report_charges')));
     flow.assertClean();
   } finally {
     await flow.context.close();

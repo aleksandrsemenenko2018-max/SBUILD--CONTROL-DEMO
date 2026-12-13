@@ -18,7 +18,9 @@ run_suite() {
 run_suite sbuild_warehouse_test tests/sql/warehouse-fixture.sql \
   supabase/migrations/20261128003000_warehouse_operations.sql tests/sql/warehouse-operations.sql \
   supabase/migrations/20261128003100_plan_analysis_quota.sql tests/sql/plan-analysis.sql \
-  supabase/staged/material_request_progress.sql tests/sql/material-request-progress.sql
+  supabase/staged/material_request_progress.sql tests/sql/material-request-progress.sql \
+  tests/sql/material-request-integrity-fixture.sql supabase/staged/material_request_integrity.sql \
+  tests/sql/material-request-integrity.sql
 run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/work-assignments.sql \
   supabase/staged/zone_hierarchy.sql tests/sql/zone-hierarchy.sql \
@@ -42,7 +44,7 @@ psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
   -f tests/sql/warehouse-tables-fixture.sql -f tests/sql/staged-procurement-fixture.sql \
   -f supabase/migrations/20261128003000_warehouse_operations.sql -f supabase/staged/material_request_progress.sql \
   -f supabase/staged/quality_checklist_review.sql -f supabase/staged/work_report_client_rates.sql \
-  -f tests/sql/delegated-payroll-chain.sql
+  -f supabase/staged/work_report_returns.sql -f tests/sql/delegated-payroll-chain.sql
 
 bash tests/sql/run-staging-baseline-catalog.sh
 
@@ -93,6 +95,7 @@ trap 'rm -f -- "$publication_log"' EXIT
 run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/client_report_snapshots.sql \
   tests/sql/client-operation-publication-fixture.sql supabase/staged/client_operation_publication.sql \
+  supabase/staged/client_operation_headings.sql \
   tests/sql/client-operation-publication.sql supabase/staged/client_report_charges.sql \
   tests/sql/client-operation-attachments-fixture.sql supabase/staged/client_operation_attachments.sql \
   tests/sql/client-operation-attachments.sql | tee "$publication_log"

@@ -180,3 +180,17 @@ test('accepts exact calendar windows and keeps the weekly default', async () => 
   assert.throws(() => reportPeriod('2026-11-25', '2026-11-24'), /межі/);
   assert.throws(() => reportPeriod('2026-11-25', '2026-11-31'), /межі/);
 });
+
+test('issued reports use frozen zone labels and reject incomplete headings', async () => {
+  const { buildPublishedClientReport, frozenPublicationHeadings } = await import('../modules/client-report.js');
+  const period = { start: '2026-11-23', end: '2026-11-29' };
+  const operations = [{ operation_id: 'op', zone_id: 'zone', description: 'Стіна', quantity: 100, unit: 'м²', subtotal: 1250000 }];
+  const headings = [{ operation_id: 'op', project_name: 'Виданий об’єкт', zone_label: 'Поверх / Кімната / А1' }];
+  const issued = frozenPublicationHeadings(operations, headings);
+  const report = buildPublishedClientReport(issued.projectName, period, issued.operations, issued.zones);
+  assert.equal(report.project, 'Виданий об’єкт');
+  assert.equal(report.groups[0][0], 'Поверх / Кімната / А1');
+  assert.equal(report.knownTotal, 1250000);
+  assert.throws(() => frozenPublicationHeadings(operations, []), /недоступні/);
+  assert.throws(() => frozenPublicationHeadings(operations, [...headings, ...headings]), /некоректні/);
+});
