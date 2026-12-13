@@ -274,6 +274,13 @@
         "staged/material_request_integrity.sql",
         "staged/work_assignments.sql"
       ]
+    },
+    {
+      "file": "staged/material_custody_margin.sql",
+      "after": [
+        "staged/material_issue_margin.sql",
+        "staged/material_worker_custody.sql"
+      ]
     }
   ],
   "activation": [

@@ -123,4 +123,41 @@ begin
   assert (select w.quantity - w.settled_quantity from public.sbuild_material_worker_issues w where w.movement_id = issue) = 0;
 end;
 $$;
+-- Put the issue and settlement on opposite sides of a Kyiv reporting boundary.
+reset role;
+update public.sbuild_inventory_movements
+set created_at = '2026-01-09 21:59:59+00'
+where id = current_setting('test.custody.issue')::uuid;
+update public.sbuild_material_worker_settlements
+set recorded_at = '2026-01-09 22:00:00+00'
+where issue_id = current_setting('test.custody.issue')::uuid;
+insert into public.sbuild_inventory_movements
+  (project_id,kind,quantity,purchase_price,customer_price,created_at)
+values
+  ('00000000-0000-4000-8000-000000009701','issue',-0.5,10,14,'2026-01-10 12:00:00+00'),
+  ('00000000-0000-4000-8000-000000009702','issue',-99,10,14,'2026-01-10 12:00:00+00');
+
+set local role authenticated;
+do $$
+declare
+  pid constant uuid := '00000000-0000-4000-8000-000000009701';
+  summary record;
+begin
+  select * into strict summary from public.sbuild_material_issue_margin(pid,'2026-01-09','2026-01-09');
+  assert (summary.priced_issues,summary.unpriced_issues,summary.cost_cents,summary.margin_cents) = (0,0,'0','0');
+  select * into strict summary from public.sbuild_material_issue_margin(pid,'2026-01-10','2026-01-10');
+  assert (summary.priced_issues,summary.unpriced_issues) = (2,0);
+  assert (summary.cost_cents,summary.customer_value_cents,summary.margin_cents) = ('8500','11700','3200');
+end;
+$$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009711',true);
+do $$
+begin
+  begin
+    perform public.sbuild_material_issue_margin('00000000-0000-4000-8000-000000009701','2026-01-10','2026-01-10');
+    raise exception 'Worker custody access exposed project material prices';
+  exception when insufficient_privilege then null; end;
+end;
+$$;
 rollback;
