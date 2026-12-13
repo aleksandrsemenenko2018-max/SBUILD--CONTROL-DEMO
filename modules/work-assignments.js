@@ -44,6 +44,7 @@ function zoneLabels(zones) {
 export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
   const project = panel.querySelector('#assignmentProject');
   const form = panel.querySelector('#assignmentForm');
+  const priority = form.elements.priority;
   const list = panel.querySelector('#assignmentList');
   const feedback = panel.querySelector('#assignmentStatus');
   const predecessorField = document.createElement('label');
@@ -209,7 +210,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     const status = task.report?.status || task.status;
     const zone = zones.get(task.zone_id) || 'Зона недоступна';
     const worker = roster.get(task.assigned_to);
-    description.textContent = [zone, statusLabels[status], worker, task.due_on].filter(Boolean).join(' · ');
+    description.textContent = [task.priority === 'urgent' ? 'Термінове' : '', zone, statusLabels[status], worker, task.due_on].filter(Boolean).join(' · ');
     row.append(title, description);
     const predecessor = task.predecessor_assignment_id && scope?.tasks.get(task.predecessor_assignment_id);
     const waiting = Boolean(predecessor && predecessor.report?.status !== 'owner_approved');
@@ -289,6 +290,9 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     const { user, profile, projects } = getState();
     feedback.textContent = '';
     form.classList.add('hidden');
+    priority.disabled = true;
+    priority.value = 'normal';
+    priority.closest('label').classList.add('hidden');
     list.replaceChildren();
     loadedPredecessors = null;
     if (!user || !profile?.active || !projects.length) {
@@ -307,11 +311,17 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
         'acknowledgement:sbuild_work_assignment_acknowledgements(acknowledged_at)';
       const fetchTasks = columns => sb.from(table).select(columns).eq('project_id', projectId)
         .order('created_at', { ascending: false }).limit(100);
-      const result = await fetchTasks(fields + ',predecessor_assignment_id');
-      if (result.error?.code === '42703' && result.error.message?.includes('predecessor_assignment_id')) {
-        return { ...await fetchTasks(fields), hasPredecessorField: false };
+      const optionalFields = new Set(['predecessor_assignment_id', 'priority']);
+      let result;
+      for (;;) {
+        result = await fetchTasks([fields, ...optionalFields].join(','));
+        const missing = result.error?.code === '42703' && [...optionalFields]
+          .find(field => result.error.message?.includes(field));
+        if (!missing) break;
+        optionalFields.delete(missing);
       }
-      return { ...result, hasPredecessorField: true };
+      return { ...result, hasPredecessorField: optionalFields.has('predecessor_assignment_id'),
+        hasPriorityField: optionalFields.has('priority') };
     };
     const [tasks, zoneRows, rosterRows, reports] = await Promise.all([
       loadTasks(),
@@ -331,6 +341,8 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     const roster = new Map((rosterRows.data || []).map(row => [row.user_id, row.full_name || 'Працівник']));
     form.classList.toggle('hidden', !manager);
     if (manager) {
+      priority.disabled = !tasks.hasPriorityField;
+      priority.closest('label').classList.toggle('hidden', priority.disabled);
       fill(form.elements.zone_id, zones, 'Оберіть зону');
       fill(form.elements.assigned_to, [...roster].map(([id, name]) => ({ id, name })), 'Оберіть працівника');
     }
@@ -360,6 +372,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     const values = Object.fromEntries(new FormData(form));
     const projectId = project.value;
     try {
+      if (values.priority !== 'urgent') delete values.priority;
       if (!values.predecessor_assignment_id) delete values.predecessor_assignment_id;
       else if (!loadedPredecessors || loadedPredecessors.project !== projectId ||
         !predecessorOptions(loadedPredecessors, values.zone_id).some(option => option.id === values.predecessor_assignment_id)) {

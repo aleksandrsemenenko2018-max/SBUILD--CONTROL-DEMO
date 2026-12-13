@@ -49,6 +49,7 @@ psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
   -f supabase/staged/work_report_returns.sql -f supabase/staged/telegram_report_return_notice.sql \
   -f supabase/staged/work_assignment_predecessors.sql -f tests/sql/delegated-payroll-chain.sql \
   -f tests/sql/work-assignment-predecessors.sql \
+  -f supabase/staged/work_assignment_priority.sql -f tests/sql/work-assignment-priority.sql \
   -f tests/sql/material-custody-request-fixture.sql -f supabase/staged/material_request_integrity.sql \
   -f supabase/staged/material_worker_custody.sql -f supabase/staged/material_issue_margin.sql \
   -f supabase/staged/material_custody_margin.sql -f tests/sql/material-worker-custody.sql \

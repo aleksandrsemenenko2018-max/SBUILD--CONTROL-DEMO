@@ -76,7 +76,7 @@ async function openRolePanel(role, requests, check, {
   }
 }
 
-test('foreman creates an assignment using the project roster and full zone path', async () => {
+test('foreman creates an assignment on the older schema using the roster and full zone path', async () => {
   let task;
   await openRolePanel('foreman', ({ method, pathname, body, searchParams }) => {
     if (method === 'POST' && pathname === '/rest/v1/rpc/sbuild_work_assignment_roster') {
@@ -86,6 +86,9 @@ test('foreman creates an assignment using the project roster and full zone path'
     if (pathname !== assignmentPath) return;
     if (method === 'GET') {
       assert.equal(searchParams.get('project_id'), 'eq.' + projectId);
+      const columns = searchParams.get('select').split(',');
+      const missing = ['predecessor_assignment_id', 'priority'].find(field => columns.includes(field));
+      if (missing) return { status: 400, json: { code: '42703', message: 'column ' + missing + ' does not exist' } };
       return { json: task ? [task] : [] };
     }
     if (method === 'POST') {
@@ -102,6 +105,7 @@ test('foreman creates an assignment using the project roster and full zone path'
     await form.getByLabel('Технологія виконання роботи').fill(instruction);
     await form.getByLabel('Зона').selectOption({ label: 'Поверх 2 / Кімната 5' });
     await form.getByLabel('Виконавець').selectOption({ label: 'Тестовий виконавець' });
+    assert.equal(await form.getByLabel('Терміновість').isVisible(), false);
     await form.getByRole('button', { name: 'Призначити роботу' }).click();
     await panel.locator('#assignmentList').getByText(title, { exact: true }).waitFor();
     await panel.getByText('Завдання створено.', { exact: true }).waitFor();
@@ -1006,6 +1010,7 @@ test('foreman sets and edits a same-zone predecessor without offering cancelled 
     if (pathname !== assignmentPath) return;
     if (method === 'GET') {
       assert.match(searchParams.get('select'), /predecessor_assignment_id/);
+      assert.match(searchParams.get('select'), /,priority/);
       return { json: [prior, alternative, foreignZone, cancelled, ...(created ? [created, later] : [])] };
     }
     if (method === 'POST') {
@@ -1032,10 +1037,13 @@ test('foreman sets and edits a same-zone predecessor without offering cancelled 
     assert.deepEqual(await initialChoice.locator('option').allTextContents(),
       ['Без попереднього завдання', prior.title, alternative.title]);
     await initialChoice.selectOption(prior.id);
+    await form.getByLabel('Терміновість').selectOption('urgent');
     await form.getByRole('button', { name: 'Призначити роботу' }).click();
     const createdCard = panel.locator('article').filter({ has: page.locator('strong').filter({ hasText: /^Шпаклювання стіни$/ }) });
     await createdCard.getByText('Попереднє завдання: ' + prior.title + ' · Очікує остаточного погодження').waitFor();
     assert.equal(posted.predecessor_assignment_id, prior.id);
+    assert.equal(posted.priority, 'urgent');
+    await createdCard.getByText(/^Термінове ·/).waitFor();
     const editedChoice = createdCard.getByLabel('Попереднє завдання');
     assert.deepEqual(await editedChoice.locator('option').allTextContents(),
       ['Без попереднього завдання', prior.title, alternative.title]);

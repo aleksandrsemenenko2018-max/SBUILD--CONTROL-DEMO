@@ -319,6 +319,12 @@
       ]
     },
     {
+      "file": "staged/work_assignment_priority.sql",
+      "after": [
+        "staged/work_assignments.sql"
+      ]
+    },
+    {
       "file": "staged/work_assignment_predecessors.sql",
       "after": [
         "staged/work_assignments.sql",

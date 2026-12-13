@@ -882,6 +882,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label>Зона<select name="zone_id" required></select></label>
 <label>Виконавець<select name="assigned_to" required></select></label>
 <label>Строк виконання<input name="due_on" type="date"></label>
+<label class="hidden">Терміновість<select name="priority" disabled><option value="normal">Звичайне</option><option value="urgent">Термінове</option></select></label>
 <button type="submit">Призначити роботу</button>
 </form>
 <p id="assignmentStatus" role="status"></p>
