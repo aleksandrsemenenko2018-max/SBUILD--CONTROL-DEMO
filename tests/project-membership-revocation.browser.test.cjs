@@ -1,0 +1,58 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
+
+test('owner revokes one membership while the same worker remains in a second project', async () => {
+  const browser = await launchBrowser();
+  const id = value => '20000000-0000-4000-8000-' + String(value).padStart(12, '0');
+  const actor = { id: id(1), aud: 'authenticated' };
+  const first = { id: id(2), name: 'Перший об’єкт' };
+  const second = { id: id(3), name: 'Другий об’єкт' };
+  const worker = { member_id: id(4), full_name: 'Працівник двох об’єктів', role: 'worker' };
+  const membership = new Set([first.id, second.id]);
+  const calls = [];
+  const flow = await openPage(browser, ({ method, pathname, body }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return { json: { access_token: 'mock', refresh_token: 'mock', expires_in: 3600, user: actor } };
+    }
+    if (pathname === '/auth/v1/user') return { json: actor };
+    if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'Власник', role: 'owner', active: true }] };
+    if (pathname.endsWith('/sbuild_projects')) return { json: [first, second] };
+    if (pathname.endsWith('/sbuild_project_revocation_candidates')) {
+      return { json: membership.has(body.p_project_id) ? [worker] : [] };
+    }
+    if (pathname.endsWith('/sbuild_revoke_project_membership')) {
+      calls.push(body);
+      membership.delete(body.p_project_id);
+      return { json: body.p_operation_id };
+    }
+    if (pathname.startsWith('/rest/v1/')) return { json: [] };
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('owner@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=invite]').click();
+    const panel = page.locator('#projectMembershipRevocation');
+    await panel.locator('summary').click();
+    await panel.getByLabel('Об’єкт').selectOption(first.id);
+    await panel.getByLabel('Учасник').selectOption(worker.member_id);
+    await panel.getByLabel('Причина відкликання').fill('Завершено роботу на першому об’єкті');
+    page.once('dialog', dialog => dialog.accept());
+    await panel.getByRole('button', { name: 'Відкликати доступ', exact: true }).click();
+    await panel.getByText('Доступ до об’єкта відкликано.').waitFor();
+    await panel.getByLabel('Об’єкт').selectOption(second.id);
+    await panel.getByLabel('Учасник').selectOption(worker.member_id);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].p_project_id, first.id);
+    assert.equal(calls[0].p_member_id, worker.member_id);
+    assert.equal(calls[0].p_reason, 'Завершено роботу на першому об’єкті');
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

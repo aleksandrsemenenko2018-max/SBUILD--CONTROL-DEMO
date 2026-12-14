@@ -48,6 +48,10 @@
       "after": []
     },
     {
+      "file": "staged/project_membership_revocation.sql",
+      "after": []
+    },
+    {
       "file": "staged/work_instruction_acknowledgement.sql",
       "after": [
         "staged/work_assignments.sql"
