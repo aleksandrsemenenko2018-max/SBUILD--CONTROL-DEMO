@@ -118,10 +118,10 @@ test('exports exact zonal and section subtotals without pricing unknown work', (
   ]);
   const rows = clientReportRows(report);
   assert.deepEqual(rows.filter(row => !row[4]).map(row => [row[3], row[5], row[9]]), [
+    ['', 'Разом матеріали', 12.34],
     ['A', 'Підсумок зони (позиції із зазначеною ціною)', 1.01],
     ['B', 'Підсумок зони', 6],
-    ['', 'Сума робіт із зазначеною ціною', 7.01],
-    ['', 'Разом додаткові позиції', 12.34]
+    ['', 'Сума робіт із зазначеною ціною', 7.01]
   ]);
   assert.match(clientReportCsv(report), /Сума робіт із зазначеною ціною","","","","7\.01"/);
   assert.equal(rows.filter(row => row[3] === 'A' && row[4])[1][8], '');
@@ -139,14 +139,17 @@ test('Excel recalculates zone, work and charge subtotals from customer amounts o
     { date: '2024-03-01', kind: 'material', description: 'Матеріали', subtotal: 249 },
     { date: '2024-03-02', kind: 'other', description: 'Сервіс', subtotal: 1101 }
   ]);
+  report.publishedTotal = 1951;
   const sheet = workbookParts(clientReportXlsxRows(report))['xl/worksheets/sheet1.xml'];
   const totals = [...sheet.matchAll(/<c r="(J\d+)"><f>([^<]+)<\/f><v>([^<]+)<\/v><\/c>/g)]
     .map(([, cell, formula, cached]) => [cell, formula, Number(cached)]);
   const expected = [
-    ['J4', 'ROUND(SUM(I2:I3),2)', 1.01],
-    ['J6', 'ROUND(SUM(I5:I5),2)', 5],
-    ['J7', 'ROUND(SUM(I2:I6),2)', 6.01],
-    ['J10', 'ROUND(SUM(I8:I9),2)', 13.5]
+    ['J3', 'ROUND(SUM(I2:I2),2)', 2.49],
+    ['J6', 'ROUND(SUM(I4:I5),2)', 1.01],
+    ['J8', 'ROUND(SUM(I7:I7),2)', 5],
+    ['J9', 'ROUND(SUM(I4:I8),2)', 6.01],
+    ['J11', 'ROUND(SUM(I10:I10),2)', 11.01],
+    ['J12', 'ROUND(SUM(I2:I11),2)', 19.51]
   ];
   assert.deepEqual(totals, expected);
   for (const [cell, formula, cached] of totals) {
@@ -157,10 +160,12 @@ test('Excel recalculates zone, work and charge subtotals from customer amounts o
     assert.equal(sum / 100, cached);
     assert.equal(cached, rows[Number(cell.slice(1)) - 1][9]);
   }
-  assert.match(sheet, /<c r="I3"\/>/);
-  assert.match(sheet, /<c r="F2" t="inlineStr">.*=SUM\(J1:J2\)/);
+  assert.match(sheet, /<c r="I5"\/>/);
+  assert.match(sheet, /<c r="F4" t="inlineStr">.*=SUM\(J1:J2\)/);
   assert.doesNotMatch(sheet, /9999|<f>=SUM/);
-  assert.doesNotMatch(clientReportCsv(report), /ROUND\(SUM/);
+  const csv = clientReportCsv(report);
+  assert.ok(csv.indexOf('Матеріали · Матеріали') < csv.indexOf('SUM(J1:J2)'));
+  assert.doesNotMatch(csv, /ROUND\(SUM/);
 });
 
 test('published operations preserve exact cents and reject duplicate lines', async () => {

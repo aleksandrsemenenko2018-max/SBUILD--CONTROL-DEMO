@@ -870,6 +870,8 @@ test('blocks published report exports when charges or receipts are unavailable a
       await build.click();
       await preview.getByText(workLabel, { exact: true }).waitFor();
       await preview.getByText(chargeLabel, { exact: false }).waitFor();
+      const text = await preview.innerText();
+      assert.ok(text.indexOf(chargeLabel) < text.indexOf(workLabel));
       await receipt.waitFor();
       for (const selector of exports) assert.ok(await page.locator(selector).isEnabled());
 

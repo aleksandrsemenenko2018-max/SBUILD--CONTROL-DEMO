@@ -194,6 +194,23 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
     make('p', report.project),
     make('p', report.period.start + ' — ' + report.period.end)
   );
+  const materials = (report.charges ?? []).filter(row => row.kind === 'material');
+  const expenses = (report.charges ?? []).filter(row => row.kind !== 'material');
+  function renderCharges(title, subtotal, rows) {
+    if (!rows.length) return;
+    const section = make('section');
+    section.append(make('h2', title));
+    for (const row of rows) {
+      section.append(make('p', [row.date, clientChargeLabels.get(row.kind),
+        row.description, ...(row.unit ? [row.quantity + ' ' + row.unit, amount.format(row.unitPriceCents / 100) + ' / ' + row.unit] : []),
+        amount.format(row.subtotal / 100)].join(' · ')));
+    }
+    section.append(make('strong', subtotal + ' · ' +
+      amount.format(rows.reduce((sum, row) => sum + row.subtotal, 0) / 100)));
+    fragment.append(section);
+  }
+  renderCharges('Матеріали', 'Разом матеріали', materials);
+  if (report.groups.length) fragment.append(make('h2', 'Роботи'));
   if (!report.groups.length) fragment.append(make('p', report.customPeriod
     ? 'За цей період опублікованих робіт немає.' : 'За цей тиждень затверджених робіт немає.'));
   for (const [zone, rows] of report.groups) {
@@ -251,17 +268,7 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
     }
     fragment.append(section);
   }
-  if (report.charges?.length) {
-    const section = make('section');
-    section.append(make('h2', 'Погоджені додаткові позиції'));
-    for (const row of report.charges) {
-      section.append(make('p', [row.date, clientChargeLabels.get(row.kind),
-        row.description, ...(row.unit ? [row.quantity + ' ' + row.unit, amount.format(row.unitPriceCents / 100) + ' / ' + row.unit] : []),
-        amount.format(row.subtotal / 100)].join(' · ')));
-    }
-    section.append(make('strong', 'Разом додаткові позиції · ' + amount.format(report.chargeTotal / 100)));
-    fragment.append(section);
-  }
+  renderCharges('Погоджені додаткові позиції', 'Разом додаткові позиції', expenses);
   if (report.publishedTotal !== undefined && report.charges?.length) {
     fragment.append(make('strong', 'Разом до оплати · ' + amount.format(report.publishedTotal / 100)));
   }
@@ -304,6 +311,20 @@ export function clientReportRows(report, subtotalCell = value => value) {
   const addSubtotal = (zone, { label, cents }, startRow) => rows.push([
     report.project, report.period.start, report.period.end, zone, '', label, '', '', '', subtotalCell(cents / 100, startRow, rows.length)
   ]);
+  const firstBillableRow = rows.length + 1;
+  const charges = report.charges ?? [];
+  const hasUnitPrices = charges.some(row => row.unit);
+  function addCharges(matchingRows, label) {
+    if (!matchingRows.length) return;
+    const start = rows.length + 1;
+    for (const row of matchingRows) {
+      rows.push([report.project, report.period.start, report.period.end, '', row.date,
+        clientChargeLabels.get(row.kind) + ' · ' + row.description, row.quantity ?? '', row.unit ?? '', row.subtotal / 100, '',
+        ...(hasUnitPrices ? [row.unitPriceCents === undefined ? '' : row.unitPriceCents / 100] : [])]);
+    }
+    addSubtotal('', { label, cents: matchingRows.reduce((sum, row) => sum + row.subtotal, 0) }, start);
+  }
+  addCharges(charges.filter(row => row.kind === 'material'), 'Разом матеріали');
   const firstWorkRow = rows.length + 1;
   for (const [zone, work] of report.groups) {
     const firstZoneRow = rows.length + 1;
@@ -316,16 +337,9 @@ export function clientReportRows(report, subtotalCell = value => value) {
   if (report.groups.length) addSubtotal('', {
     label: report.unpricedCount ? 'Сума робіт із зазначеною ціною' : 'Разом роботи', cents: report.knownTotal
   }, firstWorkRow);
-  const hasUnitPrices = report.charges?.some(row => row.unit);
-  const firstChargeRow = rows.length + 1;
-  for (const row of report.charges ?? []) {
-    rows.push([report.project, report.period.start, report.period.end, '', row.date,
-      clientChargeLabels.get(row.kind) + ' · ' + row.description, row.quantity ?? '', row.unit ?? '', row.subtotal / 100, '',
-      ...(hasUnitPrices ? [row.unitPriceCents === undefined ? '' : row.unitPriceCents / 100] : [])]);
-  }
-  if (report.charges?.length) addSubtotal('', { label: 'Разом додаткові позиції', cents: report.chargeTotal }, firstChargeRow);
-  if (report.publishedTotal !== undefined && report.charges?.length) {
-    addSubtotal('', { label: 'Разом до оплати', cents: report.publishedTotal }, firstWorkRow);
+  addCharges(charges.filter(row => row.kind !== 'material'), 'Разом додаткові позиції');
+  if (report.publishedTotal !== undefined && charges.length) {
+    addSubtotal('', { label: 'Разом до оплати', cents: report.publishedTotal }, firstBillableRow);
   }
   for (const row of report.financialBalance ?? []) {
     rows.push([report.project, report.period.start, report.period.end, 'Фінансовий баланс за журналом',
