@@ -369,11 +369,15 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
   const drafts = [];
   const saves = [];
   const reads = [];
+  const approvals = [];
   const mock = ({ method, pathname, body }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
     }
     if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (method === 'GET' && pathname.endsWith('/sbuild_estimate_import_version_approvals')) {
+      return { json: approvals.length ? [{ approved_at: '2026-12-12T10:00:00Z' }] : [] };
+    }
     if (method === 'GET' && pathname.startsWith('/rest/v1/')) return {
       json: pathname.endsWith('/sbuild_profiles') ? [{ full_name: 'QA', role: 'owner', active: true }]
         : pathname.endsWith('/sbuild_projects') ? [project] : []
@@ -391,6 +395,9 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
         if (body.p_import_id !== latest?.import_id) return;
         reads.push(body);
         return { json: body.p_version == null ? latest : drafts.find(draft => draft.version === body.p_version) };
+      case '/rest/v1/rpc/sbuild_approve_estimate_import_version':
+        approvals.push(body);
+        return { json: body.p_operation_id };
       case '/rest/v1/rpc/sbuild_save_estimate_import': {
         saves.push(body);
         if (saves.length === 2) return { json: metadata(latest) };
@@ -481,6 +488,23 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
     await restored.locator('[data-estimate-open]').click();
     await restored.getByRole('status').getByText('Відкрито версію 3.').waitFor();
     assert.equal(await restored.locator('[data-estimate-title]').inputValue(), 'Оновлено після повторного відкриття');
+    const approve = restored.locator('[data-estimate-approve]');
+    const approvalStatus = restored.locator('[data-estimate-approval-status]');
+    await restored.locator('[data-estimate-check-approval]').click();
+    await approvalStatus.filter({ hasText: 'Версія 3 ще не погоджена.' }).waitFor();
+    await restored.locator('[data-estimate-title]').fill('Незбережена зміна');
+    await approve.click();
+    await approvalStatus.filter({ hasText: 'Збережіть редагування або відкрийте збережену версію повторно.' }).waitFor();
+    assert.deepEqual(approvals, []);
+    await restored.locator('[data-estimate-title]').fill('Оновлено після повторного відкриття');
+    fresh.page.once('dialog', dialog => dialog.accept());
+    await approve.click();
+    await approvalStatus.filter({ hasText: 'Погоджено версію 3.' }).waitFor();
+    assert.equal(approvals.length, 1);
+    assert.equal(approvals[0].p_project_id, project.id);
+    assert.equal(approvals[0].p_import_id, importId);
+    assert.equal(approvals[0].p_version, 3);
+    assert.equal(saves.length, 4);
     assert.equal(await fresh.page.getByLabel('Розцінка виконавця · 1').inputValue(), '');
     assert.ok(!(await fresh.page.getByLabel('Погодити позицію · 1').isChecked()));
     flow.assertClean();

@@ -12,6 +12,10 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
   const create = control('new');
   const open = control('open');
   const save = control('save');
+  const approve = control('approve');
+  const checkApproval = control('check-approval');
+  const approvalStatus = control('approval-status');
+
   const status = panel.querySelector('[role=status]');
   let actor = null;
   let generation = 0;
@@ -26,6 +30,13 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
     open.disabled ||= !imports.value;
     save.disabled ||= conflict || Boolean(imports.value && imports.value !== active?.id);
     version.disabled ||= !imports.value;
+    if (approve && checkApproval) {
+      const exactVersion = active && imports.value === active.id &&
+        (!version.value || Number(version.value) === active.version);
+      checkApproval.disabled = busy || !available || !exactVersion;
+      approve.disabled = checkApproval.disabled || !active?.signature || active.approved === true;
+      approve.textContent = exactVersion ? 'Погодити збережену версію ' + active.version : 'Погодити збережену версію';
+    }
   }
 
   const placeholder = (select, text) => select.replaceChildren(new Option(text, ''));
@@ -39,6 +50,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
     placeholder(imports, 'Оберіть чернетку');
     placeholder(version, 'Остання версія');
     status.textContent = '';
+    if (approvalStatus) approvalStatus.textContent = '';
     if (clearRows) editor.clear();
     controls();
   }
@@ -113,7 +125,12 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
     void run((pid, current) => refreshList(pid, current));
   });
 
+  version.addEventListener('change', () => {
+    if (approvalStatus) approvalStatus.textContent = '';
+    controls();
+  });
   imports.addEventListener('change', () => {
+    if (approvalStatus) approvalStatus.textContent = '';
     placeholder(version, 'Остання версія');
     const id = imports.value;
     void run((pid, current) => refreshVersions(pid, current, id));
@@ -129,6 +146,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
     imports.value = '';
     placeholder(version, 'Остання версія');
     status.textContent = 'Нова чернетка.';
+    if (approvalStatus) approvalStatus.textContent = '';
     controls();
   });
 
@@ -149,6 +167,11 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       editor.replace(document.rows);
       title.value = document.title;
       active = { id: document.import_id, version: document.version };
+      if (approve) {
+        try { active.signature = JSON.stringify([title.value.trim(), normalizeEstimateImportRows(editor.rows())]); }
+        catch { active.signature = null; }
+      }
+      if (approvalStatus) approvalStatus.textContent = '';
       pending = null;
       conflict = false;
       status.textContent = 'Відкрито версію ' + active.version + '.';
@@ -174,7 +197,8 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       if (!current()) return;
       if (saved?.project_id !== pid || saved.import_id !== sent.importId ||
           saved.version !== sent.expectedVersion + 1) throw new Error('Сервер не підтвердив версію чернетки.');
-      active = { id: saved.import_id, version: saved.version };
+      active = { id: saved.import_id, version: saved.version, signature };
+      if (approvalStatus) approvalStatus.textContent = '';
       pending.saved = true;
       status.textContent = 'Збережено версію ' + saved.version + '.';
       try {
@@ -183,6 +207,50 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       } catch {
         if (current()) status.textContent += ' Не вдалося оновити список версій.';
       }
+    });
+  });
+  checkApproval?.addEventListener('click', () => {
+    if (checkApproval.disabled) return;
+    const selected = active;
+    void run(async (pid, current) => {
+      approvalStatus.textContent = 'Перевіряємо погодження…';
+      const { data, error } = await db.from('sbuild_estimate_import_version_approvals')
+        .select('approved_at').eq('project_id', pid).eq('import_id', selected.id)
+        .eq('version', selected.version).maybeSingle();
+      if (!current()) return;
+      if (error) {
+        approvalStatus.textContent = 'Не вдалося перевірити погодження версії.';
+        return;
+      }
+      selected.approved = Boolean(data);
+      approvalStatus.textContent = selected.approved ? 'Погоджено версію ' + selected.version + '.'
+        : 'Версія ' + selected.version + ' ще не погоджена.';
+    });
+  });
+  approve?.addEventListener('click', () => {
+    if (approve.disabled) return;
+    const selected = active;
+    let signature;
+    try { signature = JSON.stringify([title.value.trim(), normalizeEstimateImportRows(editor.rows())]); }
+    catch { signature = null; }
+    if (signature !== selected.signature) {
+      approvalStatus.textContent = 'Збережіть редагування або відкрийте збережену версію повторно.';
+      return;
+    }
+    if (!selected.approvalOperation && !window.confirm('Погодити збережену версію ' + selected.version + '?')) return;
+    selected.approvalOperation ??= crypto.randomUUID();
+    void run(async (pid, current) => {
+      approvalStatus.textContent = 'Зберігаємо погодження…';
+      const { data, error } = await db.rpc('sbuild_approve_estimate_import_version', {
+        p_operation_id: selected.approvalOperation, p_project_id: pid, p_import_id: selected.id, p_version: selected.version,
+      });
+      if (!current()) return;
+      if (error || data !== selected.approvalOperation) {
+        approvalStatus.textContent = 'Не вдалося підтвердити погодження. Перевірте стан версії.';
+        return;
+      }
+      selected.approved = true;
+      approvalStatus.textContent = 'Погоджено версію ' + selected.version + '.';
     });
   });
   controls();

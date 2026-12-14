@@ -221,6 +221,10 @@
       "after": ["staged/work_report_final_delegation.sql"]
     },
     {
+      "file": "staged/estimate_import_version_approval.sql",
+      "after": []
+    },
+    {
       "file": "staged/estimate_fixed_worker_rates.sql",
       "after": ["staged/work_report_submit_once.sql"]
     },

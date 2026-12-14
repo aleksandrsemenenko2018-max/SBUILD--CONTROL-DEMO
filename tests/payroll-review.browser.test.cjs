@@ -190,6 +190,9 @@ test('delegated approver decides a correction and keeps the original payout sepa
     await page.locator('#login button').first().click();
     await page.locator('nav [data-tab=reports]').click();
     await page.locator('#sbuildWeeklyFinance > summary').click();
+    const projectPicker = page.locator('#weeklyFinanceProject');
+    await projectPicker.locator('option').filter({ hasText: project.name }).waitFor({ state: 'attached' });
+    await projectPicker.selectOption(project.id);
     await page.locator('#weeklyFinanceDate').fill('2026-11-23');
     const panel = page.locator('#weeklyPayrollReview');
     await panel.locator('summary').click();
