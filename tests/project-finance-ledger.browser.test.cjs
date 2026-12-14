@@ -186,6 +186,10 @@ test('owner can preview finance adjustments and cash forecasts without writing t
     await forecast.locator('[name=direction]').selectOption('inflow');
     await forecast.locator('[name=amount]').fill('0,80');
     await add.click();
+    await forecast.locator('[name=amount]').fill('19,01');
+    await add.click();
+    await forecast.getByRole('button', { name: /Вилучити з прогнозу:.*19,01/ }).click();
+    await forecast.getByText('Рух вилучено з чернетки. Збережіть прогноз.', { exact: true }).waitFor();
     await forecast.locator('[data-cash-period]').selectOption('month');
     await forecast.locator('li').filter({ hasText: /2026-12.*залишок 0,30.*мінімальний залишок −0,50/ }).waitFor();
 

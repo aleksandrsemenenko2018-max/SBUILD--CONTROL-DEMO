@@ -18,6 +18,8 @@ export function mountCashProjection(panel, db) {
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
   const list = panel.querySelector('ol');
+  const movementPanel = panel.querySelector('[data-cash-movements]');
+  const movementList = movementPanel.querySelector('ul');
   const period = panel.querySelector('[data-cash-period]');
   const load = panel.querySelector('[data-cash-load]');
   const save = panel.querySelector('[data-cash-save]');
@@ -36,6 +38,8 @@ export function mountCashProjection(panel, db) {
     form.elements.opening.readOnly = false;
     period.value = 'day';
     list.replaceChildren();
+    movementList.replaceChildren();
+    movementPanel.hidden = true;
     status.textContent = '';
     dirty = false;
     edits++;
@@ -47,6 +51,34 @@ export function mountCashProjection(panel, db) {
       const row = document.createElement('li');
       const shortage = minimumClosing < 0n ? ` · мінімальний залишок ${format(minimumClosing)}` : '';
       row.textContent = `${date} · +${format(inflow)} · −${format(outflow)} · залишок ${format(balance)}${shortage}`;
+      return row;
+    }));
+  }
+
+  function renderMovements() {
+    const ticket = scope;
+    movementPanel.hidden = movements.length === 0;
+    movementList.replaceChildren(...movements.map((movement, index) => {
+      const row = document.createElement('li');
+      const direction = movement.direction === 'inflow' ? 'Надходження' : 'Витрата';
+      const description = [movement.date, direction, format(BigInt(movement.amountCents))].join(' · ');
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = 'Вилучити';
+      remove.setAttribute('aria-label', 'Вилучити з прогнозу: ' + description + ' · ' + (index + 1));
+      remove.onclick = () => {
+        if (scope !== ticket || !actor || !project || !row.isConnected || movements[index] !== movement) return;
+        movements.splice(index, 1);
+        dirty = true;
+        edits++;
+        form.elements.opening.readOnly = movements.length > 0;
+        render(projectCashFlow(openingBalance(form.elements.opening.value), movements));
+        renderMovements();
+        const remaining = movementList.querySelectorAll('button');
+        (remaining[Math.min(index, remaining.length - 1)] ?? form.elements.date).focus();
+        status.textContent = 'Рух вилучено з чернетки. Збережіть прогноз.';
+      };
+      row.append(description + ' ', remove);
       return row;
     }));
   }
@@ -72,6 +104,7 @@ export function mountCashProjection(panel, db) {
       form.elements.opening.readOnly = true;
       form.elements.amount.value = '';
       render(rows);
+      renderMovements();
       status.textContent = 'Локальна чернетка.';
     } catch (error) {
       status.textContent = error instanceof RangeError ? 'Перевірте дату й суму.' : error.message;
@@ -131,6 +164,7 @@ export function mountCashProjection(panel, db) {
       form.elements.opening.readOnly = data.movements.length > 0;
       movements.push(...data.movements);
       render(rows);
+      renderMovements();
       status.textContent = 'Збережений прогноз відкрито.';
     } catch {
       if (current()) status.textContent = saving ? 'Не вдалося зберегти прогноз. Перевірте початковий залишок або повторіть.' :
