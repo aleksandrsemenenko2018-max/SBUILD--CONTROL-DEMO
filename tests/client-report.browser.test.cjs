@@ -958,6 +958,7 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
   let allowed = true;
   const another = '00000000-0000-4000-8000-000000000098';
   let submitted;
+  let reportProjectsAvailable = true;
   const flow = await openPage(browser, request => {
     const { pathname, searchParams, body } = request;
     if (pathname.endsWith('/sbuild_request_customer_volume_recheck')) {
@@ -986,6 +987,7 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
       return { json: submitted.id };
     }
     if (pathname.endsWith('/sbuild_customer_visible_projects')) {
+      if (!reportProjectsAvailable) return { status: 503, json: { message: 'Report list fixture unavailable' } };
       return { json: allowed ? [{ project_id: projectId, name: 'Дозволений об’єкт' }] : [] };
     }
     if (pathname.endsWith('/sbuild_customer_report_snapshots')) {
@@ -1028,6 +1030,12 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
     await requests.getByLabel('Опис').fill('Потрібна деталь щодо приймання.');
     await requests.getByRole('button', { name: 'Подати заявку' }).click();
     await requests.getByText('Уточнення доступу', { exact: true }).waitFor();
+    reportProjectsAvailable = false;
+    await cabinet.getByRole('button', { name: 'Оновити звіти' }).click();
+    await cabinet.getByText('Для цього об’єкта немає доступних звітів.').waitFor();
+    await cabinet.getByText('Мої заявки', { exact: true }).click();
+    await requests.getByText('Уточнення доступу', { exact: true }).waitFor();
+    reportProjectsAvailable = true;
     allowed = false;
     await cabinet.getByRole('button', { name: 'Оновити звіти' }).click();
     await cabinet.getByText('Немає доступних об’єктів.').waitFor();

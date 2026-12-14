@@ -140,22 +140,22 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
     panel.hidden = false;
     status.textContent = 'Завантажуємо об’єкти…';
     try {
-      const [reportProjects, archiveProjects, requestMemberships] = await Promise.all([
+      const results = await Promise.allSettled([
         db.rpc('sbuild_customer_visible_projects', {}, { get: true }),
         db.rpc('sbuild_customer_hidden_work_projects', {}, { get: true }),
         db.rpc('sbuild_customer_request_projects', {}, { get: true })
       ]);
       if (request !== generation || getActor() !== actor) return;
-      if (reportProjects.error || !Array.isArray(reportProjects.data)) throw new Error();
-      const visible = new Map(reportProjects.data.map(row => [row.project_id, row]));
-      if (!archiveProjects.error && Array.isArray(archiveProjects.data)) {
-        for (const row of archiveProjects.data) visible.set(row.project_id, row);
-      }
-      if (!requestMemberships.error && Array.isArray(requestMemberships.data)) {
-        for (const row of requestMemberships.data) {
-          visible.set(row.project_id, row);
-          requestProjects.add(row.project_id);
-        }
+      const [reportProjects, archiveProjects, requestMemberships] = results.map(result => {
+        const response = result.status === 'fulfilled' ? result.value : null;
+        return !response?.error && Array.isArray(response?.data) ? response.data : null;
+      });
+      if (reportProjects === null && archiveProjects === null && requestMemberships === null) throw new Error();
+      const visible = new Map((reportProjects ?? []).map(row => [row.project_id, row]));
+      for (const row of archiveProjects ?? []) visible.set(row.project_id, row);
+      for (const row of requestMemberships ?? []) {
+        visible.set(row.project_id, row);
+        requestProjects.add(row.project_id);
       }
       const data = [...visible.values()];
       select.replaceChildren(...data.map(row => new Option(row.name, row.project_id)));
