@@ -14,6 +14,9 @@ test('switches the sign-in, phone registration and worker navigation across thre
       if (method === 'GET' && pathname === '/rest/v1/sbuild_profiles') {
         return { json: [{ role: 'worker', active: true, full_name: 'QA Worker' }] };
       }
+      if (method === 'GET' && pathname === '/rest/v1/sbuild_projects') return { json: [{
+        id: '10000000-0000-4000-8000-000000000802', name: 'Об’єкт QA', address: 'Вулиця QA', status: 'active',
+      }] };
       if (method === 'GET' && pathname.startsWith('/rest/v1/')) return { json: [] };
     });
     try {
@@ -44,6 +47,15 @@ test('switches the sign-in, phone registration and worker navigation across thre
       await page.locator('#headerPopover').filter({ hasText: 'QA Worker · Worker' }).waitFor();
       await page.getByRole('button', { name: 'Projects', exact: true }).waitFor();
       await page.locator('#headerProfile').click();
+      await page.getByRole('button', { name: 'Projects', exact: true }).click();
+      const projectSearch = page.getByLabel('Search projects');
+      await projectSearch.fill('Вулиця');
+      await page.locator('#projectList').getByText('Active', { exact: true }).waitFor();
+      await language.selectOption('ru');
+      assert.equal(await page.getByLabel('Поиск объектов').inputValue(), 'Вулиця');
+      await page.locator('#projectList').getByText('Активный', { exact: true }).waitFor();
+      await page.locator('#projectList').getByText('Вулиця QA', { exact: true }).waitFor();
+      await language.selectOption('en');
       await page.getByRole('button', { name: 'Reports', exact: true }).click();
       await page.getByText('＋ New report', { exact: true }).click();
       const report = page.locator('#reportForm');
