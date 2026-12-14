@@ -146,6 +146,9 @@ run_suite sbuild_material_issue_margin_test tests/sql/work-assignments-fixture.s
 
 publication_log=$(mktemp)
 trap 'rm -f -- "$publication_log"' EXIT
+run_suite sbuild_project_transport_forecast_test tests/sql/work-assignments-fixture.sql \
+  tests/sql/client-report-snapshot-fixture.sql supabase/staged/project_finance_ledger.sql \
+  supabase/staged/project_transport_forecast.sql tests/sql/project-transport-forecast.sql
 run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/client_report_snapshots.sql \
   tests/sql/client-operation-publication-fixture.sql supabase/staged/client_operation_publication.sql \

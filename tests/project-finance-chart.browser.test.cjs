@@ -22,6 +22,8 @@ test('charts only the selected project and inclusive period and switches compara
   const filters = [];
   const materialQueries = [];
   let plan = null;
+  let forecast = null;
+  const actualId = '10000000-0000-4000-8000-000000000603';
   const flow = await openPage(browser, async ({ method, pathname, searchParams, body }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
@@ -41,6 +43,22 @@ test('charts only the selected project and inclusive period and switches compara
         priced_issues: 2, unpriced_issues: 1, cost_cents: '2019',
         customer_value_cents: '2001', margin_cents: '-18'
       }] };
+    }
+    if (pathname.endsWith('/sbuild_project_transport_reconciliation')) return { json: forecast ? [forecast] : [] };
+    if (pathname.endsWith('/sbuild_project_finance_history') && searchParams.get('kind') === 'eq.transport_expense') {
+      return { json: [{ id: actualId, occurred_on: start, description: 'Фактичний виїзд', amount_cents: '4030' }] };
+    }
+    if (pathname.endsWith('/sbuild_confirm_transport_forecast')) {
+      assert.equal(body.p_project_id, second.id);
+      assert.equal(body.p_amount_cents, 10025);
+      forecast = { id: body.p_id, planned_on: body.p_planned_on, description: body.p_description,
+        planned_cents: '10025', actual_cents: '0', remaining_cents: '10025' };
+      return { json: body.p_id };
+    }
+    if (pathname.endsWith('/sbuild_match_transport_forecast')) {
+      assert.deepEqual(body, { p_forecast_id: forecast.id, p_ledger_id: actualId });
+      forecast = { ...forecast, actual_cents: '4030', remaining_cents: '5995' };
+      return { json: actualId };
     }
     if (method === 'GET' && pathname.endsWith('/rpc/sbuild_worker_production_finance')) {
       assert.equal(searchParams.get('p_project_id'), second.id);
@@ -127,6 +145,15 @@ test('charts only the selected project and inclusive period and switches compara
     assert.deepEqual(materialQueries, [{ p_project_id: second.id, p_start: start, p_end: end }]);
     await form.locator('[name="mode"]').selectOption('transport');
     await result.getByText('Вибраний період не містить проведених операцій.').waitFor();
+    const transport = page.locator('#transportForecast');
+    await transport.locator('summary').click();
+    await transport.getByLabel('Дата плану').fill(start);
+    await transport.getByLabel('Запланована сума, грн').fill('100,25');
+    await transport.getByLabel('Опис').fill('Плановий виїзд');
+    await transport.getByRole('button', { name: 'Підтвердити план' }).click();
+    await transport.getByText(/Плановий виїзд.*План 100,25.*Факт 0,00/u).waitFor();
+    await transport.getByRole('button', { name: 'Зіставити з фактом' }).click();
+    await transport.getByText(/Плановий виїзд.*Факт 40,30.*Залишок 59,95/u).waitFor();
     const workforce = page.locator('#workerProductionFinance');
     await workforce.locator('summary').click();
     await workforce.locator('[name="start"]').fill(start);
