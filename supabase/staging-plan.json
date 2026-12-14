@@ -205,6 +205,10 @@
       ]
     },
     {
+      "file": "staged/work_report_description_corrections.sql",
+      "after": ["staged/work_report_final_delegation.sql"]
+    },
+    {
       "file": "staged/work_report_supplements.sql",
       "after": ["staged/work_report_submit_once.sql"]
     },
