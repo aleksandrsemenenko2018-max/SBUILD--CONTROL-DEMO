@@ -487,7 +487,8 @@
     ]},
     {"file": "staged/worker_production_finance.sql", "after": ["staged/attendance_weekly_payroll.sql"]}
     ,
-    {"file": "staged/work_photo_subject_requirements.sql", "after": ["staged/work_photo_subjects.sql"]}
+    {"file": "staged/work_photo_subject_requirements.sql", "after": ["staged/work_photo_subjects.sql"]},
+    {"file": "staged/work_photo_measurements.sql", "after": ["staged/work_photo_questions.sql"]}
   ],
   "activation": [
     {

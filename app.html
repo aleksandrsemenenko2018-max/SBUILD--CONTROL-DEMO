@@ -664,6 +664,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #clientReportResult figure{margin:12px 0}
 #clientReportPhotos input[type="checkbox"]{display:inline;width:auto;min-height:0;margin:0;vertical-align:middle}
 #clientReportPhotos [hidden]{display:none!important}
+#workPhotoMeasurements form[hidden]{display:none}
 #projectLedgerChart .finance-chart-legend{display:flex;flex-wrap:wrap;gap:8px 18px;list-style:none;padding:0}
 #projectLedgerChart .finance-chart-legend li::before{content:"";display:inline-block;width:.75em;height:.75em;margin-right:.45em;border-radius:2px;background:var(--series)}
 #projectLedgerChart .finance-chart-series-0{--series:#7cc1ee}
@@ -869,6 +870,17 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="button" id="workPhotoQuestionClose">Закрити фото</button>
 <div style="position:relative"><img id="workPhotoQuestionImage" alt="Приватне фото роботи" style="display:block;max-width:100%;max-height:65vh" referrerpolicy="no-referrer"></div>
 <section id="workPhotoQuestionEditor"></section>
+<section id="workPhotoMeasurements" hidden>
+<h3>Розміри на цьому фото</h3>
+<ul></ul>
+<form hidden>
+<label>Що виміряли<input name="label" maxlength="120" required></label>
+<label>Значення<input name="value" maxlength="13" inputmode="decimal" required></label>
+<label>Одиниця<select name="unit"><option value="mm">мм</option><option value="cm">см</option><option value="m">м</option></select></label>
+<button type="submit">Записати розмір</button>
+</form>
+<p role="status"></p>
+</section>
 </section><section id="workPhotoRecheckManager" hidden></section>
 <details id="workPhotoRecheckQueue" class="sbuild-department-fold">
 <summary>Мої повторні перевірки</summary>
@@ -1146,6 +1158,7 @@ import {mountChecklistPhotoLinks} from "./modules/checklist-photo-links.js";
 import {mountWorkReportHistory} from "./modules/work-report-history.js";
 import {mountProjectLifecycle} from "./modules/project-lifecycle.js";
 import {mountForegroundAccess} from "./modules/foreground-access.js";
+import {mountWorkPhotoMeasurements} from "./modules/work-photo-measurements.js";
 import {mountWorkPhotoQuestions} from "./modules/work-photo-questions.js";
 import {mountTechnicalDecisions} from "./modules/technical-decisions.js";
 import {mountProjectPdfRemarks} from "./modules/project-pdf-remarks.js";
@@ -2659,10 +2672,20 @@ const questionScope=()=>{
   ?{actor:selected.actor,role:profile.role,photoId:selected.photoId}:null;
 };
 const photoQuestions=mountWorkPhotoQuestions({sb,panel:e("workPhotoQuestionEditor"),image:questionImage,getScope:questionScope});
+const photoMeasurements=mountWorkPhotoMeasurements({
+ sb,panel:e("workPhotoMeasurements"),getScope:()=>{
+  const scope=questionScope();
+  const report=reports.find(item=>item.id===questionSelection?.reportId);
+  if(!scope||!report)return null;
+  return {...scope,canMeasure:["submitted","returned","foreman_approved"].includes(report.status)&&
+   (report.worker_id===scope.actor||["owner","foreman"].includes(scope.role))};
+ }
+});
 function closePhotoQuestions(){
  questionRequest++;
  questionSelection=null;
  photoQuestions.reset();
+ photoMeasurements.reset();
  questionImage.removeAttribute("src");
  questionViewer.hidden=true;
 }
@@ -2681,7 +2704,7 @@ async function openPhotoQuestions(photo){
   questionSelection={actor,projectId,reportId,photoId:photo.id};
   questionImage.src=url;
   questionViewer.hidden=false;
-  await photoQuestions.refresh();
+  await Promise.all([photoQuestions.refresh(),photoMeasurements.refresh()]);
  }catch(error){
   if(selected())msg.textContent=error.message||"Не вдалося відкрити фото.";
  }
@@ -3298,7 +3321,8 @@ clientPrint.onclick=async()=>{
 };
 return ()=>{
  closePhotoQuestions();
- hideSubjectRules();
+  hideSubjectRules();
+  photoMeasurements.reset(true);
  reportRequest+=1;photoRequest+=1;reports=[];photoRows=[];pendingPhoto=null;
  rechecks.reset();
  e("sbuildPhotos").open=false;

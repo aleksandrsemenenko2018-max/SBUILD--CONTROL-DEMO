@@ -46,7 +46,7 @@ run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   tests/sql/photo-requirements-fixture.sql supabase/staged/photo_requirements_control.sql tests/sql/photo-requirements.sql \
   tests/sql/work-photo-evidence-fixture.sql supabase/staged/work_photo_evidence.sql tests/sql/work-photo-evidence.sql \
   supabase/staged/work_photo_subjects.sql supabase/staged/work_photo_subject_requirements.sql tests/sql/work-photo-subjects.sql \
-  supabase/staged/work_photo_questions.sql tests/sql/work-photo-questions.sql \
+  supabase/staged/work_photo_questions.sql supabase/staged/work_photo_measurements.sql tests/sql/work-photo-questions.sql \
   supabase/staged/work_photo_rechecks.sql tests/sql/work-photo-rechecks.sql \
   tests/sql/attendance-payroll-fixture.sql supabase/staged/attendance_weekly_payroll.sql tests/sql/attendance-payroll.sql \
   supabase/staged/attendance_days_off.sql tests/sql/attendance-days-off.sql \
