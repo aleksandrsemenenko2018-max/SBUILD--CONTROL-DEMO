@@ -43,7 +43,18 @@ test('switches the sign-in, phone registration and worker navigation across thre
       await page.locator('#headerProfile').click();
       await page.locator('#headerPopover').filter({ hasText: 'QA Worker · Worker' }).waitFor();
       await page.getByRole('button', { name: 'Projects', exact: true }).waitFor();
+      await page.locator('#headerProfile').click();
+      await page.getByRole('button', { name: 'Reports', exact: true }).click();
+      await page.getByText('＋ New report', { exact: true }).click();
+      const report = page.locator('#reportForm');
+      await report.getByLabel('Kind of work').fill('Текст чернетки без перекладу');
+      await report.getByRole('button', { name: 'Submit report for approval' }).waitFor();
+      await language.selectOption('ru');
+      assert.equal(await report.getByLabel('Вид работы').inputValue(), 'Текст чернетки без перекладу');
+      await report.getByRole('button', { name: 'Отправить отчёт на согласование' }).waitFor();
       await language.selectOption('uk');
+      assert.equal(await report.getByLabel('Вид роботи').inputValue(), 'Текст чернетки без перекладу');
+      await page.locator('#headerProfile').click();
       await page.locator('#headerPopover').filter({ hasText: 'QA Worker · Працівник' }).waitFor();
       assert.equal(await page.locator('html').getAttribute('lang'), 'uk');
       assert.equal(await page.evaluate(() => localStorage.getItem('sbuild:ui-language:v1')), 'uk');
