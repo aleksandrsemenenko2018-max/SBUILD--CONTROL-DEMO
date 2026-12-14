@@ -346,6 +346,7 @@ test('opens a real XLSX estimate with sparse and invalid values under local revi
       mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       buffer: await require('node:fs/promises').readFile(await exported.path())
     });
+    page.once("dialog", dialog => dialog.accept());
     await importer.getByRole('button', { name: 'Прочитати файл' }).click();
     await status.filter({ hasText: 'Імпортовано позицій: 1' }).waitFor();
     assert.equal(await page.getByLabel('Назва · 1').inputValue(), 'Монтаж панелі');
