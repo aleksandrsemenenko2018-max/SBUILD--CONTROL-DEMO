@@ -499,7 +499,8 @@
     {"file": "staged/customer_hidden_work_archive.sql", "after": ["staged/client_receipt_png_privacy.sql", "staged/work_photo_evidence.sql"]},
     {"file": "staged/work_photo_detail_categories.sql", "after": ["staged/work_photo_subjects.sql"]},
     {"file": "staged/hidden_photo_reminders.sql", "after": ["staged/photo_requirements_control.sql", "staged/work_photo_evidence.sql"]},
-    {"file": "staged/private_project_photo_archive.sql", "after": ["staged/work_photo_evidence.sql"]}
+    {"file": "staged/private_project_photo_archive.sql", "after": ["staged/work_photo_evidence.sql"]},
+    {"file": "staged/private_work_photo_context.sql", "after": ["staged/work_photo_evidence.sql", "staged/zone_hierarchy.sql", "staged/work_instruction_acknowledgement.sql"]}
   ],
   "activation": [
     {

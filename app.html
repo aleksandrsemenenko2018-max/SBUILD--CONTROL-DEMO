@@ -914,7 +914,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <section id="workPhotoQuestionViewer" hidden>
 <button type="button" id="workPhotoQuestionClose">Закрити фото</button>
 <div style="position:relative"><img id="workPhotoQuestionImage" alt="Приватне фото роботи" style="display:block;max-width:100%;max-height:65vh" referrerpolicy="no-referrer"></div>
-<section id="workPhotoQuestionEditor"></section>
+<p id="privatePhotoContext" hidden></p><section id="workPhotoQuestionEditor"></section>
 <details id="customerHiddenPhotoShare" hidden>
 <summary>Доступ замовника до копії прихованої роботи</summary>
 <form hidden>
@@ -2841,8 +2841,23 @@ const customerHiddenPhotoShare=mountCustomerHiddenPhotoShare({
   return data;
  }
 });
+const privatePhotoContext=e("privatePhotoContext");
+async function loadPrivatePhotoContext(photo,isCurrent){
+ try{
+  const {data,error}=await sb.rpc("sbuild_private_work_photo_context",{p_photo_id:photo.id},{get:true});
+  if(error||!isCurrent()||!Array.isArray(data)||data.length!==1)return;
+  const context=data[0];
+  if(context.photo_id!==photo.id||context.project_id!==questionSelection?.projectId||context.report_id!==questionSelection?.reportId)return;
+  const labels=[context.room_name&&"Приміщення · "+context.room_name,
+   context.assignment_title&&"Робота · "+context.assignment_title].filter(Boolean);
+  privatePhotoContext.textContent=labels.join(" | ");
+  privatePhotoContext.hidden=!labels.length;
+ }catch{}
+}
 function closePhotoQuestions(){
  questionRequest++;
+ privatePhotoContext.hidden=true;
+ privatePhotoContext.textContent="";
  questionSelection=null;
  photoQuestions.reset();
  customerHiddenPhotoShare.reset();
@@ -2866,7 +2881,7 @@ async function openPhotoQuestions(photo){
   questionImage.src=url;
   questionViewer.hidden=false;
   customerHiddenPhotoShare.sync();
-  await Promise.all([photoQuestions.refresh(),photoMeasurements.refresh()]);
+  await Promise.all([photoQuestions.refresh(),photoMeasurements.refresh(),loadPrivatePhotoContext(photo,selected)]);
  }catch(error){
   if(selected())msg.textContent=error.message||"Не вдалося відкрити фото.";
  }

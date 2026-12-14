@@ -582,6 +582,11 @@ test('worker uploads an allowed photo once and retries its report registration',
       if (method === 'POST') return { json: { signedURL: pathname.replace('/storage/v1', '') + '?token=test' } };
       if (method === 'GET') return { contentType: 'image/png', body: picture };
     }
+    if (pathname.endsWith('/sbuild_private_work_photo_context')) {
+      assert.equal(searchParams.get('p_photo_id'), 'mock-photo-id');
+      return { json: [{ photo_id: 'mock-photo-id', project_id: projectId, report_id: reportId,
+        room_name: 'Кімната 1', assignment_title: 'Монтаж' }] };
+    }
     if (pathname.endsWith('/sbuild_work_photo_measurements')) return { json: measurements };
     if (pathname.endsWith('/sbuild_record_work_photo_measurement')) {
       measurementWrites += 1;
@@ -631,6 +636,7 @@ test('worker uploads an allowed photo once and retries its report registration',
     assert.equal(registrations.length, 2);
     assert.deepEqual(registrations[0], registrations[1]);
     await panel.getByRole('button', { name: 'Питання на фото' }).click();
+    await panel.getByText('Приміщення · Кімната 1 | Робота · Монтаж', { exact: true }).waitFor();
     const dimensions = panel.locator('#workPhotoMeasurements');
     await dimensions.getByLabel('Що виміряли').fill('Ширина стіни');
     await dimensions.getByLabel('Значення').fill('2,125');

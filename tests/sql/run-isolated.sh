@@ -51,6 +51,7 @@ run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/hidden_photo_reminders.sql tests/sql/hidden-photo-reminders.sql \
   tests/sql/private-project-photo-archive-fixture.sql supabase/staged/private_project_photo_archive.sql \
   tests/sql/private-project-photo-archive.sql \
+  supabase/staged/private_work_photo_context.sql tests/sql/private-work-photo-context.sql \
   tests/sql/attendance-payroll-fixture.sql supabase/staged/attendance_weekly_payroll.sql tests/sql/attendance-payroll.sql \
   supabase/staged/attendance_days_off.sql tests/sql/attendance-days-off.sql \
   supabase/staged/brigade_pay.sql tests/sql/brigade-pay.sql \
