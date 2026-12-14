@@ -1057,6 +1057,7 @@ test('charges an exact consumption source and keeps realized material margin out
   const operation = '00000000-0000-4000-8000-000000000092';
   const writes = [];
   let charge;
+  let issued = false;
   const flow = await openPage(browser, request => {
     const { method, pathname, body, searchParams } = request;
     if (pathname.endsWith('/sbuild_consumption_charge_candidates')) {
@@ -1079,6 +1080,19 @@ test('charges an exact consumption source and keeps realized material margin out
         description: 'Матеріал із джерелом', amount_cents: 11800, quantity: 2, unit: 'кг', unit_price_cents: 5900 };
       return { json: charge.id };
     }
+    if (pathname.endsWith('/sbuild_client_operation_cutover')) return { json: '2026-11-23' };
+    if (pathname.endsWith('/sbuild_client_operation_lines')) return { json: issued ? [{
+      operation_id: approvedId, zone_id: 'zone', description: 'Опублікована робота', quantity: 1,
+      unit: 'м²', subtotal: 5000,
+    }] : [] };
+    if (pathname.endsWith('/sbuild_client_operation_headings')) return { json: [
+      { operation_id: approvedId, project_name: 'Тестовий об’єкт', zone_label: 'Зона А' },
+    ] };
+    if (pathname.endsWith('/sbuild_client_operation_charge_details')) return { json: issued ? [{
+      operation_id: approvedId, charge_date: charge.charge_date, kind: charge.kind, description: charge.description,
+      subtotal: String(charge.amount_cents), quantity: String(charge.quantity), unit: charge.unit,
+      unit_price_cents: String(charge.unit_price_cents),
+    }] : [] };
     if (pathname.endsWith('/sbuild_published_consumption_margin')) {
       assert.equal(searchParams.get('p_project_id'), projectId);
       assert.equal(searchParams.get('p_start'), '2026-11-23');
@@ -1110,6 +1124,11 @@ test('charges an exact consumption source and keeps realized material margin out
     await panel.getByRole('checkbox').check();
     await approve.click();
     const report = page.locator('#clientReportResult');
+    await panel.getByText('Позицію з джерелом використання погоджено.', { exact: true }).waitFor();
+    await page.locator('#clientReportBuild').waitFor();
+    assert.equal(await report.getByText(/Матеріал із джерелом/).count(), 0);
+    issued = true;
+    await page.locator('#clientReportBuild').click();
     await report.getByText(/Матеріал із джерелом/).waitFor();
     await panel.getByRole('button', { name: 'Звірити маржу виданих матеріалів' }).click();
     await panel.getByText(/Видано 118,00.*Собівартість 80,00.*Маржа 38,00/).waitFor();

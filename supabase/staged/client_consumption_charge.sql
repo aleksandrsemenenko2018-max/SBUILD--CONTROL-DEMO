@@ -21,6 +21,8 @@ select s.actor_id,s.operation_id,i.project_id,i.zone_id,i.material_name,i.unit,s
 from public.sbuild_material_worker_settlements s
 join public.sbuild_material_worker_issues i on i.movement_id = s.issue_id
 join public.sbuild_inventory_movements m on m.id = i.movement_id and m.project_id = i.project_id
+join sbuild_private.client_operation_cutovers cutoff on cutoff.project_id=i.project_id
+  and (s.recorded_at at time zone 'Europe/Kyiv')::date>=cutoff.start_day
 where s.kind = 'consume' and m.kind = 'issue' and m.purchase_price > 0
   and m.purchase_price < 'Infinity'::numeric
   and s.quantity <= 100000000 and s.quantity = round(s.quantity,3)

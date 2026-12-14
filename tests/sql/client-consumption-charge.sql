@@ -16,6 +16,10 @@ insert into public.sbuild_project_members values
  ('00000000-0000-4000-8000-000000009701','00000000-0000-4000-8000-000000009712'),
  ('00000000-0000-4000-8000-000000009702','00000000-0000-4000-8000-000000009713');
 
+insert into sbuild_private.client_operation_cutovers(project_id,start_day,enabled_by)
+values ('00000000-0000-4000-8000-000000009701',date_trunc('week',current_date)::date-7,
+  '00000000-0000-4000-8000-000000009710');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009711',true);
 insert into public.sbuild_material_requests
@@ -114,9 +118,6 @@ end
 $$;
 -- The independent operation review is already tested elsewhere. Seed its approved result
 -- here and exercise the actual publication and amount returned for the selected interval.
-insert into sbuild_private.client_operation_cutovers(project_id,start_day,enabled_by)
-values ('00000000-0000-4000-8000-000000009701',date_trunc('week',current_date)::date-7,
-  '00000000-0000-4000-8000-000000009710');
 insert into sbuild_private.client_operations
   (id,project_id,zone_id,label,quantity,unit,subtotal,closed_by,reviewed_by,reviewed_at)
 values ('00000000-0000-4000-8000-000000009727','00000000-0000-4000-8000-000000009701',
