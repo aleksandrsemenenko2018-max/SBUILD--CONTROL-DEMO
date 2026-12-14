@@ -16,7 +16,7 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
   const reports = [
     { id: id(759), worker_id: user.id, project_id: first.id, zone_id: zone.id, work_date: '2026-05-01',
       description: 'Минула робота', quantity: 1.5, unit: 'м²', worker_rate: 200, status: 'owner_approved' },
-    { id: id(760), worker_id: id(761), project_id: first.id, zone_id: zone.id, work_date: '2026-05-01',
+    { id: id(760), worker_id: id(761), project_id: first.id, zone_id: zone.id, work_date: '2026-04-30',
       description: 'Чужа робота', quantity: 2, unit: 'м²', status: 'owner_approved' }
   ];
   const writes = [];
@@ -87,6 +87,19 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
       const previous = page.locator('#reportList .item').filter({ hasText: 'Минула робота' });
       const foreign = page.locator('#reportList .item').filter({ hasText: 'Чужа робота' });
       assert.equal(await foreign.getByRole('button', { name: 'Копіювати в новий звіт' }).count(), 0);
+      const reportSearch = page.getByLabel('Пошук у завантажених звітах');
+      await reportSearch.fill('МИНУЛА 2026-05');
+      assert.equal(await previous.isVisible(), true);
+      assert.equal(await foreign.isVisible(), false);
+      await page.getByLabel('Стан звіту').selectOption('returned');
+      await page.locator('#reportListEmpty').waitFor();
+      await page.getByLabel('Стан звіту').selectOption('owner_approved');
+      await reportSearch.fill('');
+      const reportSort = page.getByLabel('Упорядкувати звіти');
+      await reportSort.selectOption('work-asc');
+      assert.match(await page.locator('#reportList .item').first().innerText(), /Чужа робота/);
+      await reportSort.selectOption('');
+
       assert.equal(await foreign.getByText('Комплектність доказів', { exact: true }).count(), 0);
       const evidence = previous.getByText('Комплектність доказів', { exact: true });
       await evidence.click();
