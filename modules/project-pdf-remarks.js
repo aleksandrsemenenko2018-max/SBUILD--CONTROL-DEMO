@@ -132,6 +132,7 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
     expected.overlay.replaceChildren();
     const marks = [...rendered, ...(draft ? [{ ...draft, temporary: true }] : []),
       ...(corner ? [{ ...corner, temporary: true }] : [])];
+    const labels = new Map(zones(access()).map(zone => [zone.id, zone.name]));
     for (const item of marks) {
       const mark = document.createElement('span');
       Object.assign(mark.style, {
@@ -142,6 +143,18 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
       if (item.width != null) {
         mark.style.width = item.width * 100 + '%';
         mark.style.height = item.height * 100 + '%';
+        const name = labels.get(item.zoneId);
+        if (name && !item.temporary) {
+          const label = document.createElement('small');
+          label.textContent = name;
+          label.title = name;
+          Object.assign(label.style, {
+            display: 'block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap', padding: '1px 3px', color: '#fff', backgroundColor: '#342521',
+          });
+          mark.dataset.pdfZoneBoundary = '';
+          mark.append(label);
+        }
       } else {
         mark.style.width = mark.style.height = '12px';
         mark.style.borderRadius = '50%';

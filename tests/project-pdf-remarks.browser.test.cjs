@@ -114,11 +114,16 @@ test('PDF marks stay page-scoped after resize, lost acknowledgement and account 
     await panel.locator('[data-remark-place]').click();
     await frame.click({ position: { x: 300, y: 150 } });
     await frame.click({ position: { x: 160, y: 100 } });
+    await panel.locator('[data-remark-zone]').selectOption(zoneId);
     await panel.locator('[data-remark-note]').fill('Межа ділянки');
     await panel.locator('[data-remark-save]').click();
     await panel.getByText('Межа ділянки').waitFor();
     const { p_x, p_y, p_width, p_height } = writes[2];
     assert.deepEqual({ p_x, p_y, p_width, p_height }, { p_x: 0.4, p_y: 0.5, p_width: 0.35, p_height: 0.25 });
+    assert.equal(writes[2].p_zone_id, zoneId);
+    const boundary = frame.locator('[data-pdf-zone-boundary]');
+    assert.equal(await boundary.textContent(), 'Кімната');
+    assert.equal(await boundary.evaluate(node => node.style.width), '35%');
     assert.equal(await frame.locator('canvas').evaluate(canvas => canvas.toDataURL()), canvasBefore);
 
     await page.evaluate(() => window.switchAccount());
