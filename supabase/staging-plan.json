@@ -67,6 +67,12 @@
       ]
     },
     {
+      "file": "staged/quality_deviations.sql",
+      "after": [
+        "staged/quality_checklist_review.sql"
+      ]
+    },
+    {
       "file": "staged/quality_defects.sql",
       "after": [
         "staged/work_assignments.sql",

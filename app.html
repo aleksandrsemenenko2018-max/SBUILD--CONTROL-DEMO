@@ -1225,6 +1225,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div class="grid"><button type="button" id="printPdfWorkerEstimate">Кошторис виконавця · PDF</button><button type="button" id="printPdfCustomerEstimate">Кошторис замовника · PDF</button></div>
 </details></section></div></main><script type="module">
 import {mountWorkerProductionFinance} from "./modules/worker-production-finance.js";
+import {mountQualityDeviations} from "./modules/quality-deviations.js";
 import {mountChecklistPhotoLinks} from "./modules/checklist-photo-links.js";
 import {mountProjectPhotoArchive} from "./modules/project-photo-archive.js";
 import {mountCustomerHiddenPhotoShare} from "./modules/customer-hidden-archive.js";
@@ -3744,6 +3745,10 @@ async function load(){
  for(const item of items){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.checked=item.done===true;cb.disabled=!canEdit;checkboxes.push(cb);label.append(cb,document.createTextNode(item.text||"Перевірка"));wrap.append(label)}
  if(x.report_id&&report&&items.length)mountChecklistPhotoLinks({
   sb,host:wrap,checklist:x,items,editable:canEdit,
+  isCurrent:()=>actor===user?.id&&profile?.active&&version===analyticsVersion&&pid===e("controlProject").value
+ });
+ if(x.report_id&&report)mountQualityDeviations({
+  sb,host:wrap,checklist:x,mayPropose:canEdit,manager,actor,
   isCurrent:()=>actor===user?.id&&profile?.active&&version===analyticsVersion&&pid===e("controlProject").value
  });
  let submitOrdered, saveOrdered, updating=false;
