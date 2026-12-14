@@ -225,3 +225,82 @@ it('revalidates worker access when reopening the mobile workspace with an existi
   assert.equal(fixture.seen.filter(({ method, pathname }) => method === 'POST' && pathname === '/auth/v1/token').length, 1);
   fixture.assertClean();
 });
+
+it('keeps an invited user without project access until an owner approves the request', async t => {
+  const project = { id: '00000000-0000-4000-8000-000000000019', name: 'Об’єкт після підтвердження', status: 'active' };
+  const owner = { ...user, id: '00000000-0000-4000-8000-000000000020', email: 'synthetic-owner@example.invalid' };
+  const token = 'synthetic-invitation-token';
+  const approvedName = 'Synthetic Invitee';
+  let accepted = false;
+  let pending = false;
+  const mock = actor => request => {
+    const { method, pathname, body } = request;
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      assert.equal(body.email, actor.email);
+      return { json: { ...session, user: actor } };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: actor };
+    if (method === 'POST' && pathname === '/functions/v1/sbuild-invitations') {
+      assert.equal(actor.id, user.id);
+      assert.deepEqual(body, { action: 'redeem', token, name: approvedName });
+      pending = true;
+      return { json: { status: 'pending' } };
+    }
+    if (method === 'POST' && pathname === '/functions/v1/sbuild-approvals') {
+      if (actor.id !== owner.id) return { status: 403, json: { error: 'Forbidden' } };
+      if (body.action === 'list') return { json: { requests: pending ? [{
+        user_id: user.id, requested_name: approvedName, requested_role: 'worker',
+      }] : [] } };
+      assert.deepEqual(body, { action: 'approve', user_id: user.id });
+      assert.equal(pending, true);
+      pending = false;
+      accepted = true;
+      return { json: { status: 'approved' } };
+    }
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_profiles') {
+      return { json: [{ full_name: actor.id === owner.id ? 'Synthetic Owner' : approvedName,
+        role: actor.id === owner.id ? 'owner' : 'worker', active: actor.id === owner.id || accepted }] };
+    }
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_projects') {
+      return { json: actor.id === owner.id || accepted ? [project] : [] };
+    }
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) return { json: [] };
+  };
+  const candidate = await openPage(browser, mock(user));
+  const supervisor = await openPage(browser, mock(owner));
+  t.after(() => Promise.all([candidate.context.close(), supervisor.context.close()]));
+  async function signIn({ page }, actor, hash = '') {
+    await page.goto(siteOrigin + '/app.html' + hash);
+    await page.waitForFunction(() => typeof document.getElementById('login').onsubmit === 'function');
+    await page.locator('#email').fill(actor.email);
+    await page.locator('#password').fill(password);
+    await page.locator('#login button').first().click();
+  }
+  await signIn(candidate, user, '#invite=' + token);
+  await status(candidate.page, /Запрошення отримано/);
+  assert.equal(await candidate.page.locator('#reportProject option[data-project]').count(), 0);
+  await candidate.page.locator('#invite summary').filter({ hasText: /^Приєднатися за кодом$/ }).click();
+  await candidate.page.locator('#redeemForm [name=name]').fill(approvedName);
+  await candidate.page.locator('#redeemForm button').click();
+  await status(candidate.page, 'Заявку подано: pending');
+  assert.equal(await candidate.page.locator('#reportProject option[data-project]').count(), 0);
+  assert.equal(accepted, false);
+
+  await signIn(supervisor, owner);
+  await supervisor.page.locator('nav [data-tab=invite]').click();
+  await supervisor.page.locator('#invite summary').filter({ hasText: /^Заявки на підключення$/ }).click();
+  await supervisor.page.locator('#loadApprovals').click();
+  const request = supervisor.page.locator('#approvalList .item').filter({ hasText: approvedName });
+  await request.getByRole('button', { name: 'Підтвердити' }).click();
+  await status(supervisor.page, 'Заявку опрацьовано');
+  await request.waitFor({ state: 'detached' });
+
+  await candidate.page.reload();
+  await candidate.page.locator('#identity').filter({ hasText: approvedName }).waitFor({ state: 'attached' });
+  const option = candidate.page.locator('#reportProject option[data-project]');
+  await option.waitFor({ state: 'attached' });
+  assert.equal(await option.getAttribute('value'), project.id);
+  assert.equal(accepted, true);
+  candidate.assertClean();
+  supervisor.assertClean();
+});
