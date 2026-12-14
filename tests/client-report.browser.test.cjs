@@ -961,6 +961,12 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
       assert.deepEqual(body, { p_project_id: projectId, p_week_start: '2026-11-23', p_group_number: 1, p_line_number: 1 });
       return { json: true };
     }
+    if (pathname.endsWith('/sbuild_customer_hidden_work_projects')) {
+      return { json: allowed ? [{ project_id: projectId, name: 'Дозволений об’єкт' }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_customer_hidden_work_archive')) {
+      return { json: allowed ? [{ image_base64: image.toString('base64'), granted_at: '2026-11-29T12:00:00Z' }] : [] };
+    }
     if (pathname.endsWith('/sbuild_customer_visible_projects')) {
       return { json: allowed ? [{ project_id: projectId, name: 'Дозволений об’єкт' }] : [] };
     }
@@ -990,6 +996,10 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
     await cabinet.getByText('Запитати перевірку обсягу', { exact: true }).click();
     await cabinet.getByRole('button', { name: 'Подати запит' }).click();
     await cabinet.getByText('Запит подано.', { exact: true }).waitFor();
+    await cabinet.getByText('Архів прихованих робіт', { exact: true }).click();
+    const sharedCopy = cabinet.getByRole('img', { name: 'Прихована робота · 2026-11-29' });
+    await sharedCopy.waitFor();
+    assert.match(await sharedCopy.getAttribute('src'), /^blob:/);
     assert.equal(await page.locator('#workspace').isVisible(), false);
     assert.equal(await cabinet.getByRole('combobox').locator('option').count(), 1);
     allowed = false;
@@ -997,6 +1007,8 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
     await cabinet.getByText('Немає об’єктів із доступними звітами.').waitFor();
     assert.equal(await cabinet.getByText('Дозволена робота', { exact: true }).count(), 0);
     assert.equal(await cabinet.getByRole('heading', { name: 'Хід робіт за доступними звітами' }).count(), 0);
+    assert.equal(await sharedCopy.count(), 0);
+    assert.ok(!flow.seen.some(request => request.pathname.startsWith('/storage/')));
     flow.assertClean();
   } finally {
     await flow.context.close();

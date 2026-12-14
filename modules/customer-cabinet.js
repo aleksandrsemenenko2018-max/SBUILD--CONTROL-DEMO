@@ -1,3 +1,4 @@
+import { customerHiddenPhotoBlob } from "./customer-hidden-archive.js";
 import { appendCustomerRechecks } from "./customer-volume-recheck.js";
 import { readClientReportSnapshot, renderClientReport } from './client-report.js';
 
@@ -31,11 +32,23 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
   const select = panel.querySelector('select');
   const status = panel.querySelector('[role=status]');
   const result = panel.querySelector('[data-customer-reports]');
+  const archive = panel.querySelector('[data-customer-archive]');
+  const archiveList = archive.querySelector('[data-archive-photos]');
+  let urls = [];
   let generation = 0;
+
+  function clearArchive() {
+    archive.hidden = true;
+    archive.open = false;
+    archiveList.replaceChildren();
+    for (const url of urls) URL.revokeObjectURL(url);
+    urls = [];
+  }
 
   function reset() {
     generation++;
     panel.hidden = true;
+    clearArchive();
     select.replaceChildren();
     status.textContent = '';
     result.replaceChildren();
@@ -44,11 +57,36 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
   async function loadReports() {
     const actor = getActor();
     const project = select.value;
+    clearArchive();
     const request = ++generation;
     result.replaceChildren();
     status.textContent = '';
     if (!actor || !project) return;
     const current = () => generation === request && getActor() === actor && select.value === project;
+    void (async () => {
+      try {
+        const { data, error } = await db.rpc('sbuild_customer_hidden_work_archive', { p_project_id: project }, { get: true });
+        if (!current() || error || !Array.isArray(data) || !data.length) return;
+        const images = data.map(row => ({ blob: customerHiddenPhotoBlob(row.image_base64), time: row.granted_at }));
+        for (const { blob, time } of images) {
+          const item = panel.ownerDocument.createElement('figure');
+          const image = panel.ownerDocument.createElement('img');
+          const caption = panel.ownerDocument.createElement('figcaption');
+          caption.textContent = 'Прихована робота · ' + String(time).slice(0, 10);
+          const src = URL.createObjectURL(blob);
+          urls.push(src);
+          image.src = src;
+          image.alt = caption.textContent;
+          image.loading = 'lazy';
+          image.style.maxWidth = '100%';
+          item.append(image, caption);
+          archiveList.append(item);
+        }
+        archive.hidden = false;
+      } catch {
+        if (current()) clearArchive();
+      }
+    })();
     try {
       const { data, error } = await db.rpc('sbuild_customer_report_snapshots', { p_project_id: project }, { get: true });
       if (!current()) return;
@@ -93,9 +131,17 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
     panel.hidden = false;
     status.textContent = 'Завантажуємо об’єкти…';
     try {
-      const { data, error } = await db.rpc('sbuild_customer_visible_projects', {}, { get: true });
+      const [reportProjects, archiveProjects] = await Promise.all([
+        db.rpc('sbuild_customer_visible_projects', {}, { get: true }),
+        db.rpc('sbuild_customer_hidden_work_projects', {}, { get: true })
+      ]);
       if (request !== generation || getActor() !== actor) return;
-      if (error || !Array.isArray(data)) throw new Error();
+      if (reportProjects.error || !Array.isArray(reportProjects.data)) throw new Error();
+      const visible = new Map(reportProjects.data.map(row => [row.project_id, row]));
+      if (!archiveProjects.error && Array.isArray(archiveProjects.data)) {
+        for (const row of archiveProjects.data) visible.set(row.project_id, row);
+      }
+      const data = [...visible.values()];
       select.replaceChildren(...data.map(row => new Option(row.name, row.project_id)));
       if (data.some(row => row.project_id === previous)) select.value = previous;
       if (!data.length) { status.textContent = 'Немає об’єктів із доступними звітами.'; return; }

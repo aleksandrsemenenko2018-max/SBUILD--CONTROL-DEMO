@@ -691,7 +691,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="button" data-customer-refresh>Оновити звіти</button>
 <button type="button" id="customerLogout">Вийти</button>
 <p role="status"></p>
-<div data-customer-reports></div>
+<div data-customer-reports></div><details data-customer-archive hidden><summary>Архів прихованих робіт</summary><div data-archive-photos></div></details>
 </section><div id="workspace" class="hidden"><div id="identity"></div><section id="dashboard"><h2 id="dashGreeting" data-i18n="dashboard.title">Панель керування</h2><p class="dashboard-sub"><span data-i18n="dashboard.director">Панель директора</span> · S-BUILD Control</p><div class="dashboard-grid"><button type="button" class="dash-tile" data-open="projects"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15.5a8 8 0 0 1 16 0v1H4z" fill="#e7b85f" stroke="#f7d48d"/><path d="M9 7v5m6-5v5" stroke="#775020"/><path d="M2 17h20v2H2z" fill="#d8a54f" stroke="#f7d48d"/></svg></span><span class="dash-count" id="count-projects"></span></span><span><span class="dash-title" data-i18n="nav.projects">Об'єкти</span><span class="dash-description" data-i18n="dashboard.manageProjects">Керування проєктами</span></span></button><button type="button" class="dash-tile" data-open="reports"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h3m1 3 2 2 4-4"/></svg></span><span class="dash-count" id="count-reports"></span></span><span><span class="dash-title" data-i18n="nav.reports">Звіти</span><span class="dash-description" data-i18n="dashboard.workDone">Виконані роботи</span></span></button><button type="button" class="dash-tile" data-open="invite"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="#d9a95b"/><circle cx="17" cy="9" r="2.5" fill="#eac277"/><path d="M2 20v-2a6 6 0 0 1 12 0v2zM14 20v-2a5 5 0 0 1 8 0v2z" fill="#c99549"/></svg></span><span class="dash-count" id="count-invite"></span></span><span><span class="dash-title" data-i18n="nav.staff">Працівники</span><span class="dash-description" data-i18n="nav.teamAccess">Команда та доступ</span></span></button><button type="button" class="dash-tile" data-open="materials"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 4.5v9L12 20l-8-4.5v-9zM4 6.5l8 5 8-5M12 11.5V20M7 9l8-4M9 18l-5 3M17 18l4 3"/></svg></span><span class="dash-count" id="count-drawings"></span></span><span><span class="dash-title" data-i18n="nav.materials">Матеріали</span><span class="dash-description" data-i18n="dashboard.inventory">Облік і залишки</span></span></button><button type="button" class="dash-tile" data-open="finance"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M3 10h18M16 16h2"/></svg></span><span class="dash-count" id="count-finance"></span></span><span><span class="dash-title" data-i18n="nav.finance">Фінанси</span><span class="dash-description" data-i18n="dashboard.expenses">Витрати та виплати</span></span></button><button type="button" class="dash-tile" data-open="tasks"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 2v4m8-4v4M4 9h16m-12 5 2 2 5-5"/></svg></span><span class="dash-count" id="count-tasks"></span></span><span><span class="dash-title" data-i18n="nav.tasks">Завдання</span><span class="dash-description" data-i18n="dashboard.requests">Заявки та проблеми</span></span></button></div><div class="dash-wide"><h3><span data-i18n="dashboard.myProjects">Мої об’єкти</span> <button type="button" class="dash-all" data-tab="projects" data-i18n="dashboard.allProjects">Усі об’єкти ›</button></h3><div id="dashProjects" class="dash-empty">Завантаження…</div></div><details id="ownerDailySummary" class="dash-wide sbuild-department-fold" hidden>
 <summary>Щоденне зведення</summary>
 <button type="button" id="ownerDailySummaryRefresh">Оновити зведення</button>
@@ -903,6 +903,18 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="button" id="workPhotoQuestionClose">Закрити фото</button>
 <div style="position:relative"><img id="workPhotoQuestionImage" alt="Приватне фото роботи" style="display:block;max-width:100%;max-height:65vh" referrerpolicy="no-referrer"></div>
 <section id="workPhotoQuestionEditor"></section>
+<details id="customerHiddenPhotoShare" hidden>
+<summary>Доступ замовника до копії прихованої роботи</summary>
+<form hidden>
+<label>Замовник<select name="customer" required></select></label>
+<button type="button" data-preview-copy>Підготувати копію</button>
+<img hidden alt="Копія прихованої роботи для погодження" style="max-width:100%">
+<label><input type="checkbox" name="confirm"> Погоджую цю копію для вибраного замовника</label>
+<button type="submit" value="grant">Надати доступ до копії</button>
+<button type="submit" value="revoke">Відкликати доступ</button>
+</form>
+<p role="status"></p>
+</details>
 <section id="workPhotoMeasurements" hidden>
 <h3>Розміри на цьому фото</h3>
 <ul></ul>
@@ -1199,6 +1211,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details></section></div></main><script type="module">
 import {mountWorkerProductionFinance} from "./modules/worker-production-finance.js";
 import {mountChecklistPhotoLinks} from "./modules/checklist-photo-links.js";
+import {mountCustomerHiddenPhotoShare} from "./modules/customer-hidden-archive.js";
 import {mountClientReportPayments} from "./modules/client-report-payments.js";
 import {mountCustomerRecheckInbox} from "./modules/customer-volume-recheck.js";
 import {mountCustomerCabinet} from "./modules/customer-cabinet.js";
@@ -2753,10 +2766,24 @@ const photoMeasurements=mountWorkPhotoMeasurements({
    (report.worker_id===scope.actor||["owner","foreman"].includes(scope.role))};
  }
 });
+const customerHiddenPhotoShare=mountCustomerHiddenPhotoShare({
+ db:sb,panel:e("customerHiddenPhotoShare"),getScope:()=>{
+  const live=questionScope();
+  const photo=photoRows.find(item=>item.id===live?.photoId);
+  return live?.role==="owner"&&photo&&["hidden_before_close","hidden_recheck"].includes(photo.stage)
+   ?{...live,storagePath:photo.storage_path}:null;
+ },
+ async download(path){
+  const {data,error}=await sb.storage.from("sbuild-work-photos").download(path);
+  if(error)throw error;
+  return data;
+ }
+});
 function closePhotoQuestions(){
  questionRequest++;
  questionSelection=null;
  photoQuestions.reset();
+ customerHiddenPhotoShare.reset();
  photoMeasurements.reset();
  questionImage.removeAttribute("src");
  questionViewer.hidden=true;
@@ -2776,6 +2803,7 @@ async function openPhotoQuestions(photo){
   questionSelection={actor,projectId,reportId,photoId:photo.id};
   questionImage.src=url;
   questionViewer.hidden=false;
+  customerHiddenPhotoShare.sync();
   await Promise.all([photoQuestions.refresh(),photoMeasurements.refresh()]);
  }catch(error){
   if(selected())msg.textContent=error.message||"Не вдалося відкрити фото.";
