@@ -1543,6 +1543,7 @@ function appendWorkReportReturnControls(row,report,manager){
   };
   row.append(button);
 }
+import { mountInventoryMovementHistory } from "./modules/inventory-movement-history.js";
 import { mountMaterialShipments } from "./modules/material-shipment-ui.js";
 import { mountCustomerRequests } from "./modules/customer-requests.js";
 import { mountAdditionalWorkProposals } from "./modules/additional-work-proposals.js";
@@ -2612,6 +2613,15 @@ const pricesRoot=document.createElement("div");
 pricesSection.hidden=true;
 pricesSection.append(pricesSummary,pricesRoot);
 e("matHistory").after(pricesSection);
+const inventoryHistoryPanel=document.createElement("details");
+inventoryHistoryPanel.id="materialMovementHistory";
+inventoryHistoryPanel.hidden=true;
+inventoryHistoryPanel.innerHTML='<summary>Історія руху матеріалів</summary><form><label>Від<input type="date" name="from" required></label><label>До<input type="date" name="to" required></label><button type="submit">Показати рухи</button></form><p role="status"></p><ol></ol><button type="button" data-movement-next hidden>Наступні рухи</button>';
+pricesSection.after(inventoryHistoryPanel);
+const inventoryHistory=mountInventoryMovementHistory(sb,inventoryHistoryPanel,()=>{
+ return user?.id&&profile?.active&&displayedProject&&projects.some(project=>project.id===displayedProject)
+   ?{actor:user.id,project:displayedProject}:null;
+});
 const warehousePrices=mountWarehousePriceHistory(sb,pricesRoot,()=>({
  actor:hasPrivateExpenseAccess()?user?.id:null,
  project:displayedProject
@@ -2628,6 +2638,7 @@ function clearMaterialProject(){
  refreshCustody();
  refreshProcurement();
  refreshWarehousePrices();
+ inventoryHistory.reset();
  for(const id of ["matRequests","matStock","matHistory"])e(id).replaceChildren();
  fill("matZone",[],"Оберіть зону");
  fill("matDest",[],"Інший об'єкт");
@@ -2664,6 +2675,7 @@ async function load(refreshCustodyPanel=true){
  if(current!==version||actor!==user?.id||pid!==e("matProject").value)return;
  const bad=[z,r,inv,bal].find(v=>v.error);if(bad){clearMaterialProject();m.textContent=bad.error.message;return}
  displayedProject=pid;
+ inventoryHistory.sync();
  custodyRequests=(r.data||[]).filter(request=>["approved","ordered","delivered"].includes(request.status));
  if(refreshCustodyPanel)refreshCustody();
  refreshProcurement();

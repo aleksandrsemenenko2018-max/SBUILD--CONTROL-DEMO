@@ -5,9 +5,10 @@ const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs')
 test('records stock without duplicating its operation key after a network interruption', async () => {
   const browser = await launchBrowser();
   const transfers = [];
+  const historyCalls = [];
   const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
   const project = { id: '00000000-0000-4000-8000-000000000010', name: 'Склад QA', status: 'active' };
-  const mock = async ({ method, pathname, body }) => {
+  const mock = async ({ method, pathname, body, searchParams }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', token_type: 'bearer', expires_in: 3600, user } };
     }
@@ -15,6 +16,19 @@ test('records stock without duplicating its operation key after a network interr
     if (method === 'POST' && pathname === '/rest/v1/rpc/sbuild_record_inventory_once') {
       transfers.push(body);
       return transfers.length === 1 ? { abort: 'failed' } : { json: '00000000-0000-4000-8000-000000000088' };
+    }
+    if (method === 'GET' && pathname.endsWith('/sbuild_inventory_movement_history')) {
+      assert.equal(searchParams.get('p_project_id'), project.id);
+      if (searchParams.get('p_start') !== '2026-11-27') return { json: [] };
+      const cursor = searchParams.get('p_before_id');
+      historyCalls.push({ cursor, end: searchParams.get('p_end') });
+      const movement = index => ({
+        id: '00000000-0000-4000-8000-' + String(index).padStart(12, '0'),
+        project_id: project.id, created_at: '2026-11-27T12:00:00Z', kind: 'receipt', quantity: 1,
+        material_name: 'Фікстура руху ' + index, unit: 'кг', purchase_price: 'PRIVATESYNTHETIC',
+      });
+      return { json: cursor && cursor !== 'null' ? [movement(31)]
+        : Array.from({ length: 30 }, (_, i) => movement(i + 1)) };
     }
     if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
       if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA Owner', role: 'owner', active: true }] };
@@ -68,6 +82,18 @@ test('records stock without duplicating its operation key after a network interr
     assert.equal(transfers[0].p_quantity, 3);
     assert.equal(transfers[0].p_purchase_price, 14.3);
     assert.match(transfers[0].p_operation_id, /^[0-9a-f-]{36}$/i);
+    const history = page.locator('#materialMovementHistory');
+    await history.locator('summary').click();
+    await history.locator('[name=from]').fill('2026-11-27');
+    await history.locator('[name=to]').fill('2026-11-27');
+    await history.getByRole('button', { name: 'Показати рухи' }).click();
+    await history.getByText(/Фікстура руху 30 ·/).waitFor();
+    await history.getByRole('button', { name: 'Наступні рухи' }).click();
+    await history.getByText(/Фікстура руху 31 ·/).waitFor();
+    assert.equal(await history.locator('li').count(), 31);
+    assert.equal(historyCalls[1].cursor, '00000000-0000-4000-8000-000000000030');
+    assert.ok(historyCalls.every(call => call.end === '2026-11-27'));
+    assert.doesNotMatch(await history.innerText(), /PRIVATESYNTHETIC/);
     flow.assertClean();
   } finally {
     await flow.context.close();

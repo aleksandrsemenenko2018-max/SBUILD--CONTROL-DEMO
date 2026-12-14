@@ -348,6 +348,10 @@
       ]
     },
     {
+      "file": "staged/inventory_movement_history.sql",
+      "after": ["migrations/20261128003000_warehouse_operations.sql"]
+    },
+    {
       "file": "staged/material_request_routing.sql",
       "after": [
         "staged/material_request_integrity.sql"
