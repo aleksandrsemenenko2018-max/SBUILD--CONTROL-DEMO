@@ -96,4 +96,18 @@ begin
   end;
 end;
 $$;
+
+do $$
+declare
+  project constant uuid := '00000000-0000-4000-8000-000000005001';
+  team constant uuid := current_setting('sbuild_test.brigade_id')::uuid;
+  first_week jsonb := public.sbuild_brigade_pay_context(project, '2025-06-09')->0;
+  second_week jsonb := public.sbuild_brigade_pay_context(project, '2025-06-16')->0;
+begin
+  assert first_week->>'id' = team::text and second_week->>'id' = team::text;
+  assert first_week->'members' = second_week->'members' and jsonb_array_length(second_week->'members') = 2;
+  assert first_week->'approved' = 'true'::jsonb and second_week->'approved' = 'false'::jsonb;
+  assert second_week->'allocations' = '{}'::jsonb;
+end;
+$$;
 rollback;
