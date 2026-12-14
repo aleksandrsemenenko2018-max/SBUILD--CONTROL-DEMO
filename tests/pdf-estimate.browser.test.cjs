@@ -332,6 +332,27 @@ test('opens a real XLSX estimate with sparse and invalid values under local revi
     await page.getByLabel('Тип · 2').selectOption('work');
     await page.getByLabel('Погодити позицію · 2').check();
     assert.match(await page.locator('#pdfEstimateRows').innerText(), /Запис XLSX №8: 6,25 m2/);
+    await page.getByLabel('Обсяг · 2').fill('24.5');
+    await page.getByLabel('Розцінка замовника · 2').fill('12.34');
+    await page.getByLabel('Погодити позицію · 2').check();
+    const [exported] = await Promise.all([
+      page.waitForEvent('download'), page.locator('#exportPdfCustomerXlsx').click()
+    ]);
+    const sheet = await sheetXml(exported);
+    assert.match(sheet, /<c r="C2"><v>24\.5<\/v><\/c>/);
+    assert.match(sheet, /<v>302\.33<\/v>/);
+    await importer.locator('input[type="file"]').setInputFiles({
+      name: 'round-trip.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: await require('node:fs/promises').readFile(await exported.path())
+    });
+    await importer.getByRole('button', { name: 'Прочитати файл' }).click();
+    await status.filter({ hasText: 'Імпортовано позицій: 1' }).waitFor();
+    assert.equal(await page.getByLabel('Назва · 1').inputValue(), 'Монтаж панелі');
+    assert.equal(await page.getByLabel('Обсяг · 1').inputValue(), '24.5');
+    assert.equal(await page.getByLabel('Тип · 1').inputValue(), 'work');
+    assert.equal(await page.getByLabel('Розцінка замовника · 1').inputValue(), '');
+    assert.equal(await page.getByLabel('Погодити позицію · 1').isChecked(), false);
     assert.ok(!flow.seen.some(({ pathname }) => pathname.startsWith('/functions/')));
     flow.assertClean();
   } finally {
