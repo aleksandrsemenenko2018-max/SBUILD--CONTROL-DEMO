@@ -8,12 +8,17 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000912',true);
 do $$ declare
  proposal constant uuid := '00000000-0000-4000-8000-000000009891';
+ open_rate constant uuid := '00000000-0000-4000-8000-000000009892';
  project constant uuid := '00000000-0000-4000-8000-000000000901';
  zone constant uuid := '00000000-0000-4000-8000-000000000922';
 begin
  assert public.sbuild_propose_additional_work(proposal,project,zone,' Additional work ','m²',2.5,12345,'PLN')=proposal;
  assert public.sbuild_propose_additional_work(proposal,project,zone,'Additional work','m²',2.5,12345,'PLN')=proposal;
- assert (select worker_rate_minor from public.sbuild_additional_work_history)=12345;
+ assert public.sbuild_propose_additional_work(open_rate,project,zone,'Unpriced proposal','m²',1)=open_rate;
+ assert exists(select 1 from public.sbuild_additional_work_history
+   where id=proposal and status='proposed' and worker_rate_minor=12345 and currency='PLN');
+ assert exists(select 1 from public.sbuild_additional_work_history
+   where id=open_rate and status='proposed' and worker_rate_minor is null and currency is null);
  begin
    perform public.sbuild_propose_additional_work(gen_random_uuid(),project,'00000000-0000-4000-8000-000000000923',
      'Foreign zone','m²',1);
@@ -47,7 +52,8 @@ do $$ declare proposal constant uuid := '00000000-0000-4000-8000-000000009891'; 
 end $$;
 reset role;
 do $$ begin
- assert not exists(select 1 from public.sbuild_work_reports where description='Additional work');
+ assert not exists(select 1 from public.sbuild_work_reports
+   where description in ('Additional work','Unpriced proposal'));
  assert not exists(select 1 from public.sbuild_work_assignments);
 end $$;
 rollback;
