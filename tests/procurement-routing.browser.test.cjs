@@ -41,6 +41,12 @@ test('approving a material request routes it to the configured recipient for ack
       if (pathname.endsWith('/rpc/sbuild_material_request_manager_roster')) {
         return { json: [{ user_id: foreman.id, full_name: 'Виконроб QA' }] };
       }
+      if (pathname.endsWith('/sbuild_material_estimate_consumption_warning')) {
+        assert.equal(role, 'owner');
+        assert.equal(searchParams.get('p_project_id'), project.id);
+        assert.equal(searchParams.get('p_request_id'), request.id);
+        return { json: [{ planned_quantity: '10', consumed_quantity: '9', unit: 'л', level: 'near' }] };
+      }
       if (pathname.endsWith('/sbuild_material_estimate_candidates')) {
         assert.equal(role, 'owner');
         assert.equal(searchParams.get('p_request_id'), request.id);
@@ -110,7 +116,9 @@ test('approving a material request routes it to the configured recipient for ack
           assert.equal(searchParams.get('request_id'), 'eq.' + request.id);
           return { json: estimateLink ? [estimateLink] : [] };
         }
-        if (pathname.endsWith('/sbuild_material_estimate_movement_history')) return { json: [] };
+        if (pathname.endsWith('/sbuild_material_estimate_movement_history')) return { json: [
+          { created_at: timestamp, material_name: request.material_name, kind: 'issue', quantity: 10, unit: 'л' },
+        ] };
         if (pathname.endsWith('/sbuild_material_overrun_history')) {
           assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
           assert.equal(searchParams.get('request_id'), 'eq.' + request.id);
@@ -164,7 +172,7 @@ test('approving a material request routes it to the configured recipient for ack
     ownerPage.once('dialog', dialog => dialog.accept());
     await link.getByRole('button', { name: 'Прив’язати точний рядок' }).click();
     await link.getByText('Прив’язку збережено.', { exact: true }).waitFor();
-    await link.getByText('Рухів поки немає.', { exact: true }).waitFor();
+    await link.getByText('Підтверджене використання після прив’язування: 9 / 10 л · Досягнуто 90% ліміту', { exact: true }).waitFor();
     const foremanPage = await openMaterials(foreman, 'foreman');
     await foremanPage.getByRole('button', { name: 'Підтвердити отримання заявки' }).click();
     await foremanPage.getByText('Отримання підтверджено.').waitFor();
