@@ -936,7 +936,11 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
   let allowed = true;
   const another = '00000000-0000-4000-8000-000000000098';
   const flow = await openPage(browser, request => {
-    const { pathname, searchParams } = request;
+    const { pathname, searchParams, body } = request;
+    if (pathname.endsWith('/sbuild_request_customer_volume_recheck')) {
+      assert.deepEqual(body, { p_project_id: projectId, p_week_start: '2026-11-23', p_group_number: 1, p_line_number: 1 });
+      return { json: true };
+    }
     if (pathname.endsWith('/sbuild_customer_visible_projects')) {
       return { json: allowed ? [{ project_id: projectId, name: 'Дозволений об’єкт' }] : [] };
     }
@@ -963,6 +967,9 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
     await cabinet.getByText('Дозволена робота', { exact: true }).waitFor();
     await cabinet.getByRole('heading', { name: 'Хід робіт за доступними звітами' }).waitFor();
     await cabinet.getByText('2026-11-23 — 2026-11-29 · 2 м²', { exact: true }).waitFor();
+    await cabinet.getByText('Запитати перевірку обсягу', { exact: true }).click();
+    await cabinet.getByRole('button', { name: 'Подати запит' }).click();
+    await cabinet.getByText('Запит подано.', { exact: true }).waitFor();
     assert.equal(await page.locator('#workspace').isVisible(), false);
     assert.equal(await cabinet.getByRole('combobox').locator('option').count(), 1);
     allowed = false;

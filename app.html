@@ -959,7 +959,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details>
 <details id="customerSnapshotShare" hidden>
 <summary>Доступ замовників до збереженого тижневого звіту</summary>
-<p role="status"></p><ul></ul></details><div id="clientReportResult"></div>
+<p role="status"></p><ul></ul></details><details id="customerRecheckInbox" hidden><summary>Запити на перевірку обсягів</summary><p role="status"></p><ul></ul></details><div id="clientReportResult"></div>
 <div id="clientReportPhotos"></div>
 <details id="clientReportReceipts" class="sbuild-department-fold" hidden>
 <summary>Документи для PDF</summary>
@@ -1190,6 +1190,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details></section></div></main><script type="module">
 import {mountWorkerProductionFinance} from "./modules/worker-production-finance.js";
 import {mountChecklistPhotoLinks} from "./modules/checklist-photo-links.js";
+import {mountCustomerRecheckInbox} from "./modules/customer-volume-recheck.js";
 import {mountCustomerCabinet} from "./modules/customer-cabinet.js";
 import {mountBrigadeFinance} from "./modules/brigade-finance.js";
 import {mountTransportForecast} from "./modules/transport-forecast.js";
@@ -2832,8 +2833,10 @@ async function load(){
  const request=++reportRequest,actor=user.id;
  e("clientReportCharges").classList.toggle("hidden",!clientIsOwner());
  customerShare.hidden=!clientIsOwner();
+ customerRecheckInbox.sync();
  const previousProject=e("photoProject").value;
  fill("photoProject",projects);const pid=e("photoProject").value;
+ customerRecheckInbox.sync();
  if(pid!==previousProject){clearClientReport();clearClientChargeForm()}
  if(!pid){
   reports=[];fill("photoReport",[],"Оберіть роботу");e("photoReport").disabled=true;
@@ -3006,6 +3009,12 @@ customerShare.addEventListener("toggle",async()=>{
 const clientCsv=e("clientReportCsv"),locationCsv=e("clientLocationCsv"),clientXlsx=e("clientReportXlsx"),clientSnapshot=e("clientReportSnapshot");
 const clientChargeForm=e("clientReportChargeForm"),clientChargeStatus=e("clientReportChargeStatus"),clientChargeList=e("clientReportChargeList");
 const clientIsOwner=()=>Boolean(user&&profile?.active&&profile.role==="owner");
+const customerRecheckInbox=mountCustomerRecheckInbox({
+ db:sb,panel:e("customerRecheckInbox"),getScope:()=>{
+  const project=e("photoProject").value;
+  return clientIsOwner()&&projects.some(item=>item.id===project)?{actor:user.id,project}:null;
+ }
+});
 const clientHasRows=()=>Boolean(clientReport?.groups.length||clientReport?.charges?.length||clientReport?.financialBalance?.length||clientReport?.purchasePlan?.length);
 const pendingClientCharges=new Map();
 let clientVersion=0,clientReport=null;
@@ -3035,6 +3044,7 @@ const clientPurchasePlanEditor=mountClientPurchasePlanEditor(e("clientPurchasePl
 
 function clearClientReport(){
  resetCustomerSharing();
+ customerRecheckInbox.reset();
  clientPurchasePlanEditor.reset();
  locationCsv.hidden=true;
  locationCsv.classList.add("hidden");

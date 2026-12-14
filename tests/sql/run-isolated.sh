@@ -152,7 +152,8 @@ run_suite sbuild_project_transport_forecast_test tests/sql/work-assignments-fixt
   supabase/staged/project_transport_forecast.sql tests/sql/project-transport-forecast.sql
 run_suite sbuild_customer_snapshot_access_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/client_report_snapshots.sql \
-  supabase/staged/customer_snapshot_access.sql tests/sql/customer-snapshot-access.sql
+  supabase/staged/customer_snapshot_access.sql tests/sql/customer-snapshot-access.sql \
+  supabase/staged/customer_volume_rechecks.sql tests/sql/customer-volume-rechecks.sql
 run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/client_report_snapshots.sql \
   tests/sql/client-operation-publication-fixture.sql supabase/staged/client_operation_publication.sql \

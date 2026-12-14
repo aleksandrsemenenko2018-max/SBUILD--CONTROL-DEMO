@@ -1,3 +1,4 @@
+import { appendCustomerRechecks } from "./customer-volume-recheck.js";
 import { readClientReportSnapshot, renderClientReport } from './client-report.js';
 
 const quantityFormat = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 6 });
@@ -70,6 +71,7 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
         const summary = panel.ownerDocument.createElement('summary');
         summary.textContent = clean.period.start + ' — ' + clean.period.end;
         details.append(summary, renderClientReport(panel.ownerDocument, clean));
+        appendCustomerRechecks({ db, container: details, report: clean, project, isCurrent: current });
         result.append(details);
       }
       result.prepend(renderPublishedProgress(panel.ownerDocument, verifiedReports));
