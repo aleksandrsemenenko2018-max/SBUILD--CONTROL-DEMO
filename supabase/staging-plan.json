@@ -201,6 +201,10 @@
       ]
     },
     {
+      "file": "staged/work_report_supplements.sql",
+      "after": ["staged/work_report_submit_once.sql"]
+    },
+    {
       "file": "staged/client_report_charges.sql",
       "after": [
         "staged/client_report_snapshots.sql"

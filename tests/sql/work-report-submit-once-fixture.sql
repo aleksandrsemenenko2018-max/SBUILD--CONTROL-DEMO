@@ -9,4 +9,5 @@ begin
   end if;
 end;
 $$;
-alter table public.sbuild_work_reports add column description text, add column client_rate numeric;
+alter table public.sbuild_work_reports add column description text, add column client_rate numeric,
+  add column created_at timestamptz not null default statement_timestamp();

@@ -121,6 +121,34 @@ do $$ begin
   assert (select worker_rate = 10 and client_rate = 12 and status = 'owner_approved'
     from public.sbuild_work_reports where id = (current_setting('report_submit.ids')::uuid[])[1]);
 end $$;
+set local role authenticated;
+do $$
+declare
+  source_ids uuid[] := current_setting('report_submit.ids')::uuid[];
+  operation uuid := '00000000-0000-4000-8000-000000004833';
+  supplement uuid;
+begin
+  supplement := public.sbuild_submit_work_report_supplement(source_ids[1],operation,'Omitted work','м²',6);
+  assert public.sbuild_submit_work_report_supplement(source_ids[1],operation,'Omitted work','м²',6) = supplement;
+  assert (select source_report_id from public.sbuild_work_report_supplements where report_id=supplement) = source_ids[1];
+  assert (select status = 'submitted' and quantity=6 and worker_rate is null
+    from public.sbuild_work_reports where id = supplement);
+  assert (select status = 'owner_approved' and quantity=72 from public.sbuild_work_reports where id=source_ids[1]);
+  begin
+    perform public.sbuild_submit_work_report_supplement(source_ids[2],operation,'Omitted work','м²',6);
+    raise exception 'Supplement operation changed its source';
+  exception when invalid_parameter_value then null;
+  end;
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000004802',true);
+  assert not exists (select 1 from public.sbuild_work_report_supplements where report_id = supplement);
+  begin
+    perform public.sbuild_submit_work_report_supplement(source_ids[1],gen_random_uuid(),'Foreign work','м²',6);
+    raise exception 'A coworker submitted a supplement against another author';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000004801',true);
+end $$;
+reset role;
 delete from public.sbuild_project_members
 where user_id = '00000000-0000-4000-8000-000000004801';
 set local role authenticated;

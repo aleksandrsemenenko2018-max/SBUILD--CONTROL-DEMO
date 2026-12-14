@@ -20,6 +20,7 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
       description: 'Чужа робота', quantity: 2, unit: 'м²', status: 'owner_approved' }
   ];
   const writes = [];
+  const supplements = [];
   try {
     const flow = await openPage(browser, ({ method, pathname, searchParams, body }) => {
       if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
@@ -32,6 +33,10 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
         return { json: items };
       }
       if (method === 'GET' && rpc === 'sbuild_work_report_submission_version') return { json: 1 };
+      if (method === 'POST' && rpc === 'sbuild_submit_work_report_supplement') {
+        supplements.push(body);
+        return supplements.length === 1 ? { status: 503, json: { message: 'Synthetic retry' } } : { json: id(764) };
+      }
       if (method === 'POST' && rpc === 'sbuild_submit_work_reports_once') {
         writes.push(body);
         return { json: [id(762), id(763)] };
@@ -105,6 +110,22 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
       assert.equal(await form.locator('[name="unit"]').inputValue(), 'полюс');
       assert.equal(await form.locator('[name="quantity"]').inputValue(), '6');
       assert.equal(writes.length, 1);
+      assert.equal(await foreign.getByText('Додати пропущену роботу', { exact: true }).count(), 0);
+      await previous.getByText('Додати пропущену роботу', { exact: true }).click();
+      const supplement = previous.locator('details').filter({ hasText: 'Додати пропущену роботу' });
+      await supplement.getByLabel('Вид робіт').fill('Пропущене фарбування');
+      await supplement.getByLabel('Обсяг').fill('6');
+      const addSupplement = supplement.getByRole('button', { name: 'Подати окремий звіт' });
+      await addSupplement.click();
+      await supplement.getByText('Не вдалося подати роботу. Повторіть спробу.').waitFor();
+      await Promise.all([
+        page.waitForResponse(response => response.url().endsWith('/rpc/sbuild_submit_work_report_supplement') && response.ok()),
+        addSupplement.click(),
+      ]);
+      assert.equal(supplements.length, 2);
+      assert.deepEqual(supplements[0], supplements[1]);
+      assert.equal(supplements[1].p_source_report_id, id(759));
+      assert.equal(supplements[1].p_quantity, 6);
       flow.assertClean();
     } finally {
       await flow.context.close();
