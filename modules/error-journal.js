@@ -1,0 +1,34 @@
+export function mountErrorJournal({ db, panel, getAdmin }) {
+  const list = panel.querySelector('ul');
+  const status = panel.querySelector('[role=status]');
+  let revision = 0;
+  function sync() {
+    revision++;
+    list.replaceChildren();
+    status.textContent = '';
+    panel.hidden = !getAdmin();
+    if (panel.hidden) panel.open = false;
+  }
+  panel.addEventListener('toggle', async () => {
+    const actor = getAdmin();
+    const request = ++revision;
+    list.replaceChildren();
+    status.textContent = '';
+    if (!actor || !panel.open) return;
+    const current = () => request === revision && panel.open && actor === getAdmin();
+    try {
+      const { data, error } = await db.rpc('sbuild_recent_error_journal', {}, { get: true });
+      if (!current()) return;
+      if (error || !Array.isArray(data)) throw new Error();
+      for (const row of data) {
+        const item = panel.ownerDocument.createElement('li');
+        item.textContent = [row.occurred_at, row.module, row.error_code].join(' · ');
+        list.append(item);
+      }
+      if (!data.length) status.textContent = 'Журнал порожній.';
+    } catch {
+      if (current()) status.textContent = 'Журнал недоступний.';
+    }
+  });
+  return { sync };
+}
