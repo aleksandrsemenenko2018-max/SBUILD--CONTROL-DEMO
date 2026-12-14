@@ -745,6 +745,20 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <summary>Валютні налаштування об’єктів</summary>
 <label>Об’єкт<select id="projectCurrencySelect"></select></label>
 <details id="projectCurrencyPanel" hidden></details>
+<details id="projectFxHistory" hidden>
+<summary>Історія валютних курсів</summary>
+<form>
+<label>Валюта курсу<select name="currency"><option>USD</option><option>EUR</option><option>PLN</option></select></label>
+<label>Дата курсу<input name="date" type="date" required></label>
+<button type="button" data-fx-load>Показати історію курсу</button>
+<label>Гривень за одиницю<input name="rate" inputmode="decimal" maxlength="16" required></label>
+<label>Джерело курсу<input name="source" maxlength="120" required></label>
+<button type="submit" disabled>Зафіксувати курс</button>
+</form>
+<p role="status"></p>
+<div style="overflow-x:auto"><table><thead><tr><th scope="col">Дата</th><th scope="col">Редакція</th><th scope="col">UAH за одиницю</th><th scope="col">Джерело</th></tr></thead><tbody></tbody></table></div>
+<button type="button" data-fx-next hidden>Попередні редакції курсу</button>
+</details>
 </details><details id="sbuildZoneHierarchy" class="sbuild-department-fold">
 <summary>Поверхи, приміщення та сегменти</summary>
 <div style="padding:12px">
@@ -1385,6 +1399,7 @@ import {mountServiceVisits} from "./modules/service-visits.js";
 import {mountOpenJobs} from "./modules/open-jobs.js";
 import {mountWorkAssignments} from "./modules/work-assignments.js";
 import {mountMaterialLearning} from "./modules/material-learning.js";
+import {mountProjectFxHistory} from "./modules/project-fx-history.js";
 import {mountProjectCurrency} from "./modules/project-currency.js";
 import {renderMaterialReference} from "./modules/material-reference.js";
 import {getSelectedPdf,setStoredPdf,mountPlanClassification,mountProjectEstimateImports,resetPdfEstimate} from "./modules/pdf-estimate-ui.js";
@@ -1433,7 +1448,7 @@ async function refresh(verified){
 const epoch=authEpoch;
 const u=verified?verified.user:(await sb.auth.getUser()).data.user;
 if(epoch!==authEpoch)return;
-if(u?.id!==user?.id){authEpoch++;sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectList").replaceChildren();$("projectStatusFilter").value="";$("projectSearch").value="";$("projectSort").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();for(const id of ["reportListSearch","reportListStatus","reportListSort"])$(id).value="";$("reportListEmpty").hidden=true;workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null)}user=u;void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
+if(u?.id!==user?.id){authEpoch++;sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectList").replaceChildren();$("projectStatusFilter").value="";$("projectSearch").value="";$("projectSort").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();for(const id of ["reportListSearch","reportListStatus","reportListSort"])$(id).value="";$("reportListEmpty").hidden=true;workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null);projectFxHistory.setScope(null,null)}user=u;void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
 const p=verified?{data:verified.profile}:await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();
 if(u.id!==user?.id||currentEpoch!==authEpoch)return;
 if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
@@ -1879,6 +1894,7 @@ $("reportProject").addEventListener("change",reportEstimateLink.reset);
 $("reportZone").addEventListener("change",reportEstimateLink.reset);
 const projectCurrency=mountProjectCurrency({sb,panel:$("projectCurrencyPanel")});
 const currencySelection=$("projectCurrencySelect");
+const projectFxHistory=mountProjectFxHistory(sb,$("projectFxHistory"));
 function syncProjectCurrency(){
   const previous=currencySelection.value;
   currencySelection.replaceChildren(...projects.map(project=>new Option(project.name,project.id)));
@@ -1886,6 +1902,8 @@ function syncProjectCurrency(){
   const projectId=currencySelection.value;
   void projectCurrency.setScope($("projectCurrencySettings").open&&user&&profile?.active&&projectId
     ?{actor:user.id,profile,projectId}:null);
+  const canEditFx=$("projectCurrencySettings").open&&profile?.active&&profile.role==="owner";
+  projectFxHistory.setScope(canEditFx?user?.id:null,canEditFx?projectId:null);
 }
 currencySelection.onchange=syncProjectCurrency;
 $("projectCurrencySettings").addEventListener("toggle",syncProjectCurrency);
