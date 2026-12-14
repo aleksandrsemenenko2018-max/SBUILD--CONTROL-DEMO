@@ -67,7 +67,12 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
         card.append(element('p','Окремі роботи в довіднику'),operations);
       }
       if (work.unit) {
+        const discrete = ['шт', 'комплект', 'полюс'].includes(work.unit);
         const count = quantityInput(card, 'Обсяг, ' + work.unit);
+        if (!discrete) {
+          count.inputMode = 'decimal';
+          count.maxLength = 13;
+        }
         const use = element('button', 'Перенести операцію в чернетку');
         use.type = 'button';
         const feedback = element('p');
@@ -78,12 +83,14 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
             feedback.textContent = 'Спочатку виберіть об’єкт і зону звіту.';
             return;
           }
-          if (!/^[1-9][0-9]{0,8}$/.test(count.value.trim())) {
-            feedback.textContent = 'Введіть додатну цілу кількість.';
+          const text = count.value.trim();
+          const format = discrete ? /^[1-9][0-9]{0,8}$/ : /^\d{1,9}(?:[.,]\d{1,3})?$/;
+          const quantity = Number(text.replace(',', '.'));
+          if (!format.test(text) || quantity <= 0) {
+            feedback.textContent = discrete ? 'Введіть додатну цілу кількість.' : 'Введіть додатний обсяг до трьох десяткових знаків.';
             return;
           }
-          const applied = onApply({ ...scope, description:work.label,
-            unit:work.unit, quantity:Number(count.value) });
+          const applied = onApply({ ...scope, description:work.label, unit:work.unit, quantity });
           feedback.textContent = applied ? 'Операцію перенесено в чернетку. Звіт ще не надіслано.' : '';
         };
         card.append(use, feedback);

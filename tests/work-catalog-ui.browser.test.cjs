@@ -62,6 +62,14 @@ test('Ukrainian specialty and work search keeps inspection steps separate from c
     assert.deepEqual(await page.evaluate(() => window.applied),[{
       actor:'worker', projectId:'project-a', zoneId:'room-a', description:'Маркування груп щита', unit:'шт', quantity:4,
     }]);
+    await page.getByLabel('Спеціальність').selectOption('plaster');
+    await page.getByLabel('Пошук роботи').fill('Нанесення штукатурного шару');
+    const coat = page.locator('article').filter({ hasText:'Нанесення штукатурного шару' });
+    await coat.getByLabel('Обсяг, м²').fill('2,345');
+    await coat.getByRole('button', { name:'Перенести операцію в чернетку' }).click();
+    assert.deepEqual(await page.evaluate(() => window.applied.at(-1)),{
+      actor:'worker', projectId:'project-a', zoneId:'room-a', description:'Нанесення штукатурного шару', unit:'м²', quantity:2.345,
+    });
   });
 });
 

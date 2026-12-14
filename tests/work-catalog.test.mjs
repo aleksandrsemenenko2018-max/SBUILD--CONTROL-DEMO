@@ -17,6 +17,12 @@ test('local catalog reuses existing specialty keys and links reviewed inspection
   ]);
   assert.equal(getCatalogWork('electrical.panel-installation').requirement,56);
   assert.equal(getCatalogWork('electrical.breaker-count').requirement,57);
+  for (const specialty of specialties.filter(row => row.id !== 'electrical')) {
+    const work = getCatalogWork(specialty.id + '.work');
+    const operations = work.operationIds.map(getCatalogWork);
+    assert.ok(operations.length >= 2);
+    assert.ok(operations.every(row => row.specialtyId === specialty.id && row.unit && !row.inspectionSteps.length));
+  }
   assert.equal(getCatalogWork('00999999-0000-4000-8000-000000000001'),null);
   for (const row of searchWorkCatalog()) {
     assert.equal(Object.hasOwn(row,'catalog_id'),false);

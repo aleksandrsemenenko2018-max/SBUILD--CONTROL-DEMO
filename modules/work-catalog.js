@@ -30,10 +30,31 @@ const breakerModes = Object.freeze([
   Object.freeze({ id:'poles',label:'За полюсами',unit:'полюс' }),
 ]);
 
+const operations = {
+  plaster: [['substrate','Підготовка основи під штукатурку','м²'],['coat','Нанесення штукатурного шару','м²']],
+  drywall: [['frame','Монтаж каркаса ГКЛ','м.п.'],['cladding','Обшивка каркаса листами ГКЛ','м²']],
+  plumbing: [['pipes','Монтаж ділянки трубопроводу','м.п.'],['fixtures','Монтаж сантехнічних приладів','шт']],
+  roofing: [['membrane','Укладання покрівельної мембрани','м²'],['cover','Монтаж покрівельного покриття','м²']],
+  painting: [['primer','Ґрунтування поверхні під фарбування','м²'],['coat','Фарбування поверхні','м²']],
+  tiling: [['layout','Облицювання поверхні плиткою','м²'],['joints','Заповнення плиткових швів','м²']],
+  concrete: [['forms','Монтаж опалубки','м²'],['placement','Укладання бетонної суміші','м³']],
+  masonry: [['walls','Мурування стін','м³'],['partitions','Мурування перегородок','м²']],
+  flooring: [['screed','Улаштування стяжки','м²'],['finish','Монтаж підлогового покриття','м²']],
+  facade: [['insulation','Монтаж фасадного утеплювача','м²'],['reinforced-layer','Улаштування армованого фасадного шару','м²']],
+  waterproofing: [['coat','Нанесення гідроізоляційного шару','м²'],['junctions','Гідроізоляція стиків та примикань','м.п.']],
+  general: [['dismantling','Демонтаж визначеної конструкції','м²'],['preparation','Підготовка зони виконання робіт','м²']],
+};
 const work = specialties.map(({ id,label }) => ({
   id:id + '.work',specialtyId:id,label,inspectionSteps:inspectionSteps(id),
-  operationIds:Object.freeze(id === 'electrical' ? ['electrical.panel-installation'] : []),
+  operationIds:Object.freeze(id === 'electrical'
+    ? ['electrical.panel-installation'] : operations[id].map(([slug]) => id + '.' + slug)),
 }));
+for (const [specialtyId, positions] of Object.entries(operations)) {
+  for (const [slug,label,unit] of positions) {
+    work.push({id:specialtyId + '.' + slug,specialtyId,label,unit,
+      operationIds:Object.freeze([]),inspectionSteps:Object.freeze([]),requirement:54});
+  }
+}
 work.push({
   id:'electrical.panel-installation',specialtyId:'electrical',label:'Монтаж електрощитів',
   inspectionSteps:inspectionSteps('electrical'),
