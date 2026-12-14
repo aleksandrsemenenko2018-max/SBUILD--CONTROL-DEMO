@@ -520,20 +520,25 @@ test('project details are edited in place only after the server confirms the sam
   }
 });
 
-test('drafts route to the selected designer, foreman and director of the active project', async () => {
+test('drafts route by exact contact across design, management and building trades', async () => {
   const browser = await launchBrowser();
   const project = projects[0];
   const recipients = [
     { id: 'designer-a', role: 'designer', name: 'Дизайнер А' },
     { id: 'foreman-a', role: 'foreman', name: 'Виконроб А' },
-    { id: 'director-a', role: 'director', name: 'Директор А' }
+    { id: 'director-a', role: 'director', name: 'Директор А' },
+    { id: 'electrician-a', role: 'other', name: 'Електрик А' },
+    { id: 'plumber-a', role: 'other', name: 'Сантехнік А' },
   ].map(contact => ({ ...contact, project_id: project.id, telegram_connected: true }));
-  const foreign = { ...recipients[0], id: 'designer-b', name: 'Дизайнер Б', project_id: projects[1].id };
+  const foreign = [
+    { ...recipients[0], id: 'designer-b', name: 'Дизайнер Б', project_id: projects[1].id },
+    { ...recipients.at(-1), id: 'plumber-b', name: 'Сантехнік Б', project_id: projects[1].id },
+  ];
   const drafts = [];
   const flow = await openPage(browser, request => {
     const { method, pathname, body } = request;
     if (method === 'GET' && pathname.endsWith('/rpc/sbuild_list_project_contacts')) {
-      return { json: [...recipients, foreign] };
+      return { json: [...recipients, ...foreign] };
     }
     if (pathname.endsWith('/sbuild_questions')) {
       if (method === 'GET') return { json: drafts };
@@ -555,7 +560,7 @@ test('drafts route to the selected designer, foreman and director of the active 
     const picker = page.locator('#sbuildQuestionContact');
     await form.waitFor({ state: 'visible' });
     await picker.locator('option[value="designer-a"]').waitFor({ state: 'attached' });
-    assert.equal(await picker.locator('option[value="designer-b"]').count(), 0);
+    assert.equal(await picker.locator('option[value="designer-b"], option[value="plumber-b"]').count(), 0);
     for (const [index, contact] of recipients.entries()) {
       if (await form.isHidden()) await panel.getByText('＋ Нове звернення', { exact: true }).click();
       const choices = form.locator('#sbuildRecipientChoices button');
@@ -563,7 +568,7 @@ test('drafts route to the selected designer, foreman and director of the active 
         'expected ' + contact.name + ' in ' + (await choices.allTextContents()).join(', '));
       await choices.filter({ hasText: contact.name }).click();
       assert.equal(await picker.inputValue(), contact.id);
-      await form.locator('[name="description"]').fill('Синтетичне звернення ' + contact.role);
+      await form.locator('[name="description"]').fill('Синтетичне звернення ' + contact.name);
       await form.getByRole('button', { name: 'Зберегти звернення' }).click();
       await page.waitForFunction(() => document.querySelector('#sbuildQuestionForm button[type="submit"]').disabled === false);
       assert.equal(drafts.length, index + 1);
