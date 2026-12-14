@@ -559,7 +559,7 @@ test('worker uploads an allowed photo once and retries its report registration',
   let measurementWrites = 0;
   let photo;
   await openRolePanel('worker', request => {
-    const { method, pathname, body, contentType, rawBody } = request;
+    const { method, pathname, body, contentType, rawBody, searchParams } = request;
     if (method === 'POST' && pathname.startsWith(objectPrefix)) {
       uploads += 1;
       const path = pathname.slice(objectPrefix.length);
@@ -590,6 +590,12 @@ test('worker uploads an allowed photo once and retries its report registration',
       assert.equal(body.p_unit, 'm');
       measurements.push({ photo_id: body.p_photo_id, label: body.p_label, value: body.p_value, unit: body.p_unit });
       return { json: body.p_id };
+    }
+    if (method === 'GET' && pathname.endsWith('/sbuild_private_project_photo_archive')) {
+      assert.equal(searchParams.get('p_project_id'), projectId);
+      assert.equal(searchParams.get('p_start'), '2026-11-01');
+      assert.equal(searchParams.get('p_end'), '2026-11-30');
+      return { json: [{ ...photo, report_id: reportId, created_at: '2026-11-15T12:00:00Z' }] };
     }
     if (method === 'GET' && pathname.endsWith('/sbuild_my_hidden_photo_reminders')) {
       return { json: photo ? [] : [{ report_id: reportId, message: 'Потрібне фото прихованих робіт' }] };
@@ -635,6 +641,12 @@ test('worker uploads an allowed photo once and retries its report registration',
     });
     await panel.getByRole('button', { name: 'Закрити фото' }).click();
     assert.equal(await dimensions.isVisible(), false);
+    const archive = panel.locator('#projectPhotoArchive');
+    await archive.locator('summary').click();
+    await archive.getByLabel('Початок періоду').fill('2026-11-01');
+    await archive.getByLabel('Кінець періоду').fill('2026-11-30');
+    await archive.getByRole('button', { name: 'Показати фото' }).click();
+    await archive.getByText(/2026-11-15T12:00:00Z.*hidden_before_close/).waitFor();
 
     reportStatus = 'owner_approved';
     await panel.locator('#photoProject').dispatchEvent('change');

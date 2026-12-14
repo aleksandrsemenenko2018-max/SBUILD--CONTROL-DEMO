@@ -901,7 +901,16 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label><input type="checkbox" name="subject" value="waterproofing"> Гідроізоляція</label>
 <button type="submit">Зберегти види обов’язкових фото</button>
 </form>
-</section><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><section id="hiddenPhotoReminders" hidden><h3>Нагадування про приховані роботи</h3><ul></ul></section><div id="photoGallery"></div>
+</section><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><details id="projectPhotoArchive" hidden>
+<summary>Приватний фотоархів об’єкта</summary>
+<form>
+<label>Початок періоду<input type="date" name="start" required></label>
+<label>Кінець періоду<input type="date" name="end" required></label>
+<button type="submit">Показати фото</button>
+</form>
+<ol></ol><p role="status"></p>
+<button type="button" data-archive-next hidden>Наступні фото</button>
+</details><section id="hiddenPhotoReminders" hidden><h3>Нагадування про приховані роботи</h3><ul></ul></section><div id="photoGallery"></div>
 <section id="workPhotoQuestionViewer" hidden>
 <button type="button" id="workPhotoQuestionClose">Закрити фото</button>
 <div style="position:relative"><img id="workPhotoQuestionImage" alt="Приватне фото роботи" style="display:block;max-width:100%;max-height:65vh" referrerpolicy="no-referrer"></div>
@@ -1214,6 +1223,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details></section></div></main><script type="module">
 import {mountWorkerProductionFinance} from "./modules/worker-production-finance.js";
 import {mountChecklistPhotoLinks} from "./modules/checklist-photo-links.js";
+import {mountProjectPhotoArchive} from "./modules/project-photo-archive.js";
 import {mountCustomerHiddenPhotoShare} from "./modules/customer-hidden-archive.js";
 import {mountClientReportPayments} from "./modules/client-report-payments.js";
 import {mountCustomerRecheckInbox} from "./modules/customer-volume-recheck.js";
@@ -2738,6 +2748,22 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.ge
 const now=new Date(),monday=new Date(now);monday.setDate(now.getDate()-(now.getDay()+6)%7);e("clientWeek").value=iso(monday);
 const fill=(id,items,placeholder)=>{const x=e(id),old=x.value;x.replaceChildren();if(placeholder)x.add(new Option(placeholder,""));for(const item of items)x.add(new Option(item.name,item.id));if([...x.options].some(o=>o.value===old))x.value=old};
 let reports=[],photoRows=[];
+const projectPhotoArchive=mountProjectPhotoArchive({
+ sb,panel:e("projectPhotoArchive"),
+ getScope:()=>{
+  const project=e("photoProject").value;
+  return user&&profile?.active&&projects.some(item=>item.id===project)&&
+   ["owner","technical_director","commercial_director","foreman","brigadier","worker","accountant"].includes(profile.role)
+    ?{actor:user.id,project}:null;
+ },
+ async openPhoto(path,isCurrent){
+  const {data,error}=await sb.storage.from("sbuild-work-photos").createSignedUrl(path,120);
+  if(!isCurrent())return;
+  const url=signedStorageUrl(data?.signedUrl,sbuildStorageOrigin,"sbuild-work-photos");
+  if(error||!url)throw new Error("Фото недоступне.");
+  window.open(url,"_blank","noopener,noreferrer");
+ }
+});
 const hiddenPhotoReminders=e("hiddenPhotoReminders");
 const hiddenReminderList=hiddenPhotoReminders.querySelector("ul");
 let reminderVersion=0;
@@ -2911,6 +2937,7 @@ async function load(){
  customerRecheckInbox.sync();
  const previousProject=e("photoProject").value;
  fill("photoProject",projects);const pid=e("photoProject").value;
+ projectPhotoArchive.reset();
  customerRecheckInbox.sync();
  if(pid!==previousProject){clearClientReport();clearClientChargeForm()}
  if(!pid){
@@ -3532,6 +3559,7 @@ clientPrint.onclick=async()=>{
 };
 return ()=>{
  closePhotoQuestions();
+ projectPhotoArchive.reset();
  clearHiddenPhotoReminders();
   hideSubjectRules();
   photoMeasurements.reset(true);
