@@ -901,7 +901,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label><input type="checkbox" name="subject" value="waterproofing"> Гідроізоляція</label>
 <button type="submit">Зберегти види обов’язкових фото</button>
 </form>
-</section><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><div id="photoGallery"></div>
+</section><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><section id="hiddenPhotoReminders" hidden><h3>Нагадування про приховані роботи</h3><ul></ul></section><div id="photoGallery"></div>
 <section id="workPhotoQuestionViewer" hidden>
 <button type="button" id="workPhotoQuestionClose">Закрити фото</button>
 <div style="position:relative"><img id="workPhotoQuestionImage" alt="Приватне фото роботи" style="display:block;max-width:100%;max-height:65vh" referrerpolicy="no-referrer"></div>
@@ -2738,6 +2738,38 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.ge
 const now=new Date(),monday=new Date(now);monday.setDate(now.getDate()-(now.getDay()+6)%7);e("clientWeek").value=iso(monday);
 const fill=(id,items,placeholder)=>{const x=e(id),old=x.value;x.replaceChildren();if(placeholder)x.add(new Option(placeholder,""));for(const item of items)x.add(new Option(item.name,item.id));if([...x.options].some(o=>o.value===old))x.value=old};
 let reports=[],photoRows=[];
+const hiddenPhotoReminders=e("hiddenPhotoReminders");
+const hiddenReminderList=hiddenPhotoReminders.querySelector("ul");
+let reminderVersion=0;
+function clearHiddenPhotoReminders(){
+ reminderVersion++;
+ hiddenPhotoReminders.hidden=true;
+ hiddenReminderList.replaceChildren();
+}
+async function loadHiddenPhotoReminders(pid,actor,request){
+ clearHiddenPhotoReminders();
+ const attempt=reminderVersion;
+ try{
+  const {data,error}=await sb.rpc("sbuild_my_hidden_photo_reminders",{p_project_id:pid},{get:true});
+  if(error||!Array.isArray(data)||attempt!==reminderVersion||actor!==user?.id||request!==reportRequest||pid!==e("photoProject").value)return;
+  const local=new Map(reports.map(report=>[report.id,report]));
+  for(const reminder of data){
+   const report=local.get(reminder.report_id);
+   if(!report)continue;
+   const item=document.createElement("li"),button=document.createElement("button");
+   button.type="button";
+   button.textContent="Відкрити звіт";
+   button.onclick=()=>{
+    if(actor!==user?.id||request!==reportRequest||pid!==e("photoProject").value)return;
+    e("photoReport").value=report.id;
+    e("photoReport").dispatchEvent(new Event("change"));
+   };
+   item.append(report.description+" · "+reminder.message+" ",button);
+   hiddenReminderList.append(item);
+  }
+  hiddenPhotoReminders.hidden=!hiddenReminderList.childElementCount;
+ }catch{}
+}
 let reportRequest=0,photoRequest=0;
 let pendingPhoto=null;
 const photoSubjects=new Map([
@@ -2870,6 +2902,7 @@ function updateRecheck(){
 ruleForm.elements.hidden.addEventListener("change",updateRecheck);
 async function load(){
  closePhotoQuestions();
+ clearHiddenPhotoReminders();
  hideSubjectRules();
  if(!user)return;
  const request=++reportRequest,actor=user.id;
@@ -2893,6 +2926,7 @@ async function load(){
  reports=res.data||[];
  fill("photoReport",reports.map(r=>({id:r.id,name:r.work_date+" · "+r.description+" · "+r.status})),"Оберіть роботу");
  await loadPhotos();
+ if(profile?.active&&["worker","brigadier"].includes(profile.role))await loadHiddenPhotoReminders(pid,actor,request);
 }
 async function loadPhotos(){
  closePhotoQuestions();
@@ -2972,7 +3006,10 @@ e("photoUploadForm").onsubmit=async ev=>{
   if(error){msg.textContent="Фото завантажено. Спробуйте ще раз зберегти запис: "+error.message;return}
   pendingPhoto=null;form.reset();
   await loadPhotos();
-  if(selected())msg.textContent="Фото збережено · "+msg.textContent;
+  if(selected()){
+   msg.textContent="Фото збережено · "+msg.textContent;
+   if(profile?.active&&["worker","brigadier"].includes(profile.role))void loadHiddenPhotoReminders(pid,actor,reportRequest);
+  }
  }catch{if(selected())msg.textContent="Не вдалося зберегти фото. Спробуйте ще раз."}
  finally{button.disabled=false}
 };
@@ -3495,6 +3532,7 @@ clientPrint.onclick=async()=>{
 };
 return ()=>{
  closePhotoQuestions();
+ clearHiddenPhotoReminders();
   hideSubjectRules();
   photoMeasurements.reset(true);
  reportRequest+=1;photoRequest+=1;reports=[];photoRows=[];pendingPhoto=null;

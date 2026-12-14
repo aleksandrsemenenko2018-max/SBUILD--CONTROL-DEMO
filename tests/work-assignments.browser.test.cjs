@@ -591,13 +591,19 @@ test('worker uploads an allowed photo once and retries its report registration',
       measurements.push({ photo_id: body.p_photo_id, label: body.p_label, value: body.p_value, unit: body.p_unit });
       return { json: body.p_id };
     }
+    if (method === 'GET' && pathname.endsWith('/sbuild_my_hidden_photo_reminders')) {
+      return { json: photo ? [] : [{ report_id: reportId, message: 'Потрібне фото прихованих робіт' }] };
+    }
     if (method === 'GET' && pathname === '/rest/v1/sbuild_work_photos') {
       return { json: photo ? [photo] : [] };
     }
     const photoReports = photoReportMock(request);
     if (photoReports) return { json: [{ ...photoReports.json[0], worker_id: workerId, status: reportStatus }] };
   }, async panel => {
-    await panel.locator('#photoReport').selectOption(reportId);
+    const alerts = panel.locator('#hiddenPhotoReminders');
+    await alerts.getByText(/Потрібне фото прихованих робіт/).waitFor();
+    await alerts.getByRole('button', { name: 'Відкрити звіт' }).click();
+    assert.equal(await panel.locator('#photoReport').inputValue(), reportId);
     const form = panel.locator('#photoUploadForm');
     const file = form.locator('input[type="file"]');
     const save = form.locator('button');
@@ -613,6 +619,7 @@ test('worker uploads an allowed photo once and retries its report registration',
     await panel.getByText(/Фото завантажено. Спробуйте ще раз зберегти запис/).waitFor();
     await save.click();
     await panel.getByText(/Фото збережено/).waitFor();
+    await alerts.waitFor({ state: 'hidden' });
     await panel.locator('#photoGallery').getByText(/hidden_before_close.*Електропроводка/).waitFor();
     assert.equal(uploads, 1);
     assert.equal(registrations.length, 2);
