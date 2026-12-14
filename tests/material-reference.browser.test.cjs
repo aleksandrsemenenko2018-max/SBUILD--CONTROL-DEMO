@@ -46,6 +46,19 @@ test('shows a conditional manufacturer rate, compatibility, and a verified packa
     await pair.nth(1).selectOption('ct325');
     assert.match(await answer.innerText(), /підтвердження в довіднику немає/);
 
+    const primer = catalog.locator('[data-reference-primer]');
+    await primer.locator('summary').click();
+    await primer.getByLabel('Тип основи').selectOption('mineral');
+    await primer.getByLabel('Вбирання основи').selectOption('absorbent');
+    await primer.getByLabel('Стан основи').selectOption('prepared');
+    await primer.getByRole('button', { name: 'Звірити умови застосування' }).click();
+    await primer.getByText(/Вбирна мінеральна основа відповідає/).waitFor();
+    assert.match(await primer.getByRole('link').getAttribute('href'), /CERESIT-CT-17-uk_UA\.pdf$/);
+    await primer.getByLabel('Стан основи').selectOption('unchecked');
+    assert.equal(await primer.getByText(/Вбирна мінеральна основа відповідає/).count(), 0);
+    await primer.getByRole('button', { name: 'Звірити умови застосування' }).click();
+    await primer.getByText(/підтвердження сумісності в довіднику немає/).waitFor();
+
     const scan = catalog.locator('[data-reference-scan]');
     await scan.locator(':scope > summary').click();
     await scan.locator('[name="code"]').fill('4003982245694');

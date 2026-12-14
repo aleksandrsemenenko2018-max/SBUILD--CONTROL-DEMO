@@ -135,6 +135,14 @@ export function searchMaterialDocumentation(query) {
   });
 }
 
+export function checkCt17Substrate({ substrate, absorption, condition }) {
+  const source = productById.get('ct17').technicalSheet;
+  if (substrate === 'mineral' && absorption === 'absorbent' && condition === 'prepared') {
+    return { state: 'documented', source, text: 'Вбирна мінеральна основа відповідає наведеному виробником застосуванню CT 17.' };
+  }
+  return { state: 'unknown', source, text: 'Для цих умов підтвердження сумісності в довіднику немає.' };
+}
+
 export function findMaterialByBarcode(value) {
   if (typeof value !== 'string' || !/^\d{13}$/.test(value.trim())) return null;
   const code = value.trim();
@@ -240,7 +248,7 @@ export function renderMaterialReference(root) {
       if (scanVersion === current) status.textContent = error.message;
     }
   });
-  const selects = [...root.querySelectorAll('select')];
+  const selects = [...root.querySelectorAll('[data-reference-pair] select')];
   const result = root.querySelector('[data-reference-result]');
   for (const select of selects) {
     for (const product of materialReference) {
@@ -253,6 +261,21 @@ export function renderMaterialReference(root) {
         result.append(' ');
         link(result, 'Застосування за даними виробника', answer.source);
       }
+    });
+  }
+  const primer = root.querySelector('[data-reference-primer]');
+  const primerForm = primer?.querySelector('form');
+  if (primerForm) {
+    const result = primer.querySelector('[role=status]');
+    primerForm.addEventListener('change', () => { result.replaceChildren(); });
+    primerForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const { substrate, absorption, condition } = primerForm.elements;
+      const answer = checkCt17Substrate({
+        substrate: substrate.value, absorption: absorption.value, condition: condition.value,
+      });
+      result.textContent = answer.text + ' ';
+      link(result, 'Технічний лист CT 17', answer.source);
     });
   }
 }

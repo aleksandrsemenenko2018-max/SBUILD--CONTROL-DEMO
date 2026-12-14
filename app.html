@@ -1156,8 +1156,18 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <details id="materialReference" class="sbuild-department-fold">
 <summary>Технічні листи та сумісність матеріалів</summary>
 <div>
-<div class="grid"><label>Матеріал для підготовки<select><option value="">Оберіть матеріал</option></select></label><label>Другий матеріал<select><option value="">Оберіть матеріал</option></select></label></div>
+<div class="grid" data-reference-pair><label>Матеріал для підготовки<select><option value="">Оберіть матеріал</option></select></label><label>Другий матеріал<select><option value="">Оберіть матеріал</option></select></label></div>
 <p role="status" data-reference-result></p>
+<details data-reference-primer>
+<summary>Основа та ґрунтівка CT 17</summary>
+<form>
+<label>Тип основи<select name="substrate" required><option value="">Оберіть тип</option><option value="mineral">Мінеральна</option><option value="other">Інша або невідома</option></select></label>
+<label>Вбирання основи<select name="absorption" required><option value="">Вкажіть вбирання</option><option value="absorbent">Вбирає</option><option value="unknown">Не встановлено або не вбирає</option></select></label>
+<label>Стан основи<select name="condition" required><option value="">Оберіть стан</option><option value="prepared">Підготовлена за технічним листом</option><option value="unchecked">Не перевірено</option></select></label>
+<button type="submit">Звірити умови застосування</button>
+</form>
+<p role="status"></p>
+</details>
 <details data-reference-scan>
 <summary>Знайти матеріал за штрихкодом</summary>
 <label>Фото штрихкоду<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
