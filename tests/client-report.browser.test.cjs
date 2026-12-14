@@ -1050,3 +1050,74 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
     await browser.close();
   }
 });
+
+test('charges an exact consumption source and keeps realized material margin out of the client view', async () => {
+  const browser = await launchBrowser();
+  const actor = '00000000-0000-4000-8000-000000000091';
+  const operation = '00000000-0000-4000-8000-000000000092';
+  const writes = [];
+  let charge;
+  const flow = await openPage(browser, request => {
+    const { method, pathname, body, searchParams } = request;
+    if (pathname.endsWith('/sbuild_consumption_charge_candidates')) {
+      assert.equal(searchParams.get('p_project_id'), projectId);
+      assert.equal(searchParams.get('p_from'), '2026-11-23');
+      assert.equal(searchParams.get('p_to'), '2026-11-29');
+      return { json: charge ? [] : [{
+        actor_id: actor, operation_id: operation, charge_date: '2026-11-27',
+        material: 'Матеріал із джерелом', zone_label: 'Зона А', quantity: 2, unit: 'кг',
+      }] };
+    }
+    if (pathname.endsWith('/sbuild_confirm_consumption_client_charge')) {
+      writes.push(body);
+      assert.equal(body.p_project_id, projectId);
+      assert.equal(body.p_actor_id, actor);
+      assert.equal(body.p_operation_id, operation);
+      assert.equal(body.p_client_unit_price_cents, 5900);
+      assert.equal(body.p_confirm, true);
+      charge = { id: body.p_charge_id, project_id: projectId, kind: 'material', charge_date: '2026-11-27',
+        description: 'Матеріал із джерелом', amount_cents: 11800, quantity: 2, unit: 'кг', unit_price_cents: 5900 };
+      return { json: charge.id };
+    }
+    if (pathname.endsWith('/sbuild_published_consumption_margin')) {
+      assert.equal(searchParams.get('p_project_id'), projectId);
+      assert.equal(searchParams.get('p_start'), '2026-11-23');
+      assert.equal(searchParams.get('p_end'), '2026-11-29');
+      return { json: [{ charge_id: charge.id, charged_cents: '11800', cost_cents: '8000', margin_cents: '3800' }] };
+    }
+    if (method === 'GET' && pathname.endsWith('/sbuild_client_report_charges')) return { json: charge ? [charge] : [] };
+    if (pathname.endsWith('/sbuild_owner_work_report_rates') && searchParams.has('p_start')) return { json: [] };
+    return mock(request);
+  });
+  try {
+    const { page } = flow;
+    await signIn(page);
+    await page.locator('[data-tab="reports"]').click();
+    await page.locator('#sbuildPhotos > summary').click();
+    await page.locator('#photoProject option').filter({ hasText: 'Тестовий об’єкт' }).waitFor({ state: 'attached' });
+    await page.locator('#clientWeek').fill('2026-11-23');
+    await page.locator('#clientReportCharges > summary').click();
+    const panel = page.locator('#consumptionClientCharge');
+    await panel.locator('summary').click();
+    await panel.getByRole('button', { name: 'Завантажити використані матеріали' }).click();
+    const source = panel.getByLabel('Запис фактичного використання');
+    await source.locator('option').filter({ hasText: 'Зона А · Матеріал із джерелом · 2 кг' }).waitFor({ state: 'attached' });
+    await source.selectOption('0');
+    await panel.getByLabel('Ціна замовника за одиницю, грн').fill('59,00');
+    const approve = panel.getByRole('button', { name: 'Погодити використаний матеріал' });
+    await approve.click();
+    assert.equal(writes.length, 0);
+    await panel.getByRole('checkbox').check();
+    await approve.click();
+    const report = page.locator('#clientReportResult');
+    await report.getByText(/Матеріал із джерелом/).waitFor();
+    await panel.getByRole('button', { name: 'Звірити маржу виданих матеріалів' }).click();
+    await panel.getByText(/Видано 118,00.*Собівартість 80,00.*Маржа 38,00/).waitFor();
+    assert.doesNotMatch(await report.innerText(), /Собівартість|Маржа|80,00|38,00/);
+    assert.equal(writes.length, 1);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

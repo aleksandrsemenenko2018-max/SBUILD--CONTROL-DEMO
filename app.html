@@ -1073,6 +1073,19 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </form>
 <p id="clientReportChargeStatus" role="status"></p>
 <ul id="clientReportChargeList"></ul>
+<details id="consumptionClientCharge">
+<summary>Нарахування за використаними матеріалами</summary>
+<button type="button" data-consumption-candidates>Завантажити використані матеріали</button>
+<form>
+<label>Запис фактичного використання<select name="source" required><option value="">Оберіть запис використання</option></select></label>
+<label>Ціна замовника за одиницю, грн<input name="price" inputmode="decimal" maxlength="17" required></label>
+<label><input name="confirmed" type="checkbox" required> Погоджено нарахування за цим записом</label>
+<button type="submit" disabled>Погодити використаний матеріал</button>
+</form>
+<p data-consumption-charge-status role="status"></p>
+<button type="button" data-consumption-margin-load>Звірити маржу виданих матеріалів</button>
+<p data-consumption-margin role="status"></p>
+</details>
 </div>
 </details>
 </section></div></details><details id="sbuildAssignments" class="sbuild-department-fold">
@@ -1362,6 +1375,7 @@ import { mountWorkPhotoRechecks } from "./modules/work-photo-rechecks.js";
 import { mountOperationPublication, publishedReceiptImages } from "./modules/client-operation-publication-ui.js";
 import { normalizeClientPurchasePlan, mountClientPurchasePlanEditor } from "./modules/client-purchase-plan.js";
 import { clientFinancialBalanceRows } from "./modules/client-report-financial-balance.js";
+import { mountConsumptionClientCharge } from "./modules/consumption-client-charge.js";
 import { buildClientReport, buildPublishedClientReport, frozenPublicationHeadings, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, clientLocationRows, clientLocationCsv, readClientReportSnapshot, renderClientReport, reportPeriod, reportWeek } from "./modules/client-report.js";
 import { summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
@@ -3460,6 +3474,16 @@ customerShare.addEventListener("toggle",async()=>{
 const clientCsv=e("clientReportCsv"),locationCsv=e("clientLocationCsv"),clientXlsx=e("clientReportXlsx"),clientSnapshot=e("clientReportSnapshot");
 const clientChargeForm=e("clientReportChargeForm"),clientChargeStatus=e("clientReportChargeStatus"),clientChargeList=e("clientReportChargeList");
 const clientIsOwner=()=>Boolean(user&&profile?.active&&profile.role==="owner");
+const consumptionCharge=mountConsumptionClientCharge(sb,e("consumptionClientCharge"),()=>{
+ if(!clientIsOwner()||!e("clientReportCharges").open||!e("photoProject").value||!e("clientWeek").value)return null;
+ try{
+  const {start,end}=reportPeriod(e("clientWeek").value,e("clientEnd").value);
+  return {actor:user.id,project:e("photoProject").value,start,end};
+ }catch{return null}
+},()=>clientBuild.onclick());
+e("clientReportCharges").addEventListener("toggle",()=>{
+ if(!e("clientReportCharges").open)consumptionCharge.reset();
+});
 const customerRequestInbox=mountCustomerRequests(sb,e("customerRequestInbox"),()=>{
  const project=e("photoProject").value;
  return user?.id&&profile?.active&&["owner","foreman"].includes(profile.role)&&projects.some(entry=>entry.id===project)
@@ -3528,6 +3552,7 @@ function clearClientReport(){
 }
 
 function clearClientChargeForm(){
+ consumptionCharge.reset();
  clientChargeForm.reset();
  clientChargeForm.elements.kind.onchange?.();
  clientChargeForm.elements.date.value=e("clientWeek").value;

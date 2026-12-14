@@ -113,6 +113,13 @@ run_suite sbuild_communications_test tests/sql/communications-setup.sql \
   supabase/migrations/20261127230500_scope_project_communications.sql \
   supabase/migrations/20261127230501_protect_telegram_contact_tokens.sql tests/sql/communications-assertions.sql \
   supabase/migrations/20261127231500_reconcile_telegram_delivery.sql tests/sql/telegram-delivery.sql
+createdb --maintenance-db=postgres --template=sbuild_delegated_payroll_chain_test sbuild_client_consumption_charge_test
+psql -X -v ON_ERROR_STOP=1 -d sbuild_client_consumption_charge_test \
+  -f supabase/staged/client_operation_publication.sql -f tests/sql/client-operation-attachments-fixture.sql \
+  -f supabase/staged/client_operation_attachments.sql -f supabase/staged/client_material_detail.sql \
+  -f supabase/staged/client_report_charge_project_scope.sql -f supabase/staged/client_consumption_charge.sql \
+  -f tests/sql/client-consumption-charge.sql
+
 run_suite sbuild_quality_defects_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql supabase/staged/quality_defects.sql tests/sql/quality-defects.sql
 
