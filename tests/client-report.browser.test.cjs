@@ -961,12 +961,15 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
     const cabinet = page.locator('#sbuildCustomerCabinet');
     await cabinet.getByText('2026-11-23 — 2026-11-29', { exact: true }).filter({ visible: true }).click();
     await cabinet.getByText('Дозволена робота', { exact: true }).waitFor();
+    await cabinet.getByRole('heading', { name: 'Хід робіт за доступними звітами' }).waitFor();
+    await cabinet.getByText('2026-11-23 — 2026-11-29 · 2 м²', { exact: true }).waitFor();
     assert.equal(await page.locator('#workspace').isVisible(), false);
     assert.equal(await cabinet.getByRole('combobox').locator('option').count(), 1);
     allowed = false;
     await cabinet.getByRole('button', { name: 'Оновити звіти' }).click();
     await cabinet.getByText('Немає об’єктів із доступними звітами.').waitFor();
     assert.equal(await cabinet.getByText('Дозволена робота', { exact: true }).count(), 0);
+    assert.equal(await cabinet.getByRole('heading', { name: 'Хід робіт за доступними звітами' }).count(), 0);
     flow.assertClean();
   } finally {
     await flow.context.close();
