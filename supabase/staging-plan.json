@@ -370,6 +370,10 @@
       "after": ["staged/material_shipments.sql"]
     },
     {
+      "file": "staged/material_request_estimate_links.sql",
+      "after": ["staged/material_request_integrity.sql", "migrations/20261128003000_warehouse_operations.sql"]
+    },
+    {
       "file": "staged/warehouse_private_price_history.sql",
       "after": [
         "migrations/20261128003000_warehouse_operations.sql"

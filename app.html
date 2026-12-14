@@ -1557,6 +1557,7 @@ function appendWorkReportReturnControls(row,report,manager){
 import { mountCompanyRecordedLedger } from "./modules/company-recorded-ledger.js";
 import { materialBudgetStatus } from "./modules/material-budget-status.js";
 import { mountInventoryMovementHistory } from "./modules/inventory-movement-history.js";
+import { mountMaterialEstimateLink } from "./modules/material-estimate-link.js";
 import { mountMaterialShipments } from "./modules/material-shipment-ui.js";
 import { mountCustomerRequests } from "./modules/customer-requests.js";
 import { mountAdditionalWorkProposals } from "./modules/additional-work-proposals.js";
@@ -2726,6 +2727,9 @@ async function load(refreshCustodyPanel=true){
   };
   line.append(b);
  }
+ if(owner&&["approved","ordered","delivered"].includes(q.status))mountMaterialEstimateLink(sb,line,{
+  request:q.id,project:pid,isCurrent:()=>line.isConnected&&actor===user?.id&&hasPrivateExpenseAccess()&&pid===e("matProject").value
+ });
  if(!manager&&["approved","ordered","delivered"].includes(q.status))mountMaterialShipments(sb,line,{
   request:q.id,project:pid,canManage:false,
   isCurrent:()=>line.isConnected&&actor===user?.id&&pid===e("matProject").value

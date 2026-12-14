@@ -13,6 +13,9 @@ test('approving a material request routes it to the configured recipient for ack
   let assignment = null;
   let shipment = null;
   let overrun = null;
+  const estimateRow = '00000000-0000-4000-8000-000000000012';
+  let estimateLink;
+
   const timestamp = '2026-12-12T09:00:00Z';
   const flows = [];
 
@@ -36,6 +39,17 @@ test('approving a material request routes it to the configured recipient for ack
       }
       if (pathname.endsWith('/rpc/sbuild_material_request_manager_roster')) {
         return { json: [{ user_id: foreman.id, full_name: 'Виконроб QA' }] };
+      }
+      if (pathname.endsWith('/sbuild_material_estimate_candidates')) {
+        assert.equal(role, 'owner');
+        assert.equal(searchParams.get('p_request_id'), request.id);
+        return { json: [{ estimate_item_id: estimateRow, description: 'Фарба для першого шару', unit: 'л' }] };
+      }
+      if (pathname.endsWith('/sbuild_link_material_request_estimate_item')) {
+        assert.equal(role, 'owner');
+        assert.deepEqual(body, { p_request_id: request.id, p_estimate_item_id: estimateRow });
+        estimateLink = { estimate_item_id: estimateRow, linked_at: timestamp };
+        return { json: request.id };
       }
       if (pathname.endsWith('/sbuild_propose_material_overrun')) {
         assert.equal(user.id, manager);
@@ -78,6 +92,11 @@ test('approving a material request routes it to the configured recipient for ack
         if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: role, role, active: true }] };
         if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
         if (pathname.endsWith('/sbuild_material_requests')) return { json: [request] };
+        if (pathname.endsWith('/sbuild_material_request_estimate_links')) {
+          assert.equal(searchParams.get('request_id'), 'eq.' + request.id);
+          return { json: estimateLink ? [estimateLink] : [] };
+        }
+        if (pathname.endsWith('/sbuild_material_estimate_movement_history')) return { json: [] };
         if (pathname.endsWith('/sbuild_material_overrun_history')) {
           assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
           assert.equal(searchParams.get('request_id'), 'eq.' + request.id);
@@ -120,6 +139,13 @@ test('approving a material request routes it to the configured recipient for ack
     await ownerPage.getByText('Очікує підтвердження відповідального.').waitFor();
     assert.equal(await ownerPage.getByRole('button', { name: 'Підтвердити отримання заявки' }).count(), 0);
 
+    const link = ownerPage.locator('[data-material-estimate-link]');
+    await link.locator('summary').click();
+    await link.getByLabel('Погоджена позиція').selectOption(estimateRow);
+    ownerPage.once('dialog', dialog => dialog.accept());
+    await link.getByRole('button', { name: 'Прив’язати точний рядок' }).click();
+    await link.getByText('Прив’язку збережено.', { exact: true }).waitFor();
+    await link.getByText('Рухів поки немає.', { exact: true }).waitFor();
     const foremanPage = await openMaterials(foreman, 'foreman');
     await foremanPage.getByRole('button', { name: 'Підтвердити отримання заявки' }).click();
     await foremanPage.getByText('Отримання підтверджено.').waitFor();
