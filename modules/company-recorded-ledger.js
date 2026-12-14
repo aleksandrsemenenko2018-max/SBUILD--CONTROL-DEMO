@@ -84,14 +84,20 @@ export function mountCompanyRecordedLedger(db, panel, getActor) {
         cell.textContent = label;
         header.append(cell);
       }
+      function rowHeading(line, text) {
+        const cell = doc.createElement('th');
+        cell.scope = 'row';
+        cell.textContent = text;
+        line.append(cell);
+      }
       const body = table.createTBody();
       for (const row of data) {
         const line = body.insertRow();
-        line.insertCell().textContent = row.project_name;
+        rowHeading(line, row.project_name);
         for (const [key] of columns) line.insertCell().textContent = amount(BigInt(row[key]));
       }
       const bottom = table.createTFoot().insertRow();
-      bottom.insertCell().textContent = 'Разом за журналом';
+      rowHeading(bottom, 'Разом за журналом');
       for (const [key] of columns) bottom.insertCell().textContent = amount(total[key]);
       result.append(table);
       status.textContent = '';

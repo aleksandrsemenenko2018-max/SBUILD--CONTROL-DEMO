@@ -89,6 +89,18 @@ test('records an advance once after an interrupted response and reverses it with
     await company.getByRole('button', { name: 'Показати операції компанії' }).click();
     await company.getByText('Другий об’єкт QA', { exact: true }).waitFor();
     assert.match(await company.locator('tfoot').innerText(), /Разом за журналом.*201,01/su);
+    const tableRegion = company.getByRole('region', { name: 'Проведені операції компанії' });
+    const table = tableRegion.getByRole('table', { name: 'Операції за журналом компанії, UAH' });
+    assert.equal(await table.getByRole('rowheader', { name: 'Другий об’єкт QA' }).count(), 1);
+    assert.equal(await table.getByRole('columnheader').count(), 6);
+    await tableRegion.focus();
+    assert.equal(await tableRegion.evaluate(element => element === document.activeElement), true);
+    const layout = await tableRegion.evaluate(element => ({
+      width: element.getBoundingClientRect().right, viewport: innerWidth,
+      moneyAlignment: getComputedStyle(element.querySelector('tbody td')).textAlign,
+    }));
+    assert.ok(layout.width <= layout.viewport);
+    assert.equal(layout.moneyAlignment, 'right');
     assert.equal(calls.length, 3);
     flow.assertClean();
   } finally {
