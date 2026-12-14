@@ -94,6 +94,19 @@ test('an isolated owner digest notice does not put internal data in Telegram', a
   assert.equal(calls.at(-1)[0], 'sbuild_finish_telegram_notification_event');
 });
 
+test('procurement notifications send a fixed message without material names, prices or documents', async () => {
+  const { fetcher, calls } = simulate(body => {
+    assert.deepEqual(body, {
+      chat_id: '100000000000000001',
+      text: 'Заявку на матеріали оновлено. Перегляньте її в застосунку.',
+    });
+    return Response.json({ ok: true, result: { message_id: 12 } });
+  }, { entity: 'material_request', payload: { material: 'Internal', price: 4218, document: 'private' } });
+  const response = await handleTelegramNotifications(request(), config, fetcher);
+  assert.deepEqual(await response.json(), { sent: 1, skipped: 0, retry: 0, uncertain: 0 });
+  assert.equal(calls.filter(([operation]) => operation === 'sendMessage').length, 1);
+});
+
 test('unknown payload versions are skipped without contacting the provider', async () => {
   const { fetcher, calls } = simulate(() => assert.fail('Unexpected provider request'), { version: 2 });
   const response = await handleTelegramNotifications(request(), config, fetcher);

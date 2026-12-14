@@ -89,6 +89,7 @@ psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
   -f supabase/staged/project_supplier_directory.sql -f tests/sql/project-supplier-directory.sql \
   -f supabase/staged/material_overrun_approval.sql -f tests/sql/material-overrun-approval.sql \
   -f supabase/staged/service_visits.sql -f supabase/staged/telegram_notification_delivery.sql \
+  -f supabase/staged/material_request_notifications.sql -f tests/sql/material-request-notifications.sql \
   -f tests/sql/urgent-service-requests-fixture.sql -f supabase/staged/urgent_service_requests.sql \
   -f tests/sql/urgent-service-requests.sql \
   -f supabase/staged/technical_decisions.sql -f tests/sql/technical-decisions.sql \
