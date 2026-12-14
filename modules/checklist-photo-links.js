@@ -1,0 +1,95 @@
+export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable, isCurrent }) {
+  const doc = host.ownerDocument;
+  const details = doc.createElement('details');
+  const summary = doc.createElement('summary');
+  summary.textContent = 'Фото за пунктами чекліста';
+  const list = doc.createElement('ol');
+  const status = doc.createElement('p');
+  status.setAttribute('role', 'status');
+  const form = doc.createElement('form');
+  form.hidden = true;
+  const field = (name, label) => {
+    const wrapper = doc.createElement('label');
+    const select = doc.createElement('select');
+    select.name = name;
+    select.required = true;
+    wrapper.append(label, select);
+    form.append(wrapper);
+    return select;
+  };
+  const step = field('step', 'Пункт чекліста');
+  const photo = field('photo', 'Фото цього звіту');
+  const save = doc.createElement('button');
+  save.textContent = 'Прив’язати фото';
+  form.append(save);
+  details.append(summary, list, form, status);
+  host.append(details);
+  let generation = 0;
+  let pending = false;
+  let photoIds = new Set();
+
+  function current(request) {
+    return generation === request && details.isConnected && details.open && isCurrent();
+  }
+
+  async function load() {
+    const request = ++generation;
+    form.hidden = true;
+    list.replaceChildren();
+    photoIds = new Set();
+    status.textContent = 'Завантажуємо фото…';
+    try {
+      const [links, photos] = await Promise.all([
+        sb.from('sbuild_checklist_item_photos').select('item_number,photo_id')
+          .eq('checklist_id', checklist.id).order('item_number').order('photo_id'),
+        sb.from('sbuild_work_photos').select('id,stage,note,created_at')
+          .eq('report_id', checklist.report_id).order('created_at')
+      ]);
+      if (!current(request)) return;
+      if (links.error || photos.error || !Array.isArray(links.data) || !Array.isArray(photos.data)) throw new Error();
+      const names = new Map(photos.data.map(row => [
+        row.id, [row.stage, row.note, row.created_at?.slice(0, 16).replace('T', ' ')].filter(Boolean).join(' · ')
+      ]));
+      photoIds = new Set(names.keys());
+      for (const link of links.data) {
+        const name = names.get(link.photo_id);
+        const item = items[link.item_number - 1];
+        if (!name || !item) continue;
+        const line = doc.createElement('li');
+        line.textContent = link.item_number + '. ' + item.text + ' · ' + name;
+        list.append(line);
+      }
+      step.replaceChildren(...items.slice(0, 200).map((item, index) => new Option((index + 1) + '. ' + item.text, index + 1)));
+      photo.replaceChildren(...Array.from(names, ([id, name]) => new Option(name, id)));
+      form.hidden = !editable || !names.size || !items.length;
+      status.textContent = list.childElementCount ? '' : 'Прив’язаних фото ще немає.';
+    } catch {
+      if (current(request)) status.textContent = 'Фото за пунктами недоступні. Спробуйте знову відкрити цей розділ.';
+    }
+  }
+
+  details.addEventListener('toggle', () => {
+    if (details.open) void load();
+    else { generation++; form.hidden = true; list.replaceChildren(); }
+  });
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const request = generation;
+    if (pending || !editable || !current(request) || !photoIds.has(photo.value) || !step.value) return;
+    pending = true;
+    save.disabled = true;
+    try {
+      const { data, error } = await sb.rpc('sbuild_link_checklist_item_photo', {
+        p_checklist_id: checklist.id, p_item_number: Number(step.value), p_photo_id: photo.value
+      });
+      if (!current(request)) return;
+      if (error || data !== true) throw new Error();
+      await load();
+    } catch {
+      if (current(request)) status.textContent = 'Прив’язку не підтверджено. Спробуйте ще раз.';
+    } finally {
+      pending = false;
+      save.disabled = false;
+    }
+  };
+}

@@ -317,6 +317,8 @@ test('worker links a specialty checklist to their report and inherits its zone',
   const qualityPath = '/rest/v1/sbuild_quality_checklists';
   const finalReportId = '00000000-0000-4000-8000-000000000502';
   const checklistTitle = 'Контроль бетонування';
+  const photoId = '00000000-0000-4000-8000-000000000503';
+  const links = [];
   let saved;
   await openRolePanel('worker', ({ method, pathname, searchParams, body }) => {
     if (pathname === '/rest/v1/sbuild_work_reports' &&
@@ -326,6 +328,16 @@ test('worker links a specialty checklist to their report and inherits its zone',
         { ...report, status: 'submitted' },
         { ...report, id: finalReportId, status: 'owner_approved', description: 'Закритий звіт' },
       ] };
+    }
+    if (pathname.endsWith('/sbuild_work_photos')) {
+      assert.equal(searchParams.get('report_id'), 'eq.' + reportId);
+      return { json: [{ id: photoId, stage: 'after', note: 'Приватний кадр' }] };
+    }
+    if (pathname.endsWith('/sbuild_checklist_item_photos')) return { json: links };
+    if (pathname.endsWith('/sbuild_link_checklist_item_photo')) {
+      assert.deepEqual(body, { p_checklist_id: 'checklist', p_item_number: 1, p_photo_id: photoId });
+      links.push({ item_number: 1, photo_id: photoId });
+      return { json: true };
     }
     if (pathname !== qualityPath) return;
     if (method === 'GET') return { json: saved ? [{ ...saved, id: 'checklist' }] : [] };
@@ -353,6 +365,10 @@ test('worker links a specialty checklist to their report and inherits its zone',
     assert.equal(saved.created_by, workerId);
     assert.ok(saved.items.length > 0 && saved.items.every(item => !item.done));
     assert.equal(await result.getByRole('button', { name: 'Погодити якість' }).count(), 0);
+    await result.getByText('Фото за пунктами чекліста', { exact: true }).click();
+    await result.getByLabel('Фото цього звіту').selectOption(photoId);
+    await result.getByRole('button', { name: 'Прив’язати фото' }).click();
+    await result.locator('ol li').filter({ hasText: 'Приватний кадр' }).waitFor();
   }, { panelSelector: '#sbuildControlAnalytics' });
 });
 
@@ -519,7 +535,7 @@ test('worker can view report photos and cannot change their approval requirement
 });
 
 test('worker uploads an allowed photo once and retries its report registration', async () => {
-  const registerPath = '/rest/v1/rpc/sbuild_register_work_photo';
+  const registerPath = '/rest/v1/rpc/sbuild_register_work_photo_v2';
   const objectPrefix = '/storage/v1/object/sbuild-work-photos/';
   const picture = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2VcAAAAASUVORK5CYII=',
@@ -543,8 +559,9 @@ test('worker uploads an allowed photo once and retries its report registration',
       assert.equal(body.p_report_id, reportId);
       assert.equal(body.p_stage, 'hidden_before_close');
       assert.equal(body.p_note, '');
+      assert.equal(body.p_subject, 'electrical_wiring');
       if (registrations.length === 1) return { status: 503, json: { message: 'Повторіть збереження' } };
-      photo = { id: 'mock-photo-id', stage: body.p_stage, storage_path: body.p_storage_path };
+      photo = { id: 'mock-photo-id', stage: body.p_stage, evidence_subject: body.p_subject, storage_path: body.p_storage_path };
       return { json: photo.id };
     }
     if (method === 'GET' && pathname === '/rest/v1/sbuild_work_photos') {
@@ -563,11 +580,12 @@ test('worker uploads an allowed photo once and retries its report registration',
 
     await file.setInputFiles({ name: 'proof.png', mimeType: 'image/png', buffer: picture });
     await form.locator('select[name="stage"]').selectOption('hidden_before_close');
+    await form.locator('select[name="subject"]').selectOption('electrical_wiring');
     await save.click();
     await panel.getByText(/Фото завантажено. Спробуйте ще раз зберегти запис/).waitFor();
     await save.click();
     await panel.getByText(/Фото збережено/).waitFor();
-    await panel.locator('#photoGallery').getByText(/hidden_before_close/).waitFor();
+    await panel.locator('#photoGallery').getByText(/hidden_before_close.*Електропроводка/).waitFor();
     assert.equal(uploads, 1);
     assert.equal(registrations.length, 2);
     assert.deepEqual(registrations[0], registrations[1]);

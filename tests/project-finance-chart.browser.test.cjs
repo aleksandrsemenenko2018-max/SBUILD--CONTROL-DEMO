@@ -42,6 +42,14 @@ test('charts only the selected project and inclusive period and switches compara
         customer_value_cents: '2001', margin_cents: '-18'
       }] };
     }
+    if (method === 'GET' && pathname.endsWith('/rpc/sbuild_worker_production_finance')) {
+      assert.equal(searchParams.get('p_project_id'), second.id);
+      assert.equal(searchParams.get('p_start'), start);
+      assert.equal(searchParams.get('p_end'), end);
+      return { json: [{ project_id: second.id, worker_id: user.id, full_name: 'Анна',
+        known_gross: '123.45', report_count: 2, missing_rate_count: 1,
+        production_by_unit: [{ unit: 'м²', quantity: 5.5 }] }] };
+    }
     if (method === 'GET' && pathname.endsWith('/rpc/sbuild_owner_expense_summary')) return { json: { total_amount: 150 } };
 
     if (method !== 'GET' || !pathname.startsWith('/rest/v1/')) return;
@@ -119,6 +127,14 @@ test('charts only the selected project and inclusive period and switches compara
     assert.deepEqual(materialQueries, [{ p_project_id: second.id, p_start: start, p_end: end }]);
     await form.locator('[name="mode"]').selectOption('transport');
     await result.getByText('Вибраний період не містить проведених операцій.').waitFor();
+    const workforce = page.locator('#workerProductionFinance');
+    await workforce.locator('summary').click();
+    await workforce.locator('[name="start"]').fill(start);
+    await workforce.locator('[name="end"]').fill(end);
+    await workforce.getByRole('button', { name: 'Показати нарахування' }).click();
+    await workforce.getByText(/Анна.*5,5 м².*123,45.*Без ставки: 1/u).waitFor();
+    await project.selectOption(first.id);
+    await workforce.getByText(/Анна/).waitFor({ state: 'detached' });
     flow.assertClean();
   } finally {
     await flow.context.close();

@@ -481,6 +481,11 @@
     {"file": "staged/work_report_history.sql", "after": ["staged/work_report_returns.sql"]}
     ,
     {"file": "staged/work_photo_subjects.sql", "after": ["staged/work_photo_evidence.sql"]}
+    ,
+    {"file": "staged/checklist_item_photos.sql", "after": [
+      "staged/quality_checklist_review.sql", "staged/work_photo_evidence.sql"
+    ]},
+    {"file": "staged/worker_production_finance.sql", "after": ["staged/attendance_weekly_payroll.sql"]}
   ],
   "activation": [
     {

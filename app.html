@@ -837,6 +837,17 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button id="projectLedgerReload" type="button">Оновити журнал</button>
 <ol id="projectLedgerHistory"></ol>
 <button id="projectLedgerMore" type="button" hidden>Показати ще</button>
+<details id="workerProductionFinance" class="sbuild-department-fold" hidden>
+<summary>Виробіток і нарахування за працівниками</summary>
+<p>Затверджені роботи за зафіксованими ставками до розподілу бригади, утримань і виплат.</p>
+<form>
+<label>Початок періоду<input name="start" type="date" required></label>
+<label>Кінець періоду<input name="end" type="date" required></label>
+<button type="submit">Показати нарахування</button>
+</form>
+<p role="status"></p>
+<ul></ul>
+</details>
 <details id="projectTransportTrips" class="sbuild-department-fold"></details>
 </div>
 </details></section></div></details><details id="sbuildPhotos"><summary>Фотофіксація робіт · приховані роботи · звіт замовнику</summary><div style="padding:12px"><label>Об'єкт<select id="photoProject"></select></label><label>Звіт про виконану роботу<select id="photoReport"></select></label><form id="photoUploadForm"><label>Етап<select name="stage"><option value="before">До початку</option><option value="during">У процесі</option><option value="after">Після завершення</option><option value="hidden_before_close">Прихована робота перед закриттям</option></select></label><label>Фото<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required></label><label>Що зафіксовано<select name="subject">
@@ -1121,6 +1132,8 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div class="grid"><button type="button" id="exportPdfWorkerXlsx">Кошторис виконавця · Excel</button><button type="button" id="exportPdfCustomerXlsx">Кошторис замовника · Excel</button></div>
 <div class="grid"><button type="button" id="printPdfWorkerEstimate">Кошторис виконавця · PDF</button><button type="button" id="printPdfCustomerEstimate">Кошторис замовника · PDF</button></div>
 </details></section></div></main><script type="module">
+import {mountWorkerProductionFinance} from "./modules/worker-production-finance.js";
+import {mountChecklistPhotoLinks} from "./modules/checklist-photo-links.js";
 import {mountWorkReportHistory} from "./modules/work-report-history.js";
 import {mountProjectLifecycle} from "./modules/project-lifecycle.js";
 import {mountForegroundAccess} from "./modules/foreground-access.js";
@@ -3265,6 +3278,13 @@ const adjustment=mountFinanceAdjustment(e("financeAdjustmentPreview"));
 const adjustmentRules=mountFinanceRules(sb,e("financeAdjustmentRules"));
 const defects=mountQualityDefects(sb,e("qualityDefects"));
 const cashProjection=mountCashProjection(e("financeCashProjection"));
+const workerProductionFinance=mountWorkerProductionFinance({
+ sb,panel:e("workerProductionFinance"),getScope:()=>{
+  const projectId=e("controlProject").value;
+  return user&&profile?.active&&profile.role==="owner"&&projects.some(project=>project.id===projectId)
+   ?{actor:user.id,projectId}:null;
+ }
+});
 const ledger=mountProjectLedger(sb,()=>Boolean(user&&profile?.active&&profile.role==="owner"),()=>e("controlProject").value);
 const transportTrips=mountProjectTransportTrips({
  sb,panel:e("projectTransportTrips"),getState:()=>({user,profile,projects}),getProjectId:()=>e("controlProject").value
@@ -3278,6 +3298,7 @@ const percent=n=>n===null?"Недоступно":n.toLocaleString("uk-UA",{style
 let analyticsVersion=0;
 e("logout").addEventListener("click",()=>{
  analyticsVersion++;
+ workerProductionFinance.clear();
  ledger.clear();
  transportTrips.reset();
  adjustment.setScope(null, null);
@@ -3310,9 +3331,10 @@ async function load(){
  const owner=Boolean(user&&profile?.active&&profile.role==="owner");
  financeSection.hidden=!owner;
  finance.textContent="";
- if(!user||!projects.length){transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);defects.setScope(null,null,null);if(owner)finance.textContent="Немає об’єктів.";return}
+ if(!user||!projects.length){workerProductionFinance.sync();transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);defects.setScope(null,null,null);if(owner)finance.textContent="Немає об’єктів.";return}
  if(owner)finance.textContent="Завантаження…";
  fill("controlProject",projects);const pid=e("controlProject").value;
+ workerProductionFinance.sync();
  adjustment.setScope(owner?actor:null,pid);
  adjustmentRules.setScope(owner?actor:null,pid);
  cashProjection.setScope(owner?actor:null,pid);
@@ -3375,6 +3397,10 @@ async function load(){
  const items=Array.isArray(x.items)?x.items:[];const checkboxes=[];
  const ordered=x.ordered_steps===true;
  for(const item of items){const label=document.createElement("label"),cb=document.createElement("input");cb.type="checkbox";cb.checked=item.done===true;cb.disabled=!canEdit;checkboxes.push(cb);label.append(cb,document.createTextNode(item.text||"Перевірка"));wrap.append(label)}
+ if(x.report_id&&report&&items.length)mountChecklistPhotoLinks({
+  sb,host:wrap,checklist:x,items,editable:canEdit,
+  isCurrent:()=>actor===user?.id&&profile?.active&&version===analyticsVersion&&pid===e("controlProject").value
+ });
  let submitOrdered, saveOrdered, updating=false;
  function syncOrdered(){
   let ready=true;
@@ -3420,7 +3446,7 @@ e("controlProject").onchange=()=>load().catch(x=>message.textContent=x.message);
 e("controlReload").onclick=()=>load().catch(x=>message.textContent=x.message);
 const refreshAnalytics=()=>{if(e("sbuildControlAnalytics").open)load().catch(error=>message.textContent=error.message)};
 e("sbuildControlAnalytics").addEventListener("toggle",refreshAnalytics);
-document.addEventListener("sbuild:projects-loaded",refreshAnalytics);
+document.addEventListener("sbuild:projects-loaded",()=>{workerProductionFinance.sync();refreshAnalytics()});
 e("controlMaterialForm").onsubmit=async ev=>{ev.preventDefault();const f=ev.currentTarget,d=new FormData(f),row={project_id:e("controlProject").value,zone_id:e("controlZone").value||null,material_name:String(d.get("material")).trim(),unit:String(d.get("unit")).trim(),planned_quantity:Number(d.get("quantity")),updated_by:user.id};
 const x=await sb.from("sbuild_material_estimate_limits").insert(row);message.textContent=x.error?.message||"Ліміт створено";if(!x.error){f.reset();load()}};
 e("qualityReport").onchange=selectQualityReport;

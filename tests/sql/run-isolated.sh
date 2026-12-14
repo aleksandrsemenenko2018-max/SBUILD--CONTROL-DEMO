@@ -83,6 +83,14 @@ psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
 
 bash tests/sql/run-staging-baseline-catalog.sh
 
+run_suite sbuild_worker_production_finance_test tests/sql/work-assignments-fixture.sql \
+  tests/sql/worker-production-finance-fixture.sql supabase/staged/worker_production_finance.sql \
+  tests/sql/worker-production-finance.sql
+run_suite sbuild_checklist_item_photos_test tests/sql/work-assignments-fixture.sql supabase/staged/work_assignments.sql \
+  tests/sql/quality-report-link-fixture.sql supabase/staged/quality_report_link.sql \
+  supabase/staged/quality_checklist_review.sql tests/sql/photo-requirements-fixture.sql \
+  supabase/staged/photo_requirements_control.sql tests/sql/work-photo-evidence-fixture.sql \
+  supabase/staged/work_photo_evidence.sql supabase/staged/checklist_item_photos.sql tests/sql/checklist-item-photos.sql
 run_suite sbuild_communications_test tests/sql/communications-setup.sql \
   supabase/migrations/20261127230500_scope_project_communications.sql \
   supabase/migrations/20261127230501_protect_telegram_contact_tokens.sql tests/sql/communications-assertions.sql \
