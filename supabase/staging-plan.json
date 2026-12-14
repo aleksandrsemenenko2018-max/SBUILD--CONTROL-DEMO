@@ -426,6 +426,10 @@
       ]
     },
     {
+      "file": "staged/quality_checklist_ambient.sql",
+      "after": ["staged/quality_checklist_order.sql", "staged/quality_checklist_review.sql"]
+    },
+    {
       "file": "staged/quality_checklist_thickness.sql",
       "after": [
         "staged/quality_checklist_review.sql"

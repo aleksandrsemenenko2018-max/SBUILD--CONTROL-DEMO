@@ -1279,6 +1279,7 @@ import {createInventoryOperation} from "./modules/inventory-operation.js";
 import { mountMaterialCustody } from "./modules/material-custody-ui.js";
 import { mountProcurementRouting } from "./modules/procurement-routing-ui.js";
 import { mountWarehousePriceHistory } from "./modules/warehouse-price-history.js";
+import { mountChecklistAmbient } from "./modules/checklist-ambient.js";
 import { mountChecklistThickness } from "./modules/checklist-thickness.js";
 import { clientLocationTotals, clientWorkTypeTotals } from "./modules/client-location-totals.js";
 import {templates as specialtyTemplates} from "./modules/quality-templates.js";
@@ -3785,6 +3786,8 @@ async function load(){
   submitOrdered=action("Подати чекліст",()=>checkboxes.every(cb=>cb.checked)?({items:checkedItems(),status:"submitted"}):null);
  }else if(canEdit)action("Зберегти",()=>({items:checkedItems(),status:"submitted"}));
  if(ordered)syncOrdered();
+ mountChecklistAmbient(sb,wrap,{checklist:x,items,canEdit,canManage:manager,
+  isCurrent:()=>actor===user?.id&&pid===e("controlProject").value&&version===analyticsVersion});
  mountChecklistThickness(sb,wrap,{checklist:x,items,canEdit,canManage:manager,
   isCurrent:()=>actor===user?.id&&pid===e("controlProject").value&&version===analyticsVersion});
  if(manager&&x.status==="submitted"&&x.submitted_by!==user.id&&(!x.report_id||report&&report.worker_id!==user.id&&report.status!=="owner_approved")){
