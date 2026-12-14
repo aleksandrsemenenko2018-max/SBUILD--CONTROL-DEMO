@@ -177,7 +177,8 @@ run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.
   supabase/staged/client_report_snapshots.sql \
   tests/sql/client-report-snapshot.sql \
   supabase/staged/client_report_charges.sql tests/sql/client-report-charges.sql \
-  supabase/staged/client_report_charge_project_scope.sql tests/sql/client-report-charge-project-scope.sql
+  supabase/staged/client_report_charge_project_scope.sql supabase/staged/client_snapshot_owner_scope.sql \
+  tests/sql/client-report-charge-project-scope.sql
 
 run_suite sbuild_additional_work_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/work_assignments.sql \

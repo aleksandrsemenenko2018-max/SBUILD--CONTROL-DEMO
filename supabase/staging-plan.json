@@ -573,6 +573,7 @@
     {"file": "staged/work_photo_measurements.sql", "after": ["staged/work_photo_questions.sql"]},
     {"file": "staged/error_journal.sql", "after": []},
     {"file": "staged/brigade_percentage.sql", "after": ["staged/brigade_pay.sql"]},
+    {"file": "staged/client_snapshot_owner_scope.sql", "after": ["staged/client_report_snapshots.sql"]},
     {"file": "staged/client_report_charge_project_scope.sql", "after": ["staged/client_report_charges.sql"]},
     {"file": "staged/client_consumption_charge.sql", "after": ["staged/material_worker_custody.sql", "staged/client_material_detail.sql", "staged/client_operation_project_scope.sql", "staged/client_report_charge_project_scope.sql"]},
     {"file": "staged/project_historical_fx_quotes.sql", "after": ["staged/project_currency.sql", "staged/project_finance_ledger.sql"]},

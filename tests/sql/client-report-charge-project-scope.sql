@@ -9,6 +9,10 @@ returns boolean language sql stable security definer set search_path = '' as $$
     or (p.user_id='00000000-0000-4000-8000-000000009991' and pid='00000000-0000-4000-8000-000000000902')))
 $$;
 
+insert into public.sbuild_client_report_snapshots(project_id,week_start,report) values
+ ('00000000-0000-4000-8000-000000000901','2026-11-23','{"project":"Scoped A","knownTotal":100}'),
+ ('00000000-0000-4000-8000-000000000902','2026-11-23','{"project":"Scoped B","knownTotal":200}');
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009991',true);
 insert into public.sbuild_client_report_charges(id,project_id,charge_date,kind,description,amount_cents)
@@ -16,6 +20,7 @@ insert into public.sbuild_client_report_charges(id,project_id,charge_date,kind,d
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000911',true);
 do $$ declare own constant uuid := '00000000-0000-4000-8000-000000009993'; stamp timestamptz; begin
  assert not exists(select 1 from public.sbuild_client_report_charges);
+ assert (select array_agg(report->>'project') from public.sbuild_client_report_snapshots)=array['Scoped A'];
  begin
   insert into public.sbuild_client_report_charges(id,project_id,charge_date,kind,description,amount_cents)
    values(gen_random_uuid(),'00000000-0000-4000-8000-000000000902','2026-01-01','other','Forbidden',100);
@@ -33,6 +38,7 @@ do $$ declare own constant uuid := '00000000-0000-4000-8000-000000009993'; stamp
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009991',true);
 do $$ begin
+ assert (select array_agg(report->>'project') from public.sbuild_client_report_snapshots)=array['Scoped B'];
  assert (select count(*) from public.sbuild_client_report_charges)=1;
  assert exists(select 1 from public.sbuild_client_report_charges
   where id='00000000-0000-4000-8000-000000009992' and revoked_at is null);
