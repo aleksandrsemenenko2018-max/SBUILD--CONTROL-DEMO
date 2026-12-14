@@ -160,6 +160,7 @@ run_suite sbuild_quality_checklist_independent_test tests/sql/work-assignments-f
 
 run_suite sbuild_project_finance_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_finance_ledger.sql tests/sql/project-finance-ledger.sql \
+  supabase/staged/project_finance_ledger_scope.sql tests/sql/project-finance-ledger-scope.sql \
   supabase/staged/project_cash_projection_drafts.sql tests/sql/project-cash-projection-drafts.sql \
   supabase/staged/project_transport_trips.sql tests/sql/project-transport-trips.sql
 run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.sql \
