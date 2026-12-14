@@ -45,6 +45,7 @@ run_suite sbuild_work_assignment_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-instruction-fixture.sql supabase/staged/work_instruction_acknowledgement.sql tests/sql/work-instruction.sql \
   tests/sql/photo-requirements-fixture.sql supabase/staged/photo_requirements_control.sql tests/sql/photo-requirements.sql \
   tests/sql/work-photo-evidence-fixture.sql supabase/staged/work_photo_evidence.sql tests/sql/work-photo-evidence.sql \
+  supabase/staged/work_photo_subjects.sql tests/sql/work-photo-subjects.sql \
   supabase/staged/work_photo_questions.sql tests/sql/work-photo-questions.sql \
   supabase/staged/work_photo_rechecks.sql tests/sql/work-photo-rechecks.sql \
   tests/sql/attendance-payroll-fixture.sql supabase/staged/attendance_weekly_payroll.sql tests/sql/attendance-payroll.sql \
@@ -66,7 +67,7 @@ psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
   -f supabase/migrations/20261128003000_warehouse_operations.sql -f supabase/staged/material_request_progress.sql \
   -f supabase/staged/quality_checklist_review.sql -f supabase/staged/work_report_client_rates.sql \
   -f supabase/staged/work_report_returns.sql -f supabase/staged/telegram_report_return_notice.sql \
-  -f supabase/staged/work_assignment_predecessors.sql -f tests/sql/delegated-payroll-chain.sql \
+  -f supabase/staged/work_assignment_predecessors.sql -f supabase/staged/work_report_history.sql -f tests/sql/delegated-payroll-chain.sql \
   -f tests/sql/technical-director-same-role-scope.sql \
   -f tests/sql/work-assignment-predecessors.sql \
   -f supabase/staged/work_assignment_priority.sql -f tests/sql/work-assignment-priority.sql \

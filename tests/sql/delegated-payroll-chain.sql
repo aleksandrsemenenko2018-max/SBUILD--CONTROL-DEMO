@@ -144,6 +144,15 @@ do $$
 declare
   target_report constant uuid := current_setting('test.chain.report')::uuid;
 begin
+  begin
+    perform public.sbuild_return_work_report(target_report,E' \t\n ');
+    raise exception 'A technical reviewer returned the report without providing a reason';
+  exception when check_violation then
+    if sqlerrm <> 'Enter a return reason of 1–1000 characters' then raise; end if;
+  end;
+  if not exists (select 1 from public.sbuild_work_reports where id = target_report and status = 'foreman_approved') then
+    raise exception 'The rejected return changed the report status';
+  end if;
   if public.sbuild_return_work_report(target_report,'Exclude the unfinished unit') is distinct from true then
     raise exception 'The authorized reviewer could not return the report';
   end if;
@@ -347,5 +356,28 @@ begin
     raise exception 'The return reason escaped private report history or the queue duplicated the event';
   end if;
 end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub',current_setting('test.chain.owner'),true);
+do $$
+declare
+  report constant uuid := current_setting('test.chain.report')::uuid;
+begin
+  assert exists (select 1 from public.sbuild_work_report_history
+    where report_id = report and actor_id = current_setting('test.chain.first')::uuid
+      and changes->'status'->>'after' = 'foreman_approved');
+  assert exists (select 1 from public.sbuild_work_report_history
+    where report_id = report and changes->'status'->>'after' = 'returned'
+      and changes->'return_reason'->>'after' = 'Exclude the unfinished unit');
+  assert exists (select 1 from public.sbuild_work_report_history
+    where report_id = report and actor_id = current_setting('test.chain.worker')::uuid
+      and changes->'status'->>'before' = 'returned' and changes->'status'->>'after' = 'submitted');
+  assert exists (select 1 from public.sbuild_work_report_history
+    where report_id = report and actor_id = current_setting('test.chain.delegate')::uuid
+      and changes->'status'->>'after' = 'owner_approved');
+  perform set_config('request.jwt.claim.sub',current_setting('test.chain.worker'),true);
+  assert not exists (select 1 from public.sbuild_work_report_history where report_id = report);
+end;
+$$;
+reset role;
 \ir direct-payroll-chain.sql
 rollback;

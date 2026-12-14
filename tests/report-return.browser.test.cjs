@@ -6,6 +6,7 @@ test('a foreman returns a report with a reason and its author resubmits a correc
   const browser = await launchBrowser();
   const foreman = { id: '10000000-0000-4000-8000-000000000021', aud: 'authenticated' };
   const worker = { id: '10000000-0000-4000-8000-000000000022', aud: 'authenticated' };
+  const owner = { id: '10000000-0000-4000-8000-000000000020', aud: 'authenticated' };
   const project = { id: '10000000-0000-4000-8000-000000000023', name: 'Тестове будівництво' };
   const report = { id: '10000000-0000-4000-8000-000000000024', project_id: project.id, worker_id: worker.id,
     status: 'foreman_approved', approval_route: 'two_stage', return_reason: null,
@@ -44,6 +45,16 @@ test('a foreman returns a report with a reason and its author resubmits a correc
         if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
           if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA', role, active: true }] };
           if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
+          if (pathname.endsWith('/sbuild_work_report_history')) {
+            assert.equal(role, 'owner');
+            assert.equal(searchParams.get('report_id'), 'eq.' + report.id);
+            return { json: [
+              { id: 3, action: 'update', recorded_at: '2026-12-01T13:00:00Z', actor_id: worker.id,
+                changes: { quantity: { before: 10, after: 8.5 } } },
+              { id: 2, action: 'update', recorded_at: '2026-12-01T12:00:00Z', actor_id: foreman.id,
+                changes: { return_reason: { before: null, after: reason } } }
+            ] };
+          }
           if (pathname.endsWith('/sbuild_work_reports') && !searchParams.has('or')) {
             return { json: [{ ...report }] };
           }
@@ -100,6 +111,11 @@ test('a foreman returns a report with a reason and its author resubmits a correc
         p_report_id: report.id, p_description: correctedDescription, p_quantity: 8.5,
       } },
     ]);
+    assert.equal(await author.list.getByText('Журнал звіту', { exact: true }).count(), 0);
+    const director = await signIn(owner, 'owner');
+    await director.list.getByText('Журнал звіту', { exact: true }).click();
+    await director.list.getByText('10 → 8.5', { exact: true }).waitFor();
+    await director.list.getByText('— → ' + reason, { exact: true }).waitFor();
     for (const flow of contexts) flow.assertClean();
   } finally {
     for (const flow of contexts) await flow.context.close();
