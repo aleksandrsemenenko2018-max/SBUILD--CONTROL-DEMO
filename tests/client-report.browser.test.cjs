@@ -930,3 +930,46 @@ test('client preview and exports keep neighbouring subsegments separately detail
     await browser.close();
   }
 });
+
+test('customer opens only shared weekly reports and refresh clears a revoked share', async () => {
+  const browser = await launchBrowser();
+  let allowed = true;
+  const another = '00000000-0000-4000-8000-000000000098';
+  const flow = await openPage(browser, request => {
+    const { pathname, searchParams } = request;
+    if (pathname.endsWith('/sbuild_customer_visible_projects')) {
+      return { json: allowed ? [{ project_id: projectId, name: 'Дозволений об’єкт' }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_customer_report_snapshots')) {
+      assert.equal(searchParams.get('p_project_id'), projectId);
+      assert.notEqual(searchParams.get('p_project_id'), another);
+      return { json: allowed ? [{ week_start: '2026-11-23', report: {
+        project: 'Дозволений об’єкт',
+        period: { start: '2026-11-23', end: '2026-11-29' },
+        groups: [['Кімната', [{ date: '2026-11-27', description: 'Дозволена робота', quantity: '2', unit: 'м²', subtotal: 25000 }]]]
+      } }] : [] };
+    }
+    return mock(request, 'client');
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill(user.email);
+    await page.locator('#password').fill('synthetic-secret');
+    await page.locator('#login button').first().click();
+    const cabinet = page.locator('#sbuildCustomerCabinet');
+    await cabinet.getByText('2026-11-23 — 2026-11-29', { exact: true }).filter({ visible: true }).click();
+    await cabinet.getByText('Дозволена робота', { exact: true }).waitFor();
+    assert.equal(await page.locator('#workspace').isVisible(), false);
+    assert.equal(await cabinet.getByRole('combobox').locator('option').count(), 1);
+    allowed = false;
+    await cabinet.getByRole('button', { name: 'Оновити звіти' }).click();
+    await cabinet.getByText('Немає об’єктів із доступними звітами.').waitFor();
+    assert.equal(await cabinet.getByText('Дозволена робота', { exact: true }).count(), 0);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

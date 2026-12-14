@@ -685,7 +685,14 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <option value="ru" lang="ru">Русский</option>
 <option value="en" lang="en">English</option>
 </select>
-</label><p id="status" role="status" data-i18n="status.connecting">Підключення…</p><section id="auth"><h2 data-i18n="auth.heading">Вхід</h2><p class="muted" data-i18n="auth.loginHint">Увійдіть у вже створений обліковий запис. Перший директор створюється адміністратором системи.</p><form id="login"><label><span data-i18n="auth.email">Email</span><input id="email" type="email" required autocomplete="username"></label><label><span data-i18n="auth.password">Пароль</span><input id="password" type="password" required autocomplete="current-password"></label><button data-i18n="auth.login">Увійти</button></form><button type="button" id="showSignup" data-i18n="auth.createWorker">Створити обліковий запис працівника</button><p class="muted" id="joinHint"></p><form id="signupForm" class="hidden"><h3 data-i18n="auth.signupTitle">Реєстрація працівника</h3><label><span data-i18n="auth.verificationMethod">Спосіб підтвердження</span><select id="signupMethod"><option value="email" data-i18n="auth.email">Електронна пошта</option><option value="phone" data-i18n="auth.phoneMethod">Номер телефону (SMS)</option></select></label><div id="emailSignupFields"><label><span data-i18n="auth.email">Email</span><input id="signupEmail" type="email" autocomplete="email" required></label><label><span data-i18n="auth.newPassword">Новий пароль (щонайменше 6 символів)</span><input id="signupPassword" type="password" autocomplete="new-password" minlength="6" required></label></div><div id="phoneSignupFields" class="hidden"><label><span data-i18n="auth.phoneLabel">Номер телефону у форматі +380…</span><input id="signupPhone" type="tel" placeholder="+380XXXXXXXXX" autocomplete="tel"></label><p class="muted" data-i18n="auth.phoneHint">Для SMS-підтвердження потрібне підключення SMS-сервісу.</p></div><button type="submit" id="signupSubmit" data-i18n="auth.signup">Зареєструватися</button><button type="button" id="resendEmail" data-i18n="auth.resendEmail" class="hidden">Надіслати лист підтвердження повторно</button><button type="button" id="cancelSignup" data-i18n="auth.backToLogin">Повернутися до входу</button></form><form id="verifyPhoneForm" class="hidden"><h3 data-i18n="auth.confirmPhone">Підтвердження номера</h3><label><span data-i18n="auth.smsCode">Код із SMS</span><input id="phoneOtp" inputmode="numeric" autocomplete="one-time-code" required></label><button data-i18n="auth.verifyPhone">Підтвердити номер</button></form></section><div id="workspace" class="hidden"><div id="identity"></div><section id="dashboard"><h2 id="dashGreeting" data-i18n="dashboard.title">Панель керування</h2><p class="dashboard-sub"><span data-i18n="dashboard.director">Панель директора</span> · S-BUILD Control</p><div class="dashboard-grid"><button type="button" class="dash-tile" data-open="projects"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15.5a8 8 0 0 1 16 0v1H4z" fill="#e7b85f" stroke="#f7d48d"/><path d="M9 7v5m6-5v5" stroke="#775020"/><path d="M2 17h20v2H2z" fill="#d8a54f" stroke="#f7d48d"/></svg></span><span class="dash-count" id="count-projects"></span></span><span><span class="dash-title" data-i18n="nav.projects">Об'єкти</span><span class="dash-description" data-i18n="dashboard.manageProjects">Керування проєктами</span></span></button><button type="button" class="dash-tile" data-open="reports"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h3m1 3 2 2 4-4"/></svg></span><span class="dash-count" id="count-reports"></span></span><span><span class="dash-title" data-i18n="nav.reports">Звіти</span><span class="dash-description" data-i18n="dashboard.workDone">Виконані роботи</span></span></button><button type="button" class="dash-tile" data-open="invite"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="#d9a95b"/><circle cx="17" cy="9" r="2.5" fill="#eac277"/><path d="M2 20v-2a6 6 0 0 1 12 0v2zM14 20v-2a5 5 0 0 1 8 0v2z" fill="#c99549"/></svg></span><span class="dash-count" id="count-invite"></span></span><span><span class="dash-title" data-i18n="nav.staff">Працівники</span><span class="dash-description" data-i18n="nav.teamAccess">Команда та доступ</span></span></button><button type="button" class="dash-tile" data-open="materials"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 4.5v9L12 20l-8-4.5v-9zM4 6.5l8 5 8-5M12 11.5V20M7 9l8-4M9 18l-5 3M17 18l4 3"/></svg></span><span class="dash-count" id="count-drawings"></span></span><span><span class="dash-title" data-i18n="nav.materials">Матеріали</span><span class="dash-description" data-i18n="dashboard.inventory">Облік і залишки</span></span></button><button type="button" class="dash-tile" data-open="finance"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M3 10h18M16 16h2"/></svg></span><span class="dash-count" id="count-finance"></span></span><span><span class="dash-title" data-i18n="nav.finance">Фінанси</span><span class="dash-description" data-i18n="dashboard.expenses">Витрати та виплати</span></span></button><button type="button" class="dash-tile" data-open="tasks"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 2v4m8-4v4M4 9h16m-12 5 2 2 5-5"/></svg></span><span class="dash-count" id="count-tasks"></span></span><span><span class="dash-title" data-i18n="nav.tasks">Завдання</span><span class="dash-description" data-i18n="dashboard.requests">Заявки та проблеми</span></span></button></div><div class="dash-wide"><h3><span data-i18n="dashboard.myProjects">Мої об’єкти</span> <button type="button" class="dash-all" data-tab="projects" data-i18n="dashboard.allProjects">Усі об’єкти ›</button></h3><div id="dashProjects" class="dash-empty">Завантаження…</div></div><details id="ownerDailySummary" class="dash-wide sbuild-department-fold" hidden>
+</label><p id="status" role="status" data-i18n="status.connecting">Підключення…</p><section id="auth"><h2 data-i18n="auth.heading">Вхід</h2><p class="muted" data-i18n="auth.loginHint">Увійдіть у вже створений обліковий запис. Перший директор створюється адміністратором системи.</p><form id="login"><label><span data-i18n="auth.email">Email</span><input id="email" type="email" required autocomplete="username"></label><label><span data-i18n="auth.password">Пароль</span><input id="password" type="password" required autocomplete="current-password"></label><button data-i18n="auth.login">Увійти</button></form><button type="button" id="showSignup" data-i18n="auth.createWorker">Створити обліковий запис працівника</button><p class="muted" id="joinHint"></p><form id="signupForm" class="hidden"><h3 data-i18n="auth.signupTitle">Реєстрація працівника</h3><label><span data-i18n="auth.verificationMethod">Спосіб підтвердження</span><select id="signupMethod"><option value="email" data-i18n="auth.email">Електронна пошта</option><option value="phone" data-i18n="auth.phoneMethod">Номер телефону (SMS)</option></select></label><div id="emailSignupFields"><label><span data-i18n="auth.email">Email</span><input id="signupEmail" type="email" autocomplete="email" required></label><label><span data-i18n="auth.newPassword">Новий пароль (щонайменше 6 символів)</span><input id="signupPassword" type="password" autocomplete="new-password" minlength="6" required></label></div><div id="phoneSignupFields" class="hidden"><label><span data-i18n="auth.phoneLabel">Номер телефону у форматі +380…</span><input id="signupPhone" type="tel" placeholder="+380XXXXXXXXX" autocomplete="tel"></label><p class="muted" data-i18n="auth.phoneHint">Для SMS-підтвердження потрібне підключення SMS-сервісу.</p></div><button type="submit" id="signupSubmit" data-i18n="auth.signup">Зареєструватися</button><button type="button" id="resendEmail" data-i18n="auth.resendEmail" class="hidden">Надіслати лист підтвердження повторно</button><button type="button" id="cancelSignup" data-i18n="auth.backToLogin">Повернутися до входу</button></form><form id="verifyPhoneForm" class="hidden"><h3 data-i18n="auth.confirmPhone">Підтвердження номера</h3><label><span data-i18n="auth.smsCode">Код із SMS</span><input id="phoneOtp" inputmode="numeric" autocomplete="one-time-code" required></label><button data-i18n="auth.verifyPhone">Підтвердити номер</button></form></section><section id="sbuildCustomerCabinet" hidden>
+<h2>Кабінет замовника</h2>
+<label>Об’єкт<select></select></label>
+<button type="button" data-customer-refresh>Оновити звіти</button>
+<button type="button" id="customerLogout">Вийти</button>
+<p role="status"></p>
+<div data-customer-reports></div>
+</section><div id="workspace" class="hidden"><div id="identity"></div><section id="dashboard"><h2 id="dashGreeting" data-i18n="dashboard.title">Панель керування</h2><p class="dashboard-sub"><span data-i18n="dashboard.director">Панель директора</span> · S-BUILD Control</p><div class="dashboard-grid"><button type="button" class="dash-tile" data-open="projects"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15.5a8 8 0 0 1 16 0v1H4z" fill="#e7b85f" stroke="#f7d48d"/><path d="M9 7v5m6-5v5" stroke="#775020"/><path d="M2 17h20v2H2z" fill="#d8a54f" stroke="#f7d48d"/></svg></span><span class="dash-count" id="count-projects"></span></span><span><span class="dash-title" data-i18n="nav.projects">Об'єкти</span><span class="dash-description" data-i18n="dashboard.manageProjects">Керування проєктами</span></span></button><button type="button" class="dash-tile" data-open="reports"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h3m1 3 2 2 4-4"/></svg></span><span class="dash-count" id="count-reports"></span></span><span><span class="dash-title" data-i18n="nav.reports">Звіти</span><span class="dash-description" data-i18n="dashboard.workDone">Виконані роботи</span></span></button><button type="button" class="dash-tile" data-open="invite"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="#d9a95b"/><circle cx="17" cy="9" r="2.5" fill="#eac277"/><path d="M2 20v-2a6 6 0 0 1 12 0v2zM14 20v-2a5 5 0 0 1 8 0v2z" fill="#c99549"/></svg></span><span class="dash-count" id="count-invite"></span></span><span><span class="dash-title" data-i18n="nav.staff">Працівники</span><span class="dash-description" data-i18n="nav.teamAccess">Команда та доступ</span></span></button><button type="button" class="dash-tile" data-open="materials"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 4.5v9L12 20l-8-4.5v-9zM4 6.5l8 5 8-5M12 11.5V20M7 9l8-4M9 18l-5 3M17 18l4 3"/></svg></span><span class="dash-count" id="count-drawings"></span></span><span><span class="dash-title" data-i18n="nav.materials">Матеріали</span><span class="dash-description" data-i18n="dashboard.inventory">Облік і залишки</span></span></button><button type="button" class="dash-tile" data-open="finance"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M3 10h18M16 16h2"/></svg></span><span class="dash-count" id="count-finance"></span></span><span><span class="dash-title" data-i18n="nav.finance">Фінанси</span><span class="dash-description" data-i18n="dashboard.expenses">Витрати та виплати</span></span></button><button type="button" class="dash-tile" data-open="tasks"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 2v4m8-4v4M4 9h16m-12 5 2 2 5-5"/></svg></span><span class="dash-count" id="count-tasks"></span></span><span><span class="dash-title" data-i18n="nav.tasks">Завдання</span><span class="dash-description" data-i18n="dashboard.requests">Заявки та проблеми</span></span></button></div><div class="dash-wide"><h3><span data-i18n="dashboard.myProjects">Мої об’єкти</span> <button type="button" class="dash-all" data-tab="projects" data-i18n="dashboard.allProjects">Усі об’єкти ›</button></h3><div id="dashProjects" class="dash-empty">Завантаження…</div></div><details id="ownerDailySummary" class="dash-wide sbuild-department-fold" hidden>
 <summary>Щоденне зведення</summary>
 <button type="button" id="ownerDailySummaryRefresh">Оновити зведення</button>
 <p id="ownerDailySummaryStatus" role="status"></p>
@@ -950,7 +957,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p role="status" data-plan-status></p>
 </form>
 </details>
-<div id="clientReportResult"></div>
+<details id="customerSnapshotShare" hidden>
+<summary>Доступ замовників до збереженого тижневого звіту</summary>
+<p role="status"></p><ul></ul></details><div id="clientReportResult"></div>
 <div id="clientReportPhotos"></div>
 <details id="clientReportReceipts" class="sbuild-department-fold" hidden>
 <summary>Документи для PDF</summary>
@@ -1181,6 +1190,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details></section></div></main><script type="module">
 import {mountWorkerProductionFinance} from "./modules/worker-production-finance.js";
 import {mountChecklistPhotoLinks} from "./modules/checklist-photo-links.js";
+import {mountCustomerCabinet} from "./modules/customer-cabinet.js";
 import {mountBrigadeFinance} from "./modules/brigade-finance.js";
 import {mountTransportForecast} from "./modules/transport-forecast.js";
 import {mountWorkReportHistory} from "./modules/work-report-history.js";
@@ -1266,6 +1276,11 @@ async function readProjectRows(query){
 const materialCalculator=mountMaterialCalculator();
 let user=null,profile=null,projects=[];
 let authEpoch=0;
+const customerCabinet=mountCustomerCabinet({
+ db:sb,panel:$("sbuildCustomerCabinet"),getActor:()=>profile?.active&&profile.role==="client"?user?.id:null
+});
+$("customerLogout").onclick=()=>$("logout").click();
+$("logout").addEventListener("click",customerCabinet.reset);
 const errorJournal=mountErrorJournal({db:sb,panel:$("errorJournal"),
  getAdmin:()=>profile?.active&&profile.role==="owner"?user?.id:null});
 $("logout").addEventListener("click",()=>{ $("errorJournal").open=false; errorJournal.sync() });
@@ -1279,7 +1294,7 @@ async function refresh(verified){
 const epoch=authEpoch;
 const u=verified?verified.user:(await sb.auth.getUser()).data.user;
 if(epoch!==authEpoch)return;
-if(u?.id!==user?.id){authEpoch++;$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectStatusFilter").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(new Option("Без зони",""));reportDelegation.reset();workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null)}user=u;errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u);if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
+if(u?.id!==user?.id){authEpoch++;customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectStatusFilter").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(new Option("Без зони",""));reportDelegation.reset();workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null)}user=u;errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
 const p=verified?{data:verified.profile}:await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();
 if(u.id!==user?.id||currentEpoch!==authEpoch)return;
 if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
@@ -1288,7 +1303,16 @@ if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
  resetPdfEstimate();
  resetPrivateReceiptRows();
 }
-profile=p.data;errorJournal.sync();projectEstimateImports.sync();if(!hasPrivateExpenseAccess())resetPrivateReceiptRows();ownerDailySummary.setAccess(hasPrivateExpenseAccess());if(profile?.active){const currentProfile=profile;i18n.setText($("identity"),"account.identity",t=>({name:currentProfile.full_name||t("account.user"),role:t("account.role."+currentProfile.role)||currentProfile.role}))}else i18n.setText($("identity"),"account.pending");$("projectForm").classList.add("hidden");status("Підключено до Supabase");await loadProjects(verified?.projects);if(u.id===user?.id)reportDraft.setActor(profile?.active?u.id:null);if(u.id===user?.id)updatePlanClassification(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)?projects:[]);await loadReports();updateDashboard();if(inviteToken&&!profile?.active){document.querySelector('[data-tab="invite"]').click();$("redeemForm").querySelector('input[name="code"]').value=inviteToken;status("Запрошення отримано. Введіть ім’я та натисніть «Надіслати заявку»")}}
+profile=p.data;
+if(profile?.active&&profile.role==="client"){
+ $("workspace").classList.add("hidden");
+ errorJournal.sync();
+ await customerCabinet.open();
+ return;
+}
+customerCabinet.reset();
+$("workspace").classList.remove("hidden");
+errorJournal.sync();projectEstimateImports.sync();if(!hasPrivateExpenseAccess())resetPrivateReceiptRows();ownerDailySummary.setAccess(hasPrivateExpenseAccess());if(profile?.active){const currentProfile=profile;i18n.setText($("identity"),"account.identity",t=>({name:currentProfile.full_name||t("account.user"),role:t("account.role."+currentProfile.role)||currentProfile.role}))}else i18n.setText($("identity"),"account.pending");$("projectForm").classList.add("hidden");status("Підключено до Supabase");await loadProjects(verified?.projects);if(u.id===user?.id)reportDraft.setActor(profile?.active?u.id:null);if(u.id===user?.id)updatePlanClassification(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)?projects:[]);await loadReports();updateDashboard();if(inviteToken&&!profile?.active){document.querySelector('[data-tab="invite"]').click();$("redeemForm").querySelector('input[name="code"]').value=inviteToken;status("Запрошення отримано. Введіть ім’я та натисніть «Надіслати заявку»")}}
 function mountProjectEdit(card,project,actor){
   const edit=document.createElement("button");
   edit.type="button";
@@ -2807,6 +2831,7 @@ async function load(){
  if(!user)return;
  const request=++reportRequest,actor=user.id;
  e("clientReportCharges").classList.toggle("hidden",!clientIsOwner());
+ customerShare.hidden=!clientIsOwner();
  const previousProject=e("photoProject").value;
  fill("photoProject",projects);const pid=e("photoProject").value;
  if(pid!==previousProject){clearClientReport();clearClientChargeForm()}
@@ -2931,6 +2956,53 @@ ruleForm.onsubmit=async ev=>{
 };
 const clientResult=e("clientReportResult"),clientStatus=e("clientReportStatus");
 const clientBuild=e("clientReportBuild"),clientPrint=e("clientReportPrint"),clientPhotos=e("clientReportPhotos");
+const customerShare=e("customerSnapshotShare");
+const customerShareList=customerShare.querySelector("ul");
+const customerShareStatus=customerShare.querySelector("[role=status]");
+let customerShareRequest=0;
+function resetCustomerSharing(){
+ customerShareRequest++;
+ customerShare.open=false;
+ customerShareList.replaceChildren();
+ customerShareStatus.textContent="";
+}
+customerShare.addEventListener("toggle",async()=>{
+ const version=++customerShareRequest;
+ const actor=user?.id,project=e("photoProject").value,week=e("clientWeek").value;
+ customerShareList.replaceChildren();
+ customerShareStatus.textContent="";
+ if(!customerShare.open||!clientIsOwner()||!project||!week)return;
+ const current=()=>version===customerShareRequest&&actor===user?.id&&clientIsOwner()&&
+  project===e("photoProject").value&&week===e("clientWeek").value&&customerShare.open;
+ const fields={p_project_id:project,p_week_start:week};
+ try{
+  const {data,error}=await sb.rpc("sbuild_customer_snapshot_candidates",fields,{get:true});
+  if(!current())return;
+  if(error||!Array.isArray(data))throw new Error();
+  for(const entry of data){
+   const item=document.createElement("li"),button=document.createElement("button");
+   item.append(entry.name+" ");
+   button.type="button";
+   const label=()=>{button.textContent=entry.allowed?"Відкликати доступ":"Надати доступ"};
+   label();
+   button.onclick=async()=>{
+    if(!current()||button.disabled)return;
+    button.disabled=true;
+    try{
+     const {error}=await sb.rpc("sbuild_set_customer_snapshot_access",{
+      ...fields,p_customer_id:entry.customer_id,p_allowed:!entry.allowed
+     });
+     if(!current())return;
+     if(error)throw new Error();
+     entry.allowed=!entry.allowed;label();
+    }catch{if(current())customerShareStatus.textContent="Не вдалося підтвердити зміну доступу."}
+    finally{button.disabled=false}
+   };
+   item.append(button);customerShareList.append(item);
+  }
+  if(!data.length)customerShareStatus.textContent="На об’єкті немає активних замовників.";
+ }catch{if(current())customerShareStatus.textContent="Немає доступного знімка за цей тиждень або не вдалося завантажити доступ."}
+});
 const clientCsv=e("clientReportCsv"),locationCsv=e("clientLocationCsv"),clientXlsx=e("clientReportXlsx"),clientSnapshot=e("clientReportSnapshot");
 const clientChargeForm=e("clientReportChargeForm"),clientChargeStatus=e("clientReportChargeStatus"),clientChargeList=e("clientReportChargeList");
 const clientIsOwner=()=>Boolean(user&&profile?.active&&profile.role==="owner");
@@ -2962,6 +3034,7 @@ const clientPurchasePlanEditor=mountClientPurchasePlanEditor(e("clientPurchasePl
 });
 
 function clearClientReport(){
+ resetCustomerSharing();
  clientPurchasePlanEditor.reset();
  locationCsv.hidden=true;
  locationCsv.classList.add("hidden");
