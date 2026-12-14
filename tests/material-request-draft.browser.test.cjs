@@ -377,6 +377,21 @@ test('requires consent to stage calculator output and a separate submit for proc
       assert.equal(await request.locator('[name="unit"]').inputValue(), 'кг');
     }
     assert.equal(submissions.length, 1);
+    const submissionCount = submissions.length;
+    await kind.selectOption('cableProjectLoad');
+    await calculator.locator('[name=voltage]').fill('230');
+    await calculator.locator('[name=current]').fill('16');
+    await calculator.locator('[name=maxDropPercent]').fill('4');
+    await calculator.locator('[name=candidates]').fill('4; 25; 0,46\n1,5; 14; 0,5\n2,5; 20; 0,76');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    await result.getByText(/Найменший переріз, що відповідає введеним межам: 4 мм²/).waitFor();
+    assert.match(await result.innerText(), /4 мм² · межа струму 20 А/u);
+    assert.match(await result.innerText(), /перевищено: падіння напруги/u);
+    await transfer.waitFor({ state: 'hidden' });
+    await calculator.locator('[name=current]').fill('21');
+    await calculator.getByRole('button', { name: 'Розрахувати' }).click();
+    await result.getByText(/Жоден варіант не відповідає обом введеним межам/).waitFor();
+    assert.equal(submissions.length, submissionCount);
     flow.assertClean();
   } finally {
     await flow.context.close();

@@ -40,7 +40,7 @@ test('approving a material request routes it to the configured recipient for ack
         assert.equal(user.id, manager);
         assert.equal(body.p_request_id, request.id);
         assert.equal(body.p_priority, 'urgent');
-        shipment = { id: body.p_id, supplier_name: body.p_supplier_name, delivery_on: body.p_delivery_on,
+        shipment = { id: body.p_id, request_id: body.p_request_id, supplier_name: body.p_supplier_name, delivery_on: body.p_delivery_on,
           priority: body.p_priority, status: 'planned', revision: 1 };
         return { json: shipment.id };
       }
