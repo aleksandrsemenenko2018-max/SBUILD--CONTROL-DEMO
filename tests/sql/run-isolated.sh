@@ -147,11 +147,14 @@ run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.
   tests/sql/work-report-description-corrections.sql supabase/staged/customer_project_requests.sql \
   tests/sql/customer-project-requests.sql supabase/staged/work_report_creation_overrides.sql \
   tests/sql/work-report-creation-overrides.sql supabase/staged/project_staff_titles.sql \
-  tests/sql/project-staff-titles.sql supabase/staged/additional_work_proposals.sql \
-  tests/sql/additional-work-proposals.sql supabase/staged/error_journal.sql tests/sql/error-journal.sql \
+  tests/sql/project-staff-titles.sql supabase/staged/error_journal.sql tests/sql/error-journal.sql \
   supabase/staged/client_report_snapshots.sql \
   tests/sql/client-report-snapshot.sql \
   supabase/staged/client_report_charges.sql tests/sql/client-report-charges.sql
+
+run_suite sbuild_additional_work_test tests/sql/work-assignments-fixture.sql \
+  tests/sql/client-report-snapshot-fixture.sql supabase/staged/work_assignments.sql \
+  supabase/staged/additional_work_proposals.sql tests/sql/additional-work-proposals.sql
 
 run_suite sbuild_material_issue_margin_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql tests/sql/warehouse-tables-fixture.sql \

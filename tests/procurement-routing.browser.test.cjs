@@ -65,7 +65,7 @@ test('approving a material request routes it to the configured recipient for ack
         if (pathname.endsWith('/sbuild_material_requests')) return { json: [request] };
         if (pathname.endsWith('/sbuild_material_shipments')) {
           assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
-          assert.equal(searchParams.get('request_id'), 'eq.' + request.id);
+          assert.ok(['eq.' + request.id, 'in.(' + request.id + ')'].includes(searchParams.get('request_id')));
           return { json: shipment ? [shipment] : [] };
         }
         if (pathname.endsWith('/sbuild_material_request_routes')) return { json: manager ? [{ manager_id: manager }] : [] };
@@ -111,9 +111,12 @@ test('approving a material request routes it to the configured recipient for ack
     await foremanPage.locator('[data-material-shipment]').getByLabel('Терміновість').selectOption('urgent');
     await foremanPage.getByRole('button', { name: 'Запланувати доставку' }).click();
     await foremanPage.getByText('Постачальник QA · 2026-12-13 · Термінова · Заплановано').waitFor();
+    await foremanPage.getByText('План закупівель', { exact: true }).click();
+    await foremanPage.getByText('2026-12-13 · Фарба · Постачальник QA · термінова').waitFor();
     await foremanPage.getByRole('button', { name: 'Позначити відправлення' }).click();
     await foremanPage.getByRole('button', { name: 'Позначити доставку' }).click();
     await foremanPage.getByText('Постачальник QA · 2026-12-13 · Термінова · Доставлено').waitFor();
+    await foremanPage.getByText('2026-12-13 · Фарба · Постачальник QA · термінова').waitFor({ state: 'detached' });
     assert.equal(request.status, 'approved');
     for (const flow of flows) flow.assertClean();
   } finally {

@@ -1,7 +1,7 @@
 const labels = { planned: 'Заплановано', in_transit: 'У дорозі', delivered: 'Доставлено' };
 const nextStatus = { planned: 'in_transit', in_transit: 'delivered' };
 
-export function mountMaterialShipments(db, row, { project, request, canManage, isCurrent }) {
+export function mountMaterialShipments(db, row, { project, request, canManage, isCurrent, onChange }) {
   const doc = row.ownerDocument;
   function element(tag, text = '') {
     const node = doc.createElement(tag);
@@ -93,6 +93,7 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
       const { data, error } = await db.rpc(operation, values);
       if (!live()) return;
       if (error || !confirms(data)) throw error || new Error();
+      void onChange?.();
       await load(operation === 'sbuild_advance_material_shipment'
         ? 'Стан доставки збережено. Приймання на склад оформлюється окремо.'
         : 'Доставку заплановано.');

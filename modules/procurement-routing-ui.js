@@ -1,3 +1,4 @@
+import { mountProcurementPlan } from './procurement-plan.js';
 import { mountMaterialShipments } from './material-shipment-ui.js';
 const requestColumns = 'request_id,manager_id,approved_by,assigned_at,acknowledged_at,request:sbuild_material_requests(material_name,quantity,unit,status)';
 const roles = ['owner', 'foreman'];
@@ -139,6 +140,7 @@ export function mountProcurementRouting(sb, root, getContext) {
         controls.append(form);
       }
       if (!view.assignments.length) controls.append(make('p', 'Переданих заявок немає.'));
+      const refreshPlan = mountProcurementPlan(sb, controls, { project: scope.project, assignments: view.assignments, isCurrent: valid });
       for (const row of view.assignments) {
         const line = make('div');
         const request = row.request;
@@ -157,7 +159,7 @@ export function mountProcurementRouting(sb, root, getContext) {
         }
         if (request && ['approved', 'ordered', 'delivered'].includes(request.status)) {
           mountMaterialShipments(sb, line, { request: row.request_id, project: scope.project,
-            canManage: scope.role === 'owner' || row.manager_id === scope.actor, isCurrent: valid });
+            canManage: scope.role === 'owner' || row.manager_id === scope.actor, isCurrent: valid, onChange: refreshPlan });
         }
         controls.append(line);
       }
