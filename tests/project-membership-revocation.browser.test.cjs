@@ -35,7 +35,7 @@ test('owner revokes one membership while the same worker remains in a second pro
     await page.locator('#email').fill('owner@example.invalid');
     await page.locator('#password').fill('mock-password');
     await page.locator('#login button').first().click();
-    await page.locator('nav [data-tab=invite]').click();
+    await page.locator('[data-open=invite]').click();
     const panel = page.locator('#projectMembershipRevocation');
     await panel.locator('summary').click();
     await panel.getByLabel('Об’єкт').selectOption(first.id);

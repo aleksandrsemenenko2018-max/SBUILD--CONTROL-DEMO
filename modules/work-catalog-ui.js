@@ -66,6 +66,28 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
         operations.append(...work.operationIds.map(id => element('li',getCatalogWork(id).label)));
         card.append(element('p','Окремі роботи в довіднику'),operations);
       }
+      if (work.unit) {
+        const count = quantityInput(card, 'Обсяг, ' + work.unit);
+        const use = element('button', 'Перенести операцію в чернетку');
+        use.type = 'button';
+        const feedback = element('p');
+        feedback.setAttribute('role','status');
+        use.onclick = () => {
+          sync();
+          if (!scope) {
+            feedback.textContent = 'Спочатку виберіть об’єкт і зону звіту.';
+            return;
+          }
+          if (!/^[1-9][0-9]{0,8}$/.test(count.value.trim())) {
+            feedback.textContent = 'Введіть додатну цілу кількість.';
+            return;
+          }
+          const applied = onApply({ ...scope, description:work.label,
+            unit:work.unit, quantity:Number(count.value) });
+          feedback.textContent = applied ? 'Операцію перенесено в чернетку. Звіт ще не надіслано.' : '';
+        };
+        card.append(use, feedback);
+      }
       if (work.inspectionSteps.length) {
         const checklist = element('details');
         checklist.append(element('summary','Контроль якості'));

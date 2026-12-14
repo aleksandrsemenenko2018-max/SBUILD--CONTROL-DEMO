@@ -1393,5 +1393,11 @@ test('records ambient readings and displays the server start and deadline of a s
     await result.getByRole('button', { name: 'Зафіксувати початок' }).click();
     await result.getByText(/Початок: .*12:00:00/).waitFor();
     await result.getByText(/Найраніше завершення: .*12:10:00/).waitFor();
+    await panel.locator('#controlReload').click();
+    await result.getByText(/Найраніше завершення: .*12:10:00/).waitFor({ state: 'detached' });
+    await result.getByText('Висихання й технологічні паузи', { exact: true }).click();
+    await result.getByText(/Найраніше завершення: .*12:10:00/).waitFor();
+    assert.equal(await result.getByRole('button', { name: 'Зафіксувати початок' }).count(), 0);
+
   }, { panelSelector: '#sbuildControlAnalytics' });
 });

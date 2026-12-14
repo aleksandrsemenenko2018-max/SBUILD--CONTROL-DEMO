@@ -49,6 +49,19 @@ test('Ukrainian specialty and work search keeps inspection steps separate from c
     await page.getByText('Робіт за цим запитом не знайдено.').waitFor();
     assert.equal(await page.locator('article').count(),0);
     assert.deepEqual(await page.evaluate(() => window.applied),[]);
+    await page.getByLabel('Пошук роботи').fill('Маркування груп щита');
+    const operation = page.locator('article').filter({ hasText:'Маркування груп щита' });
+    const amount = operation.getByLabel('Обсяг, шт');
+    await amount.fill('0');
+    await operation.getByRole('button', { name:'Перенести операцію в чернетку' }).click();
+    await operation.getByText('Введіть додатну цілу кількість.').waitFor();
+    await amount.fill('4');
+    await amount.press('Enter');
+    assert.equal(await page.evaluate(() => window.outerSubmits),0);
+    await operation.getByRole('button', { name:'Перенести операцію в чернетку' }).click();
+    assert.deepEqual(await page.evaluate(() => window.applied),[{
+      actor:'worker', projectId:'project-a', zoneId:'room-a', description:'Маркування груп щита', unit:'шт', quantity:4,
+    }]);
   });
 });
 

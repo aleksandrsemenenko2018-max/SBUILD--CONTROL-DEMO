@@ -37,13 +37,21 @@ const work = specialties.map(({ id,label }) => ({
 work.push({
   id:'electrical.panel-installation',specialtyId:'electrical',label:'Монтаж електрощитів',
   inspectionSteps:inspectionSteps('electrical'),
-  operationIds:Object.freeze(['electrical.breaker-count']),
+  operationIds:Object.freeze(['electrical.panel-enclosure','electrical.breaker-count','electrical.panel-labeling','electrical.panel-handover']),
   requirement:56,
 },{
   id:'electrical.breaker-count',specialtyId:'electrical',label:'Облік автоматів за штуками або полюсами',
   operationIds:Object.freeze([]),inspectionSteps:Object.freeze([]),quantityModes:breakerModes,
   requirement:57,
 });
+for (const [id,label,unit] of [
+  ['electrical.panel-enclosure','Встановлення корпусу щита','шт'],
+  ['electrical.panel-labeling','Маркування груп щита','шт'],
+  ['electrical.panel-handover','Комплект документів і перевірок щита','комплект'],
+]) {
+  work.push({id,specialtyId:'electrical',label,unit,
+    operationIds:Object.freeze([]),inspectionSteps:Object.freeze([]),requirement:56});
+}
 const entries = Object.freeze(work.map(row => Object.freeze(row)));
 const byId = new Map(entries.map(row => [row.id,row]));
 

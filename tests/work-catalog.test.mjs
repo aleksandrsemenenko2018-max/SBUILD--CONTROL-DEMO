@@ -10,7 +10,11 @@ test('local catalog reuses existing specialty keys and links reviewed inspection
   assert.ok(specialties.some(row => row.id === 'plaster' && row.label === 'Штукатурні роботи'));
   assert.deepEqual(getCatalogWork('plaster.work').inspectionSteps,
     templates.plaster.map((label,index) => ({ order:index+1,label })));
-  assert.deepEqual(getCatalogWork('electrical.panel-installation').operationIds,['electrical.breaker-count']);
+  const panelOperations = getCatalogWork('electrical.panel-installation').operationIds.map(getCatalogWork);
+  assert.deepEqual(panelOperations.map(row => [row.id, row.unit]), [
+    ['electrical.panel-enclosure','шт'], ['electrical.breaker-count',undefined],
+    ['electrical.panel-labeling','шт'], ['electrical.panel-handover','комплект'],
+  ]);
   assert.equal(getCatalogWork('electrical.panel-installation').requirement,56);
   assert.equal(getCatalogWork('electrical.breaker-count').requirement,57);
   assert.equal(getCatalogWork('00999999-0000-4000-8000-000000000001'),null);
@@ -36,11 +40,12 @@ test('search supports Ukrainian input, a bounded result and a specific specialty
 test('catalog records remain immutable across consumers and do not contain project state', () => {
   const previous = getCatalogWork('electrical.panel-installation');
   const mutableResults = searchWorkCatalog({ specialtyId:'electrical' });
+  const originalCount = mutableResults.length;
   mutableResults.pop();
   assert.throws(() => listWorkSpecialties()[0].label = 'Changed',TypeError);
   assert.throws(() => previous.inspectionSteps[0].label = 'Changed',TypeError);
   assert.throws(() => getCatalogWork('electrical.breaker-count').quantityModes.push({ id:'guessed' }),TypeError);
-  assert.equal(searchWorkCatalog({ specialtyId:'electrical' }).length,3);
+  assert.equal(searchWorkCatalog({ specialtyId:'electrical' }).length,originalCount);
   assert.equal(getCatalogWork('electrical.panel-installation'),previous);
 });
 
