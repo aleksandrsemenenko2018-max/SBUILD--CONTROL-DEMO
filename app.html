@@ -1543,6 +1543,7 @@ function appendWorkReportReturnControls(row,report,manager){
   };
   row.append(button);
 }
+import { materialBudgetStatus } from "./modules/material-budget-status.js";
 import { mountInventoryMovementHistory } from "./modules/inventory-movement-history.js";
 import { mountMaterialShipments } from "./modules/material-shipment-ui.js";
 import { mountCustomerRequests } from "./modules/customer-requests.js";
@@ -2720,9 +2721,18 @@ async function load(refreshCustodyPanel=true){
  e("matExpenses").classList.toggle("hidden",!canReadExpenses);
  e("matMoveForm").classList.toggle("hidden",!(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)));
  if(!canReadExpenses)return;
- const actual=Number(expenses.data?.total_amount||0),limit=budget.data?.budget_amount;
- e("matBudgetStatus").textContent=budget.error?"Бюджет недоступний":expenses.error?"Фактичні витрати недоступні":limit==null?"Ліміт витрат не встановлено":"Ліміт: "+Number(limit).toFixed(2)+" грн · Факт: "+actual.toFixed(2)+" грн · "+(actual>Number(limit)?"ПЕРЕВИТРАТА "+(actual-Number(limit)).toFixed(2)+" грн":"Залишок "+(Number(limit)-actual).toFixed(2)+" грн");
- e("matBudgetStatus").style.color=!expenses.error&&limit!=null&&actual>Number(limit)?"#ff9d8c":"";
+ const budgetStatus=e("matBudgetStatus");
+ budgetStatus.style.color="";
+ if(budget.error)budgetStatus.textContent="Бюджет недоступний";
+ else if(expenses.error)budgetStatus.textContent="Фактичні витрати недоступні";
+ else{
+  try{
+   const notice=materialBudgetStatus(expenses.data?.total_amount,budget.data?.budget_amount);
+   budgetStatus.textContent=notice.text;
+   if(notice.level==="over")budgetStatus.style.color="#ff9d8c";
+   if(notice.level==="near")budgetStatus.style.color="#ffd789";
+  }catch{budgetStatus.textContent="Не вдалося звірити суми бюджету";}
+ }
  e("matExpenses").replaceChildren();
  if(expenses.error){
   e("matExpenses").textContent="Витрати недоступні: "+expenses.error.message;

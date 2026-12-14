@@ -31,6 +31,8 @@ test('records stock without duplicating its operation key after a network interr
         : Array.from({ length: 30 }, (_, i) => movement(i + 1)) };
     }
     if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      if (pathname.endsWith('/sbuild_material_budgets')) return { json: [{ budget_amount: '100.00' }] };
+      if (pathname.endsWith('/sbuild_owner_expense_summary')) return { json: { total_amount: '90.00', items: [] } };
       if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA Owner', role: 'owner', active: true }] };
       if (pathname.endsWith('/sbuild_projects')) {
         await new Promise(resolve => setTimeout(resolve, 400));
@@ -49,6 +51,7 @@ test('records stock without duplicating its operation key after a network interr
     await page.locator('#login button').first().click();
     await page.locator('.dash-tile[data-open="materials"]').click();
     await page.locator('#matProject option').filter({ hasText: project.name }).waitFor({ state: 'attached' });
+    await page.locator('#matBudgetStatus').filter({ hasText: 'Досягнуто 90% ліміту' }).waitFor();
     const reference = page.locator('#materialReference');
     await reference.locator(':scope > summary').click();
     await reference.locator('select').nth(0).selectOption('ct17');
