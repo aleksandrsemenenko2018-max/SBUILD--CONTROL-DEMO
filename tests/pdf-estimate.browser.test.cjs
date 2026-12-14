@@ -370,11 +370,20 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
   const saves = [];
   const reads = [];
   const approvals = [];
+  const capsWrites = [];
   const mock = ({ method, pathname, body }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
     }
     if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (pathname.endsWith('/sbuild_get_plan_analysis_caps')) {
+      return { json: [{ deployment_cap: 30, actor_cap: 3, deployment_reserved: 2, actor_reserved: 1 }] };
+    }
+    if (pathname.endsWith('/sbuild_set_plan_analysis_caps')) {
+      capsWrites.push(body);
+      return { json: [{ deployment_cap: body.p_deployment_cap, actor_cap: body.p_actor_cap,
+        deployment_reserved: 2, actor_reserved: 1 }] };
+    }
     if (method === 'GET' && pathname.endsWith('/sbuild_estimate_import_version_approvals')) {
       return { json: approvals.length ? [{ approved_at: '2026-12-12T10:00:00Z' }] : [] };
     }
@@ -422,6 +431,15 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
   try {
     const { page } = flow;
     await openEstimate(page);
+    const caps = page.locator('#planAnalysisCaps');
+    await caps.locator('summary').click();
+    await caps.getByText('Зарезервовані виклики за 24 години: 2 загалом, 1 для вашого облікового запису.').waitFor();
+    await caps.locator('[name=deployment]').fill('0');
+    await caps.getByRole('button', { name: 'Зберегти ліміти аналізу' }).click();
+    await caps.getByText(/Нові виклики призупинено/).waitFor();
+    assert.deepEqual(capsWrites, [{ p_deployment_cap: 0, p_actor_cap: 3 }]);
+    assert.ok(!flow.seen.some(({ pathname }) => pathname.endsWith('/sbuild-plan-analysis')));
+    await caps.locator('summary').click();
     const panel = page.locator('#estimateImportPanel');
     const control = name => panel.locator('[data-estimate-' + name + ']');
     const status = panel.getByRole('status');
