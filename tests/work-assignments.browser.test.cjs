@@ -858,7 +858,7 @@ test('owner corrects the brigade percentages and a worker sees only their approv
   }, async panel => {
     const result = panel.locator('#brigadePayList');
     await result.getByText('Тестова бригада · 40% · 160 м²', { exact: true }).waitFor();
-    assert.doesNotMatch(await result.innerText(), /120 м²|60 м²|грн|UAH|₴|Учасник 2/u);
+    assert.doesNotMatch(await result.innerText(), /\b(?:120|60) м²|грн|UAH|₴|Учасник 2/u);
   }, { panelSelector: '#sbuildBrigadePay' });
 });
 
