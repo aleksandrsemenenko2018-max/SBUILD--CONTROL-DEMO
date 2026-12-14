@@ -1,3 +1,4 @@
+import { mountCustomerRequests } from "./customer-requests.js";
 import { customerHiddenPhotoBlob } from "./customer-hidden-archive.js";
 import { appendCustomerRechecks } from "./customer-volume-recheck.js";
 import { readClientReportSnapshot, renderClientReport } from './client-report.js';
@@ -34,6 +35,11 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
   const result = panel.querySelector('[data-customer-reports]');
   const archive = panel.querySelector('[data-customer-archive]');
   const archiveList = archive.querySelector('[data-archive-photos]');
+  let requestProjects = new Set();
+  const customerRequests = mountCustomerRequests(db, panel.querySelector('[data-customer-requests]'), () => {
+    const actor = getActor();
+    return actor && requestProjects.has(select.value) ? { actor, project: select.value } : null;
+  });
   let urls = [];
   let generation = 0;
 
@@ -50,6 +56,8 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
     panel.hidden = true;
     clearArchive();
     select.replaceChildren();
+    requestProjects = new Set();
+    customerRequests.sync();
     status.textContent = '';
     result.replaceChildren();
   }
@@ -57,6 +65,7 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
   async function loadReports() {
     const actor = getActor();
     const project = select.value;
+    customerRequests.sync();
     clearArchive();
     const request = ++generation;
     result.replaceChildren();
@@ -131,9 +140,10 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
     panel.hidden = false;
     status.textContent = 'Завантажуємо об’єкти…';
     try {
-      const [reportProjects, archiveProjects] = await Promise.all([
+      const [reportProjects, archiveProjects, requestMemberships] = await Promise.all([
         db.rpc('sbuild_customer_visible_projects', {}, { get: true }),
-        db.rpc('sbuild_customer_hidden_work_projects', {}, { get: true })
+        db.rpc('sbuild_customer_hidden_work_projects', {}, { get: true }),
+        db.rpc('sbuild_customer_request_projects', {}, { get: true })
       ]);
       if (request !== generation || getActor() !== actor) return;
       if (reportProjects.error || !Array.isArray(reportProjects.data)) throw new Error();
@@ -141,10 +151,16 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
       if (!archiveProjects.error && Array.isArray(archiveProjects.data)) {
         for (const row of archiveProjects.data) visible.set(row.project_id, row);
       }
+      if (!requestMemberships.error && Array.isArray(requestMemberships.data)) {
+        for (const row of requestMemberships.data) {
+          visible.set(row.project_id, row);
+          requestProjects.add(row.project_id);
+        }
+      }
       const data = [...visible.values()];
       select.replaceChildren(...data.map(row => new Option(row.name, row.project_id)));
       if (data.some(row => row.project_id === previous)) select.value = previous;
-      if (!data.length) { status.textContent = 'Немає об’єктів із доступними звітами.'; return; }
+      if (!data.length) { status.textContent = 'Немає доступних об’єктів.'; return; }
       await loadReports();
     } catch {
       if (request === generation && getActor() === actor) status.textContent = 'Об’єкти недоступні. Спробуйте оновити.';

@@ -957,6 +957,7 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
   const browser = await launchBrowser();
   let allowed = true;
   const another = '00000000-0000-4000-8000-000000000098';
+  let submitted;
   const flow = await openPage(browser, request => {
     const { pathname, searchParams, body } = request;
     if (pathname.endsWith('/sbuild_request_customer_volume_recheck')) {
@@ -967,14 +968,29 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
       return { json: allowed ? [{ project_id: projectId, name: 'Дозволений об’єкт' }] : [] };
     }
     if (pathname.endsWith('/sbuild_customer_hidden_work_archive')) {
-      return { json: allowed ? [{ image_base64: image.toString('base64'), granted_at: '2026-11-29T12:00:00Z' }] : [] };
+      return { json: allowed && searchParams.get('p_project_id') === projectId
+        ? [{ image_base64: image.toString('base64'), granted_at: '2026-11-29T12:00:00Z' }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_customer_request_projects')) {
+      return { json: allowed ? [{ project_id: another, name: 'Об’єкт без звіту' }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_customer_request_inbox')) {
+      assert.equal(searchParams.get('project_id'), 'eq.' + another);
+      return { json: submitted ? [submitted] : [] };
+    }
+    if (pathname.endsWith('/sbuild_submit_customer_request')) {
+      assert.equal(body.p_project_id, another);
+      assert.equal(body.p_subject, 'Уточнення доступу');
+      submitted = { id: body.p_id, subject: body.p_subject, body: body.p_body,
+        submitted_at: '2026-12-03T12:00:00Z', status: 'received' };
+      return { json: submitted.id };
     }
     if (pathname.endsWith('/sbuild_customer_visible_projects')) {
       return { json: allowed ? [{ project_id: projectId, name: 'Дозволений об’єкт' }] : [] };
     }
     if (pathname.endsWith('/sbuild_customer_report_snapshots')) {
+      if (searchParams.get('p_project_id') === another) return { json: [] };
       assert.equal(searchParams.get('p_project_id'), projectId);
-      assert.notEqual(searchParams.get('p_project_id'), another);
       return { json: allowed ? [{ week_start: '2026-11-23', report: {
         project: 'Дозволений об’єкт',
         period: { start: '2026-11-23', end: '2026-11-29' },
@@ -1003,10 +1019,19 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
     await sharedCopy.waitFor();
     assert.match(await sharedCopy.getAttribute('src'), /^blob:/);
     assert.equal(await page.locator('#workspace').isVisible(), false);
-    assert.equal(await cabinet.getByRole('combobox').locator('option').count(), 1);
+    assert.equal(await cabinet.getByRole('combobox').locator('option').count(), 2);
+    await cabinet.getByRole('combobox').selectOption(another);
+    await cabinet.getByText('Для цього об’єкта немає доступних звітів.').waitFor();
+    await cabinet.getByText('Мої заявки', { exact: true }).click();
+    const requests = cabinet.locator('[data-customer-requests]');
+    await requests.getByLabel('Тема').fill('Уточнення доступу');
+    await requests.getByLabel('Опис').fill('Потрібна деталь щодо приймання.');
+    await requests.getByRole('button', { name: 'Подати заявку' }).click();
+    await requests.getByText('Уточнення доступу', { exact: true }).waitFor();
     allowed = false;
     await cabinet.getByRole('button', { name: 'Оновити звіти' }).click();
-    await cabinet.getByText('Немає об’єктів із доступними звітами.').waitFor();
+    await cabinet.getByText('Немає доступних об’єктів.').waitFor();
+    assert.equal(await requests.getByText('Уточнення доступу', { exact: true }).count(), 0);
     assert.equal(await cabinet.getByText('Дозволена робота', { exact: true }).count(), 0);
     assert.equal(await cabinet.getByRole('heading', { name: 'Хід робіт за доступними звітами' }).count(), 0);
     assert.equal(await sharedCopy.count(), 0);
