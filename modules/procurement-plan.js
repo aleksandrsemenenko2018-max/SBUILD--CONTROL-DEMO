@@ -29,14 +29,16 @@ export function groupSupplierDeliveries(assignments, shipments) {
     const supplier = shipment.supplier_name?.trim().replace(/\s+/g, ' ').normalize('NFC');
     if (!request || !supplier || seen.has(shipment.id)) continue;
     seen.add(shipment.id);
-    const key = supplier.toLocaleLowerCase('uk');
+    const key = shipment.supplier_id ? 'id:' + shipment.supplier_id : 'name:' + supplier.toLocaleLowerCase('uk');
     const group = suppliers.get(key) ?? { supplier, deliveries: [] };
     group.deliveries.push({ id: shipment.id, day: shipment.delivery_on,
-      material: request.material_name, status: shipment.status });
+      material: request.material_name, status: shipment.status,
+      ...(shipment.supplier_id ? { supplier } : {}) });
     suppliers.set(key, group);
   }
   for (const group of suppliers.values()) {
     group.deliveries.sort((a, b) => b.day.localeCompare(a.day) || a.id.localeCompare(b.id));
+    if (group.deliveries[0]?.supplier) group.supplier = group.deliveries[0].supplier;
   }
   return [...suppliers.values()].sort((a, b) => a.supplier.localeCompare(b.supplier, 'uk'));
 }
@@ -57,10 +59,13 @@ export function mountProcurementPlan(db, container, { project, assignments, isCu
     const valid = () => ticket === revision && panel.open && isCurrent();
     output.textContent = 'Завантажуємо план…';
     try {
-      const { data, error } = await db.from('sbuild_material_shipments')
-        .select('id,request_id,supplier_name,delivery_on,priority,status')
+      const fields = 'id,request_id,supplier_name,delivery_on,priority,status';
+      const query = columns => db.from('sbuild_material_shipments').select(columns)
         .eq('project_id', project).in('request_id', assignments.map(row => row.request_id))
         .order('delivery_on').limit(500);
+      let { data, error } = await query(fields + ',supplier_id');
+      if (!valid()) return;
+      if (error?.code === '42703') ({ data, error } = await query(fields));
       if (!valid()) return;
       if (error || !Array.isArray(data) || data.length === 500) throw error || new Error();
       const { upcoming, unscheduled } = buildProcurementPlan(assignments, data);
@@ -91,9 +96,10 @@ export function mountProcurementPlan(db, container, { project, assignments, isCu
         const label = doc.createElement('summary');
         label.textContent = supplier;
         const rows = doc.createElement('ul');
-        for (const { day, material, status } of deliveries) {
+        for (const { day, material, status, supplier: recordedName } of deliveries) {
           const item = doc.createElement('li');
-          item.textContent = [day, material, states[status] ?? 'Статус невідомий'].join(' · ');
+          item.textContent = [day, material, states[status] ?? 'Статус невідомий',
+            recordedName !== supplier ? recordedName : null].filter(Boolean).join(' · ');
           rows.append(item);
         }
         vendor.append(label, rows);

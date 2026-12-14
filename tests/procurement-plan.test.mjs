@@ -32,3 +32,19 @@ test('groups scoped supplier deliveries while keeping repeated requests and actu
     { id: '1', day: '2026-12-14', material: 'Фарба', status: 'delivered' },
   ] }]);
 });
+
+test('uses the supplier identity across renamed shipments without merging unrelated names', () => {
+  const assignments = [{ request_id: 'paint', request: { material_name: 'Фарба', status: 'approved' } }];
+  const first = { request_id: 'paint', status: 'delivered', delivery_on: '2026-12-14', supplier_id: 'vendor-a' };
+  const groups = groupSupplierDeliveries(assignments, [
+    { ...first, id: '1', supplier_name: 'Попередня назва' },
+    { ...first, id: '2', delivery_on: '2026-12-15', supplier_name: 'Нова назва' },
+    { ...first, id: '3', supplier_id: null, supplier_name: 'Нова назва' },
+  ]);
+  assert.equal(groups.length, 2);
+  const linked = groups.find(group => group.deliveries.length === 2);
+  assert.equal(linked.supplier, 'Нова назва');
+  assert.deepEqual(linked.deliveries.map(row => [row.id, row.supplier]), [
+    ['2', 'Нова назва'], ['1', 'Попередня назва']
+  ]);
+});
