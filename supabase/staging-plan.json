@@ -205,6 +205,10 @@
       ]
     },
     {
+      "file": "staged/additional_work_proposals.sql",
+      "after": []
+    },
+    {
       "file": "staged/project_staff_titles.sql",
       "after": []
     },

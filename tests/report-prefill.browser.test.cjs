@@ -21,6 +21,7 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
   ];
   const writes = [];
   const supplements = [];
+  let proposal;
   try {
     const flow = await openPage(browser, ({ method, pathname, searchParams, body }) => {
       if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
@@ -33,6 +34,16 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
         return { json: items };
       }
       if (method === 'GET' && rpc === 'sbuild_work_report_submission_version') return { json: 1 };
+      if (rpc === 'sbuild_propose_additional_work') {
+        assert.equal(body.p_project_id, first.id);
+        assert.equal(body.p_zone_id, zone.id);
+        assert.equal(body.p_worker_rate_minor, 12545);
+        assert.equal(body.p_currency, 'UAH');
+        proposal = { id: body.p_id, zone_id: body.p_zone_id, description: body.p_description,
+          unit: body.p_unit, quantity: body.p_quantity, worker_rate_minor: body.p_worker_rate_minor,
+          currency: body.p_currency, status: 'proposed' };
+        return { json: body.p_id };
+      }
       if (method === 'POST' && rpc === 'sbuild_submit_work_report_supplement') {
         supplements.push(body);
         return supplements.length === 1 ? { status: 503, json: { message: 'Synthetic retry' } } : { json: id(764) };
@@ -46,6 +57,7 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
         if (rpc === 'sbuild_projects') return { json: [first, second] };
         if (rpc === 'sbuild_zones') return { json: searchParams.get('project_id') === 'eq.' + first.id ? [zone] : [] };
         if (rpc === 'sbuild_work_reports') return { json: reports };
+        if (rpc === 'sbuild_additional_work_history') return { json: proposal ? [proposal] : [] };
         return { json: [] };
       }
     });
@@ -129,6 +141,17 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
       assert.deepEqual(supplements[0], supplements[1]);
       assert.equal(supplements[1].p_source_report_id, id(759));
       assert.equal(supplements[1].p_quantity, 6);
+      const extra = page.locator('#additionalWorkProposals');
+      await extra.locator('summary').click();
+      await extra.getByLabel('Об’єкт').selectOption(first.id);
+      await extra.getByLabel('Зона').selectOption(zone.id);
+      await extra.getByLabel('Опис додаткової роботи').fill('Додаткове оздоблення');
+      await extra.getByLabel('Обсяг').fill('2');
+      await extra.getByLabel('Запропонована ставка працівника').fill('125,45');
+      await extra.getByLabel('Валюта ставки').selectOption('UAH');
+      await extra.getByRole('button', { name: 'Подати додаткову роботу' }).click();
+      await extra.getByText(/Додаткове оздоблення · 2 м² · Подано/).waitFor();
+      assert.equal(writes.length, 1);
       flow.assertClean();
     } finally {
       await flow.context.close();
