@@ -700,8 +700,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <details id="ownerDigestPreferences">
 <summary>Налаштування сповіщень Telegram</summary>
 <form id="ownerDigestForm" hidden>
-<label><input type="checkbox" id="ownerDigestEnabled"> Щоденне сповіщення про зведення</label>
+<label><input type="checkbox" id="ownerDigestEnabled"> Сповіщення про зведення</label>
 <label>Година за Києвом <input type="number" id="ownerDigestHour" min="0" max="23" step="1" value="9" required></label>
+<label id="ownerDigestIntervalField" hidden>Періодичність <select id="ownerDigestInterval">
+<option value="1">Щодня</option><option value="2">Кожні два дні</option><option value="3">Кожні три дні</option>
+</select></label>
 <button type="submit" id="ownerDigestSave">Зберегти</button>
 </form>
 <div id="ownerDigestLinkControls" hidden>

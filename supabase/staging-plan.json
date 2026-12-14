@@ -264,6 +264,10 @@
       ]
     },
     {
+      "file": "staged/owner_digest_cadence.sql",
+      "after": ["staged/owner_digest_preferences.sql"]
+    },
+    {
       "file": "staged/owner_telegram_link.sql",
       "after": [
         "staged/owner_digest_preferences.sql"
