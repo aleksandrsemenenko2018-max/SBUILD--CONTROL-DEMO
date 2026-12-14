@@ -14,6 +14,7 @@ values ('00000000-0000-4000-8000-000000007921','00000000-0000-4000-8000-00000000
  '00000000-0000-4000-8000-000000007911','submitted');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000007913',true);
+select public.sbuild_set_work_photo_requirements('00000000-0000-4000-8000-000000007921',false,false,false,false);
 select public.sbuild_set_work_photo_subject_requirements('00000000-0000-4000-8000-000000007921',
   array['electrical_wiring','plumbing_communications','waterproofing']);
 reset role;

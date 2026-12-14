@@ -491,8 +491,15 @@ test('foreman updates the default photo requirements through the scoped RPC', as
 test('foreman can change the audited during-work photo requirement on an upgraded schema', async () => {
   let required = true;
   const settings = [];
+  let subjects = [];
   await openRolePanel('foreman', request => {
     const { method, pathname, body } = request;
+    if (pathname.endsWith('/sbuild_work_photo_subject_requirements')) return { json: [{ subjects }] };
+    if (pathname.endsWith('/sbuild_set_work_photo_subject_requirements')) {
+      assert.deepEqual(body, { p_report_id: reportId, p_subjects: ['waterproofing'] });
+      subjects = body.p_subjects;
+      return { json: null };
+    }
     if (method === 'GET' && pathname === photoRulesPath) {
       return { json: [{ ...defaultPhotoRules, required_during: required }] };
     }
@@ -517,6 +524,10 @@ test('foreman can change the audited during-work photo requirement on an upgrade
       p_hidden_work: false, p_requires_recheck: false, p_required_during: false,
     }]);
     await panel.getByText(/У процесі: ні/).waitFor();
+    const trade = panel.locator('#photoSubjectRulesForm');
+    await trade.getByRole('checkbox', { name: 'Гідроізоляція' }).check();
+    await trade.getByRole('button', { name: 'Зберегти види обов’язкових фото' }).click();
+    await panel.getByText('Потрібні фото перед закриттям: Гідроізоляція', { exact: true }).waitFor();
   }, photoPanel);
 });
 
