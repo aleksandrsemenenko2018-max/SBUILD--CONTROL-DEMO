@@ -9,6 +9,7 @@ const translations = Object.freeze({
   'app.title': ['S-BUILD Control · Кабінет', 'S-BUILD Control · Кабинет', 'S-BUILD Control · Workspace'],
   'app.tagline': ['Управління будівництвом', 'Управление строительством', 'Construction management'],
   'language.label': ['Мова інтерфейсу', 'Язык интерфейса', 'Interface language'],
+  'nav.back': ['Назад', 'Назад', 'Back'],
   'nav.home': ['Головна', 'Главная', 'Home'],
   'nav.projects': ['Об’єкти', 'Объекты', 'Projects'],
   'nav.reports': ['Звіти', 'Отчёты', 'Reports'],

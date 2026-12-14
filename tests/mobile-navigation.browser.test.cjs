@@ -150,6 +150,10 @@ test(`${device} project navigation isolates contacts and questions across 15 pro
       await page.locator('#navMore').waitFor({ state: 'hidden' });
       await bottomNav.locator('[data-tab="reports"]').tap();
       await page.locator('#reports').waitFor({ state: 'visible' });
+      await page.getByRole('button', { name: 'Назад', exact: true }).tap();
+      await page.locator('#projects').waitFor({ state: 'visible' });
+      await activeQuestion(14).waitFor({ state: 'visible' });
+      await page.locator('#reports').waitFor({ state: 'hidden' });
       await bottomNav.locator('[data-tab="projects"]').tap();
       await panel.waitFor({ state: 'hidden' });
       assert.equal(await nav.locator('.sbuild-object-tile.selected').count(), 0);
