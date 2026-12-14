@@ -15,6 +15,17 @@ export function allocationKopecks(text) {
   return Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
 }
 
+export function percentageBasisPoints(text) {
+  const match = /^(\d{1,3})(?:[.,](\d{1,2}))?$/.exec(text.trim());
+  const points = match ? Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0')) : -1;
+  if (points < 0 || points > 10000) throw new Error('Вкажіть відсоток від 0 до 100 із точністю до сотих.');
+  return points;
+}
+
+function productionText(rows) {
+  return (rows || []).map(row => row.quantity + ' ' + row.unit).join(' · ');
+}
+
 export function mountBrigadePay({ sb, panel, getState }) {
   const project = panel.querySelector('#brigadeProject');
   const week = panel.querySelector('#brigadeWeek');
@@ -64,14 +75,33 @@ export function mountBrigadePay({ sb, panel, getState }) {
     card.append(title, info);
     const allocation = document.createElement('form');
     allocation.setAttribute('aria-label', 'Розподіл · ' + team.name);
+    const percentageMode = Object.hasOwn(team, 'percentage_basis_points') &&
+      (!team.approved || team.percentage_basis_points);
+    const totalProduction = productionText(team.production_totals);
+    if (totalProduction) {
+      const production = document.createElement('p');
+      production.textContent = 'Обсяг бригади · ' + totalProduction;
+      card.append(production);
+    }
     for (const member of team.members || []) {
       const label = document.createElement('label');
       const control = document.createElement('input');
       control.name = member.id;
       control.inputMode = 'decimal';
-      control.value = (Number(team.allocations[member.id] || 0) / 100).toFixed(2);
+      const saved = percentageMode ? team.percentage_basis_points?.[member.id] : team.allocations[member.id];
+      control.value = saved === undefined || saved === null ? (percentageMode ? '' : '0.00') : (Number(saved) / 100).toFixed(2);
+      control.required = percentageMode;
       control.disabled = team.approved;
-      label.append(member.name || 'Працівник', control);
+      const name = member.name || 'Працівник';
+      label.append(percentageMode ? name + ' · %' : name, control);
+      if (percentageMode && Object.hasOwn(team.allocations, member.id)) {
+        const calculated = document.createElement('p');
+        calculated.textContent = [
+          productionText(team.production_allocations?.[member.id]),
+          money.format(Number(team.allocations[member.id]) / 100)
+        ].filter(Boolean).join(' · ');
+        label.append(calculated);
+      }
       allocation.append(label);
     }
     const ready = !team.approved && Number(team.pool_amount) > 0 && Number(team.missing_rate_count) === 0;
@@ -99,14 +129,15 @@ export function mountBrigadePay({ sb, panel, getState }) {
       const submitter = event.submitter;
       const parts = Object.fromEntries((team.members || []).map(member => [member.id, 0]));
       try {
-        for (const [id, amount] of new FormData(allocation)) parts[id] = allocationKopecks(amount);
-        if (Object.values(parts).reduce((total, value) => total + value, 0) !== Math.round(Number(team.pool_amount) * 100)) {
-          message.textContent = 'Сума часток має дорівнювати пулу бригади.';
+        for (const [id, amount] of new FormData(allocation)) parts[id] = percentageMode ? percentageBasisPoints(amount) : allocationKopecks(amount);
+        if (Object.values(parts).reduce((total, value) => total + value, 0) !== (percentageMode ? 10000 : Math.round(Number(team.pool_amount) * 100))) {
+          message.textContent = percentageMode ? 'Сума часток має дорівнювати 100%.' :
+            'Сума часток має дорівнювати пулу бригади.';
           return;
         }
         submitter.disabled = true;
-        const { error } = await sb.rpc('sbuild_save_brigade_pay_split', {
-          p_team_id: team.id, p_week_start: start, p_allocations: parts,
+        const { error } = await sb.rpc(percentageMode ? 'sbuild_save_brigade_percentage' : 'sbuild_save_brigade_pay_split', {
+          p_team_id: team.id, p_week_start: start, [percentageMode ? 'p_basis_points' : 'p_allocations']: parts,
           p_approve: submitter.value === 'approve',
         });
         if (!selected()) return;
@@ -128,7 +159,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
     form.classList.add('hidden');
     list.replaceChildren();
     message.textContent = '';
-    if (!user || !profile?.active || !['owner', 'brigadier'].includes(profile.role) || !projects.length) {
+    if (!user || !profile?.active || !['owner', 'brigadier', 'worker'].includes(profile.role) || !projects.length) {
       message.textContent = 'Розподіл доступний директору та бригадиру.';
       return;
     }
@@ -141,9 +172,27 @@ export function mountBrigadePay({ sb, panel, getState }) {
       message.textContent = 'Оберіть понеділок як початок тижня.';
       return;
     }
-    const selected = () => request === version && user.id === getState().user?.id;
+    const selected = () => {
+      const state = getState();
+      return request === version && user.id === state.user?.id && state.profile?.active &&
+        state.profile.role === profile.role && state.projects.some(item => item.id === projectId) && project.value === projectId && week.value === start;
+    };
     message.textContent = 'Завантаження…';
     try {
+      if (profile.role === 'worker') {
+        const { data, error } = await sb.rpc('sbuild_my_brigade_percentage',
+          { p_project_id: projectId, p_week_start: start }, { get: true });
+        if (!selected()) return;
+        if (error) throw error;
+        for (const share of data || []) {
+          const item = document.createElement('p');
+          item.textContent = [share.name, Number(share.basis_points) / 100 + '%',
+            productionText(share.volumes)].filter(Boolean).join(' · ');
+          list.append(item);
+        }
+        message.textContent = data?.length ? '' : 'За цей тиждень немає погодженої частки.';
+        return;
+      }
       const [context, rosterResult] = await Promise.all([
         sb.rpc('sbuild_brigade_pay_context', { p_project_id: projectId, p_week_start: start }),
         profile.role === 'owner' ? sb.rpc('sbuild_work_assignment_roster', { p_project_id: projectId }) : { data: [] },

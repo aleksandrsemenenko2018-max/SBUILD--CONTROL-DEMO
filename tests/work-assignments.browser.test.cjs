@@ -815,6 +815,52 @@ test('brigadier submits the split without access to owner approval', async () =>
   }, { panelSelector: '#sbuildBrigadePay' });
 });
 
+test('owner corrects the brigade percentages and a worker sees only their approved share', async () => {
+  const ids = [workerId, ...[991, 992, 993].map(n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0'))];
+  const members = ids.map((id, i) => ({ id, name: 'Учасник ' + (i + 1) }));
+  const keyed = values => Object.fromEntries(ids.map((id, i) => [id, values[i]]));
+  const team = {
+    id: '00000000-0000-4000-8000-000000000990', name: 'Тестова бригада',
+    members, pool_amount: 1000, missing_rate_count: 0, approved: false,
+    allocations: keyed([39000, 31000, 15000, 15000]),
+    percentage_basis_points: keyed([3900, 3100, 1500, 1500]),
+    production_totals: [{ unit: 'м²', quantity: 400 }],
+    production_allocations: keyed([156, 124, 60, 60].map(quantity => [{ unit: 'м²', quantity }]))
+  };
+  await openRolePanel('owner', ({ method, pathname, body }) => {
+    if (method === 'POST' && pathname.endsWith('/sbuild_brigade_pay_context')) return { json: [team] };
+    if (method === 'POST' && pathname.endsWith('/sbuild_save_brigade_percentage')) {
+      assert.equal(body.p_team_id, team.id);
+      assert.equal(body.p_approve, true);
+      assert.deepEqual(body.p_basis_points, keyed([4000, 3000, 1500, 1500]));
+      team.percentage_basis_points = body.p_basis_points;
+      team.allocations = keyed([40000, 30000, 15000, 15000]);
+      team.production_allocations = keyed([160, 120, 60, 60].map(quantity => [{ unit: 'м²', quantity }]));
+      team.approved = true;
+      return { json: null };
+    }
+  }, async panel => {
+    const distribution = panel.getByRole('form', { name: /Розподіл/ });
+    await distribution.locator('input').nth(0).fill('40');
+    await distribution.locator('input').nth(1).fill('30');
+    await distribution.getByRole('button', { name: 'Погодити розподіл' }).click();
+    await panel.getByText(/Пул бригади.*Погоджено/).waitFor();
+    assert.deepEqual((await distribution.locator('label p').allTextContents()).map(text => text.split(' · ')[0]),
+      ['160 м²', '120 м²', '60 м²', '60 м²']);
+  }, { panelSelector: '#sbuildBrigadePay' });
+
+  await openRolePanel('worker', ({ method, pathname }) => {
+    if (pathname.endsWith('/sbuild_brigade_pay_context')) assert.fail('Workers must not request payroll context');
+    if (method === 'GET' && pathname.endsWith('/sbuild_my_brigade_percentage')) {
+      return { json: [{ name: team.name, basis_points: 4000, volumes: team.production_allocations[workerId] }] };
+    }
+  }, async panel => {
+    const result = panel.locator('#brigadePayList');
+    await result.getByText('Тестова бригада · 40% · 160 м²', { exact: true }).waitFor();
+    assert.doesNotMatch(await result.innerText(), /120 м²|60 м²|грн|UAH|₴|Учасник 2/u);
+  }, { panelSelector: '#sbuildBrigadePay' });
+});
+
 test('assignment report survives project rename and completes two-stage approval', async () => {
   const ownerId = '00000000-0000-4000-8000-000000000303';
   const otherId = '00000000-0000-4000-8000-000000000101';
