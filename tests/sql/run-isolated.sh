@@ -103,6 +103,7 @@ bash tests/sql/run-staging-baseline-catalog.sh
 createdb --maintenance-db=postgres --template=sbuild_delegated_payroll_chain_test sbuild_material_estimate_link_test
 psql -X -v ON_ERROR_STOP=1 -d sbuild_material_estimate_link_test \
   -f tests/sql/material-request-estimate-fixture.sql -f supabase/staged/material_request_estimate_links.sql \
+  -f supabase/staged/material_estimate_consumption_warning.sql \
   -f tests/sql/material-request-estimate-links.sql
 
 run_suite sbuild_worker_production_finance_test tests/sql/work-assignments-fixture.sql \
