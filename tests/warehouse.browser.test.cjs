@@ -6,6 +6,7 @@ test('records stock without duplicating its operation key after a network interr
   const browser = await launchBrowser();
   const transfers = [];
   const historyCalls = [];
+  const guidance = [];
   const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
   const project = { id: '00000000-0000-4000-8000-000000000010', name: 'Склад QA', status: 'active' };
   const mock = async ({ method, pathname, body, searchParams }) => {
@@ -17,6 +18,20 @@ test('records stock without duplicating its operation key after a network interr
       transfers.push(body);
       return transfers.length === 1 ? { abort: 'failed' } : { json: '00000000-0000-4000-8000-000000000088' };
     }
+    if (pathname.endsWith('/sbuild_project_guidance')) {
+      assert.equal(searchParams.get('p_project_id'), project.id);
+      return { json: guidance.length ? [guidance.at(-1)] : [] };
+    }
+    if (pathname.endsWith('/sbuild_save_project_guidance')) {
+      assert.equal(body.p_project_id, project.id);
+      assert.equal(body.p_expected_version, guidance.length);
+      assert.equal(body.p_source_url, 'https://example.invalid/specification');
+      guidance.push({ guidance_id: body.p_guidance_id, version: guidance.length + 1, specialty_slug: body.p_specialty_slug,
+        title: body.p_title, guidance: body.p_guidance, source_url: body.p_source_url,
+        conditions: body.p_conditions, recorded_at: '2026-12-04T09:00:00Z' });
+      return { json: guidance.length };
+    }
+    if (pathname.endsWith('/sbuild_project_guidance_revisions')) return { json: guidance.toReversed() };
     if (method === 'GET' && pathname.endsWith('/sbuild_inventory_movement_history')) {
       assert.equal(searchParams.get('p_project_id'), project.id);
       if (searchParams.get('p_start') !== '2026-11-27') return { json: [] };
@@ -98,6 +113,23 @@ test('records stock without duplicating its operation key after a network interr
     assert.equal(historyCalls.at(-1).cursor, '00000000-0000-4000-8000-000000000030');
     assert.ok(historyCalls.every(call => call.end === '2026-11-27'));
     assert.doesNotMatch(await history.innerText(), /PRIVATESYNTHETIC/);
+    const guides = page.locator('#projectKnowledgeGuidance');
+    await guides.locator('summary').first().click();
+    await guides.getByLabel('Спеціальність').selectOption('plaster');
+    await guides.getByLabel('Назва настанови').fill('Підготовка основи QA');
+    await guides.getByLabel('Технологічна настанова').fill('Опис погодженої підготовки QA');
+    await guides.getByLabel('Джерело HTTPS').fill('https://example.invalid/specification');
+    await guides.getByRole('button', { name: 'Зберегти редакцію' }).click();
+    await guides.getByText('Редакцію збережено.', { exact: true }).waitFor();
+    assert.equal(await guides.getByRole('link', { name: 'Джерело' }).getAttribute('href'),
+      'https://example.invalid/specification');
+    await guides.getByRole('button', { name: 'Редагувати настанову' }).click();
+    await guides.getByLabel('Технологічна настанова').fill('Перевірено за редакцією проєкту QA');
+    await guides.getByRole('button', { name: 'Зберегти редакцію' }).click();
+    await guides.getByText(/Штукатурні роботи · Редакція 2/).waitFor();
+    await guides.getByText('Історія редакцій', { exact: true }).click();
+    await guides.getByText(/v1 · Підготовка основи QA · Опис погодженої підготовки QA/).waitFor();
+    assert.equal(guidance[0].guidance_id, guidance[1].guidance_id);
     flow.assertClean();
   } finally {
     await flow.context.close();

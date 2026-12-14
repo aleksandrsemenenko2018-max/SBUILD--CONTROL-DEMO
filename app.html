@@ -1564,6 +1564,7 @@ function appendWorkReportReturnControls(row,report,manager){
 import { mountPlanAnalysisCaps } from "./modules/plan-analysis-caps.js";
 import { mountCompanyRecordedLedger } from "./modules/company-recorded-ledger.js";
 import { materialBudgetStatus } from "./modules/material-budget-status.js";
+import { mountProjectKnowledgeGuidance } from "./modules/project-knowledge-guidance.js";
 import { mountInventoryMovementHistory } from "./modules/inventory-movement-history.js";
 import { mountMaterialEstimateLink } from "./modules/material-estimate-link.js";
 import { mountMaterialShipments } from "./modules/material-shipment-ui.js";
@@ -2646,6 +2647,15 @@ inventoryHistoryPanel.id="materialMovementHistory";
 inventoryHistoryPanel.hidden=true;
 inventoryHistoryPanel.innerHTML='<summary>Історія руху матеріалів</summary><form><label>Від<input type="date" name="from" required></label><label>До<input type="date" name="to" required></label><button type="submit">Показати рухи</button></form><p role="status"></p><ol></ol><button type="button" data-movement-next hidden>Наступні рухи</button>';
 pricesSection.after(inventoryHistoryPanel);
+const knowledgeGuidancePanel=document.createElement("details");
+knowledgeGuidancePanel.id="projectKnowledgeGuidance";
+knowledgeGuidancePanel.hidden=true;
+knowledgeGuidancePanel.innerHTML='<summary>Будівельні настанови проєкту</summary><label>Пошук настанов<input type="search" data-guidance-search></label><p role="status"></p><ol></ol><form hidden><label>Спеціальність<select name="specialty" required></select></label><label>Назва настанови<input name="title" maxlength="150" required></label><label>Технологічна настанова<textarea name="guidance" maxlength="4000" required></textarea></label><label>Джерело HTTPS<input type="url" name="source" maxlength="500" required></label><label>Умови, одиниці та межі застосування<textarea name="conditions" maxlength="1000"></textarea></label><button type="submit">Зберегти редакцію</button><button type="button" data-guidance-new>Почати нову настанову</button></form>';
+e("materialReference").after(knowledgeGuidancePanel);
+const projectGuidance=mountProjectKnowledgeGuidance(sb,knowledgeGuidancePanel,()=>{
+ return user?.id&&profile?.active&&profile.role!=="client"&&displayedProject&&projects.some(project=>project.id===displayedProject)
+   ?{actor:user.id,project:displayedProject,owner:profile.role==="owner"}:null;
+});
 const inventoryHistory=mountInventoryMovementHistory(sb,inventoryHistoryPanel,()=>{
  return user?.id&&profile?.active&&displayedProject&&projects.some(project=>project.id===displayedProject)
    ?{actor:user.id,project:displayedProject}:null;
@@ -2667,6 +2677,7 @@ function clearMaterialProject(){
  refreshProcurement();
  refreshWarehousePrices();
  inventoryHistory.reset();
+ projectGuidance.reset();
  for(const id of ["matRequests","matStock","matHistory"])e(id).replaceChildren();
  fill("matZone",[],"Оберіть зону");
  fill("matDest",[],"Інший об'єкт");
@@ -2704,6 +2715,7 @@ async function load(refreshCustodyPanel=true){
  const bad=[z,r,inv,bal].find(v=>v.error);if(bad){clearMaterialProject();m.textContent=bad.error.message;return}
  displayedProject=pid;
  inventoryHistory.sync();
+ projectGuidance.sync();
  custodyRequests=(r.data||[]).filter(request=>["approved","ordered","delivered"].includes(request.status));
  if(refreshCustodyPanel)refreshCustody();
  refreshProcurement();

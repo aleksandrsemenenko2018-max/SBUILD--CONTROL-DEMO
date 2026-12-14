@@ -85,8 +85,6 @@ psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
   -f supabase/staged/material_request_routing.sql -f tests/sql/material-request-routing.sql \
   -f supabase/staged/material_shipments.sql -f tests/sql/material-shipments.sql \
   -f supabase/staged/material_overrun_approval.sql -f tests/sql/material-overrun-approval.sql \
-  -f tests/sql/material-request-estimate-fixture.sql -f supabase/staged/material_request_estimate_links.sql \
-  -f tests/sql/material-request-estimate-links.sql \
   -f supabase/staged/service_visits.sql -f supabase/staged/telegram_notification_delivery.sql \
   -f tests/sql/urgent-service-requests-fixture.sql -f supabase/staged/urgent_service_requests.sql \
   -f tests/sql/urgent-service-requests.sql \
@@ -94,6 +92,12 @@ psql -X -v ON_ERROR_STOP=1 -d sbuild_delegated_payroll_chain_test \
   -f supabase/staged/technical_decision_reviewer_candidates.sql -f tests/sql/technical-decision-reviewer-candidates.sql
 
 bash tests/sql/run-staging-baseline-catalog.sh
+
+# Exercise estimate linking on its own clone so catalog baseline probes own their fixture shape.
+createdb --maintenance-db=postgres --template=sbuild_delegated_payroll_chain_test sbuild_material_estimate_link_test
+psql -X -v ON_ERROR_STOP=1 -d sbuild_material_estimate_link_test \
+  -f tests/sql/material-request-estimate-fixture.sql -f supabase/staged/material_request_estimate_links.sql \
+  -f tests/sql/material-request-estimate-links.sql
 
 run_suite sbuild_worker_production_finance_test tests/sql/work-assignments-fixture.sql \
   tests/sql/worker-production-finance-fixture.sql supabase/staged/worker_production_finance.sql \
@@ -154,7 +158,8 @@ run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.
   tests/sql/work-report-description-corrections.sql supabase/staged/customer_project_requests.sql \
   tests/sql/customer-project-requests.sql supabase/staged/work_report_creation_overrides.sql \
   tests/sql/work-report-creation-overrides.sql supabase/staged/project_staff_titles.sql \
-  tests/sql/project-staff-titles.sql supabase/staged/estimate_import_version_approval.sql \
+  tests/sql/project-staff-titles.sql supabase/staged/project_construction_guidance.sql \
+  tests/sql/project-construction-guidance.sql supabase/staged/estimate_import_version_approval.sql \
   tests/sql/estimate-import-version-approval.sql supabase/staged/error_journal.sql tests/sql/error-journal.sql \
   supabase/staged/client_report_snapshots.sql \
   tests/sql/client-report-snapshot.sql \
