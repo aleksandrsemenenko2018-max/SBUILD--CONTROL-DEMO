@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -28,6 +29,14 @@ test('staging preview cannot use the production project and rewrites all public 
       assert.ok(html.includes(testKey));
       assert.ok(!html.includes(production) && !html.includes(productionKey));
       assert.ok(!html.includes('t.me/SBuildControlBot'));
+      const [, policy] = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/);
+      const scripts = policy.split('; ').find(directive => directive.startsWith('script-src '));
+      assert.ok(!scripts.includes('unsafe-inline'));
+      assert.ok(policy.includes("connect-src 'self' https://esm.sh " + testUrl));
+      for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+        if (!body.trim() || /(?:^|\s)src\s*=/i.test(attrs)) continue;
+        assert.ok(scripts.includes("'sha256-" + createHash('sha256').update(body.replace(/\r\n?/g, '\n')).digest('base64') + "'"));
+      }
     }
     const manifest = JSON.parse(await readFile(join(output, 'manifest.webmanifest'), 'utf8'));
     for (const icon of manifest.icons) {

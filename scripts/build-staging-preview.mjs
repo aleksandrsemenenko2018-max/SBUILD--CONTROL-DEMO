@@ -1,8 +1,36 @@
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+
+function addStagingScriptPolicy(html, backend) {
+  const hashes = new Set();
+  for (const [, attributes, script] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+    if (!script.trim() || /(?:^|\s)src\s*=/i.test(attributes)) continue;
+    const bytes = script.replace(/\r\n?/g, '\n');
+    hashes.add("'sha256-" + createHash('sha256').update(bytes).digest('base64') + "'");
+  }
+  const charset = /<meta\s+charset=["'][^"']+["']\s*\/?>/i;
+  if (!charset.test(html)) throw new Error('Staging HTML requires a declared character set');
+  const directives = [
+    "default-src 'none'",
+    "script-src 'self' https://esm.sh " + [...hashes].join(' '),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https://images.unsplash.com " + backend.origin,
+    "connect-src 'self' https://esm.sh " + backend.origin + ' wss://' + backend.hostname,
+    "worker-src 'self' blob: https://esm.sh",
+    "media-src 'self' blob: " + backend.origin,
+    "frame-src blob:",
+    "manifest-src 'self'",
+    "base-uri 'none'",
+    "object-src 'none'",
+    "form-action 'self'",
+  ];
+  const meta = '<meta http-equiv="Content-Security-Policy" content="' + directives.join('; ') + '">';
+  return html.replace(charset, declaration => declaration + meta);
+}
 
 export async function buildStagingPreview(destination, stagingUrl, stagingKey) {
   const config = JSON.parse(await readFile(resolve(root, 'sbuild-config.json'), 'utf8'));
@@ -32,7 +60,7 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey) {
         [...staged.matchAll(/sb_publishable_[a-zA-Z0-9_-]+/g)].some(key => key[0] !== stagingKey)) {
       throw new Error('Unsafe Supabase configuration in ' + basename(path));
     }
-    return [path, staged];
+    return [path, pages.includes(path) ? addStagingScriptPolicy(staged, url) : staged];
   }));
   await mkdir(output);
   await mkdir(resolve(output, 'modules'));
