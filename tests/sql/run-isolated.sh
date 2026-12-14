@@ -127,7 +127,8 @@ run_suite sbuild_work_estimate_test tests/sql/work-assignments-fixture.sql \
   tests/sql/work-report-estimate-fixture.sql tests/sql/attendance-payroll-fixture.sql \
   supabase/staged/attendance_weekly_payroll.sql supabase/staged/work_report_estimate_limits.sql \
   tests/sql/work-report-submit-once-fixture.sql supabase/staged/work_report_client_rates.sql \
-  supabase/staged/work_report_submit_once.sql supabase/staged/work_report_supplements.sql tests/sql/work-report-submit-once.sql
+  supabase/staged/work_report_submit_once.sql supabase/staged/work_report_supplements.sql tests/sql/work-report-submit-once.sql \
+  supabase/staged/estimate_fixed_worker_rates.sql tests/sql/estimate-fixed-worker-rates.sql
 
 run_suite sbuild_quality_checklist_independent_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/quality-report-link-fixture.sql \

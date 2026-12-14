@@ -33,6 +33,11 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
         assert.deepEqual(body, { p_project_id: first.id, p_zone_id: zone.id });
         return { json: items };
       }
+      if (method === 'GET' && rpc === 'sbuild_get_estimate_fixed_worker_rate') {
+        assert.equal(searchParams.get('p_project_id'), first.id);
+        assert.equal(searchParams.get('p_estimate_item_id'), items[0].id);
+        return { json: 125.45 };
+      }
       if (method === 'GET' && rpc === 'sbuild_work_report_submission_version') return { json: 1 };
       if (rpc === 'sbuild_propose_additional_work') {
         assert.equal(body.p_project_id, first.id);
@@ -85,6 +90,12 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
       await form.getByRole('button', { name: 'Показати позиції кошторису цієї зони' }).click();
       await form.getByLabel('Позиція кошторису для одного обсягу').locator('option').filter({ hasText: 'Штукатурка' })
         .waitFor({ state: 'attached' });
+      await form.locator('[data-estimate-item]').selectOption(items[0].id);
+      await form.getByText('Фіксована розцінка працівнику', { exact: true }).click();
+      await form.getByRole('button', { name: 'Використати розцінку у звіті' }).click();
+      assert.equal(await form.locator('[name="worker_rate"]').inputValue(), '125.45');
+      await form.locator('[data-estimate-item]').selectOption('');
+      await form.locator('[name="worker_rate"]').fill('');
       await page.locator('#dictatedWorkFold > summary').click();
       const preview = page.locator('#dictatedWorkPanel');
       await preview.getByLabel('Український текст робіт').fill('Кімната А | Штукатурка | 2 м²; Кімната А | Фарбування | 3 м²');

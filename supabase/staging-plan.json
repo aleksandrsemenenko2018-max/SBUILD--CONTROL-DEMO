@@ -221,6 +221,10 @@
       "after": ["staged/work_report_final_delegation.sql"]
     },
     {
+      "file": "staged/estimate_fixed_worker_rates.sql",
+      "after": ["staged/work_report_submit_once.sql"]
+    },
+    {
       "file": "staged/work_report_supplements.sql",
       "after": ["staged/work_report_submit_once.sql"]
     },

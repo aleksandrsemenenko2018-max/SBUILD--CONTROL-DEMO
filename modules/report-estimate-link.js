@@ -1,4 +1,5 @@
-export function mountReportEstimateLink(db, panel, getScope) {
+import { mountEstimateFixedWorkerRate } from './estimate-fixed-worker-rate.js';
+export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {}) {
   const loadButton = panel.querySelector('[data-load-estimate-items]');
   const field = panel.querySelector('[data-estimate-item-field]');
   const select = panel.querySelector('[data-estimate-item]');
@@ -6,9 +7,15 @@ export function mountReportEstimateLink(db, panel, getScope) {
   let revision = 0;
   let loaded;
   let items = new Map();
+  const fixedRate = mountEstimateFixedWorkerRate(db, panel, () => {
+    const selected = items.get(select.value);
+    return selected && matches(loaded) ? { ...getScope(), item: selected.id } : null;
+  }, applyRate);
+  select.addEventListener('change', fixedRate.sync);
 
   function reset() {
     revision++;
+    fixedRate.reset();
     loaded = null;
     items.clear();
     field.hidden = true;
