@@ -1,3 +1,4 @@
+import { mountMaterialShipments } from './material-shipment-ui.js';
 const requestColumns = 'request_id,manager_id,approved_by,assigned_at,acknowledged_at,request:sbuild_material_requests(material_name,quantity,unit,status)';
 const roles = ['owner', 'foreman'];
 const scopeError = 'Об’єкт або обліковий запис змінився.';
@@ -153,6 +154,10 @@ export function mountProcurementRouting(sb, root, getContext) {
           line.append(button);
         } else {
           line.append(make('p', 'Очікує підтвердження відповідального.'));
+        }
+        if (request && ['approved', 'ordered', 'delivered'].includes(request.status)) {
+          mountMaterialShipments(sb, line, { request: row.request_id, project: scope.project,
+            canManage: scope.role === 'owner' || row.manager_id === scope.actor, isCurrent: valid });
         }
         controls.append(line);
       }

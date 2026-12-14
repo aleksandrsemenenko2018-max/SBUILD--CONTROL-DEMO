@@ -11,6 +11,7 @@ test('approving a material request routes it to the configured recipient for ack
     unit: 'л', work_type: 'Фарбування', status: 'requested' };
   let manager = null;
   let assignment = null;
+  let shipment = null;
   const timestamp = '2026-12-12T09:00:00Z';
   const flows = [];
 
@@ -35,6 +36,20 @@ test('approving a material request routes it to the configured recipient for ack
       if (pathname.endsWith('/rpc/sbuild_material_request_manager_roster')) {
         return { json: [{ user_id: foreman.id, full_name: 'Виконроб QA' }] };
       }
+      if (pathname.endsWith('/sbuild_create_material_shipment')) {
+        assert.equal(user.id, manager);
+        assert.equal(body.p_request_id, request.id);
+        assert.equal(body.p_priority, 'urgent');
+        shipment = { id: body.p_id, supplier_name: body.p_supplier_name, delivery_on: body.p_delivery_on,
+          priority: body.p_priority, status: 'planned', revision: 1 };
+        return { json: shipment.id };
+      }
+      if (pathname.endsWith('/sbuild_advance_material_shipment')) {
+        assert.equal(body.p_id, shipment.id);
+        assert.equal(body.p_expected_revision, shipment.revision);
+        shipment = { ...shipment, status: body.p_status, revision: shipment.revision + 1 };
+        return { json: shipment.revision };
+      }
       if (method === 'PATCH' && pathname.endsWith('/sbuild_material_requests')) {
         assert.equal(role, 'owner');
         assert.equal(searchParams.get('id'), 'eq.' + request.id);
@@ -48,6 +63,11 @@ test('approving a material request routes it to the configured recipient for ack
         if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: role, role, active: true }] };
         if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
         if (pathname.endsWith('/sbuild_material_requests')) return { json: [request] };
+        if (pathname.endsWith('/sbuild_material_shipments')) {
+          assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
+          assert.equal(searchParams.get('request_id'), 'eq.' + request.id);
+          return { json: shipment ? [shipment] : [] };
+        }
         if (pathname.endsWith('/sbuild_material_request_routes')) return { json: manager ? [{ manager_id: manager }] : [] };
         if (pathname.endsWith('/sbuild_material_request_assignments')) {
           assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
@@ -85,6 +105,16 @@ test('approving a material request routes it to the configured recipient for ack
     await foremanPage.getByText('Отримання підтверджено.').waitFor();
     assert.equal(await foremanPage.getByLabel('Відповідальний за нові погоджені заявки').count(), 0);
     assert.equal(assignment.acknowledged_at, timestamp);
+    await foremanPage.getByText('Доставка матеріалів', { exact: true }).click();
+    await foremanPage.getByLabel('Постачальник').fill('Постачальник QA');
+    await foremanPage.getByLabel('Планова дата доставки').fill('2026-12-13');
+    await foremanPage.getByLabel('Терміновість').selectOption('urgent');
+    await foremanPage.getByRole('button', { name: 'Запланувати доставку' }).click();
+    await foremanPage.getByText('Постачальник QA · 2026-12-13 · Термінова · Заплановано').waitFor();
+    await foremanPage.getByRole('button', { name: 'Позначити відправлення' }).click();
+    await foremanPage.getByRole('button', { name: 'Позначити доставку' }).click();
+    await foremanPage.getByText('Постачальник QA · 2026-12-13 · Термінова · Доставлено').waitFor();
+    assert.equal(request.status, 'approved');
     for (const flow of flows) flow.assertClean();
   } finally {
     await browser.close();

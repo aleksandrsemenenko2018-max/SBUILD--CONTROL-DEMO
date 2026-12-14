@@ -1,0 +1,107 @@
+const labels = { planned: 'Заплановано', in_transit: 'У дорозі', delivered: 'Доставлено' };
+const nextStatus = { planned: 'in_transit', in_transit: 'delivered' };
+
+export function mountMaterialShipments(db, row, { project, request, canManage, isCurrent }) {
+  const doc = row.ownerDocument;
+  function element(tag, text = '') {
+    const node = doc.createElement(tag);
+    node.textContent = text;
+    return node;
+  }
+  function labeled(form, title, control) {
+    const label = element('label', title);
+    label.append(control);
+    form.append(label);
+  }
+  const panel = element('details');
+  const status = element('p');
+  status.setAttribute('role', 'status');
+  const list = element('div');
+  panel.append(element('summary', 'Доставка матеріалів'), status, list);
+  row.append(panel);
+  let revision = 0;
+  let sending = false;
+  let retry;
+
+  function renderPlan(ship) {
+    const item = element('article');
+    item.append(element('p', [ship.supplier_name, ship.delivery_on,
+      ship.priority === 'urgent' ? 'Термінова' : 'Звичайна', labels[ship.status]].join(' · ')));
+    const next = nextStatus[ship.status];
+    if (canManage && next) {
+      const button = element('button', next === 'in_transit' ? 'Позначити відправлення' : 'Позначити доставку');
+      button.type = 'button';
+      button.onclick = () => void save('sbuild_advance_material_shipment',
+        { p_id: ship.id, p_expected_revision: ship.revision, p_status: next }, Number.isInteger);
+      item.append(button);
+    }
+    return item;
+  }
+
+  async function load(message = '') {
+    if (!panel.open || !isCurrent()) return;
+    const ticket = ++revision;
+    const live = () => ticket === revision && panel.open && isCurrent();
+    list.replaceChildren();
+    status.textContent = 'Завантажуємо доставки…';
+    try {
+      const { data, error } = await db.from('sbuild_material_shipments')
+        .select('id,supplier_name,delivery_on,priority,status,revision')
+        .eq('project_id', project).eq('request_id', request).order('created_at', { ascending: false }).limit(50);
+      if (!live()) return;
+      if (error || !Array.isArray(data)) throw error || new Error();
+      list.append(...data.map(renderPlan));
+      status.textContent = message || (data.length ? '' : 'Доставок поки немає.');
+      if (!canManage) return;
+      const form = element('form');
+      const supplier = element('input');
+      Object.assign(supplier, { maxLength: 160, required: true });
+      const delivery = element('input');
+      Object.assign(delivery, { type: 'date', required: true });
+      const priority = element('select');
+      priority.append(new Option('Звичайна', 'standard'), new Option('Термінова', 'urgent'));
+      labeled(form, 'Постачальник', supplier);
+      labeled(form, 'Планова дата доставки', delivery);
+      labeled(form, 'Терміновість', priority);
+      form.append(element('button', 'Запланувати доставку'));
+      form.onsubmit = event => {
+        event.preventDefault();
+        if (!live() || !supplier.value.trim() || !delivery.value) return;
+        const values = { p_request_id: request, p_supplier_name: supplier.value.trim(),
+          p_delivery_on: delivery.value, p_priority: priority.value };
+        const key = JSON.stringify(values);
+        if (retry?.key !== key) retry = { key, id: crypto.randomUUID() };
+        void save('sbuild_create_material_shipment', { ...values, p_id: retry.id }, value => {
+          if (value !== retry.id) return false;
+          retry = undefined;
+          return true;
+        });
+      };
+      list.append(form);
+    } catch {
+      if (live()) status.textContent = 'Не вдалося завантажити доставки.';
+    }
+  }
+
+  async function save(operation, values, confirms) {
+    if (sending || !isCurrent() || !panel.open) return;
+    const ticket = revision;
+    const live = () => ticket === revision && isCurrent() && panel.open;
+    sending = true;
+    try {
+      const { data, error } = await db.rpc(operation, values);
+      if (!live()) return;
+      if (error || !confirms(data)) throw error || new Error();
+      await load(operation === 'sbuild_advance_material_shipment'
+        ? 'Стан доставки збережено. Приймання на склад оформлюється окремо.'
+        : 'Доставку заплановано.');
+    } catch (error) {
+      if (live()) status.textContent = error?.code === '40001'
+        ? 'Стан доставки змінився. Відкрийте розділ повторно.'
+        : 'Не вдалося підтвердити запис. Повторіть спробу.';
+    } finally {
+      sending = false;
+    }
+  }
+  panel.ontoggle = () => { if (panel.open) void load(); else revision++; };
+}
