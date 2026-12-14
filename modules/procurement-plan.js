@@ -1,6 +1,10 @@
-export function buildProcurementPlan(assignments, shipments) {
-  const approved = new Map(assignments.filter(row => row.request &&
+function approvedRequests(assignments) {
+  return new Map(assignments.filter(row => row.request &&
     ['approved', 'ordered', 'delivered'].includes(row.request.status)).map(row => [row.request_id, row.request]));
+}
+
+export function buildProcurementPlan(assignments, shipments) {
+  const approved = approvedRequests(assignments);
   const byRequest = new Set();
   const upcoming = [];
   for (const shipment of shipments) {
@@ -14,6 +18,27 @@ export function buildProcurementPlan(assignments, shipments) {
   const unscheduled = [...approved.entries()].filter(([id, request]) => !byRequest.has(id) && request.status !== 'delivered')
     .map(([, request]) => request);
   return { upcoming, unscheduled };
+}
+
+export function groupSupplierDeliveries(assignments, shipments) {
+  const requests = approvedRequests(assignments);
+  const suppliers = new Map();
+  const seen = new Set();
+  for (const shipment of shipments) {
+    const request = requests.get(shipment.request_id);
+    const supplier = shipment.supplier_name?.trim().replace(/\s+/g, ' ').normalize('NFC');
+    if (!request || !supplier || seen.has(shipment.id)) continue;
+    seen.add(shipment.id);
+    const key = supplier.toLocaleLowerCase('uk');
+    const group = suppliers.get(key) ?? { supplier, deliveries: [] };
+    group.deliveries.push({ id: shipment.id, day: shipment.delivery_on,
+      material: request.material_name, status: shipment.status });
+    suppliers.set(key, group);
+  }
+  for (const group of suppliers.values()) {
+    group.deliveries.sort((a, b) => b.day.localeCompare(a.day) || a.id.localeCompare(b.id));
+  }
+  return [...suppliers.values()].sort((a, b) => a.supplier.localeCompare(b.supplier, 'uk'));
 }
 
 export function mountProcurementPlan(db, container, { project, assignments, isCurrent }) {
@@ -55,6 +80,31 @@ export function mountProcurementPlan(db, container, { project, assignments, isCu
         }
         output.append(title, list);
       }
+      const history = doc.createElement('details');
+      const title = doc.createElement('summary');
+      title.textContent = 'Історія постачальників';
+      history.append(title);
+      const states = { planned: 'Заплановано', in_transit: 'У дорозі', delivered: 'Доставлено' };
+      const groups = groupSupplierDeliveries(assignments, data);
+      for (const { supplier, deliveries } of groups) {
+        const vendor = doc.createElement('details');
+        const label = doc.createElement('summary');
+        label.textContent = supplier;
+        const rows = doc.createElement('ul');
+        for (const { day, material, status } of deliveries) {
+          const item = doc.createElement('li');
+          item.textContent = [day, material, states[status] ?? 'Статус невідомий'].join(' · ');
+          rows.append(item);
+        }
+        vendor.append(label, rows);
+        history.append(vendor);
+      }
+      if (!groups.length) {
+        const empty = doc.createElement('p');
+        empty.textContent = 'Доставок постачальників поки немає.';
+        history.append(empty);
+      }
+      output.append(history);
     } catch {
       if (valid()) output.textContent = 'Не вдалося повністю завантажити план. Відкрийте розділ повторно або перегляньте окремі заявки.';
     }

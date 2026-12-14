@@ -163,6 +163,9 @@ test('approving a material request routes it to the configured recipient for ack
     await foremanPage.getByRole('button', { name: 'Позначити доставку' }).click();
     await foremanPage.getByText('Постачальник QA · 2026-12-13 · Термінова · Доставлено').waitFor();
     await foremanPage.getByText('2026-12-13 · Фарба · Постачальник QA · термінова').waitFor({ state: 'detached' });
+    await foremanPage.getByText('Історія постачальників', { exact: true }).click();
+    await foremanPage.locator('summary').filter({ hasText: /^Постачальник QA$/ }).click();
+    await foremanPage.getByText('2026-12-13 · Фарба · Доставлено', { exact: true }).waitFor();
     assert.equal(request.status, 'approved');
     const purchaserOverrun = foremanPage.locator('[data-material-overrun]');
     await purchaserOverrun.locator('summary').click();
