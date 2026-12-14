@@ -496,7 +496,8 @@
     {"file": "staged/customer_snapshot_access.sql", "after": ["staged/client_report_snapshots.sql"]},
     {"file": "staged/customer_volume_rechecks.sql", "after": ["staged/customer_snapshot_access.sql"]},
     {"file": "staged/client_report_payment_attribution.sql", "after": ["staged/client_operation_headings.sql", "staged/project_finance_ledger.sql"]},
-    {"file": "staged/customer_hidden_work_archive.sql", "after": ["staged/client_receipt_png_privacy.sql", "staged/work_photo_evidence.sql"]}
+    {"file": "staged/customer_hidden_work_archive.sql", "after": ["staged/client_receipt_png_privacy.sql", "staged/work_photo_evidence.sql"]},
+    {"file": "staged/work_photo_detail_categories.sql", "after": ["staged/work_photo_subjects.sql"]}
   ],
   "activation": [
     {

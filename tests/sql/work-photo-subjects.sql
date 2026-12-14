@@ -65,6 +65,15 @@ begin
   exception when unique_violation then null; end;
   assert (select array_agg(evidence_subject order by storage_path) from public.sbuild_work_photos where report_id = rid)
     is not distinct from array['electrical_wiring','plumbing_communications','waterproofing',null]::text[];
+  for detail_index in 1..3 loop
+    path := root || '00000000-0000-4000-8000-00000000794' || detail_index || '.jpg';
+    insert into storage.objects(bucket_id,name,owner_id,metadata)
+      values ('sbuild-work-photos',path,auth.uid()::text,'{"mimetype":"image/jpeg","size":1200}');
+    photo_id := public.sbuild_register_work_photo_v2(rid,path,'after','Detail',
+      (array['corner','joint','abutment'])[detail_index]);
+    assert (select evidence_subject from public.sbuild_work_photos where id = photo_id)
+      = (array['corner','joint','abutment'])[detail_index];
+  end loop;
 end;
 $$;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000007912',true);
