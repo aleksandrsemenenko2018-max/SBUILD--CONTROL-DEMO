@@ -1564,6 +1564,7 @@ function appendWorkReportReturnControls(row,report,manager){
 import { mountPlanAnalysisCaps } from "./modules/plan-analysis-caps.js";
 import { mountCompanyRecordedLedger } from "./modules/company-recorded-ledger.js";
 import { materialBudgetStatus } from "./modules/material-budget-status.js";
+import { mountLocalConstructionHelper } from "./modules/local-construction-helper.js";
 import { mountProjectKnowledgeGuidance } from "./modules/project-knowledge-guidance.js";
 import { mountInventoryMovementHistory } from "./modules/inventory-movement-history.js";
 import { mountMaterialEstimateLink } from "./modules/material-estimate-link.js";
@@ -2656,6 +2657,15 @@ const projectGuidance=mountProjectKnowledgeGuidance(sb,knowledgeGuidancePanel,()
  return user?.id&&profile?.active&&profile.role!=="client"&&displayedProject&&projects.some(project=>project.id===displayedProject)
    ?{actor:user.id,project:displayedProject,owner:profile.role==="owner"}:null;
 });
+const helperPanel=document.createElement("details");
+helperPanel.id="localConstructionHelper";
+helperPanel.hidden=true;
+helperPanel.innerHTML='<summary>Технічний помічник · локальний довідник</summary><form><label>Запитання про відомий матеріал<input name="question" maxlength="300" autocomplete="off" required></label><button type="submit">Знайти в довіднику</button></form><p data-helper-answer role="status"></p><details data-helper-owner-log hidden><summary>Заблоковані фінансові запитання</summary><p role="status"></p><ol></ol></details>';
+knowledgeGuidancePanel.after(helperPanel);
+const constructionHelper=mountLocalConstructionHelper(sb,helperPanel,()=>{
+ return user?.id&&profile?.active&&profile.role!=="client"&&displayedProject&&projects.some(project=>project.id===displayedProject)
+   ?{actor:user.id,project:displayedProject,owner:profile.role==="owner"}:null;
+});
 const inventoryHistory=mountInventoryMovementHistory(sb,inventoryHistoryPanel,()=>{
  return user?.id&&profile?.active&&displayedProject&&projects.some(project=>project.id===displayedProject)
    ?{actor:user.id,project:displayedProject}:null;
@@ -2678,6 +2688,7 @@ function clearMaterialProject(){
  refreshWarehousePrices();
  inventoryHistory.reset();
  projectGuidance.reset();
+ constructionHelper.reset();
  for(const id of ["matRequests","matStock","matHistory"])e(id).replaceChildren();
  fill("matZone",[],"Оберіть зону");
  fill("matDest",[],"Інший об'єкт");
@@ -2716,6 +2727,7 @@ async function load(refreshCustodyPanel=true){
  displayedProject=pid;
  inventoryHistory.sync();
  projectGuidance.sync();
+ constructionHelper.sync();
  custodyRequests=(r.data||[]).filter(request=>["approved","ordered","delivered"].includes(request.status));
  if(refreshCustodyPanel)refreshCustody();
  refreshProcurement();

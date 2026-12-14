@@ -7,6 +7,7 @@ test('records stock without duplicating its operation key after a network interr
   const transfers = [];
   const historyCalls = [];
   const guidance = [];
+  const blockedQuestions = [];
   const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
   const project = { id: '00000000-0000-4000-8000-000000000010', name: 'Склад QA', status: 'active' };
   const mock = async ({ method, pathname, body, searchParams }) => {
@@ -17,6 +18,16 @@ test('records stock without duplicating its operation key after a network interr
     if (method === 'POST' && pathname === '/rest/v1/rpc/sbuild_record_inventory_once') {
       transfers.push(body);
       return transfers.length === 1 ? { abort: 'failed' } : { json: '00000000-0000-4000-8000-000000000088' };
+    }
+    if (pathname.endsWith('/sbuild_record_blocked_financial_question')) {
+      assert.deepEqual(body, { p_project_id: project.id });
+      blockedQuestions.push(body);
+      return { json: true };
+    }
+    if (pathname.endsWith('/sbuild_owner_financial_question_blocks')) {
+      assert.equal(searchParams.get('p_project_id'), project.id);
+      return { json: blockedQuestions.length ? [{ project_id: project.id, event_code: 'FINANCE_BLOCKED',
+        event_minute: '2026-12-04T09:00:00Z' }] : [] };
     }
     if (pathname.endsWith('/sbuild_project_guidance')) {
       assert.equal(searchParams.get('p_project_id'), project.id);
@@ -130,6 +141,20 @@ test('records stock without duplicating its operation key after a network interr
     await guides.getByText('Історія редакцій', { exact: true }).click();
     await guides.getByText(/v1 · Підготовка основи QA · Опис погодженої підготовки QA/).waitFor();
     assert.equal(guidance[0].guidance_id, guidance[1].guidance_id);
+    const helper = page.locator('#localConstructionHelper');
+    await helper.locator('summary').first().click();
+    const question = helper.getByLabel('Запитання про відомий матеріал');
+    await question.fill('Knauf Rotband');
+    await helper.getByRole('button', { name: 'Знайти в довіднику' }).click();
+    await helper.getByText(/Knauf Rotband · Витрата/).waitFor();
+    await question.fill('Кошторисна сума QA 98765 грн');
+    await helper.getByRole('button', { name: 'Знайти в довіднику' }).click();
+    await helper.getByText(/Фінансові дані доступні у фінансовому кабінеті/).waitFor();
+    assert.equal(await question.inputValue(), '');
+    assert.doesNotMatch(await helper.innerText(), /98765/);
+    await helper.getByText('Заблоковані фінансові запитання', { exact: true }).click();
+    await helper.getByText(/Фінансове запитання заблоковано/).waitFor();
+    assert.deepEqual(blockedQuestions, [{ p_project_id: project.id }]);
     flow.assertClean();
   } finally {
     await flow.context.close();

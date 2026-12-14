@@ -159,7 +159,8 @@ run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.
   tests/sql/customer-project-requests.sql supabase/staged/work_report_creation_overrides.sql \
   tests/sql/work-report-creation-overrides.sql supabase/staged/project_staff_titles.sql \
   tests/sql/project-staff-titles.sql supabase/staged/project_construction_guidance.sql \
-  tests/sql/project-construction-guidance.sql supabase/staged/estimate_import_version_approval.sql \
+  tests/sql/project-construction-guidance.sql supabase/staged/local_helper_finance_blocks.sql \
+  tests/sql/local-helper-finance-blocks.sql supabase/staged/estimate_import_version_approval.sql \
   tests/sql/estimate-import-version-approval.sql supabase/staged/error_journal.sql tests/sql/error-journal.sql \
   supabase/staged/client_report_snapshots.sql \
   tests/sql/client-report-snapshot.sql \

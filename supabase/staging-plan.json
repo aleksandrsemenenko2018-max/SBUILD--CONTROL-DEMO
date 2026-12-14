@@ -213,6 +213,10 @@
       "after": []
     },
     {
+      "file": "staged/local_helper_finance_blocks.sql",
+      "after": []
+    },
+    {
       "file": "staged/project_construction_guidance.sql",
       "after": []
     },

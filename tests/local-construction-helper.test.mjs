@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { localConstructionAnswer } from '../modules/local-construction-helper.js';
+
+test('local helper refuses financial requests without echoing the query or producing figures', () => {
+  for (const query of ['Ціна матеріалу CT 17 500 грн', 'Покажи зарплату бригади', 'How much profit in USD?',
+    'Маржа по CT17', 'Оплата за матеріал 98765']) {
+    assert.deepEqual(localConstructionAnswer(query), { kind: 'blocked' });
+  }
+});
+
+test('returns only verified static material or documented compatibility sources', () => {
+  const material = localConstructionAnswer('Як застосувати CT17?');
+  assert.equal(material.kind, 'source');
+  assert.match(material.text, /Ceresit CT 17/u);
+  assert.match(material.href, /^https:/u);
+  const pair = localConstructionAnswer('Чи сумісні CT 17 і CL 51?');
+  assert.equal(pair.kind, 'source');
+  assert.match(pair.text, /Ceresit вказує CT 17/u);
+  assert.deepEqual(localConstructionAnswer('Чи сумісні CT 17 і Rotband?'), { kind: 'unknown' });
+  assert.deepEqual(localConstructionAnswer('Потрібен розмір невідомого креслення 100 мм'), { kind: 'unknown' });
+});

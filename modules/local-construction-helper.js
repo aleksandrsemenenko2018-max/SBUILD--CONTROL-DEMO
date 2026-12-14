@@ -1,0 +1,143 @@
+import { checkMaterialPair, materialReference } from './material-reference.js';
+import { httpsUrl } from './upload-safety.js';
+
+const finance = /(?:^|[^\p{L}\p{N}])(?:ціна|ціни|ціну|цен\p{L}*|вартіст\p{L}*|стоимост\p{L}*|зарплат\p{L}*|заробітк\p{L}*|оплат\p{L}*|виплат\p{L}*|выплат\p{L}*|борг\p{L}*|долг\p{L}*|прибут\p{L}*|прибыл\p{L}*|марж\p{L}*|бюджет\p{L}*|кошторис\p{L}*|ставк\p{L}*|рахунк\p{L}*|грош\p{L}*|грн|uah|usd|eur|pln|price\p{L}*|cost\p{L}*|profit\p{L}*|salary|wages?|payment\p{L}*|budget\p{L}*|invoice\p{L}*|estimate\s+total)(?=[^\p{L}\p{N}]|$)|[€$₴]/iu;
+const compatibility = /сумісн|совместим|compatib/iu;
+
+function words(text) {
+  return text.normalize('NFKC').toLocaleLowerCase('uk').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+const productNames = materialReference.map(product => ({
+  product,
+  aliases: [...new Set([words(product.name), words(product.id), words(product.id.replace(/([a-z])(\d)/g, '$1 $2'))])],
+}));
+
+export function localConstructionAnswer(query) {
+  const text = query.trim().normalize('NFKC');
+  if (finance.test(text)) return { kind: 'blocked' };
+  const key = ' ' + words(text) + ' ';
+  const products = productNames.filter(({ aliases }) => aliases.some(alias => key.includes(' ' + alias + ' ')))
+    .map(({ product }) => product);
+  if (compatibility.test(text) && products.length === 2) {
+    const pair = checkMaterialPair(products[0].id, products[1].id);
+    return pair.state === 'documented' ? { kind: 'source', text: pair.text, href: pair.source } : { kind: 'unknown' };
+  }
+  if (!compatibility.test(text) && products.length === 1) {
+    const [product] = products;
+    return { kind: 'source', text: product.name + ' · ' + product.note, href: product.technicalSheet ?? product.source };
+  }
+  return { kind: 'unknown' };
+}
+
+export function mountLocalConstructionHelper(db, panel, getScope) {
+  const form = panel.querySelector('form');
+  const question = form.elements.question;
+  const answer = panel.querySelector('[data-helper-answer]');
+  const ownerLog = panel.querySelector('[data-helper-owner-log]');
+  const recent = ownerLog.querySelector('ol');
+  const logStatus = ownerLog.querySelector('[role=status]');
+  let scope;
+  let revision = 0;
+  let auditRequest = 0;
+
+  function reset() {
+    revision++;
+    auditRequest++;
+    scope = undefined;
+    panel.hidden = true;
+    panel.open = false;
+    ownerLog.open = false;
+    question.value = '';
+    answer.replaceChildren();
+    recent.replaceChildren();
+    logStatus.textContent = '';
+  }
+
+  function sync() {
+    const next = getScope();
+    if (next?.actor !== scope?.actor || next?.project !== scope?.project || next?.owner !== scope?.owner) reset();
+    scope = next;
+    panel.hidden = !scope;
+    ownerLog.hidden = !scope?.owner;
+  }
+
+  function current(ticket) {
+    const live = getScope();
+    return ticket === revision && panel.open && scope && live?.actor === scope.actor &&
+      live.project === scope.project && live.owner === scope.owner;
+  }
+
+  async function loadLog() {
+    const ticket = revision;
+    const attempt = ++auditRequest;
+    const valid = () => current(ticket) && ownerLog.open && attempt === auditRequest;
+    if (!scope?.owner || !valid()) return;
+    const project = scope.project;
+    logStatus.textContent = 'Завантажуємо записи…';
+    recent.replaceChildren();
+    try {
+      const { data, error } = await db.rpc('sbuild_owner_financial_question_blocks', { p_project_id: project }, { get: true });
+      if (!valid()) return;
+      if (error || !Array.isArray(data) || data.some(row => row.project_id !== project)) throw new Error();
+      for (const row of data) {
+        const entry = recent.ownerDocument.createElement('li');
+        const time = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Kyiv' })
+          .format(new Date(row.event_minute));
+        entry.textContent = time + ' · Фінансове запитання заблоковано';
+        recent.append(entry);
+      }
+      logStatus.textContent = data.length ? '' : 'Записів немає.';
+    } catch {
+      if (valid()) logStatus.textContent = 'Не вдалося завантажити записи.';
+    }
+  }
+
+  form.onsubmit = event => {
+    event.preventDefault();
+    const ticket = ++revision;
+    if (!current(ticket)) return;
+    const text = question.value.trim();
+    if (!text || text.length > 300) return;
+    const result = localConstructionAnswer(text);
+    answer.replaceChildren();
+    if (result.kind === 'blocked') {
+      answer.textContent = 'Фінансові дані доступні у фінансовому кабінеті відповідно до повноважень.';
+      question.value = '';
+      const project = scope.project;
+      void (async () => {
+        try {
+          const { error } = await db.rpc('sbuild_record_blocked_financial_question', { p_project_id: project });
+          if (current(ticket) && scope.owner && ownerLog.open && !error) await loadLog();
+        } catch {
+          // The refusal still applies when the audit endpoint is unavailable.
+        }
+      })();
+      return;
+    }
+    if (result.kind === 'unknown') {
+      answer.textContent = 'У довіднику немає перевіреної відповіді для цього запиту.';
+      return;
+    }
+    answer.textContent = result.text;
+    const href = httpsUrl(result.href);
+    if (href) {
+      const link = answer.ownerDocument.createElement('a');
+      link.href = href;
+      link.textContent = 'Джерело';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      answer.append(' ', link);
+    }
+  };
+  panel.ontoggle = () => {
+    if (!panel.open) {
+      revision++;
+      question.value = '';
+      answer.replaceChildren();
+      ownerLog.open = false;
+    }
+  };
+  ownerLog.ontoggle = () => { if (ownerLog.open) void loadLog(); };
+  return { sync, reset };
+}
