@@ -171,6 +171,25 @@ test(`${device} project navigation isolates contacts and questions across 15 pro
       await bottomNav.locator('#navAdd').tap();
       await projectForm.waitFor({ state: 'visible' });
       assert.ok(await projectForm.locator('[name="name"]').isEnabled());
+      const screens = ['projects', 'reports', 'invite', 'drawings', 'dashboard'];
+      for (const tab of ['invite', 'drawings', 'dashboard']) {
+        if (tab === 'dashboard') {
+          await bottomNav.locator('[data-tab=dashboard]').tap();
+        } else {
+          await bottomNav.locator('#navMenu').tap();
+          await page.locator('#navMore [data-tab=' + tab + ']').tap();
+        }
+        const screen = page.locator('#' + tab);
+        await screen.waitFor({ state: 'visible' });
+        for (const other of screens.filter(id => id !== tab)) {
+          await page.locator('#' + other).waitFor({ state: 'hidden' });
+        }
+        const fits = await screen.evaluate(element => {
+          const bounds = element.getBoundingClientRect();
+          return bounds.left >= -1 && bounds.right <= window.innerWidth + 1;
+        });
+        assert.equal(fits, true, tab + ' fits the mobile viewport');
+      }
       assertClean();
     } finally {
       await context.close();

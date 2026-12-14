@@ -287,7 +287,8 @@ it('keeps an invited user without project access until an owner approves the req
   assert.equal(accepted, false);
 
   await signIn(supervisor, owner);
-  await supervisor.page.locator('nav [data-tab=invite]').click();
+  await supervisor.page.locator('#navMenu').click();
+  await supervisor.page.locator('#navMore [data-tab=invite]').click();
   await supervisor.page.locator('#invite summary').filter({ hasText: /^Заявки на підключення$/ }).click();
   await supervisor.page.locator('#loadApprovals').click();
   const request = supervisor.page.locator('#approvalList .item').filter({ hasText: approvedName });
