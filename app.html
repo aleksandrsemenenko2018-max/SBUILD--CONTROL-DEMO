@@ -822,6 +822,13 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p role="status"></p>
 <ol></ol>
 </details>
+<details id="companyRecordedLedger" hidden>
+<summary>Проведені операції компанії</summary>
+<form><label>Від<input name="from" type="date" required></label>
+<label>До<input name="to" type="date" required></label>
+<button type="submit">Показати операції компанії</button></form>
+<p role="status"></p><div data-company-ledger-result style="overflow-x:auto"></div>
+</details>
 <details id="projectLedger" class="sbuild-department-fold">
 <summary>Розрахунки із замовником і транспорт</summary>
 <div>
@@ -1377,7 +1384,7 @@ async function refresh(verified){
 const epoch=authEpoch;
 const u=verified?verified.user:(await sb.auth.getUser()).data.user;
 if(epoch!==authEpoch)return;
-if(u?.id!==user?.id){authEpoch++;sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectStatusFilter").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null)}user=u;void projectMembershipRevocation.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
+if(u?.id!==user?.id){authEpoch++;sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectStatusFilter").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null)}user=u;void projectMembershipRevocation.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
 const p=verified?{data:verified.profile}:await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();
 if(u.id!==user?.id||currentEpoch!==authEpoch)return;
 if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
@@ -1387,7 +1394,7 @@ if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
  resetPrivateReceiptRows();
 }
 profile=p.data;
-void projectMembershipRevocation.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();void additionalWorkProposals.sync();
+void projectMembershipRevocation.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();void additionalWorkProposals.sync();
 if(profile?.active&&profile.role==="client"){
  $("workspace").classList.add("hidden");
  errorJournal.sync();
@@ -1543,6 +1550,7 @@ function appendWorkReportReturnControls(row,report,manager){
   };
   row.append(button);
 }
+import { mountCompanyRecordedLedger } from "./modules/company-recorded-ledger.js";
 import { materialBudgetStatus } from "./modules/material-budget-status.js";
 import { mountInventoryMovementHistory } from "./modules/inventory-movement-history.js";
 import { mountMaterialShipments } from "./modules/material-shipment-ui.js";
@@ -1554,6 +1562,8 @@ import { mountProjectMembershipRevocation } from "./modules/project-membership-r
 const projectMembershipRevocation=mountProjectMembershipRevocation(sb,$("projectMembershipRevocation"),()=>
  user?.id&&profile?.active&&profile.role==="owner"?{actor:user.id,projects}:null);
 document.addEventListener("sbuild:projects-loaded",projectMembershipRevocation.sync);
+const companyRecordedLedger=mountCompanyRecordedLedger(sb,$("companyRecordedLedger"),()=>
+ profile?.active&&profile.role==="owner"?user?.id:null);
 const reportCreationPermission=mountReportCreationPermission(sb,$("projectReportCreationPermission"),()=>
  user?.id&&profile?.active&&profile.role==="owner"?{actor:user.id,projects}:null);
 document.addEventListener("sbuild:projects-loaded",reportCreationPermission.sync);

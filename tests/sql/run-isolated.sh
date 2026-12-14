@@ -169,7 +169,8 @@ publication_log=$(mktemp)
 trap 'rm -f -- "$publication_log"' EXIT
 run_suite sbuild_project_transport_forecast_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/project_finance_ledger.sql \
-  supabase/staged/project_transport_forecast.sql tests/sql/project-transport-forecast.sql
+  supabase/staged/project_transport_forecast.sql tests/sql/project-transport-forecast.sql \
+  supabase/staged/company_ledger_period.sql tests/sql/company-ledger-period.sql
 run_suite sbuild_customer_snapshot_access_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/client_report_snapshots.sql \
   supabase/staged/customer_snapshot_access.sql tests/sql/customer-snapshot-access.sql \

@@ -10,7 +10,7 @@ test('records an advance once after an interrupted response and reverses it with
   const browser = await launchBrowser();
   const entries = new Map();
   const calls = [];
-  function mock({ method, pathname, body }) {
+  function mock({ method, pathname, body, searchParams }) {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
     }
@@ -26,6 +26,16 @@ test('records an advance once after an interrupted response and reverses it with
         });
       }
       return calls.length === 1 ? { abort: 'failed' } : { json: body.p_id };
+    }
+    if (pathname.endsWith('/sbuild_owner_company_ledger_period')) {
+      assert.equal(searchParams.get('p_from'), '2026-11-01');
+      assert.equal(searchParams.get('p_to'), '2026-11-30');
+      const ledgerRow = { currency: 'UAH', charged_cents: '20000', paid_cents: '0', advance_cents: '0',
+        refunded_cents: '0', transport_cents: '0' };
+      return { json: [
+        { ...ledgerRow, project_id: project.id, project_name: project.name },
+        { ...ledgerRow, project_id: user.id, project_name: 'Другий об’єкт QA', charged_cents: '101' },
+      ] };
     }
     if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
       if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA Owner', role: 'owner', active: true }] };
@@ -72,6 +82,14 @@ test('records an advance once after an interrupted response and reverses it with
     await page.locator('#projectLedgerSummary li').filter({ hasText: /Заборгованість замовника · 200,00/ }).waitFor();
     assert.equal(calls[2].p_reverses_entry_id, calls[0].p_id);
     assert.equal(calls[2].p_amount_cents, null);
+    const company = page.locator('#companyRecordedLedger');
+    await company.locator('summary').click();
+    await company.locator('[name=from]').fill('2026-11-01');
+    await company.locator('[name=to]').fill('2026-11-30');
+    await company.getByRole('button', { name: 'Показати операції компанії' }).click();
+    await company.getByText('Другий об’єкт QA', { exact: true }).waitFor();
+    assert.match(await company.locator('tfoot').innerText(), /Разом за журналом.*201,01/su);
+    assert.equal(calls.length, 3);
     flow.assertClean();
   } finally {
     await flow.context.close();
