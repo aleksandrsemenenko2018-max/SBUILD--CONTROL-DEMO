@@ -105,6 +105,18 @@ test('owner can preview finance adjustments and cash forecasts without writing t
       return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
     }
     if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (pathname.endsWith('/sbuild_owner_estimate_worker_plan_fact')) {
+      assert.equal(searchParams.get('p_project_id'), project.id);
+      assert.equal(searchParams.get('p_limit'), '50');
+      return { json: [
+        { estimate_item_id: '00000000-0000-4000-8000-000000000051', description: 'Робота з перевищенням',
+          unit: 'м²', planned_quantity: 20, actual_quantity: 18, planned_worker_cents: '10000',
+          actual_worker_cents: '10125', actual_incomplete: false, approved_report_count: 2, currency: 'UAH' },
+        { estimate_item_id: '00000000-0000-4000-8000-000000000052', description: 'Робота без фактичної ставки',
+          unit: 'м²', planned_quantity: 20, actual_quantity: 8, planned_worker_cents: '10000',
+          actual_worker_cents: null, actual_incomplete: true, approved_report_count: 1, currency: 'UAH' },
+      ] };
+    }
     if (pathname.endsWith('/sbuild_save_cash_projection_draft')) {
       assert.equal(body.p_project_id, project.id);
       assert.equal(body.p_expected_revision, 0);
@@ -168,6 +180,16 @@ test('owner can preview finance adjustments and cash forecasts without writing t
     await forecast.getByText('Збережений прогноз відкрито.', { exact: true }).waitFor();
     assert.equal(await forecast.locator('[name=opening]').inputValue(), '1.00');
     await forecast.locator('li').filter({ hasText: /2026-12-31.*залишок 0,30/ }).waitFor();
+
+    const estimateCosts = page.locator('#estimateWorkerCosts');
+    await estimateCosts.locator('summary').click();
+    const exceeded = estimateCosts.getByRole('row').filter({ hasText: 'Робота з перевищенням' });
+    await exceeded.getByText('Перевищення', { exact: true }).waitFor();
+    assert.deepEqual(await exceeded.getByRole('cell').allTextContents(),
+      ['Робота з перевищенням', '18 / 20 м²', '100,00 грн', '101,25 грн', 'Перевищення']);
+    const incomplete = estimateCosts.getByRole('row').filter({ hasText: 'Робота без фактичної ставки' });
+    await incomplete.getByText('Неповні дані', { exact: true }).waitFor();
+    await incomplete.getByText('Невідомо', { exact: true }).waitFor();
 
     assert.equal(flow.seen.some(request => request.pathname === recordEndpoint), false);
     flow.assertClean();

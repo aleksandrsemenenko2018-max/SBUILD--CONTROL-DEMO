@@ -573,6 +573,7 @@
     {"file": "staged/work_photo_measurements.sql", "after": ["staged/work_photo_questions.sql"]},
     {"file": "staged/error_journal.sql", "after": []},
     {"file": "staged/brigade_percentage.sql", "after": ["staged/brigade_pay.sql"]},
+    {"file": "staged/estimate_worker_plan_fact.sql", "after": ["staged/estimate_fixed_worker_rates.sql", "staged/work_report_estimate_limits.sql"]},
     {"file": "staged/project_cash_projection_drafts.sql", "after": ["staged/project_finance_ledger.sql"]},
     {"file": "staged/company_ledger_period.sql", "after": ["staged/project_finance_ledger.sql"]},
     {"file": "staged/project_transport_forecast.sql", "after": ["staged/project_finance_ledger.sql"]},

@@ -818,6 +818,13 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p role="status"></p>
 <div data-finance-rules></div>
 </details>
+<details id="estimateWorkerCosts" class="sbuild-department-fold" hidden>
+<summary>Вартість робіт за кошторисом</summary>
+<p>Погоджені позиції з фіксованою ставкою та фактичні нарахування за пов’язаними звітами.</p>
+<p role="status"></p>
+<div style="overflow-x:auto"><table><thead><tr><th scope="col">Позиція</th><th scope="col">Обсяг, факт / план</th><th scope="col">Планова вартість</th><th scope="col">Фактична вартість</th><th scope="col">Стан</th></tr></thead><tbody></tbody></table></div>
+<button type="button" data-estimate-cost-next hidden>Наступні позиції</button>
+</details>
 <details id="financeCashProjection" class="sbuild-department-fold" hidden>
 <summary>Чернетка руху коштів</summary>
 <form>
@@ -1347,6 +1354,7 @@ import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
 import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
 import { mountProjectTransportTrips } from "./modules/project-transport-trips.js";
 import { mountProjectLedger } from "./modules/project-finance-ledger.js";
+import { mountEstimateWorkerCosts } from "./modules/estimate-worker-cost-comparison.js";
 import { mountCashProjection } from "./modules/cash-projection-ui.js";
 import { mountAppLanguage } from "./modules/app-language.js";
 import { mountDictatedWorkPreview } from "./modules/dictated-work-ui.js";
@@ -3914,6 +3922,7 @@ const adjustment=mountFinanceAdjustment(e("financeAdjustmentPreview"));
 const adjustmentRules=mountFinanceRules(sb,e("financeAdjustmentRules"));
 const defects=mountQualityDefects(sb,e("qualityDefects"));
 const cashProjection=mountCashProjection(e("financeCashProjection"),sb);
+const estimateWorkerCosts=mountEstimateWorkerCosts(sb,e("estimateWorkerCosts"));
 const brigadeFinance=mountBrigadeFinance({
  sb,panel:e("brigadeFinance"),getScope:()=>{
   const projectId=e("controlProject").value;
@@ -3956,6 +3965,7 @@ e("logout").addEventListener("click",()=>{
  adjustment.setScope(null, null);
  adjustmentRules.setScope(null, null);
  cashProjection.setScope(null, null);
+ estimateWorkerCosts.setScope(null,null);
  defects.setScope(null,null,null);
  costPlan.reset();
  finance.textContent="";
@@ -3983,13 +3993,14 @@ async function load(){
  const owner=Boolean(user&&profile?.active&&profile.role==="owner");
  financeSection.hidden=!owner;
  finance.textContent="";
- if(!user||!projects.length){workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);defects.setScope(null,null,null);if(owner)finance.textContent="Немає об’єктів.";return}
+ if(!user||!projects.length){workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);estimateWorkerCosts.setScope(null,null);defects.setScope(null,null,null);if(owner)finance.textContent="Немає об’єктів.";return}
  if(owner)finance.textContent="Завантаження…";
  fill("controlProject",projects);const pid=e("controlProject").value;
  workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();
  adjustment.setScope(owner?actor:null,pid);
  adjustmentRules.setScope(owner?actor:null,pid);
  cashProjection.setScope(owner?actor:null,pid);
+ estimateWorkerCosts.setScope(owner?actor:null,pid);
  defects.setScope(profile?.active?actor:null,pid,profile?.role);
  if(e("projectLedger").open)void ledger.load();
  void transportTrips.refresh();
