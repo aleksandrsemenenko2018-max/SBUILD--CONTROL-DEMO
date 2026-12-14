@@ -456,6 +456,7 @@ test('replays the same report after a lost acknowledgement and reload only in th
       await periods.getByRole('button', { name: 'Показати виробіток' }).click();
       await periods.getByText(/За цей період звітів немає/).waitFor();
       assert.ok(!flow.seen.some(request => request.method === 'POST' && request.pathname.endsWith('/sbuild_work_reports')));
+      await page.getByText('＋ Новий звіт', { exact: true }).click();
       await project.selectOption(projects[1].id);
       await form.locator('[name=description]').fill('Чернетка на дозволеному об’єкті');
       await form.locator('#reportDraftSave').click();
