@@ -205,6 +205,10 @@
       ]
     },
     {
+      "file": "staged/project_staff_titles.sql",
+      "after": []
+    },
+    {
       "file": "staged/work_report_creation_overrides.sql",
       "after": []
     },

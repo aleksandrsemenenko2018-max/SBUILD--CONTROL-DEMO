@@ -108,7 +108,7 @@ test('approving a material request routes it to the configured recipient for ack
     await foremanPage.getByText('Доставка матеріалів', { exact: true }).click();
     await foremanPage.getByLabel('Постачальник').fill('Постачальник QA');
     await foremanPage.getByLabel('Планова дата доставки').fill('2026-12-13');
-    await foremanPage.getByLabel('Терміновість').selectOption('urgent');
+    await foremanPage.locator('[data-material-shipment]').getByLabel('Терміновість').selectOption('urgent');
     await foremanPage.getByRole('button', { name: 'Запланувати доставку' }).click();
     await foremanPage.getByText('Постачальник QA · 2026-12-13 · Термінова · Заплановано').waitFor();
     await foremanPage.getByRole('button', { name: 'Позначити відправлення' }).click();

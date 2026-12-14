@@ -14,6 +14,7 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
     form.append(label);
   }
   const panel = element('details');
+  panel.dataset.materialShipment = '';
   const status = element('p');
   status.setAttribute('role', 'status');
   const list = element('div');

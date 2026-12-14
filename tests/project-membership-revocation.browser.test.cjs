@@ -12,7 +12,8 @@ test('owner revokes one membership while the same worker remains in a second pro
   const membership = new Set([first.id, second.id]);
   const calls = [];
   const overrides = new Map();
-  const flow = await openPage(browser, ({ method, pathname, body }) => {
+  const titles = new Map();
+  const flow = await openPage(browser, ({ method, pathname, body, searchParams }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock', refresh_token: 'mock', expires_in: 3600, user: actor } };
     }
@@ -27,6 +28,17 @@ test('owner revokes one membership while the same worker remains in a second pro
       assert.equal(body.p_project_id, first.id);
       assert.equal(body.p_reason, 'Пауза у звітах на першому об’єкті');
       overrides.set(body.p_project_id, body.p_blocked);
+      return { json: body.p_operation_id };
+    }
+    if (pathname.endsWith('/sbuild_project_staff_titles')) {
+      const id = searchParams.get('p_project_id');
+      return { json: [{ ...worker, display_title: titles.get(id) ?? null }] };
+    }
+    if (pathname.endsWith('/sbuild_set_project_staff_title')) {
+      assert.equal(body.p_project_id, first.id);
+      assert.equal(body.p_member_id, worker.member_id);
+      assert.equal(body.p_reason, 'Опис функції на об’єкті');
+      titles.set(body.p_project_id, body.p_title);
       return { json: body.p_operation_id };
     }
     if (pathname.endsWith('/sbuild_project_revocation_candidates')) {
@@ -47,6 +59,17 @@ test('owner revokes one membership while the same worker remains in a second pro
     await page.locator('#password').fill('mock-password');
     await page.locator('#login button').first().click();
     await page.locator('[data-open=invite]').click();
+    const staffTitles = page.locator('#projectStaffTitles');
+    await staffTitles.locator('summary').click();
+    await staffTitles.getByLabel('Об’єкт').selectOption(first.id);
+    await staffTitles.getByLabel('Працівник').selectOption(worker.member_id);
+    await staffTitles.getByLabel('Назва посади').fill('Майстер з оздоблення');
+    await staffTitles.getByLabel('Причина зміни').fill('Опис функції на об’єкті');
+    await staffTitles.getByRole('button', { name: 'Зберегти назву' }).click();
+    await staffTitles.getByText(worker.full_name + ' · Майстер з оздоблення').waitFor();
+    await staffTitles.getByLabel('Об’єкт').selectOption(second.id);
+    await staffTitles.getByLabel('Працівник').selectOption(worker.member_id);
+    assert.equal(await staffTitles.getByLabel('Назва посади').inputValue(), '');
     const permission = page.locator('#projectReportCreationPermission');
     await permission.locator('summary').click();
     await permission.getByLabel('Об’єкт').selectOption(first.id);
