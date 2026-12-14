@@ -22,6 +22,7 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
   const writes = [];
   const supplements = [];
   let proposal;
+  let evidenceRead = 0;
   try {
     const flow = await openPage(browser, ({ method, pathname, searchParams, body }) => {
       if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
@@ -29,6 +30,14 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
       } };
       if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
       const rpc = pathname.split('/').at(-1);
+      if (method === 'POST' && rpc === 'sbuild_report_evidence_preflight') {
+        assert.deepEqual(body, { p_project_id: first.id, p_report_id: reports[0].id });
+        evidenceRead++;
+        return evidenceRead === 1
+          ? { status: 503, json: { message: 'Synthetic unavailable' } }
+          : { json: [{ has_linked_checklist: true, linked_checklists_approved: false,
+            has_registered_work_photo: true, has_unresolved_linked_defect: false }] };
+      }
       if (method === 'POST' && rpc === 'sbuild_list_report_estimate_items') {
         assert.deepEqual(body, { p_project_id: first.id, p_zone_id: zone.id });
         return { json: items };
@@ -78,6 +87,16 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
       const previous = page.locator('#reportList .item').filter({ hasText: 'Минула робота' });
       const foreign = page.locator('#reportList .item').filter({ hasText: 'Чужа робота' });
       assert.equal(await foreign.getByRole('button', { name: 'Копіювати в новий звіт' }).count(), 0);
+      assert.equal(await foreign.getByText('Комплектність доказів', { exact: true }).count(), 0);
+      const evidence = previous.getByText('Комплектність доказів', { exact: true });
+      await evidence.click();
+      await previous.getByText(/Комплектність доказів недоступна/).waitFor();
+      await evidence.click();
+      await previous.getByText(/Комплектність доказів недоступна/).waitFor({ state: 'detached' });
+      await evidence.click();
+      await previous.getByText('Є зареєстроване фото — так', { exact: true }).waitFor();
+      assert.equal(await previous.getByText('Усі пов’язані чеклісти погоджено — ні', { exact: true }).count(), 1);
+      assert.equal(evidenceRead, 2);
       await previous.getByRole('button', { name: 'Копіювати в новий звіт' }).click();
       const form = page.locator('#reportForm');
       await form.locator('[name="description"]').waitFor();
