@@ -572,7 +572,7 @@ test('worker uploads an allowed photo once and retries its report registration',
     if (pathname.endsWith('/sbuild_work_photo_measurements')) return { json: measurements };
     if (pathname.endsWith('/sbuild_record_work_photo_measurement')) {
       assert.equal(body.p_photo_id, 'mock-photo-id');
-      assert.equal(body.p_value, '2.125');
+      assert.equal(body.p_value, 2.125);
       assert.equal(body.p_unit, 'm');
       measurements.push({ photo_id: body.p_photo_id, label: body.p_label, value: body.p_value, unit: body.p_unit });
       return { json: body.p_id };
@@ -608,7 +608,9 @@ test('worker uploads an allowed photo once and retries its report registration',
     await dimensions.getByLabel('Значення').fill('2,125');
     await dimensions.getByLabel('Одиниця').selectOption('m');
     await dimensions.getByRole('button', { name: 'Записати розмір' }).click();
-    await dimensions.getByText('Ширина стіни · 2.125 м', { exact: true }).waitFor();
+    await dimensions.getByText('Ширина стіни · 2.125 м', { exact: true }).waitFor().catch(async error => {
+      throw new Error(await dimensions.innerText(), { cause: error });
+    });
     await panel.getByRole('button', { name: 'Закрити фото' }).click();
     assert.equal(await dimensions.isVisible(), false);
   }, photoPanel);

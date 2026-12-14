@@ -55,9 +55,9 @@ export function mountWorkPhotoMeasurements({ sb, panel, getScope }) {
     event.preventDefault();
     const scope = getScope();
     if (!scope?.canMeasure || !scope.photoId || pending) return;
-    const label = form.elements.label.value.trim();
-    const value = form.elements.value.value.trim().replace(',', '.');
-    const unit = form.elements.unit.value;
+    const label = form.elements.namedItem("label").value.trim();
+    const value = form.elements.namedItem("value").value.trim().replace(',', '.');
+    const unit = form.elements.namedItem("unit").value;
     if (!label || !/^\d{1,9}(?:\.\d{1,3})?$/.test(value) || !(Number(value) > 0 && Number(value) <= 100000000) ||
         !units.has(unit)) {
       status.textContent = 'Вкажіть розмір і одиницю вимірювання.';
@@ -75,7 +75,7 @@ export function mountWorkPhotoMeasurements({ sb, panel, getScope }) {
     const current = () => generation === request && getScope()?.actor === scope.actor && getScope()?.photoId === scope.photoId;
     try {
       const { data, error } = await sb.rpc('sbuild_record_work_photo_measurement', {
-        p_id: id, p_photo_id: scope.photoId, p_label: label, p_value: value, p_unit: unit
+        p_id: id, p_photo_id: scope.photoId, p_label: label, p_value: Number(value), p_unit: unit
       });
       if (error || data !== id) throw error || new Error();
       attempts.delete(key);
