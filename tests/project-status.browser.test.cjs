@@ -6,7 +6,7 @@ test('filters active and completed project cards without changing the available 
   const browser = await launchBrowser();
   const owner = { id: '10000000-0000-4000-8000-000000000881', aud: 'authenticated' };
   const projects = [
-    { id: '10000000-0000-4000-8000-000000000882', name: 'Новий будинок', status: 'active' },
+    { id: '10000000-0000-4000-8000-000000000882', name: 'Новий будинок', address: 'Вулиця Шевченка 12', status: 'active' },
     { id: '10000000-0000-4000-8000-000000000883', name: 'Здана квартира', status: 'completed' },
     { id: '10000000-0000-4000-8000-000000000884', name: 'Старий об’єкт', status: 'archived' }
   ];
@@ -46,6 +46,25 @@ test('filters active and completed project cards without changing the available 
       assert.equal(await list.locator('article:visible .sbuild-project-title').innerText(), 'Новий будинок');
       await filter.selectOption('');
       assert.equal(await list.locator('article:visible').count(), 3);
+
+      const search = page.getByLabel('Пошук об’єктів');
+      await search.fill('ШЕВЧЕНКА будинок');
+      assert.equal(await list.locator('article:visible .sbuild-project-title').innerText(), 'Новий будинок');
+      await filter.selectOption('completed');
+      assert.equal(await list.locator('article:visible').count(), 0);
+      await page.getByText('Немає об’єктів за вибраними умовами.').waitFor();
+      await filter.selectOption('');
+      await search.fill("об'єкт");
+      assert.equal(await list.locator('article:visible .sbuild-project-title').innerText(), 'Старий об’єкт');
+      await search.fill('');
+      const sort = page.getByLabel('Сортування об’єктів');
+      await sort.selectOption('az');
+      assert.deepEqual(await list.locator('article:visible .sbuild-project-title').allTextContents(),
+        ['Здана квартира', 'Новий будинок', 'Старий об’єкт']);
+      await sort.selectOption('za');
+      assert.deepEqual(await list.locator('article:visible .sbuild-project-title').allTextContents(),
+        ['Старий об’єкт', 'Новий будинок', 'Здана квартира']);
+      await sort.selectOption('');
 
       const first = list.locator('article').filter({ hasText: 'Новий будинок' });
       page.once('dialog', dialog => dialog.accept());

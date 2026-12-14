@@ -727,10 +727,12 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </div>
 <p id="ownerDigestStatus" role="status"></p>
 </details>
-</details></div></section><nav><button data-tab="dashboard" class="on"><svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/></svg><span data-i18n="nav.home">Головна</span></button><button data-tab="projects"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h2m3 0h2M9 14h2m3 0h2"/></svg><span data-i18n="nav.projects">Об'єкти</span></button><button id="navAdd" type="button"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg><span data-i18n="nav.add">Додати</span></button><button data-tab="reports"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16V9m5 7V4m5 12v-5"/></svg><span data-i18n="nav.reports">Звіти</span></button><button id="navMenu" type="button"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="nav.menu">Меню</span></button><button id="logout" data-i18n="nav.logout" class="hidden">Вийти</button></nav><div id="navMore" class="hidden"><div class="menu-heading"><span data-i18n="nav.more">Додаткові розділи</span> <button type="button" id="closeNavMore" data-i18n-label="nav.closeMenu" aria-label="Закрити меню">×</button></div><button data-tab="invite"><span class="menu-symbol">♙</span><span><span data-i18n="nav.staff">Працівники</span><small data-i18n="nav.teamAccess">Команда та доступ</small></span><span class="menu-chevron">›</span></button><button data-tab="drawings"><span class="menu-symbol">▤</span><span><span data-i18n="nav.drawings">Креслення</span><small data-i18n="nav.projectDocuments">Документація об’єктів</small></span><span class="menu-chevron">›</span></button><button id="navExit" type="button"><span class="menu-symbol">↪</span><span><span data-i18n="nav.logout">Вийти</span><small data-i18n="nav.endSession">Завершити сеанс</small></span><span class="menu-chevron">›</span></button></div><section id="projects" class="hidden"><div class="section-heading"><h2 data-i18n="dashboard.myProjects">Мої об’єкти</h2><span class="section-hint">Управління будівництвом</span></div><form id="projectForm" class="hidden"><h3>Новий об’єкт</h3><div class="grid"><label>Назва об’єкта<input name="name" required maxlength="120" placeholder="Наприклад, Стоматологія"></label><label>Адреса<input name="address" maxlength="180" placeholder="Вулиця, номер будинку"></label></div><button>＋ Створити об’єкт</button></form><label>Стан об’єктів<select id="projectStatusFilter">
+</details></div></section><nav><button data-tab="dashboard" class="on"><svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/></svg><span data-i18n="nav.home">Головна</span></button><button data-tab="projects"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h2m3 0h2M9 14h2m3 0h2"/></svg><span data-i18n="nav.projects">Об'єкти</span></button><button id="navAdd" type="button"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg><span data-i18n="nav.add">Додати</span></button><button data-tab="reports"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16V9m5 7V4m5 12v-5"/></svg><span data-i18n="nav.reports">Звіти</span></button><button id="navMenu" type="button"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="nav.menu">Меню</span></button><button id="logout" data-i18n="nav.logout" class="hidden">Вийти</button></nav><div id="navMore" class="hidden"><div class="menu-heading"><span data-i18n="nav.more">Додаткові розділи</span> <button type="button" id="closeNavMore" data-i18n-label="nav.closeMenu" aria-label="Закрити меню">×</button></div><button data-tab="invite"><span class="menu-symbol">♙</span><span><span data-i18n="nav.staff">Працівники</span><small data-i18n="nav.teamAccess">Команда та доступ</small></span><span class="menu-chevron">›</span></button><button data-tab="drawings"><span class="menu-symbol">▤</span><span><span data-i18n="nav.drawings">Креслення</span><small data-i18n="nav.projectDocuments">Документація об’єктів</small></span><span class="menu-chevron">›</span></button><button id="navExit" type="button"><span class="menu-symbol">↪</span><span><span data-i18n="nav.logout">Вийти</span><small data-i18n="nav.endSession">Завершити сеанс</small></span><span class="menu-chevron">›</span></button></div><section id="projects" class="hidden"><div class="section-heading"><h2 data-i18n="dashboard.myProjects">Мої об’єкти</h2><span class="section-hint">Управління будівництвом</span></div><form id="projectForm" class="hidden"><h3>Новий об’єкт</h3><div class="grid"><label>Назва об’єкта<input name="name" required maxlength="120" placeholder="Наприклад, Стоматологія"></label><label>Адреса<input name="address" maxlength="180" placeholder="Вулиця, номер будинку"></label></div><button>＋ Створити об’єкт</button></form><label>Пошук об’єктів<input id="projectSearch" type="search" maxlength="180" placeholder="Назва або адреса"></label>
+<label>Сортування об’єктів<select id="projectSort"><option value="">Спочатку нові</option><option value="az">Назва А–Я</option><option value="za">Назва Я–А</option></select></label>
+<label>Стан об’єктів<select id="projectStatusFilter">
 <option value="">Усі</option><option value="active">Активні</option><option value="completed">Завершені</option>
 </select></label>
-<details id="errorJournal" hidden><summary>Журнал помилок</summary><p role="status"></p><ul></ul></details><div id="projectList"></div><p id="projectFilterEmpty" class="hidden" role="status">Немає об’єктів із вибраним станом.</p>
+<details id="errorJournal" hidden><summary>Журнал помилок</summary><p role="status"></p><ul></ul></details><div id="projectList"></div><p id="projectFilterEmpty" class="hidden" role="status">Немає об’єктів за вибраними умовами.</p>
 <details id="projectCurrencySettings" class="sbuild-department-fold">
 <summary>Валютні налаштування об’єктів</summary>
 <label>Об’єкт<select id="projectCurrencySelect"></select></label>
@@ -1395,7 +1397,7 @@ async function refresh(verified){
 const epoch=authEpoch;
 const u=verified?verified.user:(await sb.auth.getUser()).data.user;
 if(epoch!==authEpoch)return;
-if(u?.id!==user?.id){authEpoch++;sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectStatusFilter").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null)}user=u;void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
+if(u?.id!==user?.id){authEpoch++;sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectList").replaceChildren();$("projectStatusFilter").value="";$("projectSearch").value="";$("projectSort").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null)}user=u;void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
 const p=verified?{data:verified.profile}:await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();
 if(u.id!==user?.id||currentEpoch!==authEpoch)return;
 if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
@@ -1483,17 +1485,35 @@ function mountProjectEdit(card,project,actor){
   };
   card.append(edit,form);
 }
+const projectNameOrder=new Intl.Collator("uk",{sensitivity:"base",numeric:true});
+function projectSearchText(value){
+  return String(value??"").normalize("NFC").toLocaleLowerCase("uk").replace(/[’ʼ]/g,"'");
+}
 function filterProjectCards(){
+  const list=$("projectList");
   const status=$("projectStatusFilter").value;
+  const sort=$("projectSort").value;
+  const terms=projectSearchText($("projectSearch").value).trim().split(/\s+/).filter(Boolean);
   let visible=0;
-  for(const card of $("projectList").children){
-    const show=!status||card.dataset.projectStatus===status;
+  for(const card of list.children){
+    const show=(!status||card.dataset.projectStatus===status)&&
+      terms.every(term=>card.dataset.searchText.includes(term));
     card.classList.toggle("hidden",!show);
     if(show)visible++;
   }
   $("projectFilterEmpty").classList.toggle("hidden",visible>0);
+  const cards=[...list.children];
+  const ordered=[...cards].sort((a,b)=>{
+    const originalOrder=Number(a.dataset.projectOrder)-Number(b.dataset.projectOrder);
+    if(!sort)return originalOrder;
+    const byName=projectNameOrder.compare(a.dataset.projectName,b.dataset.projectName);
+    return (sort==="za"?-byName:byName)||originalOrder;
+  });
+  if(ordered.some((card,index)=>card!==cards[index]))list.append(...ordered);
 }
 $("projectStatusFilter").onchange=filterProjectCards;
+$("projectSort").onchange=filterProjectCards;
+$("projectSearch").oninput=filterProjectCards;
 async function loadProjects(verifiedProjects){
 const actor=user?.id,epoch=authEpoch;
 const {data,error}=verifiedProjects?{data:[...verifiedProjects].sort((a,b)=>
@@ -1504,7 +1524,7 @@ if(error){
  void Promise.resolve(sb.rpc("sbuild_record_project_list_error")).catch(()=>{});
  return err(error);
 }
-projects=data||[];updateDashboard();document.dispatchEvent(new Event("sbuild:projects-loaded"));const list=$("projectList");list.replaceChildren();for(const p of projects){const card=document.createElement("article");card.className="sbuild-project-row";card.dataset.projectStatus=p.status||"";const copy=document.createElement("div");copy.className="sbuild-project-copy";const title=document.createElement("strong");title.className="sbuild-project-title";title.textContent=p.name;const address=document.createElement("div");address.className="sbuild-project-address";address.textContent=p.address||"Адресу не вказано";copy.append(title,address);const state=document.createElement("div");state.className="sbuild-project-status";state.textContent=({active:"Активний",completed:"Завершений"})[p.status]||p.status||"Стан не вказано";card.append(copy,state);if(profile?.active&&profile.role==="owner"){
+projects=data||[];updateDashboard();document.dispatchEvent(new Event("sbuild:projects-loaded"));const list=$("projectList");list.replaceChildren();for(const [order,p] of projects.entries()){const card=document.createElement("article");card.className="sbuild-project-row";card.dataset.projectStatus=p.status||"";card.dataset.projectName=p.name||"";card.dataset.searchText=projectSearchText((p.name||"")+" "+(p.address||""));card.dataset.projectOrder=String(order);const copy=document.createElement("div");copy.className="sbuild-project-copy";const title=document.createElement("strong");title.className="sbuild-project-title";title.textContent=p.name;const address=document.createElement("div");address.className="sbuild-project-address";address.textContent=p.address||"Адресу не вказано";copy.append(title,address);const state=document.createElement("div");state.className="sbuild-project-status";state.textContent=({active:"Активний",completed:"Завершений"})[p.status]||p.status||"Стан не вказано";card.append(copy,state);if(profile?.active&&profile.role==="owner"){
  mountProjectEdit(card,p,actor);
  mountProjectLifecycle(card,p,{
   change:async payload=>{
