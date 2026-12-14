@@ -584,6 +584,7 @@
     {"file": "staged/work_photo_detail_categories.sql", "after": ["staged/work_photo_subjects.sql"]},
     {"file": "staged/hidden_photo_reminders.sql", "after": ["staged/photo_requirements_control.sql", "staged/work_photo_evidence.sql"]},
     {"file": "staged/private_project_photo_archive.sql", "after": ["staged/work_photo_evidence.sql"]},
+    {"file": "staged/report_evidence_preflight.sql", "after": ["staged/quality_report_link.sql", "staged/work_photo_evidence.sql", "staged/quality_defects.sql"]},
     {"file": "staged/private_work_photo_context.sql", "after": ["staged/work_photo_evidence.sql", "staged/zone_hierarchy.sql", "staged/work_instruction_acknowledgement.sql"]}
   ],
   "activation": [
