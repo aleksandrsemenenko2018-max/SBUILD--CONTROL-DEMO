@@ -27,6 +27,16 @@ test('shows a conditional manufacturer rate, compatibility, and a verified packa
     await catalog.getByText('Армований захисний шар · 4–6 кг/м²').waitFor();
     await catalog.getByText('Мозаїка 5 × 5 см, шов 3 мм · 0,7 кг/м²').waitFor();
 
+    const documentSearch = catalog.getByLabel('Документація виробника');
+    await documentSearch.fill('CT-17');
+    const documents = catalog.locator('[data-reference-products]');
+    assert.equal(await documents.getByRole('heading', { level: 3 }).count(), 1);
+    assert.match(await documents.getByRole('link', { name: 'Технічний лист' }).getAttribute('href'),
+      /CERESIT-CT-17-uk_UA\.pdf$/);
+    await documentSearch.fill('CT-170');
+    await catalog.getByRole('status').filter({ hasText: 'немає підтвердженої документації' }).waitFor();
+    await documentSearch.fill('');
+
     const pair = catalog.locator('select');
     await pair.nth(0).selectOption('uniflott');
     await pair.nth(1).selectOption('kurt');

@@ -123,6 +123,18 @@ export function checkMaterialPair(first, second) {
     : { state: 'unknown', text: 'Для цієї пари підтвердження в довіднику немає. Перевірте технічні листи обох виробників.' };
 }
 
+function materialSearchTerms(value) {
+  return String(value).normalize('NFKC').toLocaleLowerCase('uk').match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+export function searchMaterialDocumentation(query) {
+  const terms = materialSearchTerms(query);
+  return materialReference.filter(product => {
+    const searchable = materialSearchTerms(product.name + ' ' + product.type + ' ' + product.id);
+    return terms.every(term => searchable.includes(term));
+  });
+}
+
 export function findMaterialByBarcode(value) {
   if (typeof value !== 'string' || !/^\d{13}$/.test(value.trim())) return null;
   const code = value.trim();
@@ -169,8 +181,12 @@ export function renderMaterialReference(root) {
     node.rel = 'noopener noreferrer';
   };
   const list = root.querySelector('[data-reference-products]');
+  const query = root.querySelector('[data-reference-search]');
+  const emptySearch = root.querySelector('[data-reference-empty]');
+  const cards = new Map();
   for (const product of materialReference) {
     const section = add(list, 'div', '');
+    cards.set(product.id, section);
     add(section, 'h3', product.name + ' · ' + product.type);
     add(section, 'p', product.note);
     if (product.consumption) {
@@ -191,6 +207,11 @@ export function renderMaterialReference(root) {
       link(section, 'Технічний лист', product.technicalSheet);
     }
   }
+  query?.addEventListener('input', () => {
+    const matches = new Set(searchMaterialDocumentation(query.value).map(product => product.id));
+    for (const [id, card] of cards) card.hidden = !matches.has(id);
+    emptySearch.hidden = matches.size !== 0;
+  });
   const scan = root.querySelector('[data-reference-scan]');
   const status = scan.querySelector('[role="status"]');
   const setMatch = match => {

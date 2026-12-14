@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkMaterialPair, findMaterialByBarcode, materialReference, readMaterialPhoto } from '../modules/material-reference.js';
+import { checkMaterialPair, findMaterialByBarcode, materialReference, readMaterialPhoto, searchMaterialDocumentation } from '../modules/material-reference.js';
 
 test('accepts only a documented manufacturer system and keeps unknown pairs unresolved', () => {
   for (const pair of [['ct17', 'cl51'], ['cl51', 'ct17']]) {
@@ -83,4 +83,13 @@ test('returns specific documented compatibility for both selection orders only',
   }
   assert.equal(checkMaterialPair('ct190-pro', 'ct325').state, 'unknown');
   assert.equal(checkMaterialPair('cl51', 'ce40').state, 'unknown');
+});
+
+test('finds indexed manufacturer documentation by brand, model and material type', () => {
+  const [primer] = searchMaterialDocumentation('CERESIT CT-17');
+  assert.match(primer.technicalSheet, /CERESIT-CT-17-uk_UA\.pdf$/);
+  assert.deepEqual(searchMaterialDocumentation('ct17').map(product => product.id), ['ct17']);
+  assert.deepEqual(searchMaterialDocumentation('армувальна стрічка').map(product => product.id), ['kurt']);
+  assert.deepEqual(searchMaterialDocumentation('Ceresit CT-170'), []);
+  assert.equal(searchMaterialDocumentation('  ').length, materialReference.length);
 });
