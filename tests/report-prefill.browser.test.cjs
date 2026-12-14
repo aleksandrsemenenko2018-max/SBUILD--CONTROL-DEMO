@@ -110,6 +110,9 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
       assert.equal(await form.locator('[name="unit"]').inputValue(), 'полюс');
       assert.equal(await form.locator('[name="quantity"]').inputValue(), '6');
       assert.equal(writes.length, 1);
+      if (!(await previous.isVisible())) {
+        await page.getByText('Звіти та погодження', { exact: true }).click();
+      }
       assert.equal(await foreign.getByText('Додати пропущену роботу', { exact: true }).count(), 0);
       await previous.getByText('Додати пропущену роботу', { exact: true }).click();
       const supplement = previous.locator('details').filter({ hasText: 'Додати пропущену роботу' });
