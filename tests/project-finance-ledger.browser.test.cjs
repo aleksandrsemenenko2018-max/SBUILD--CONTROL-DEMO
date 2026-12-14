@@ -120,6 +120,7 @@ test('records an advance once after an interrupted response and reverses it with
 test('owner can preview finance adjustments and cash forecasts without writing to the ledger', async () => {
   const browser = await launchBrowser();
   let savedDraft;
+  let active = true;
   const flow = await openPage(browser, ({ method, pathname, body, searchParams }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
@@ -148,7 +149,7 @@ test('owner can preview finance adjustments and cash forecasts without writing t
       return { json: savedDraft ?? null };
     }
     if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
-      if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA Owner', role: 'owner', active: true }] };
+      if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA Owner', role: 'owner', active }] };
       if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
       return { json: [] };
     }
@@ -214,6 +215,14 @@ test('owner can preview finance adjustments and cash forecasts without writing t
     const incomplete = estimateCosts.getByRole('row').filter({ hasText: 'Робота без фактичної ставки' });
     await incomplete.getByText('Неповні дані', { exact: true }).waitFor();
     await incomplete.getByText('Невідомо', { exact: true }).waitFor();
+
+    active = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.locator('#identity').filter({ hasText: 'очікує підтвердження адміністратором' }).waitFor({ state: 'attached' });
+    assert.equal(await forecast.locator('li').count(), 0);
+    assert.equal(await forecast.locator('[name=opening]').inputValue(), '');
+    assert.equal(await forecast.isVisible(), false);
+    assert.equal(await estimateCosts.getByText('Робота з перевищенням').count(), 0);
 
     assert.equal(flow.seen.some(request => request.pathname === recordEndpoint), false);
     flow.assertClean();

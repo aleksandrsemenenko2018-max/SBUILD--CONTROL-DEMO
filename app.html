@@ -1485,6 +1485,7 @@ $("logout").addEventListener("click",()=>{ $("errorJournal").open=false; errorJo
 let reportZoneRequest=0;
 let resetPrivateReceiptRows=()=>{};
 let resetOperationsView=()=>{};
+let resetPrivateFinance=()=>{};
 const hasPrivateExpenseAccess=()=>profile?.active===true&&profile.role==="owner";
 const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");if(inviteToken)i18n.setText($("joinHint"),"auth.invited");
 const err=e=>{const m=e?.message||String(e);if(m==="Invalid login credentials")i18n.setText($("status"),"auth.invalidCredentials");else status("Помилка: "+m)};
@@ -1492,7 +1493,7 @@ async function refresh(verified){
 const epoch=authEpoch;
 const u=verified?verified.user:(await sb.auth.getUser()).data.user;
 if(epoch!==authEpoch)return;
-if(u?.id!==user?.id){authEpoch++;sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectList").replaceChildren();$("projectStatusFilter").value="";$("projectSearch").value="";$("projectSort").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();for(const id of ["reportListSearch","reportListStatus","reportListSort"])$(id).value="";$("reportListEmpty").hidden=true;workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null);projectFxHistory.setScope(null,null)}user=u;memberTelegram.sync();void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
+if(u?.id!==user?.id){authEpoch++;resetPrivateFinance();sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectList").replaceChildren();$("projectStatusFilter").value="";$("projectSearch").value="";$("projectSort").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();for(const id of ["reportListSearch","reportListStatus","reportListSort"])$(id).value="";$("reportListEmpty").hidden=true;workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null);projectFxHistory.setScope(null,null)}user=u;memberTelegram.sync();void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
 const p=verified?{data:verified.profile}:await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();
 if(u.id!==user?.id||currentEpoch!==authEpoch)return;
 if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
@@ -1500,6 +1501,7 @@ if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
  resetPrivateDrawings();
  resetPdfEstimate();
  resetPrivateReceiptRows();
+ resetPrivateFinance();
 }
 profile=p.data;
 memberTelegram.sync();
@@ -4061,7 +4063,7 @@ const costPlan=mountProjectCostPlan(sb,e("projectCostPlan"),()=>({
 const money=n=>n===null?"Недоступно":n.toLocaleString("uk-UA",{minimumFractionDigits:2,maximumFractionDigits:2})+" грн";
 const percent=n=>n===null?"Недоступно":n.toLocaleString("uk-UA",{style:"percent",maximumFractionDigits:2});
 let analyticsVersion=0;
-e("logout").addEventListener("click",()=>{
+resetPrivateFinance=()=>{
  analyticsVersion++;
  workerProductionFinance.clear();
  transportForecast.reset();
@@ -4076,7 +4078,8 @@ e("logout").addEventListener("click",()=>{
  costPlan.reset();
  finance.textContent="";
  financeSection.hidden=true;
-});
+};
+e("logout").addEventListener("click",resetPrivateFinance);
 const fill=(id,items,empty)=>{const x=e(id),old=x.value;x.replaceChildren();if(empty)x.add(new Option(empty,""));for(const i of items)x.add(new Option(i.name,i.id));if([...x.options].some(o=>o.value===old))x.value=old};
 const templates={
  ...specialtyTemplates,
