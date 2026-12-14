@@ -573,6 +573,7 @@
     {"file": "staged/work_photo_measurements.sql", "after": ["staged/work_photo_questions.sql"]},
     {"file": "staged/error_journal.sql", "after": []},
     {"file": "staged/brigade_percentage.sql", "after": ["staged/brigade_pay.sql"]},
+    {"file": "staged/member_telegram_link.sql", "after": ["staged/owner_telegram_link.sql", "staged/telegram_notification_delivery.sql"]},
     {"file": "staged/material_request_notifications.sql", "after": ["staged/project_notification_queue.sql", "staged/telegram_notification_delivery.sql", "staged/material_request_integrity.sql", "staged/material_request_routing.sql"]},
     {"file": "staged/project_supplier_directory.sql", "after": ["staged/material_shipments.sql"]},
     {"file": "staged/client_snapshot_owner_scope.sql", "after": ["staged/client_report_snapshots.sql"]},

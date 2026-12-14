@@ -235,6 +235,7 @@ run_suite sbuild_owner_daily_summary_test tests/sql/owner-daily-summary-fixture.
   supabase/staged/owner_digest_preferences.sql tests/sql/owner-digest-preferences.sql \
   supabase/staged/owner_digest_cadence.sql tests/sql/owner-digest-cadence.sql \
   supabase/staged/owner_telegram_link.sql tests/sql/owner-telegram-link.sql \
+  supabase/staged/member_telegram_link.sql tests/sql/member-telegram-link.sql \
   tests/sql/owner-telegram-prelaunch.sql
 
 run_suite sbuild_report_client_rates_test tests/sql/work-assignments-fixture.sql \

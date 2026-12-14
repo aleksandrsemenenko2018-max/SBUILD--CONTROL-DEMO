@@ -132,12 +132,13 @@ async function receiveUpdate(request, gateway, telegram, logError) {
   const sendNotice = notice => telegram.call('sendMessage', { chat_id: chat, text: notice })
     .catch(() => logError('Telegram acknowledgement was not confirmed'));
   const link = typeof message.text === 'string'
-    ? /^\/start sbuild_owner_([0-9a-f]{32})$/.exec(message.text.trim())
+    ? /^\/start sbuild_(owner|member)_([0-9a-f]{32})$/.exec(message.text.trim())
     : null;
   if (link) {
     if (message.chat.type === 'private' && message.chat.id > 0
         && message.from?.id === message.chat.id && message.from.is_bot === false) {
-      await gateway.redeemOwnerLink(link[1], chat);
+      if (link[1] === 'owner') await gateway.redeemOwnerLink(link[2], chat);
+      else await gateway.redeemMemberLink(link[2], chat);
     }
     return reply({ ok: true });
   }

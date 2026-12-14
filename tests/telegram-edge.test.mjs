@@ -196,6 +196,17 @@ test('personal linking accepts only an authenticated private user update and sen
   const response = await handle(webhook(valid));
   assert.deepEqual(await response.json(), { ok: true });
   assert.deepEqual(redemptions, [[code, '12']]);
+
+  const memberRedemptions = [];
+  gateway.redeemMemberLink = async (...values) => memberRedemptions.push(values);
+  const member = { ...valid, text: '/start sbuild_member_' + code };
+  assert.equal((await handle(request('', { message: member }))).status, 403);
+  assert.equal((await handle(webhook({ ...member, chat: { id: 12, type: 'group' } }))).status, 200);
+  assert.equal((await handle(webhook({ ...member, text: undefined, caption: member.text }))).status, 200);
+  assert.deepEqual(memberRedemptions, []);
+  assert.deepEqual(await (await handle(webhook(member))).json(), { ok: true });
+  assert.deepEqual(memberRedemptions, [[code, '12']]);
+  assert.deepEqual(redemptions, [[code, '12']]);
   assert.deepEqual(calls, []);
 });
 
