@@ -855,7 +855,16 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <option value="electrical_wiring">Електропроводка</option>
 <option value="plumbing_communications">Сантехнічні комунікації</option>
 <option value="waterproofing">Гідроізоляція</option>
-</select></label><input name="note" placeholder="Коментар до фото"><button>Додати фото</button></form><h3>Вимоги до фотозвіту</h3><form id="photoRulesForm" class="hidden"><label><input name="before" type="checkbox" checked> Фото «до» обов'язкове</label><label><input name="during" type="checkbox" disabled> Фото «у процесі» обов'язкове</label><label><input name="after" type="checkbox" checked> Фото «після» обов'язкове</label><label><input name="hidden" type="checkbox"> Приховані роботи — фото перед закриттям</label><label><input name="recheck" type="checkbox"> Повторне фото наступного спеціаліста</label><button>Зберегти вимоги</button></form><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><div id="photoGallery"></div>
+</select></label><input name="note" placeholder="Коментар до фото"><button>Додати фото</button></form><h3>Вимоги до фотозвіту</h3><form id="photoRulesForm" class="hidden"><label><input name="before" type="checkbox" checked> Фото «до» обов'язкове</label><label><input name="during" type="checkbox" disabled> Фото «у процесі» обов'язкове</label><label><input name="after" type="checkbox" checked> Фото «після» обов'язкове</label><label><input name="hidden" type="checkbox"> Приховані роботи — фото перед закриттям</label><label><input name="recheck" type="checkbox"> Повторне фото наступного спеціаліста</label><button>Зберегти вимоги</button></form><section id="photoSubjectRules" hidden>
+<h3>Види обов’язкових фото перед закриттям</h3>
+<p id="photoSubjectRulesStatus" role="status"></p>
+<form id="photoSubjectRulesForm" hidden>
+<label><input type="checkbox" name="subject" value="electrical_wiring"> Електропроводка</label>
+<label><input type="checkbox" name="subject" value="plumbing_communications"> Сантехнічні комунікації</label>
+<label><input type="checkbox" name="subject" value="waterproofing"> Гідроізоляція</label>
+<button type="submit">Зберегти види обов’язкових фото</button>
+</form>
+</section><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><div id="photoGallery"></div>
 <section id="workPhotoQuestionViewer" hidden>
 <button type="button" id="workPhotoQuestionClose">Закрити фото</button>
 <div style="position:relative"><img id="workPhotoQuestionImage" alt="Приватне фото роботи" style="display:block;max-width:100%;max-height:65vh" referrerpolicy="no-referrer"></div>
@@ -2678,6 +2687,41 @@ async function openPhotoQuestions(photo){
  }
 }
 const ruleForm=e("photoRulesForm");
+const subjectRules=e("photoSubjectRules"),subjectForm=e("photoSubjectRulesForm");
+const subjectStatus=e("photoSubjectRulesStatus");
+function hideSubjectRules(){
+ subjectRules.hidden=true;subjectForm.hidden=true;subjectForm.reset();subjectStatus.textContent="";
+}
+async function setSubjectRules(rid,actor,request,selected){
+ const {data,error}=await sb.from("sbuild_work_photo_subject_requirements").select("subjects").eq("report_id",rid).maybeSingle();
+ if(error||request!==photoRequest||actor!==user?.id||rid!==e("photoReport").value)return;
+ const subjects=data?.subjects??[];
+ if(!Array.isArray(subjects)||subjects.some(subject=>!photoSubjects.has(subject)))return;
+ subjectRules.hidden=false;
+ subjectForm.hidden=!selected||selected.status==="owner_approved"||!["owner","foreman"].includes(profile?.role);
+ for(const box of subjectForm.elements.subject)box.checked=subjects.includes(box.value);
+ const missing=subjects.filter(subject=>!photoRows.some(photo=>photo.stage==="hidden_before_close"&&photo.evidence_subject===subject));
+ subjectStatus.textContent=missing.length?"Потрібні фото перед закриттям: "+missing.map(subject=>photoSubjects.get(subject)).join(", "):
+  subjects.length?"Усі вибрані види фото зафіксовано.":"Види доказів не задано.";
+}
+subjectForm.onsubmit=async event=>{
+ event.preventDefault();
+ const actor=user?.id,rid=e("photoReport").value,request=photoRequest;
+ if(!actor||!rid||subjectForm.hidden)return;
+ const button=subjectForm.querySelector("button");
+ if(button.disabled)return;
+ button.disabled=true;
+ const current=()=>actor===user?.id&&rid===e("photoReport").value&&request===photoRequest;
+ try{
+  const {error}=await sb.rpc("sbuild_set_work_photo_subject_requirements",{
+   p_report_id:rid,p_subjects:new FormData(subjectForm).getAll("subject")
+  });
+  if(!current())return;
+  if(error)throw error;
+  await loadPhotos();
+ }catch(error){if(current())subjectStatus.textContent=error.message||"Не вдалося зберегти вимоги."}
+ finally{button.disabled=false}
+};
 const rechecks=mountWorkPhotoRechecks(sb,
  ()=>user&&profile?.active?{id:user.id,role:profile.role}:null,
  ()=>e("photoReport").value,
@@ -2699,6 +2743,7 @@ function updateRecheck(){
 ruleForm.elements.hidden.addEventListener("change",updateRecheck);
 async function load(){
  closePhotoQuestions();
+ hideSubjectRules();
  if(!user)return;
  const request=++reportRequest,actor=user.id;
  e("clientReportCharges").classList.toggle("hidden",!clientIsOwner());
@@ -2721,6 +2766,7 @@ async function load(){
 }
 async function loadPhotos(){
  closePhotoQuestions();
+ hideSubjectRules();
  const request=++photoRequest,actor=user?.id,pid=e("photoProject").value;
  const rid=e("photoReport").value,gal=e("photoGallery");
  photoRows=[];gal.replaceChildren();ruleForm.classList.add("hidden");
@@ -2753,7 +2799,7 @@ async function loadPhotos(){
   div.append(annotate);
  }
  gal.append(div)}
- await rechecks.loadManager(selected,req.data?.requires_recheck===true);
+ await Promise.all([rechecks.loadManager(selected,req.data?.requires_recheck===true),setSubjectRules(rid,actor,request,selected)]);
 }
 e("photoProject").onchange=()=>load().catch(x=>msg.textContent=x.message);
 e("photoReport").onchange=()=>loadPhotos().catch(x=>msg.textContent=x.message);
@@ -3252,6 +3298,7 @@ clientPrint.onclick=async()=>{
 };
 return ()=>{
  closePhotoQuestions();
+ hideSubjectRules();
  reportRequest+=1;photoRequest+=1;reports=[];photoRows=[];pendingPhoto=null;
  rechecks.reset();
  e("sbuildPhotos").open=false;

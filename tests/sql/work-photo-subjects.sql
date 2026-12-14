@@ -3,13 +3,31 @@ begin;
 insert into public.sbuild_projects(id) values ('00000000-0000-4000-8000-000000007901');
 insert into public.sbuild_profiles values
  ('00000000-0000-4000-8000-000000007911','Photo author','worker',true),
- ('00000000-0000-4000-8000-000000007912','Other worker','worker',true);
+ ('00000000-0000-4000-8000-000000007912','Other worker','worker',true),
+ ('00000000-0000-4000-8000-000000007913','Site foreman','foreman',true);
 insert into public.sbuild_project_members values
  ('00000000-0000-4000-8000-000000007901','00000000-0000-4000-8000-000000007911'),
- ('00000000-0000-4000-8000-000000007901','00000000-0000-4000-8000-000000007912');
+ ('00000000-0000-4000-8000-000000007901','00000000-0000-4000-8000-000000007912'),
+ ('00000000-0000-4000-8000-000000007901','00000000-0000-4000-8000-000000007913');
 insert into public.sbuild_work_reports(id,project_id,worker_id,status)
 values ('00000000-0000-4000-8000-000000007921','00000000-0000-4000-8000-000000007901',
  '00000000-0000-4000-8000-000000007911','submitted');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000007913',true);
+select public.sbuild_set_work_photo_subject_requirements('00000000-0000-4000-8000-000000007921',
+  array['electrical_wiring','plumbing_communications','waterproofing']);
+reset role;
+do $$
+begin
+  begin
+    update public.sbuild_work_reports set status = 'owner_approved'
+      where id = '00000000-0000-4000-8000-000000007921';
+    raise exception 'Approval succeeded without the selected evidence subjects';
+  exception when check_violation then
+    if sqlerrm <> 'Required hidden work photo subjects are missing' then raise; end if;
+  end;
+end;
+$$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000007911',true);
 do $$
@@ -20,6 +38,10 @@ declare
   path text;
   photo_id uuid;
 begin
+  begin
+    perform public.sbuild_set_work_photo_subject_requirements(rid,array[]::text[]);
+    raise exception 'The report author removed the manager’s evidence requirements';
+  exception when insufficient_privilege then null; end;
   for index in 1..4 loop
     path := root || '00000000-0000-4000-8000-00000000793' || index || '.jpg';
     insert into storage.objects(bucket_id,name,owner_id,metadata)
@@ -54,6 +76,19 @@ begin
       'hidden_before_close','Test photo','electrical_wiring');
     raise exception 'Coworker registered another author’s evidence';
   exception when insufficient_privilege then null; end;
+end;
+$$;
+reset role;
+update public.sbuild_work_reports set status = 'owner_approved'
+  where id = '00000000-0000-4000-8000-000000007921';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000007913',true);
+do $$
+begin
+  begin
+    perform public.sbuild_set_work_photo_subject_requirements('00000000-0000-4000-8000-000000007921',array[]::text[]);
+    raise exception 'Approved report requirements were editable';
+  exception when check_violation then null; end;
 end;
 $$;
 rollback;

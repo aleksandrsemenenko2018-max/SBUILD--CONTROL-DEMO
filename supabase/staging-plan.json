@@ -486,6 +486,8 @@
       "staged/quality_checklist_review.sql", "staged/work_photo_evidence.sql"
     ]},
     {"file": "staged/worker_production_finance.sql", "after": ["staged/attendance_weekly_payroll.sql"]}
+    ,
+    {"file": "staged/work_photo_subject_requirements.sql", "after": ["staged/work_photo_subjects.sql"]}
   ],
   "activation": [
     {
