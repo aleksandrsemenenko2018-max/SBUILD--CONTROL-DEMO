@@ -169,7 +169,8 @@ run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/client_receipt_png_privacy.sql tests/sql/client-receipt-png-privacy.sql \
   supabase/staged/client_material_detail.sql supabase/staged/project_finance_ledger.sql \
   supabase/staged/client_report_financial_balance.sql tests/sql/client-operation-attachments.sql \
-  supabase/staged/client_purchase_plan.sql tests/sql/client-purchase-plan.sql | tee "$publication_log"
+  supabase/staged/client_purchase_plan.sql tests/sql/client-purchase-plan.sql \
+  supabase/staged/client_report_payment_attribution.sql tests/sql/client-report-payment-attribution.sql | tee "$publication_log"
 sed -n 's/^SBUILD_PUBLICATION_FIXTURE //p' "$publication_log" | node tests/client-publication-db-export.integration.mjs
 rm -f -- "$publication_log"
 trap - EXIT

@@ -494,7 +494,8 @@
     {"file": "staged/project_transport_forecast.sql", "after": ["staged/project_finance_ledger.sql"]},
     {"file": "staged/brigade_finance.sql", "after": ["staged/brigade_percentage.sql"]},
     {"file": "staged/customer_snapshot_access.sql", "after": ["staged/client_report_snapshots.sql"]},
-    {"file": "staged/customer_volume_rechecks.sql", "after": ["staged/customer_snapshot_access.sql"]}
+    {"file": "staged/customer_volume_rechecks.sql", "after": ["staged/customer_snapshot_access.sql"]},
+    {"file": "staged/client_report_payment_attribution.sql", "after": ["staged/client_operation_headings.sql", "staged/project_finance_ledger.sql"]}
   ],
   "activation": [
     {

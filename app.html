@@ -959,7 +959,16 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details>
 <details id="customerSnapshotShare" hidden>
 <summary>Доступ замовників до збереженого тижневого звіту</summary>
-<p role="status"></p><ul></ul></details><details id="customerRecheckInbox" hidden><summary>Запити на перевірку обсягів</summary><p role="status"></p><ul></ul></details><div id="clientReportResult"></div>
+<p role="status"></p><ul></ul></details><details id="customerRecheckInbox" hidden><summary>Запити на перевірку обсягів</summary><p role="status"></p><ul></ul></details><details id="clientReportPayments" hidden>
+<summary>Оплати виданого звіту</summary>
+<ul></ul>
+<form hidden>
+<label>Записаний платіж<select name="payment" required></select></label>
+<label><input type="checkbox" name="confirm" required> Підтверджую прив’язку всього платежу до вибраного виданого звіту</label>
+<button type="submit">Підтвердити прив’язку</button>
+</form>
+<p role="status"></p>
+</details><div id="clientReportResult"></div>
 <div id="clientReportPhotos"></div>
 <details id="clientReportReceipts" class="sbuild-department-fold" hidden>
 <summary>Документи для PDF</summary>
@@ -1190,6 +1199,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details></section></div></main><script type="module">
 import {mountWorkerProductionFinance} from "./modules/worker-production-finance.js";
 import {mountChecklistPhotoLinks} from "./modules/checklist-photo-links.js";
+import {mountClientReportPayments} from "./modules/client-report-payments.js";
 import {mountCustomerRecheckInbox} from "./modules/customer-volume-recheck.js";
 import {mountCustomerCabinet} from "./modules/customer-cabinet.js";
 import {mountBrigadeFinance} from "./modules/brigade-finance.js";
@@ -3042,7 +3052,15 @@ const clientPurchasePlanEditor=mountClientPurchasePlanEditor(e("clientPurchasePl
  onSaved:()=>clientBuild.onclick()
 });
 
+const reportPayments=mountClientReportPayments({
+ sb,panel:e("clientReportPayments"),getScope:()=>{
+  if(!clientIsOwner()||!clientReport?.issuedProject)return null;
+  return {actor:user.id,p_project_id:clientReport.issuedProject,
+   p_start:clientReport.period.start,p_end:clientReport.period.end};
+ }
+});
 function clearClientReport(){
+ reportPayments.reset();
  resetCustomerSharing();
  customerRecheckInbox.reset();
  clientPurchasePlanEditor.reset();
@@ -3309,6 +3327,10 @@ clientBuild.onclick=async()=>{
    const clean=publishedReceiptImages(receipts);
    for(const receipt of clean)clientPhotoUrls.add(receipt.src);
    clientReport=buildPublishedClientReport(frozen.projectName??project.name,period,frozen.operations,frozen.zones,chargeRows);
+   if(work.length){
+    clientReport.issuedProject=pid;
+    reportPayments.show();
+   }
    if(financialBalance.length)clientReport.financialBalance=financialBalance;
    if(purchasePlan){
     clientReport.purchasePlan=normalizeClientPurchasePlan(purchasePlan);

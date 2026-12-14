@@ -487,6 +487,8 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
   const receiptPath = projectId + '/original.png';
   const writes = [];
   const plan = [];
+  const paymentId = '00000000-0000-4000-8000-000000000222';
+  let attachedPayment = false;
   const photoPath = projectId + '/' + draftId + '/wall.png';
   const flow = await openPage(browser, request => {
     const { pathname, searchParams, body } = request;
@@ -506,6 +508,18 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
       assert.equal(body.p_receipts[0].receipt_id, receiptId);
       assert.match(body.p_receipts[0].image_base64, /^iVBORw0KGgo/);
       return { json: writes.length === 1 };
+    }
+    if (pathname.endsWith('/sbuild_client_report_payments')) {
+      return { json: attachedPayment ? [{ payment_id: paymentId, occurred_on: '2026-11-30', amount_cents: '8500' }] : [] };
+    }
+    if (pathname.endsWith('/sbuild_project_finance_history') && searchParams.get('kind') === 'eq.customer_payment') {
+      return { json: [{ id: paymentId, occurred_on: '2026-11-30', description: 'Оплата клієнта', amount_cents: '8500' }] };
+    }
+    if (pathname.endsWith('/sbuild_confirm_client_report_payment')) {
+      assert.deepEqual(body, { p_project_id: projectId, p_start: '2026-11-23', p_end: '2026-11-29',
+        p_payment_id: paymentId, p_confirm: true });
+      attachedPayment = true;
+      return { json: paymentId };
     }
     if (pathname.endsWith('/sbuild_client_report_financial_balance')) {
       assert.equal(searchParams.get('project'), projectId);
@@ -620,6 +634,12 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     await editor.getByRole('checkbox').check();
     await editor.getByRole('button', { name: 'Опублікувати план' }).click();
     await preview.getByText('Ґрунтовка · 3.5 л').waitFor();
+    const paymentPanel = page.locator('#clientReportPayments');
+    await paymentPanel.locator('summary').click();
+    await paymentPanel.getByRole('checkbox').check();
+    await paymentPanel.getByRole('button', { name: 'Підтвердити прив’язку' }).click();
+    await paymentPanel.locator('li').filter({ hasText: /2026-11-30.*85,00/u }).waitFor();
+    assert.match(await preview.innerText(), /12[\s\u00a0]510,51/u);
 
     const photos = page.locator('#clientReportPhotos');
     await photos.getByRole('button', { name: /Готова стіна.*Після/ }).click();
