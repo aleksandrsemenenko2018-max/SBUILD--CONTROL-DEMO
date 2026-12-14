@@ -205,6 +205,10 @@
       ]
     },
     {
+      "file": "staged/work_report_creation_overrides.sql",
+      "after": []
+    },
+    {
       "file": "staged/work_report_description_corrections.sql",
       "after": ["staged/work_report_final_delegation.sql"]
     },

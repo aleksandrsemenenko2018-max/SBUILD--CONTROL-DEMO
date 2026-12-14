@@ -11,6 +11,7 @@ test('owner revokes one membership while the same worker remains in a second pro
   const worker = { member_id: id(4), full_name: 'Працівник двох об’єктів', role: 'worker' };
   const membership = new Set([first.id, second.id]);
   const calls = [];
+  const overrides = new Map();
   const flow = await openPage(browser, ({ method, pathname, body }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock', refresh_token: 'mock', expires_in: 3600, user: actor } };
@@ -18,6 +19,16 @@ test('owner revokes one membership while the same worker remains in a second pro
     if (pathname === '/auth/v1/user') return { json: actor };
     if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'Власник', role: 'owner', active: true }] };
     if (pathname.endsWith('/sbuild_projects')) return { json: [first, second] };
+    if (pathname.endsWith('/sbuild_work_report_creation_candidates')) {
+      return { json: [{ ...worker, blocked: overrides.get(body.p_project_id) ?? false }] };
+    }
+    if (pathname.endsWith('/sbuild_set_work_report_creation_block')) {
+      assert.equal(body.p_member_id, worker.member_id);
+      assert.equal(body.p_project_id, first.id);
+      assert.equal(body.p_reason, 'Пауза у звітах на першому об’єкті');
+      overrides.set(body.p_project_id, body.p_blocked);
+      return { json: body.p_operation_id };
+    }
     if (pathname.endsWith('/sbuild_project_revocation_candidates')) {
       return { json: membership.has(body.p_project_id) ? [worker] : [] };
     }
@@ -36,6 +47,18 @@ test('owner revokes one membership while the same worker remains in a second pro
     await page.locator('#password').fill('mock-password');
     await page.locator('#login button').first().click();
     await page.locator('[data-open=invite]').click();
+    const permission = page.locator('#projectReportCreationPermission');
+    await permission.locator('summary').click();
+    await permission.getByLabel('Об’єкт').selectOption(first.id);
+    await permission.getByLabel('Працівник').selectOption(worker.member_id);
+    await permission.getByLabel('Підстава зміни').fill('Пауза у звітах на першому об’єкті');
+    await permission.getByRole('button', { name: 'Обмежити подання' }).click();
+    await permission.getByText('Обмеження оновлено.').waitFor();
+    await permission.getByRole('button', { name: 'Зняти обмеження' }).waitFor();
+    await permission.getByLabel('Об’єкт').selectOption(second.id);
+    await permission.getByLabel('Працівник').selectOption(worker.member_id);
+    await permission.getByRole('button', { name: 'Обмежити подання' }).waitFor();
+    assert.deepEqual([...overrides], [[first.id, true]]);
     const panel = page.locator('#projectMembershipRevocation');
     await panel.locator('summary').click();
     await panel.getByLabel('Об’єкт').selectOption(first.id);
