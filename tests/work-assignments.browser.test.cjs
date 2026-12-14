@@ -543,6 +543,7 @@ test('worker uploads an allowed photo once and retries its report registration',
   );
   let uploads = 0;
   const registrations = [];
+  const measurements = [];
   let photo;
   await openRolePanel('worker', request => {
     const { method, pathname, body, contentType, rawBody } = request;
@@ -563,6 +564,18 @@ test('worker uploads an allowed photo once and retries its report registration',
       if (registrations.length === 1) return { status: 503, json: { message: 'Повторіть збереження' } };
       photo = { id: 'mock-photo-id', stage: body.p_stage, evidence_subject: body.p_subject, storage_path: body.p_storage_path };
       return { json: photo.id };
+    }
+    if (pathname.startsWith('/storage/v1/object/sign/sbuild-work-photos/')) {
+      if (method === 'POST') return { json: { signedURL: pathname.replace('/storage/v1', '') + '?token=test' } };
+      if (method === 'GET') return { contentType: 'image/png', body: picture };
+    }
+    if (pathname.endsWith('/sbuild_work_photo_measurements')) return { json: measurements };
+    if (pathname.endsWith('/sbuild_record_work_photo_measurement')) {
+      assert.equal(body.p_photo_id, 'mock-photo-id');
+      assert.equal(body.p_value, '2.125');
+      assert.equal(body.p_unit, 'm');
+      measurements.push({ photo_id: body.p_photo_id, label: body.p_label, value: body.p_value, unit: body.p_unit });
+      return { json: body.p_id };
     }
     if (method === 'GET' && pathname === '/rest/v1/sbuild_work_photos') {
       return { json: photo ? [photo] : [] };
@@ -589,6 +602,15 @@ test('worker uploads an allowed photo once and retries its report registration',
     assert.equal(uploads, 1);
     assert.equal(registrations.length, 2);
     assert.deepEqual(registrations[0], registrations[1]);
+    await panel.getByRole('button', { name: 'Питання на фото' }).click();
+    const dimensions = panel.locator('#workPhotoMeasurements');
+    await dimensions.getByLabel('Що виміряли').fill('Ширина стіни');
+    await dimensions.getByLabel('Значення').fill('2,125');
+    await dimensions.getByLabel('Одиниця').selectOption('m');
+    await dimensions.getByRole('button', { name: 'Записати розмір' }).click();
+    await dimensions.getByText('Ширина стіни · 2.125 м', { exact: true }).waitFor();
+    await panel.getByRole('button', { name: 'Закрити фото' }).click();
+    assert.equal(await dimensions.isVisible(), false);
   }, photoPanel);
 });
 

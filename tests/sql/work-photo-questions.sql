@@ -53,6 +53,17 @@ begin
   assert public.sbuild_add_work_photo_question(point,photo,0.3,0.4,'  Verify joint  ') = point;
   assert public.sbuild_add_work_photo_question(point,photo,0.3,0.4,'Verify joint') = point;
   assert (select count(*) from public.sbuild_work_photo_questions) = 1;
+  assert public.sbuild_record_work_photo_measurement(point,photo,'Wall width',2.125,'m') = point;
+  assert public.sbuild_record_work_photo_measurement(point,photo,'Wall width',2.125,'m') = point;
+  assert (select count(*) from public.sbuild_work_photo_measurements where photo_id = photo and value = 2.125) = 1;
+  begin
+    perform public.sbuild_record_work_photo_measurement(point,photo,'Wall width',2.126,'m');
+    raise exception 'A different measurement overwrote the original';
+  exception when unique_violation then null; end;
+  begin
+    perform public.sbuild_record_work_photo_measurement(gen_random_uuid(),photo,'Invalid',-1,'m');
+    raise exception 'Negative dimensions were accepted';
+  exception when invalid_parameter_value then null; end;
   begin
     perform public.sbuild_add_work_photo_question(point,photo,0.3,0.5,'Changed input');
     raise exception 'A retry rewrote its existing photo question';
@@ -75,6 +86,15 @@ declare
 begin
   assert (select count(*) from public.sbuild_work_photo_questions) = 1;
   assert public.sbuild_add_work_photo_question(rectangle,photo,0.4,0.4,'<b>Check junction</b>',0.3,0.1) = rectangle;
+  assert exists (select 1 from public.sbuild_work_photo_measurements where photo_id = photo);
+  begin
+    perform public.sbuild_record_work_photo_measurement(rectangle,photo,'Late edit',2.5,'m');
+    raise exception 'The approved report accepted a new dimension';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.sbuild_record_work_photo_measurement(rectangle,foreign_photo,'Wrong project',1.1,'m');
+    raise exception 'A foreign project photo accepted a measurement';
+  exception when insufficient_privilege then null; end;
   assert exists (select 1 from public.sbuild_work_photo_questions where id = rectangle and photo_id = photo
     and width = 0.3 and height = 0.1 and note = '<b>Check junction</b>' and created_by = auth.uid());
   begin
