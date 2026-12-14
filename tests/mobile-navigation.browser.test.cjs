@@ -396,6 +396,8 @@ test('mobile attachments resume failed uploads without duplicating a draft or ph
       await panel.getByText('＋ Нове звернення', { exact: true }).tap();
       const form = page.locator('#sbuildQuestionForm');
       const description = 'Відновлення завантаження креслення';
+      await form.locator('#sbuildRecipientChoices').getByRole('button', { name: /Дизайнер об’єкта 1/ }).click();
+      assert.equal(await form.locator('#sbuildQuestionContact').inputValue(), contacts[0].id);
       await form.locator('textarea').fill(description);
       const media = form.locator('input[type=file]');
       await media.setInputFiles({ name: 'wrong.txt', mimeType: 'text/plain', buffer: Buffer.from('invalid') });
