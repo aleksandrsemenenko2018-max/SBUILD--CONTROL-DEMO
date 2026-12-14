@@ -13,6 +13,8 @@ test('owner revokes one membership while the same worker remains in a second pro
   const calls = [];
   const overrides = new Map();
   const titles = new Map();
+  let active = true;
+  const statusChanges = [];
   const flow = await openPage(browser, ({ method, pathname, body, searchParams }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock', refresh_token: 'mock', expires_in: 3600, user: actor } };
@@ -39,6 +41,16 @@ test('owner revokes one membership while the same worker remains in a second pro
       assert.equal(body.p_member_id, worker.member_id);
       assert.equal(body.p_reason, 'Опис функції на об’єкті');
       titles.set(body.p_project_id, body.p_title);
+      return { json: body.p_operation_id };
+    }
+    if (pathname.endsWith('/sbuild_staff_access_roster')) {
+      assert.equal(searchParams.get('p_project_id'), first.id);
+      return { json: [{ ...worker, active }] };
+    }
+    if (pathname.endsWith('/sbuild_set_staff_active')) {
+      assert.equal(body.p_member_id, worker.member_id);
+      statusChanges.push(body.p_active);
+      active = body.p_active;
       return { json: body.p_operation_id };
     }
     if (pathname.endsWith('/sbuild_project_revocation_candidates')) {
@@ -82,6 +94,19 @@ test('owner revokes one membership while the same worker remains in a second pro
     await permission.getByLabel('Працівник').selectOption(worker.member_id);
     await permission.getByRole('button', { name: 'Обмежити подання' }).waitFor();
     assert.deepEqual([...overrides], [[first.id, true]]);
+    const globalAccess = page.locator('#staffGlobalAccess');
+    await globalAccess.locator('summary').click();
+    await globalAccess.locator('select[name=project]').selectOption(first.id);
+    await globalAccess.locator('select[name=member]').selectOption(worker.member_id);
+    await globalAccess.getByLabel('Причина зміни доступу').fill('Тимчасова пауза доступу');
+    page.once('dialog', dialog => dialog.accept());
+    await globalAccess.getByRole('button', { name: 'Вимкнути доступ', exact: true }).click();
+    await globalAccess.getByText('Доступ вимкнено.', { exact: true }).waitFor();
+    await globalAccess.getByLabel('Причина зміни доступу').fill('Повернення до роботи');
+    page.once('dialog', dialog => dialog.accept());
+    await globalAccess.getByRole('button', { name: 'Відновити доступ', exact: true }).click();
+    await globalAccess.getByText('Доступ відновлено.', { exact: true }).waitFor();
+    assert.deepEqual(statusChanges, [false, true]);
     const panel = page.locator('#projectMembershipRevocation');
     await panel.locator('summary').click();
     await panel.locator('select[name=project]').selectOption(first.id);

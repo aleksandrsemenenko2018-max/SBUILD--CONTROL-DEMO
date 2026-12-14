@@ -52,7 +52,7 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
     try {
       const { data, error } = await db.rpc('sbuild_inventory_movement_history', {
         p_project_id: scope.project, p_start: activeRange.start, p_end: activeRange.end, p_limit: pageSize,
-        p_before_created_at: before?.created_at ?? null, p_before_id: before?.id ?? null,
+        ...(before ? { p_before_created_at: before.created_at, p_before_id: before.id } : {}),
       }, { get: true });
       if (!valid()) return;
       if (error || !Array.isArray(data) || data.some(row => row.project_id !== scope.project)) throw new Error();

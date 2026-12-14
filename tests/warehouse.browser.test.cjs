@@ -87,6 +87,7 @@ test('records stock without duplicating its operation key after a network interr
     assert.match(transfers[0].p_operation_id, /^[0-9a-f-]{36}$/i);
     const history = page.locator('#materialMovementHistory');
     await history.locator('summary').click();
+    await history.getByText('За вибраний період рухів немає.').waitFor();
     await history.locator('[name=from]').fill('2026-11-27');
     await history.locator('[name=to]').fill('2026-11-27');
     await history.getByRole('button', { name: 'Показати рухи' }).click();
@@ -94,7 +95,7 @@ test('records stock without duplicating its operation key after a network interr
     await history.getByRole('button', { name: 'Наступні рухи' }).click();
     await history.getByText(/Фікстура руху 31 ·/).waitFor();
     assert.equal(await history.locator('li').count(), 31);
-    assert.equal(historyCalls[1].cursor, '00000000-0000-4000-8000-000000000030');
+    assert.equal(historyCalls.at(-1).cursor, '00000000-0000-4000-8000-000000000030');
     assert.ok(historyCalls.every(call => call.end === '2026-11-27'));
     assert.doesNotMatch(await history.innerText(), /PRIVATESYNTHETIC/);
     flow.assertClean();

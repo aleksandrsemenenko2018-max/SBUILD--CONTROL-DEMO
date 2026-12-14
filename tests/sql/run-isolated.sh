@@ -145,7 +145,8 @@ run_suite sbuild_project_finance_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/project_transport_trips.sql tests/sql/project-transport-trips.sql
 run_suite sbuild_client_report_snapshot_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/project_membership_revocation.sql \
-  tests/sql/project-membership-revocation.sql supabase/staged/work_report_description_corrections.sql \
+  tests/sql/project-membership-revocation.sql supabase/staged/staff_access_status.sql \
+  tests/sql/staff-access-status.sql supabase/staged/work_report_description_corrections.sql \
   tests/sql/work-report-description-corrections.sql supabase/staged/customer_project_requests.sql \
   tests/sql/customer-project-requests.sql supabase/staged/work_report_creation_overrides.sql \
   tests/sql/work-report-creation-overrides.sql supabase/staged/project_staff_titles.sql \

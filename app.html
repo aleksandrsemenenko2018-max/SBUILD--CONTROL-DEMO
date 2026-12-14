@@ -1209,7 +1209,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label>Працівник<select name="person" required></select></label>
 <label>Підстава зміни<input name="reason" maxlength="500" required></label>
 <button type="submit" disabled>Обмежити подання</button>
-</form><p role="status"></p></details><details id="projectMembershipRevocation" hidden><summary>Відкликати доступ до об’єкта</summary><form>
+</form><p role="status"></p></details><details id="staffGlobalAccess" hidden><summary>Доступ працівника на всіх об’єктах</summary><form>
+<label>Об’єкт для пошуку працівника<select name="project" required></select></label>
+<label>Працівник<select name="member" required></select></label>
+<label>Причина зміни доступу<input name="reason" maxlength="500" required></label>
+<button type="submit" disabled>Вимкнути доступ</button></form><p role="status"></p></details><details id="projectMembershipRevocation" hidden><summary>Відкликати доступ до об’єкта</summary><form>
 <label>Об’єкт<select name="project" required></select></label>
 <label>Учасник<select name="member" required></select></label>
 <label>Причина відкликання<input name="reason" maxlength="500" required></label>
@@ -1384,7 +1388,7 @@ async function refresh(verified){
 const epoch=authEpoch;
 const u=verified?verified.user:(await sb.auth.getUser()).data.user;
 if(epoch!==authEpoch)return;
-if(u?.id!==user?.id){authEpoch++;sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectStatusFilter").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null)}user=u;void projectMembershipRevocation.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
+if(u?.id!==user?.id){authEpoch++;sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectStatusFilter").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null)}user=u;void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
 const p=verified?{data:verified.profile}:await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();
 if(u.id!==user?.id||currentEpoch!==authEpoch)return;
 if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
@@ -1394,7 +1398,7 @@ if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
  resetPrivateReceiptRows();
 }
 profile=p.data;
-void projectMembershipRevocation.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();void additionalWorkProposals.sync();
+void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();void additionalWorkProposals.sync();
 if(profile?.active&&profile.role==="client"){
  $("workspace").classList.add("hidden");
  errorJournal.sync();
@@ -1558,10 +1562,14 @@ import { mountCustomerRequests } from "./modules/customer-requests.js";
 import { mountAdditionalWorkProposals } from "./modules/additional-work-proposals.js";
 import { mountProjectStaffTitles } from "./modules/project-staff-titles.js";
 import { mountReportCreationPermission } from "./modules/project-report-creation-permission.js";
+import { mountStaffGlobalAccess } from "./modules/staff-global-access.js";
 import { mountProjectMembershipRevocation } from "./modules/project-membership-revocation.js";
 const projectMembershipRevocation=mountProjectMembershipRevocation(sb,$("projectMembershipRevocation"),()=>
  user?.id&&profile?.active&&profile.role==="owner"?{actor:user.id,projects}:null);
 document.addEventListener("sbuild:projects-loaded",projectMembershipRevocation.sync);
+const staffGlobalAccess=mountStaffGlobalAccess(sb,$("staffGlobalAccess"),()=>
+ user?.id&&profile?.active&&profile.role==="owner"?{actor:user.id,projects}:null);
+document.addEventListener("sbuild:projects-loaded",staffGlobalAccess.sync);
 const companyRecordedLedger=mountCompanyRecordedLedger(sb,$("companyRecordedLedger"),()=>
  profile?.active&&profile.role==="owner"?user?.id:null);
 const reportCreationPermission=mountReportCreationPermission(sb,$("projectReportCreationPermission"),()=>
