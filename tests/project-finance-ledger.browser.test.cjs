@@ -99,11 +99,22 @@ test('records an advance once after an interrupted response and reverses it with
 
 test('owner can preview finance adjustments and cash forecasts without writing to the ledger', async () => {
   const browser = await launchBrowser();
-  const flow = await openPage(browser, ({ method, pathname }) => {
+  let savedDraft;
+  const flow = await openPage(browser, ({ method, pathname, body, searchParams }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
     }
     if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (pathname.endsWith('/sbuild_save_cash_projection_draft')) {
+      assert.equal(body.p_project_id, project.id);
+      assert.equal(body.p_expected_revision, 0);
+      savedDraft = { revision: 1, opening_cents: body.p_opening_cents, movements: body.p_movements };
+      return { json: 1 };
+    }
+    if (pathname.endsWith('/sbuild_get_cash_projection_draft')) {
+      assert.equal(searchParams.get('p_project_id'), project.id);
+      return { json: savedDraft ?? null };
+    }
     if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
       if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA Owner', role: 'owner', active: true }] };
       if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
@@ -145,6 +156,18 @@ test('owner can preview finance adjustments and cash forecasts without writing t
     await add.click();
     await forecast.locator('[data-cash-period]').selectOption('month');
     await forecast.locator('li').filter({ hasText: /2026-12.*залишок 0,30.*мінімальний залишок −0,50/ }).waitFor();
+
+    await forecast.getByRole('button', { name: 'Зберегти прогноз' }).click();
+    await forecast.getByText('Прогноз збережено.', { exact: true }).waitFor();
+    assert.equal(savedDraft.opening_cents, 100);
+    assert.deepEqual(savedDraft.movements.map(row => row.amountCents), [150, 80]);
+    await page.reload();
+    await page.locator('[data-open="finance"]').click();
+    await forecast.locator('summary').click();
+    await forecast.getByRole('button', { name: 'Відкрити збережений прогноз' }).click();
+    await forecast.getByText('Збережений прогноз відкрито.', { exact: true }).waitFor();
+    assert.equal(await forecast.locator('[name=opening]').inputValue(), '1.00');
+    await forecast.locator('li').filter({ hasText: /2026-12-31.*залишок 0,30/ }).waitFor();
 
     assert.equal(flow.seen.some(request => request.pathname === recordEndpoint), false);
     flow.assertClean();

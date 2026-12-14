@@ -827,6 +827,8 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label>Сума, грн<input name="amount" required inputmode="decimal" maxlength="17"></label>
 <button type="submit">Додати в прогноз</button>
 <button type="button" data-clear>Очистити прогноз</button>
+<button type="button" data-cash-load>Відкрити збережений прогноз</button>
+<button type="button" data-cash-save>Зберегти прогноз</button>
 </form>
 <label>Групувати за<select data-cash-period><option value="day">Днями</option><option value="month">Місяцями</option><option value="year">Роками</option></select></label>
 <p role="status"></p>
@@ -3871,7 +3873,7 @@ const finance=e("controlFinance"),financeSection=e("controlFinanceSection");
 const adjustment=mountFinanceAdjustment(e("financeAdjustmentPreview"));
 const adjustmentRules=mountFinanceRules(sb,e("financeAdjustmentRules"));
 const defects=mountQualityDefects(sb,e("qualityDefects"));
-const cashProjection=mountCashProjection(e("financeCashProjection"));
+const cashProjection=mountCashProjection(e("financeCashProjection"),sb);
 const brigadeFinance=mountBrigadeFinance({
  sb,panel:e("brigadeFinance"),getScope:()=>{
   const projectId=e("controlProject").value;

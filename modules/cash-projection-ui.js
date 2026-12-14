@@ -14,13 +14,20 @@ function format(cents) {
     ',' + String(unsigned % 100n).padStart(2, '0') + ' грн';
 }
 
-export function mountCashProjection(panel) {
+export function mountCashProjection(panel, db) {
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
   const list = panel.querySelector('ol');
   const period = panel.querySelector('[data-cash-period]');
+  const load = panel.querySelector('[data-cash-load]');
+  const save = panel.querySelector('[data-cash-save]');
   let actor;
   let project;
+  let revision = 0;
+  let scope = 0;
+  let edits = 0;
+  let dirty = false;
+  let busy = false;
   const movements = [];
 
   function reset() {
@@ -30,6 +37,8 @@ export function mountCashProjection(panel) {
     period.value = 'day';
     list.replaceChildren();
     status.textContent = '';
+    dirty = false;
+    edits++;
   }
 
   function render(rows) {
@@ -58,6 +67,8 @@ export function mountCashProjection(panel) {
       };
       const rows = projectCashFlow(openingBalance(form.elements.opening.value), [...movements, movement]);
       movements.push(movement);
+      dirty = true;
+      edits++;
       form.elements.opening.readOnly = true;
       form.elements.amount.value = '';
       render(rows);
@@ -66,12 +77,82 @@ export function mountCashProjection(panel) {
       status.textContent = error instanceof RangeError ? 'Перевірте дату й суму.' : error.message;
     }
   });
-  panel.querySelector('[data-clear]').addEventListener('click', reset);
+  form.elements.opening.addEventListener('input', () => { dirty = true; edits++; });
+  panel.querySelector('[data-clear]').addEventListener('click', () => {
+    reset();
+    dirty = true;
+  });
+
+  async function storeDraft(saving) {
+    if (!actor || !project || busy) return;
+    if (!saving && dirty && !window.confirm('Замінити незбережені зміни збереженим прогнозом?')) return;
+    const ticket = scope;
+    const edit = edits;
+    const current = () => scope === ticket;
+    busy = true;
+    load.disabled = save.disabled = true;
+    try {
+      status.textContent = saving ? 'Зберігаємо прогноз…' : 'Відкриваємо прогноз…';
+      const { data, error } = saving
+        ? await db.rpc('sbuild_save_cash_projection_draft', {
+          p_project_id: project,
+          p_expected_revision: revision,
+          p_opening_cents: openingBalance(form.elements.opening.value),
+          p_movements: [...movements],
+        })
+        : await db.rpc('sbuild_get_cash_projection_draft', { p_project_id: project }, { get: true });
+      if (!current()) return;
+      if (error?.code === '40001') {
+        status.textContent = 'Є новіша версія прогнозу. Відкрийте її перед збереженням.';
+        return;
+      }
+      if (error) throw new Error();
+      if (saving) {
+        if (!Number.isSafeInteger(data) || data < 1) throw new Error();
+        revision = data;
+        if (edit === edits) dirty = false;
+        status.textContent = dirty ? 'Попередню версію збережено. У чернетці є нові зміни.' : 'Прогноз збережено.';
+        return;
+      }
+      if (edit !== edits) {
+        status.textContent = 'Чернетка змінилася під час завантаження. Поточні зміни збережені у формі.';
+        return;
+      }
+      if (data === null) {
+        status.textContent = 'Для цього об’єкта ще немає збереженого прогнозу.';
+        return;
+      }
+      if (!Number.isSafeInteger(data.revision) || data.revision < 1 || !Number.isSafeInteger(data.opening_cents)
+        || !Array.isArray(data.movements) || data.movements.length > 100) throw new Error();
+      const rows = projectCashFlow(data.opening_cents, data.movements);
+      reset();
+      revision = data.revision;
+      form.elements.opening.value = (data.opening_cents / 100).toFixed(2);
+      form.elements.opening.readOnly = data.movements.length > 0;
+      movements.push(...data.movements);
+      render(rows);
+      status.textContent = 'Збережений прогноз відкрито.';
+    } catch {
+      if (current()) status.textContent = saving ? 'Не вдалося зберегти прогноз. Перевірте початковий залишок або повторіть.' :
+        'Не вдалося відкрити збережений прогноз.';
+    } finally {
+      if (current()) {
+        busy = false;
+        load.disabled = save.disabled = false;
+      }
+    }
+  }
+  load.onclick = () => void storeDraft(false);
+  save.onclick = () => void storeDraft(true);
   return {
     setScope(nextActor, nextProject) {
       if (actor === nextActor && project === nextProject) return;
       actor = nextActor;
       project = nextProject;
+      scope++;
+      revision = 0;
+      busy = false;
+      load.disabled = save.disabled = false;
       panel.hidden = !actor || !project;
       panel.open = false;
       reset();
