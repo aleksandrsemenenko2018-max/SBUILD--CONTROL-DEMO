@@ -57,28 +57,51 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
       const form = element('form');
       const supplier = element('input');
       Object.assign(supplier, { maxLength: 160, required: true });
+      const directory = element('select');
+      directory.append(new Option('Ввести назву вручну', ''));
       const delivery = element('input');
       Object.assign(delivery, { type: 'date', required: true });
       const priority = element('select');
       priority.append(new Option('Звичайна', 'standard'), new Option('Термінова', 'urgent'));
-      labeled(form, 'Постачальник', supplier);
+      const supplierLabel = element('label', 'Постачальник');
+      supplierLabel.append(supplier);
+      const toggleSupplier = () => {
+        supplierLabel.hidden = Boolean(directory.value);
+        supplier.required = !directory.value;
+        supplier.disabled = Boolean(directory.value);
+      };
+      directory.onchange = toggleSupplier;
+      const directoryLabel = element('label', 'Постачальник із довідника');
+      directoryLabel.append(directory);
+      directoryLabel.hidden = true;
+      form.append(directoryLabel, supplierLabel);
       labeled(form, 'Планова дата доставки', delivery);
       labeled(form, 'Терміновість', priority);
       form.append(element('button', 'Запланувати доставку'));
       form.onsubmit = event => {
         event.preventDefault();
-        if (!live() || !supplier.value.trim() || !delivery.value) return;
-        const values = { p_request_id: request, p_supplier_name: supplier.value.trim(),
-          p_delivery_on: delivery.value, p_priority: priority.value };
+        if (!live() || (!directory.value && !supplier.value.trim()) || !delivery.value) return;
+        const values = { p_request_id: request, p_delivery_on: delivery.value, p_priority: priority.value,
+          ...(directory.value ? { p_supplier_id: directory.value } : { p_supplier_name: supplier.value.trim() }) };
         const key = JSON.stringify(values);
         if (retry?.key !== key) retry = { key, id: crypto.randomUUID() };
-        void save('sbuild_create_material_shipment', { ...values, p_id: retry.id }, value => {
+        const operation = directory.value ? 'sbuild_create_material_shipment_from_supplier' : 'sbuild_create_material_shipment';
+        void save(operation, { ...values, p_id: retry.id }, value => {
           if (value !== retry.id) return false;
           retry = undefined;
           return true;
         });
       };
       list.append(form);
+      try {
+        const suppliers = await db.rpc('sbuild_project_supplier_directory', { p_project_id: project }, { get: true });
+        if (!live() || suppliers.error || !Array.isArray(suppliers.data)) return;
+        const active = suppliers.data.filter(item => !item.archived && item.supplier_id && item.name);
+        directory.append(...active.map(item => new Option(item.name, item.supplier_id)));
+        directoryLabel.hidden = active.length === 0;
+      } catch {
+        // The existing manual supplier field remains available.
+      }
     } catch {
       if (live()) status.textContent = 'Не вдалося завантажити доставки.';
     }

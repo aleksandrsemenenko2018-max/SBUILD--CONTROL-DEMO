@@ -683,6 +683,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 [data-company-ledger-result] th[scope="row"]{text-align:left;overflow-wrap:anywhere}
 [data-company-ledger-result] th[scope="col"]:not(:first-child),[data-company-ledger-result] td{text-align:right;font-variant-numeric:tabular-nums}
 [data-company-ledger-result] td{white-space:nowrap}
+#projectSupplierDirectory[hidden],#projectSupplierDirectory form[hidden],[data-material-shipment] label[hidden]{display:none}
 </style><header><div class="architecture-slideshow" aria-hidden="true"><span class="architecture-slide slide-one"></span><span class="architecture-slide slide-two"></span><span class="architecture-slide slide-three"></span><span class="architecture-slide slide-four"></span><span class="architecture-slide slide-five"></span><span class="architecture-slide slide-six"></span></div><svg class="brand-mark" viewBox="0 0 100 100" aria-label="S-BUILD архітектурний логотип" role="img"><defs><linearGradient id="aFrameGold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0ba"/><stop offset=".3" stop-color="#f7ce7b"/><stop offset=".65" stop-color="#b77a32"/><stop offset="1" stop-color="#f2c77a"/></linearGradient></defs><path d="M50 4 94 41 94 86 78 78 78 47 50 24 22 47 22 78 6 86 6 41Z" fill="url(#aFrameGold)"/><path d="M-9 96 50 55 109 96 76 96 50 75 24 96Z" fill="url(#aFrameGold)"/><path d="M50 4 94 41M-9 96 50 55" stroke="#fff2c3" stroke-width="1.8" fill="none" opacity=".85"/></svg><div class="brand-text"><h1>S-BUILD CONTROL</h1><span data-i18n="app.tagline">Управління будівництвом</span></div><svg class="hero-building" viewBox="0 0 440 215" aria-hidden="true" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#405366"/><stop offset=".55" stop-color="#182734"/><stop offset="1" stop-color="#07111b"/></linearGradient><linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d9a968"/><stop offset=".55" stop-color="#684f38"/><stop offset="1" stop-color="#0d1824"/></linearGradient><linearGradient id="buildingFade" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#0c1b28"/><stop offset=".45" stop-color="#0c1b28" stop-opacity=".1"/><stop offset="1" stop-color="#0c1b28" stop-opacity="0"/></linearGradient></defs><path d="M110 96 275 39 432 83 432 212 110 212Z" fill="url(#wall)" stroke="#6d7c87" stroke-opacity=".5"/><path d="M108 99 275 40 438 80 432 90 275 55 109 112Z" fill="#72818d"/><path d="M111 115 275 61 275 214 111 214Z" fill="#172635"/><path d="M276 61 433 96 433 213 276 213Z" fill="#1c2b38"/><g fill="url(#glass)" stroke="#17232d" stroke-width="5"><path d="M132 123 169 112 169 207 132 207Z"/><path d="M178 109 217 96 217 207 178 207Z"/><path d="M225 94 264 81 264 207 225 207Z"/><path d="M289 82 328 91 328 207 289 207Z"/><path d="M336 93 376 102 376 207 336 207Z"/><path d="M384 104 421 113 421 207 384 207Z"/></g><g stroke="#c1a073" stroke-opacity=".65" stroke-width="2"><path d="M132 162h132M289 147h132M151 117v90M198 102v105M245 89v118M309 88v119M356 97v110M403 109v98"/></g><path d="M108 114 275 62 435 99" fill="none" stroke="#8a949b" stroke-width="3"/><path d="M0 0h440v215H0Z" fill="url(#buildingFade)"/></svg><div class="header-actions"><button type="button" id="headerNotifications" class="header-round" data-i18n-label="nav.notifications" data-i18n-title="nav.notifications" aria-label="Сповіщення" title="Сповіщення"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="notificationDot" class="notification-dot hidden"></span></button><button type="button" id="headerProfile" class="header-round" data-i18n-label="nav.myProfile" data-i18n-title="nav.myProfile" aria-label="Мій профіль" title="Мій профіль"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="4" fill="#b9c8d5"/><path d="M3 21c0-5 3.5-8 9-8s9 3 9 8" fill="#93a9bb"/></svg></button></div><div id="headerPopover" class="header-popover hidden" role="status"></div></header><main>
 <label class="app-language-control"><span data-i18n="language.label">Мова інтерфейсу</span>
 <select data-app-language aria-label="Мова інтерфейсу" data-i18n-label="language.label">
@@ -1668,6 +1669,7 @@ import { mountLocalConstructionHelper } from "./modules/local-construction-helpe
 import { mountProjectKnowledgeGuidance } from "./modules/project-knowledge-guidance.js";
 import { mountInventoryMovementHistory } from "./modules/inventory-movement-history.js";
 import { mountMaterialEstimateLink } from "./modules/material-estimate-link.js";
+import { mountProjectSupplierDirectory } from "./modules/project-supplier-directory.js";
 import { mountMaterialShipments } from "./modules/material-shipment-ui.js";
 import { mountCustomerRequests } from "./modules/customer-requests.js";
 import { mountAdditionalWorkProposals } from "./modules/additional-work-proposals.js";
@@ -2758,6 +2760,14 @@ const materialCustody=mountMaterialCustody(sb,custodyRoot,()=>({
 }),()=>load(false));
 const refreshCustody=()=>{if(custodySection.open)void materialCustody.refresh();};
 custodySection.addEventListener("toggle",refreshCustody);
+const supplierDirectoryPanel=document.createElement("details");
+supplierDirectoryPanel.id="projectSupplierDirectory";
+supplierDirectoryPanel.hidden=true;
+supplierDirectoryPanel.innerHTML='<summary>Довідник постачальників</summary><form hidden><label>Назва постачальника<input name="name" required maxlength="160"></label><label><input type="checkbox" name="archived">Архівний постачальник</label><button type="submit">Зберегти постачальника</button><button type="button" data-supplier-new>Додати нового</button></form><p role="status"></p><ul></ul>';
+e("matRequests").after(supplierDirectoryPanel);
+const supplierDirectory=mountProjectSupplierDirectory(sb,supplierDirectoryPanel,()=>
+ user?.id&&profile?.active&&profile.role==="owner"&&displayedProject&&projects.some(project=>project.id===displayedProject)
+  ?{actor:user.id,project:displayedProject}:null);
 const procurementSection=document.createElement("details");
 const procurementSummary=document.createElement("summary");
 procurementSummary.textContent="Передача заявок на закупівлю";
@@ -2824,6 +2834,7 @@ function clearMaterialProject(){
  inventoryHistory.reset();
  projectGuidance.reset();
  constructionHelper.reset();
+ supplierDirectory.reset();
  for(const id of ["matRequests","matStock","matHistory"])e(id).replaceChildren();
  fill("matZone",[],"Оберіть зону");
  fill("matDest",[],"Інший об'єкт");
@@ -2863,6 +2874,7 @@ async function load(refreshCustodyPanel=true){
  inventoryHistory.sync();
  projectGuidance.sync();
  constructionHelper.sync();
+ supplierDirectory.sync();
  custodyRequests=(r.data||[]).filter(request=>["approved","ordered","delivered"].includes(request.status));
  if(refreshCustodyPanel)refreshCustody();
  refreshProcurement();

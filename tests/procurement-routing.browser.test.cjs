@@ -12,6 +12,7 @@ test('approving a material request routes it to the configured recipient for ack
   let manager = null;
   let assignment = null;
   let shipment = null;
+  let supplier;
   let overrun = null;
   const estimateRow = '00000000-0000-4000-8000-000000000012';
   let estimateLink;
@@ -65,11 +66,24 @@ test('approving a material request routes it to the configured recipient for ack
         overrun = { ...overrun, status: body.p_outcome, review_reason: body.p_reason };
         return { json: overrun.id };
       }
-      if (pathname.endsWith('/sbuild_create_material_shipment')) {
+      if (pathname.endsWith('/sbuild_project_supplier_directory')) {
+        assert.equal(searchParams.get('p_project_id'), project.id);
+        return { json: supplier && (role === 'owner' || !supplier.archived) ? [supplier] : [] };
+      }
+      if (pathname.endsWith('/sbuild_save_project_supplier')) {
+        assert.equal(role, 'owner');
+        assert.equal(body.p_project_id, project.id);
+        assert.equal(body.p_expected_revision, supplier?.revision ?? 0);
+        supplier = { supplier_id: body.p_supplier_id, name: body.p_name, archived: body.p_archived,
+          revision: (supplier?.revision ?? 0) + 1 };
+        return { json: supplier.revision };
+      }
+      if (pathname.endsWith('/sbuild_create_material_shipment_from_supplier')) {
+        assert.equal(body.p_supplier_id, supplier.supplier_id);
         assert.equal(user.id, manager);
         assert.equal(body.p_request_id, request.id);
         assert.equal(body.p_priority, 'urgent');
-        shipment = { id: body.p_id, request_id: body.p_request_id, supplier_name: body.p_supplier_name, delivery_on: body.p_delivery_on,
+        shipment = { id: body.p_id, request_id: body.p_request_id, supplier_name: supplier.name, delivery_on: body.p_delivery_on,
           priority: body.p_priority, status: 'planned', revision: 1 };
         return { json: shipment.id };
       }
@@ -132,6 +146,11 @@ test('approving a material request routes it to the configured recipient for ack
 
   try {
     const ownerPage = await openMaterials(owner, 'owner');
+    const directory = ownerPage.locator('#projectSupplierDirectory');
+    await directory.locator('summary').click();
+    await directory.getByLabel('Назва постачальника').fill('Постачальник QA');
+    await directory.getByRole('button', { name: 'Зберегти постачальника' }).click();
+    await directory.getByText('Запис постачальника збережено.', { exact: true }).waitFor();
     await ownerPage.getByLabel('Відповідальний за нові погоджені заявки').selectOption(foreman.id);
     await ownerPage.getByRole('button', { name: 'Зберегти налаштування' }).click();
     await ownerPage.getByText('Налаштування збережено.').waitFor();
@@ -152,7 +171,8 @@ test('approving a material request routes it to the configured recipient for ack
     assert.equal(await foremanPage.getByLabel('Відповідальний за нові погоджені заявки').count(), 0);
     assert.equal(assignment.acknowledged_at, timestamp);
     await foremanPage.getByText('Доставка матеріалів', { exact: true }).click();
-    await foremanPage.getByLabel('Постачальник').fill('Постачальник QA');
+    const supplierSelect = foremanPage.locator('[data-material-shipment]').getByLabel('Постачальник із довідника');
+    await supplierSelect.selectOption(supplier.supplier_id);
     await foremanPage.getByLabel('Планова дата доставки').fill('2026-12-13');
     await foremanPage.locator('[data-material-shipment]').getByLabel('Терміновість').selectOption('urgent');
     await foremanPage.getByRole('button', { name: 'Запланувати доставку' }).click();
@@ -166,6 +186,12 @@ test('approving a material request routes it to the configured recipient for ack
     await foremanPage.getByText('Історія постачальників', { exact: true }).click();
     await foremanPage.locator('summary').filter({ hasText: /^Постачальник QA$/ }).click();
     await foremanPage.getByText('2026-12-13 · Фарба · Доставлено', { exact: true }).waitFor();
+    await directory.getByRole('button', { name: 'Редагувати постачальника' }).click();
+    await directory.getByLabel('Назва постачальника').fill('Нова назва QA');
+    await directory.getByLabel('Архівний постачальник').check();
+    await directory.getByRole('button', { name: 'Зберегти постачальника' }).click();
+    await directory.getByText('Нова назва QA · В архіві', { exact: true }).waitFor();
+    assert.equal(shipment.supplier_name, 'Постачальник QA');
     assert.equal(request.status, 'approved');
     const purchaserOverrun = foremanPage.locator('[data-material-overrun]');
     await purchaserOverrun.locator('summary').click();
