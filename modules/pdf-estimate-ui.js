@@ -111,6 +111,9 @@ function drawRows() {
     };
     item.insertCell().append(kind);
     item.insertCell().textContent = row.page ? 'С. ' + row.page + ' · ' + row.source + (row.calculation ? ' · Колонки: ' + row.calculation : '') : row.source || 'Введено вручну';
+    const room = item.insertCell();
+    room.textContent = row.roomLabel || '—';
+    if (row.roomSource) room.title = row.roomSource;
     output.append(item);
   }
   updateEstimateChoices();

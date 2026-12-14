@@ -131,6 +131,12 @@ function spatialLayout(row) {
   return { ...header, cells: row.cells, boundaries, y: row.y, source: row.source };
 }
 
+function explicitRoomHeading(line) {
+  const match = /^(?:приміщення|кімната|room):\s+([^|;]{1,120})$/iu.exec(line);
+  const name = match?.[1]?.trim();
+  return name && /\p{L}|[0-9]/u.test(name) ? name : null;
+}
+
 export function estimateCandidates(pages) {
   const candidates = [];
   const references = [];
@@ -138,9 +144,16 @@ export function estimateCandidates(pages) {
     let layout = null;
     let coordinates = null;
     let drawing = null;
+    let room;
     for (const row of rows ?? lines.map(source => ({ source }))) {
       const { source } = row;
       const line = source.trim().replace(/\s+/g, ' ');
+      const roomLabel = explicitRoomHeading(line);
+      if (roomLabel) {
+        room = { roomLabel, roomSource: source };
+        layout = coordinates = drawing = null;
+        continue;
+      }
       const columns = line.split(/\s*[|;]\s*/);
       const drawingHeader = columns.length >= 4 ? readDrawingScheduleHeader(columns) : null;
       if (drawingHeader) {
@@ -163,7 +176,7 @@ export function estimateCandidates(pages) {
         if (value) {
           const { operands, ...result } = value;
           const basis = sourceBasis(result.label, result.quantity, result.unit, 'Розрахунок за розмірами PDF: ' + operands);
-          candidates.push({ page, source, kind: 'work', ...result, basis });
+          candidates.push({ page, source, kind: 'work', ...result, basis, ...room });
         } else references.push({ page, source });
         continue;
       }
@@ -185,7 +198,7 @@ export function estimateCandidates(pages) {
           ? 'Розрахунок площі за розмірами PDF: ' + rect[2] + ' ' + rect[3] + ' × ' + rect[4] + ' ' + rect[5]
           : 'Обсяг у PDF: ' + match[2] + ' ' + match[3];
         const basis = sourceBasis(label, quantity, candidateUnit, description);
-        candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, basis,
+        candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, basis, ...room,
           kind: /^(матеріал|material)\s*:/iu.test(label) ? 'material' : 'work' });
       } else if (coordinates || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
         references.push({ page, source: evidence });
@@ -211,7 +224,8 @@ export function buildReviewedEstimate(candidates, audience) {
     const amount = rate === null ? null : Math.round(quantity * rate * 100) / 100;
     if (amount !== null && !Number.isFinite(amount)) throw new Error('Сума поза допустимим діапазоном.');
     return { label, unit, quantity, rate, amount, page: row.page, kind: row.kind,
-      basis: reviewedBasis(row, label, quantity, unit) };
+      basis: reviewedBasis(row, label, quantity, unit),
+      ...(row.roomLabel ? { roomLabel: row.roomLabel, roomSource: row.roomSource } : {}) };
   });
 }
 
@@ -226,7 +240,17 @@ export function estimateCsv(rows) {
 
 export function estimateRows(rows) {
   const header = ['Позиція', 'Одиниця', 'Обсяг', 'Розцінка', 'Сума', 'Сторінка', 'Підстава обсягу', 'Тип'];
-  return [header, ...rows.map(row => [row.label, row.unit, row.quantity, row.rate, row.amount, row.page, row.basis, row.kind === "material" ? "Матеріал" : "Робота"])];
+  const separateRooms = rows.some(row => row.roomLabel);
+  if (separateRooms) header.push('Приміщення з PDF');
+  const groups = new Map();
+  for (const row of rows) {
+    const room = row.roomLabel ?? '';
+    if (!groups.has(room)) groups.set(room, []);
+    groups.get(room).push(row);
+  }
+  const ordered = separateRooms ? [...groups.values()].flat() : rows;
+  return [header, ...ordered.map(row => [row.label, row.unit, row.quantity, row.rate, row.amount, row.page,
+    row.basis, row.kind === 'material' ? 'Матеріал' : 'Робота', ...(separateRooms ? [row.roomLabel ?? ''] : [])])];
 }
 
 export function estimateMaterialRequirement(work, input) {
@@ -246,6 +270,7 @@ export function estimateMaterialRequirement(work, input) {
     label: name, unit, quantity, kind: 'material', approved: false,
     page: Number.isSafeInteger(work.page) && work.page > 0 ? work.page : null, workerRate: '', customerRate: '',
     basis: sourceBasis(name, quantity, unit, 'Розрахунок потреби за погодженим обсягом роботи'),
+    ...(work.roomLabel ? { roomLabel: work.roomLabel, roomSource: work.roomSource } : {}),
     source: work.label + ' · ' + basis + ' ' + work.unit + ' × ' + rate + ' ' + unit + '/' + work.unit +
       (reserve ? ' · запас ' + reserve + ' %' : '')
   };

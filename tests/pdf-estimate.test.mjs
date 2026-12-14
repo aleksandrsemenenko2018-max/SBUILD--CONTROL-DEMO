@@ -137,3 +137,25 @@ test('preserves the drawing measurements and page through calculated lines', () 
   assert.equal(reviewed[1].basis, 'Розрахунок потреби за погодженим обсягом роботи');
   assert.deepEqual(reviewed.map(row => row.page), [5, 5]);
 });
+
+test('groups approved outputs by explicit PDF room headings without assigning an unknown room', () => {
+  const { candidates } = estimateCandidates([
+    { page: 1, lines: ['Кімната: Кухня', 'Штукатурка 12,5 м²', 'Приміщення: Хол', 'Фарбування 7 м²'] },
+    { page: 2, lines: ['Робота без прив’язки 2 м²', 'Room: Кухня', 'Ґрунтування 12,5 м²'] },
+  ]);
+  assert.deepEqual(candidates.map(row => [row.page, row.quantity, row.roomLabel, row.roomSource]), [
+    [1, 12.5, 'Кухня', 'Кімната: Кухня'],
+    [1, 7, 'Хол', 'Приміщення: Хол'],
+    [2, 2, undefined, undefined],
+    [2, 12.5, 'Кухня', 'Room: Кухня'],
+  ]);
+  const rows = buildReviewedEstimate(candidates.map(row => ({ ...row, approved: true, customerRate: 10 })), 'customer');
+  const exported = estimateRows(rows);
+  assert.equal(exported[0].at(-1), 'Приміщення з PDF');
+  assert.deepEqual(exported.slice(1).map(row => [row[0], row.at(-1)]), [
+    ['Штукатурка', 'Кухня'], ['Ґрунтування', 'Кухня'], ['Фарбування', 'Хол'], ['Робота без прив’язки', ''],
+  ]);
+  assert.equal(rows.reduce((sum, row) => sum + row.amount, 0), 340);
+  assert.equal(estimateMaterialRequirement({ ...candidates[0], approved: true },
+    { name: 'Суміш', unit: 'кг', rate: '1', reserve: '' }).roomLabel, 'Кухня');
+});
