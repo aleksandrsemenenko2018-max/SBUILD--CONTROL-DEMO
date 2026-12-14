@@ -128,7 +128,7 @@ test('prevents sending a question to an out-of-project contact', async () => {
 
 test('a valid webhook archives a reply once and acknowledges it once', async () => {
   const { handle, question, answers, calls } = fixture();
-  const answer = { chat: { id: 12 }, message_id: 8, text: 'Test answer', reply_to_message: { message_id: 7 } };
+  const answer = { chat: { id: 12, type: 'private' }, from: { id: 12, is_bot: false }, message_id: 8, text: 'Test answer', reply_to_message: { message_id: 7 } };
   const results = await Promise.all([handle(webhook(answer)), handle(webhook(answer))]);
   assert.ok(results.every(response => response.status === 200));
   assert.equal(question.status, 'answered');
@@ -138,7 +138,7 @@ test('a valid webhook archives a reply once and acknowledges it once', async () 
 
 test('requires the received reply to belong to a delivery of the current chat', async () => {
   const { handle, question, answers, calls } = fixture();
-  const answer = { chat: { id: 12 }, message_id: 8, text: 'Test answer', reply_to_message: { message_id: 999 } };
+  const answer = { chat: { id: 12, type: 'private' }, from: { id: 12, is_bot: false }, message_id: 8, text: 'Test answer', reply_to_message: { message_id: 999 } };
   assert.equal((await handle(webhook(answer))).status, 200);
   assert.equal(question.status, 'draft');
   assert.equal(answers.size, 0);
@@ -147,12 +147,28 @@ test('requires the received reply to belong to a delivery of the current chat', 
 
 test('supports the existing webhook secret and a single use link', async () => {
   const { handle, calls } = fixture();
-  const link = { chat: { id: 12 }, message_id: 1, text: '/start ' + linkCode };
+  const link = { chat: { id: 12, type: 'private' }, from: { id: 12, is_bot: false }, message_id: 1, text: '/start ' + linkCode };
   assert.equal((await handle(webhook(link))).status, 200);
   assert.equal((await handle(webhook(link))).status, 200);
   assert.match(calls[0].payload.text, /підключено/);
   assert.match(calls[1].payload.text, /вже використане/);
   assert.equal(await legacyWebhookSecret('test-only'), 'bb310ae75eb4a77421ea0d52b9db9a10d93be149');
+});
+
+test('external link and question delivery require a private human chat', async () => {
+  const { handle, gateway, contact, calls } = fixture();
+  gateway.bindContact = async () => assert.fail('Private link must not be consumed');
+  const link = { chat: { id: 12, type: 'private' }, from: { id: 12, is_bot: false }, message_id: 1, text: '/start ' + linkCode };
+  for (const message of [
+    { ...link, chat: { id: -12, type: 'group' } },
+    { ...link, from: { id: 13, is_bot: false } },
+    { ...link, from: { id: 12, is_bot: true } },
+  ]) {
+    assert.equal((await handle(webhook(message))).status, 200);
+  }
+  contact.telegram_chat_id = '-12';
+  assert.equal((await handle(send())).status, 400);
+  assert.deepEqual(calls, []);
 });
 
 test('provider client treats gateway errors as uncertain and limits streamed attachments', async () => {
@@ -273,6 +289,7 @@ test('records the external designer’s photo and PDF replies against the origin
   };
   const reply = {
     chat: { id: designerChat, type: 'private' },
+    from: { id: designerChat, is_bot: false },
     reply_to_message: { message_id: 7 },
   };
   const photo = { ...reply, message_id: 8, photo: [{ file_id: 'small' }, { file_id: 'designer-photo', file_size: 3 }] };

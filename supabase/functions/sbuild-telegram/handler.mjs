@@ -36,7 +36,10 @@ async function sendQuestion(request, gateway, telegram, logError) {
   if (delivery) return reply({ ok: true, already_sent: true, telegram_message_id: delivery.telegram_message_id, attachments_sent: 0 });
 
   const contact = await gateway.contact(question.recipient_contact_id);
-  if (!contact?.telegram_chat_id || contact.project_id !== question.project_id) {
+  const chatId = contact?.telegram_chat_id;
+  const validChat = (typeof chatId === 'string' || Number.isSafeInteger(chatId))
+    && /^[1-9]\d{0,18}$/.test(String(chatId));
+  if (!validChat || contact.project_id !== question.project_id) {
     return reply({ error: 'Contact has not connected Telegram for this project' }, 400);
   }
 
@@ -127,6 +130,9 @@ async function receiveUpdate(request, gateway, telegram, logError) {
   if (!Number.isSafeInteger(message?.chat?.id) ||
       !Number.isSafeInteger(message.message_id) || message.message_id < 1) return reply({ ok: true });
 
+  if (message.chat.type !== 'private' || message.chat.id < 1
+      || message.from?.id !== message.chat.id || message.from.is_bot !== false) return reply({ ok: true });
+
   const chat = String(message.chat.id);
   const text = providerText(message.text || message.caption, 4096);
   const sendNotice = notice => telegram.call('sendMessage', { chat_id: chat, text: notice })
@@ -135,11 +141,8 @@ async function receiveUpdate(request, gateway, telegram, logError) {
     ? /^\/start sbuild_(owner|member)_([0-9a-f]{32})$/.exec(message.text.trim())
     : null;
   if (link) {
-    if (message.chat.type === 'private' && message.chat.id > 0
-        && message.from?.id === message.chat.id && message.from.is_bot === false) {
-      if (link[1] === 'owner') await gateway.redeemOwnerLink(link[2], chat);
-      else await gateway.redeemMemberLink(link[2], chat);
-    }
+    if (link[1] === 'owner') await gateway.redeemOwnerLink(link[2], chat);
+    else await gateway.redeemMemberLink(link[2], chat);
     return reply({ ok: true });
   }
   if (text.trim() === '/start') {
