@@ -12,6 +12,7 @@ test('approving a material request routes it to the configured recipient for ack
   let manager = null;
   let assignment = null;
   let shipment = null;
+  let overrun = null;
   const timestamp = '2026-12-12T09:00:00Z';
   const flows = [];
 
@@ -35,6 +36,20 @@ test('approving a material request routes it to the configured recipient for ack
       }
       if (pathname.endsWith('/rpc/sbuild_material_request_manager_roster')) {
         return { json: [{ user_id: foreman.id, full_name: 'Виконроб QA' }] };
+      }
+      if (pathname.endsWith('/sbuild_propose_material_overrun')) {
+        assert.equal(user.id, manager);
+        assert.equal(body.p_request_id, request.id);
+        assert.equal(body.p_extra_cents, 2545);
+        overrun = { id: body.p_id, extra_cents: body.p_extra_cents, currency: 'UAH',
+          reason: body.p_reason, status: 'proposed', proposed_by: user.id };
+        return { json: overrun.id };
+      }
+      if (pathname.endsWith('/sbuild_review_material_overrun')) {
+        assert.equal(role, 'owner');
+        assert.equal(body.p_id, overrun.id);
+        overrun = { ...overrun, status: body.p_outcome, review_reason: body.p_reason };
+        return { json: overrun.id };
       }
       if (pathname.endsWith('/sbuild_create_material_shipment')) {
         assert.equal(user.id, manager);
@@ -63,6 +78,11 @@ test('approving a material request routes it to the configured recipient for ack
         if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: role, role, active: true }] };
         if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
         if (pathname.endsWith('/sbuild_material_requests')) return { json: [request] };
+        if (pathname.endsWith('/sbuild_material_overrun_history')) {
+          assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
+          assert.equal(searchParams.get('request_id'), 'eq.' + request.id);
+          return { json: overrun ? [overrun] : [] };
+        }
         if (pathname.endsWith('/sbuild_material_shipments')) {
           assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
           assert.ok(['eq.' + request.id, 'in.(' + request.id + ')'].includes(searchParams.get('request_id')));
@@ -118,6 +138,20 @@ test('approving a material request routes it to the configured recipient for ack
     await foremanPage.getByText('Постачальник QA · 2026-12-13 · Термінова · Доставлено').waitFor();
     await foremanPage.getByText('2026-12-13 · Фарба · Постачальник QA · термінова').waitFor({ state: 'detached' });
     assert.equal(request.status, 'approved');
+    const purchaserOverrun = foremanPage.locator('[data-material-overrun]');
+    await purchaserOverrun.locator('summary').click();
+    await purchaserOverrun.getByLabel('Додаткові витрати, грн').fill('25,45');
+    await purchaserOverrun.getByLabel('Підстава перевитрати').fill('Уточнений рахунок постачальника');
+    await purchaserOverrun.getByRole('button', { name: 'Подати запит на перевитрату' }).click();
+    await purchaserOverrun.getByText(/На розгляді · Уточнений рахунок/).waitFor();
+    const ownerOverrun = ownerPage.locator('[data-material-overrun]');
+    await ownerOverrun.locator('summary').click();
+    await ownerOverrun.getByLabel('Підстава рішення').fill('Суму звірено');
+    await ownerOverrun.getByRole('button', { name: 'Погодити перевитрату' }).click();
+    await ownerOverrun.getByText('Суму звірено', { exact: true }).waitFor();
+    assert.equal(overrun.status, 'accepted');
+    assert.equal(request.status, 'approved');
+    assert.ok(flows.every(flow => !flow.seen.some(({ pathname }) => pathname.endsWith('/sbuild_record_inventory_once'))));
     for (const flow of flows) flow.assertClean();
   } finally {
     await browser.close();

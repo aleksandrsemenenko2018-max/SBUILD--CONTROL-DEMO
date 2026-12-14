@@ -1,3 +1,4 @@
+import { mountMaterialOverrun } from './material-overrun-ui.js';
 import { mountProcurementPlan } from './procurement-plan.js';
 import { mountMaterialShipments } from './material-shipment-ui.js';
 const requestColumns = 'request_id,manager_id,approved_by,assigned_at,acknowledged_at,request:sbuild_material_requests(material_name,quantity,unit,status)';
@@ -160,6 +161,9 @@ export function mountProcurementRouting(sb, root, getContext) {
         if (request && ['approved', 'ordered', 'delivered'].includes(request.status)) {
           mountMaterialShipments(sb, line, { request: row.request_id, project: scope.project,
             canManage: scope.role === 'owner' || row.manager_id === scope.actor, isCurrent: valid, onChange: refreshPlan });
+          mountMaterialOverrun(sb, line, { project: scope.project, request: row.request_id,
+            actor: scope.actor, owner: scope.role === 'owner', mayPropose: scope.role !== 'owner' &&
+              row.manager_id === scope.actor, isCurrent: valid });
         }
         controls.append(line);
       }
