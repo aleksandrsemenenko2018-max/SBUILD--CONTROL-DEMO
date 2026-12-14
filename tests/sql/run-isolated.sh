@@ -132,6 +132,7 @@ run_suite sbuild_quality_checklist_independent_test tests/sql/work-assignments-f
   supabase/staged/work_assignments.sql tests/sql/quality-report-link-fixture.sql \
   supabase/staged/quality_report_link.sql supabase/staged/quality_checklist_review.sql \
   supabase/staged/quality_checklist_order.sql supabase/staged/quality_checklist_thickness.sql \
+  supabase/staged/quality_checklist_pause.sql tests/sql/quality-checklist-pause.sql \
   supabase/staged/quality_checklist_ambient.sql tests/sql/quality-checklist-ambient.sql \
   supabase/staged/quality_deviations.sql tests/sql/quality-deviations.sql \
   tests/sql/quality-checklist-review.sql tests/sql/quality-checklist-order.sql tests/sql/quality-checklist-thickness.sql

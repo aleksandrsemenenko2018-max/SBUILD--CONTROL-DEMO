@@ -1348,3 +1348,50 @@ test('thickness inspection records both failed and accepted readings against pro
     assert.deepEqual(readings, [7.5, 8]);
   }, { panelSelector: '#sbuildControlAnalytics' });
 });
+
+test('records ambient readings and displays the server start and deadline of a specified drying pause', async () => {
+  const checklist = { id: 'ambient-and-pause', project_id: projectId, status: 'draft',
+    title: 'Контроль покриття', created_by: managerId, items: [{ text: 'Перевірити умови', done: false }] };
+  let reading;
+  let start;
+  await openRolePanel('foreman', ({ method, pathname, searchParams, body }) => {
+    const operation = pathname.split('/').at(-1);
+    if (operation === 'sbuild_quality_checklists' && method === 'GET') return { json: [checklist] };
+    if (operation === 'sbuild_quality_ambient_rules') {
+      assert.equal(searchParams.get('checklist_id'), 'eq.' + checklist.id);
+      return { json: [{ min_c: 12, max_c: 24, min_rh: 25, max_rh: 65, project_reference: 'Специфікація А' }] };
+    }
+    if (operation === 'sbuild_quality_ambient_readings') return { json: reading ? [reading] : [] };
+    if (operation === 'sbuild_record_checklist_ambient') {
+      assert.equal(body.p_checklist_id, checklist.id);
+      assert.equal(body.p_step_number, 1);
+      reading = { measured_c: body.p_measured_c, measured_rh: body.p_measured_rh };
+      return { json: reading.measured_c === 20 && reading.measured_rh === 60 };
+    }
+    if (operation === 'sbuild_quality_pause_rules') {
+      return { json: [{ duration_seconds: 600, pause_kind: 'drying', project_reference: 'Специфікація Б' }] };
+    }
+    if (operation === 'sbuild_quality_pause_starts') return { json: start ? [start] : [] };
+    if (operation === 'sbuild_start_checklist_pause') {
+      assert.deepEqual(body, { p_checklist_id: checklist.id, p_step_number: 1 });
+      start = { started_at: '2026-12-03T10:00:00Z' };
+      return { json: start.started_at };
+    }
+  }, async panel => {
+    const result = panel.locator('#controlQuality');
+    await result.getByText('Температура й вологість', { exact: true }).click();
+    await result.getByLabel('Виміряна температура, °C').fill('20');
+    await result.getByLabel('Виміряна відносна вологість, %').fill('66');
+    await result.getByRole('button', { name: 'Записати умови' }).click();
+    await result.getByText('Останній замір: 20 °C · 66% · поза допуском').waitFor();
+    await result.getByLabel('Виміряна температура, °C').fill('20');
+    await result.getByLabel('Виміряна відносна вологість, %').fill('60');
+    await result.getByRole('button', { name: 'Записати умови' }).click();
+    await result.getByText('Останній замір: 20 °C · 60% · у межах допуску').waitFor();
+    await result.getByText('Висихання й технологічні паузи', { exact: true }).click();
+    await result.getByText('Висихання · 600 с · Специфікація Б').waitFor();
+    await result.getByRole('button', { name: 'Зафіксувати початок' }).click();
+    await result.getByText(/Початок: .*12:00:00/).waitFor();
+    await result.getByText(/Найраніше завершення: .*12:10:00/).waitFor();
+  }, { panelSelector: '#sbuildControlAnalytics' });
+});
