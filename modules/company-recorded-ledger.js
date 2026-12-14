@@ -1,12 +1,13 @@
+import { getAppLanguage, translateAppText } from './app-language.js';
 import { reportMonthRange } from './project-finance-chart.js';
 import { todayInKyiv } from './timekeeping-payroll.js';
 
 const columns = [
-  ['charged_cents', 'Нараховано замовникам'],
-  ['paid_cents', 'Оплати'],
-  ['advance_cents', 'Аванси'],
-  ['refunded_cents', 'Повернення'],
-  ['transport_cents', 'Транспортні витрати'],
+  ['charged_cents', 'companyLedger.charged'],
+  ['paid_cents', 'companyLedger.paid'],
+  ['advance_cents', 'companyLedger.advance'],
+  ['refunded_cents', 'companyLedger.refunded'],
+  ['transport_cents', 'companyLedger.transport'],
 ];
 const currency = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
 
@@ -35,6 +36,15 @@ export function mountCompanyRecordedLedger(db, panel, getActor) {
   const status = panel.querySelector('[role=status]');
   const result = panel.querySelector('[data-company-ledger-result]');
   const submit = form.querySelector('button');
+  const language = getAppLanguage(panel.ownerDocument);
+  function text(node, key) {
+    if (language) language.setText(node, key);
+    else node.textContent = translateAppText('uk', key);
+  }
+  function clearStatus() {
+    if (language) language.setPlainText(status, '');
+    else status.textContent = '';
+  }
   const today = todayInKyiv();
   form.elements.from.value = today.slice(0, 8) + '01';
   form.elements.to.value = today;
@@ -49,7 +59,7 @@ export function mountCompanyRecordedLedger(db, panel, getActor) {
     revision++;
     panel.open = false;
     result.replaceChildren();
-    status.textContent = '';
+    clearStatus();
     submit.disabled = false;
   }
 
@@ -61,33 +71,34 @@ export function mountCompanyRecordedLedger(db, panel, getActor) {
     const current = () => ticket === revision && getActor() === actor && panel.open;
     result.replaceChildren();
     submit.disabled = true;
-    status.textContent = 'Завантажуємо проведені операції…';
+    text(status, 'companyLedger.loading');
     try {
       const { from, to } = reportMonthRange(form.elements.from.value, form.elements.to.value);
       const { data, error } = await db.rpc('sbuild_owner_company_ledger_period', { p_from: from, p_to: to }, { get: true });
       if (!current()) return;
       if (error || !Array.isArray(data)) throw new Error();
       if (!data.length) {
-        status.textContent = 'У вибраному періоді немає проведених операцій.';
+        text(status, 'companyLedger.empty');
         return;
       }
       const total = companyLedgerTotals(data);
       const doc = panel.ownerDocument;
       const table = doc.createElement('table');
       const title = doc.createElement('caption');
-      title.textContent = 'Операції за журналом компанії, UAH';
+      text(title, 'companyLedger.caption');
       table.append(title);
       const header = table.createTHead().insertRow();
-      for (const label of ['Об’єкт', ...columns.map(([, text]) => text)]) {
+      for (const label of ['companyLedger.project', ...columns.map(([, key]) => key)]) {
         const cell = doc.createElement('th');
         cell.scope = 'col';
-        cell.textContent = label;
+        text(cell, label);
         header.append(cell);
       }
-      function rowHeading(line, text) {
+      function rowHeading(line, label, translate = false) {
         const cell = doc.createElement('th');
         cell.scope = 'row';
-        cell.textContent = text;
+        if (translate) text(cell, label);
+        else cell.textContent = label;
         line.append(cell);
       }
       const body = table.createTBody();
@@ -97,12 +108,12 @@ export function mountCompanyRecordedLedger(db, panel, getActor) {
         for (const [key] of columns) line.insertCell().textContent = amount(BigInt(row[key]));
       }
       const bottom = table.createTFoot().insertRow();
-      rowHeading(bottom, 'Разом за журналом');
+      rowHeading(bottom, 'companyLedger.total', true);
       for (const [key] of columns) bottom.insertCell().textContent = amount(total[key]);
       result.append(table);
-      status.textContent = '';
+      clearStatus();
     } catch {
-      if (current()) status.textContent = 'Не вдалося звірити проведені операції або вибраний період.';
+      if (current()) text(status, 'companyLedger.error');
     } finally {
       if (ticket === revision) submit.disabled = false;
     }
@@ -112,7 +123,7 @@ export function mountCompanyRecordedLedger(db, panel, getActor) {
       revision++;
       submit.disabled = false;
       result.replaceChildren();
-      status.textContent = '';
+      clearStatus();
     }
   };
   return { sync };

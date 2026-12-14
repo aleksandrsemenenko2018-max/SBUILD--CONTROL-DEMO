@@ -101,6 +101,14 @@ test('records an advance once after an interrupted response and reverses it with
     }));
     assert.ok(layout.width <= layout.viewport);
     assert.equal(layout.moneyAlignment, 'right');
+    await page.locator('[data-app-language]').selectOption('en');
+    const english = company.getByRole('table', { name: 'Company ledger transactions, UAH' });
+    await english.getByRole('columnheader', { name: 'Transport expenses' }).waitFor();
+    assert.equal(await english.getByRole('rowheader', { name: 'Другий об’єкт QA' }).count(), 1);
+    assert.match(await english.locator('tfoot').innerText(), /Ledger total.*201,01/su);
+    assert.equal(await company.getByLabel('From').inputValue(), '2026-11-01');
+    await page.locator('[data-app-language]').selectOption('ru');
+    await company.getByRole('columnheader', { name: 'Оплаты', exact: true }).waitFor();
     assert.equal(calls.length, 3);
     flow.assertClean();
   } finally {

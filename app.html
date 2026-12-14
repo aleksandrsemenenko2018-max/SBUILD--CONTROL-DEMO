@@ -862,11 +862,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <ol></ol>
 </details>
 <details id="companyRecordedLedger" hidden>
-<summary>Проведені операції компанії</summary>
-<form><label>Від<input name="from" type="date" required></label>
-<label>До<input name="to" type="date" required></label>
-<button type="submit">Показати операції компанії</button></form>
-<p role="status"></p><div data-company-ledger-result role="region" aria-label="Проведені операції компанії" tabindex="0"></div>
+<summary data-i18n="companyLedger.title">Проведені операції компанії</summary>
+<form><label><span data-i18n="companyLedger.from">Від</span><input name="from" type="date" required></label>
+<label><span data-i18n="companyLedger.to">До</span><input name="to" type="date" required></label>
+<button type="submit" data-i18n="companyLedger.show">Показати операції компанії</button></form>
+<p role="status"></p><div data-company-ledger-result role="region" data-i18n-label="companyLedger.title" aria-label="Проведені операції компанії" tabindex="0"></div>
 </details>
 <details id="projectLedger" class="sbuild-department-fold">
 <summary>Розрахунки із замовником і транспорт</summary>
