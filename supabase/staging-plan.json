@@ -491,7 +491,8 @@
     {"file": "staged/work_photo_measurements.sql", "after": ["staged/work_photo_questions.sql"]},
     {"file": "staged/error_journal.sql", "after": []},
     {"file": "staged/brigade_percentage.sql", "after": ["staged/brigade_pay.sql"]},
-    {"file": "staged/project_transport_forecast.sql", "after": ["staged/project_finance_ledger.sql"]}
+    {"file": "staged/project_transport_forecast.sql", "after": ["staged/project_finance_ledger.sql"]},
+    {"file": "staged/brigade_finance.sql", "after": ["staged/brigade_percentage.sql"]}
   ],
   "activation": [
     {

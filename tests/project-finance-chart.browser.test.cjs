@@ -60,6 +60,16 @@ test('charts only the selected project and inclusive period and switches compara
       forecast = { ...forecast, actual_cents: '4030', remaining_cents: '5995' };
       return { json: actualId };
     }
+    if (method === 'GET' && pathname.endsWith('/sbuild_brigade_finance')) {
+      assert.equal(searchParams.get('p_project_id'), second.id);
+      assert.equal(searchParams.get('p_first_week'), '2024-01-29');
+      assert.equal(searchParams.get('p_last_week'), '2024-02-05');
+      return { json: [
+        { team_name: 'Бригада Ц', week_start: '2024-01-29', approved_kopecks: '10000',
+          pending_kopecks: null, production_totals: [{ quantity: 400, unit: 'м²' }] },
+        { team_name: 'Бригада Ц', week_start: '2024-02-05', approved_kopecks: null, pending_kopecks: '5000' }
+      ] };
+    }
     if (method === 'GET' && pathname.endsWith('/rpc/sbuild_worker_production_finance')) {
       assert.equal(searchParams.get('p_project_id'), second.id);
       assert.equal(searchParams.get('p_start'), start);
@@ -154,6 +164,13 @@ test('charts only the selected project and inclusive period and switches compara
     await transport.getByText(/Плановий виїзд.*План 100,25.*Факт 0,00/u).waitFor();
     await transport.getByRole('button', { name: 'Зіставити з фактом' }).click();
     await transport.getByText(/Плановий виїзд.*Факт 40,30.*Залишок 59,95/u).waitFor();
+    const brigades = page.locator('#brigadeFinance');
+    await brigades.locator('summary').click();
+    await brigades.getByLabel('Перший тиждень').fill('2024-01-29');
+    await brigades.getByLabel('Останній тиждень').fill('2024-02-05');
+    await brigades.getByRole('button', { name: 'Показати розподіли' }).click();
+    await brigades.getByText(/Бригада Ц.*Погоджено.*100,00.*400 м²/u).waitFor();
+    await brigades.getByText(/Бригада Ц.*На погодженні.*50,00/u).waitFor();
     const workforce = page.locator('#workerProductionFinance');
     await workforce.locator('summary').click();
     await workforce.locator('[name="start"]').fill(start);

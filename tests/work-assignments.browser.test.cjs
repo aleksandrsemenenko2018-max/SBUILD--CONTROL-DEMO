@@ -828,6 +828,7 @@ test('owner corrects the brigade percentages and a worker sees only their approv
     production_allocations: keyed([156, 124, 60, 60].map(quantity => [{ unit: 'м²', quantity }]))
   };
   await openRolePanel('owner', ({ method, pathname, body }) => {
+    if (method === 'POST' && pathname.endsWith('/sbuild_work_assignment_roster')) return { json: [] };
     if (method === 'POST' && pathname.endsWith('/sbuild_brigade_pay_context')) return { json: [team] };
     if (method === 'POST' && pathname.endsWith('/sbuild_save_brigade_percentage')) {
       assert.equal(body.p_team_id, team.id);

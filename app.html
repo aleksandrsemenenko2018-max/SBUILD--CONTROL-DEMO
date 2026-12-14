@@ -838,6 +838,16 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button id="projectLedgerReload" type="button">Оновити журнал</button>
 <ol id="projectLedgerHistory"></ol>
 <button id="projectLedgerMore" type="button" hidden>Показати ще</button>
+<details id="brigadeFinance" class="sbuild-department-fold" hidden>
+<summary>Аналітика погоджень бригад</summary>
+<p>Суми розподілу за тижнями. Фактичні виплати ведуться у відомості.</p>
+<form>
+<label>Перший тиждень<input type="date" name="first" required></label>
+<label>Останній тиждень<input type="date" name="last" required></label>
+<button type="submit">Показати розподіли</button>
+</form>
+<p role="status"></p><ul></ul>
+</details>
 <details id="transportForecast" class="sbuild-department-fold" hidden>
 <summary>План і факт транспортних витрат</summary>
 <ul></ul>
@@ -1171,6 +1181,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details></section></div></main><script type="module">
 import {mountWorkerProductionFinance} from "./modules/worker-production-finance.js";
 import {mountChecklistPhotoLinks} from "./modules/checklist-photo-links.js";
+import {mountBrigadeFinance} from "./modules/brigade-finance.js";
 import {mountTransportForecast} from "./modules/transport-forecast.js";
 import {mountWorkReportHistory} from "./modules/work-report-history.js";
 import {mountErrorJournal} from "./modules/error-journal.js";
@@ -3375,6 +3386,13 @@ const adjustment=mountFinanceAdjustment(e("financeAdjustmentPreview"));
 const adjustmentRules=mountFinanceRules(sb,e("financeAdjustmentRules"));
 const defects=mountQualityDefects(sb,e("qualityDefects"));
 const cashProjection=mountCashProjection(e("financeCashProjection"));
+const brigadeFinance=mountBrigadeFinance({
+ sb,panel:e("brigadeFinance"),getScope:()=>{
+  const projectId=e("controlProject").value;
+  return user&&profile?.active&&profile.role==="owner"&&projects.some(project=>project.id===projectId)
+   ?{actor:user.id,projectId}:null;
+ }
+});
 const transportForecast=mountTransportForecast({
  sb,panel:e("transportForecast"),getScope:()=>{
   const projectId=e("controlProject").value;
@@ -3404,6 +3422,7 @@ e("logout").addEventListener("click",()=>{
  analyticsVersion++;
  workerProductionFinance.clear();
  transportForecast.reset();
+ brigadeFinance.reset();
  ledger.clear();
  transportTrips.reset();
  adjustment.setScope(null, null);
@@ -3436,10 +3455,10 @@ async function load(){
  const owner=Boolean(user&&profile?.active&&profile.role==="owner");
  financeSection.hidden=!owner;
  finance.textContent="";
- if(!user||!projects.length){workerProductionFinance.sync();transportForecast.sync();transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);defects.setScope(null,null,null);if(owner)finance.textContent="Немає об’єктів.";return}
+ if(!user||!projects.length){workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);defects.setScope(null,null,null);if(owner)finance.textContent="Немає об’єктів.";return}
  if(owner)finance.textContent="Завантаження…";
  fill("controlProject",projects);const pid=e("controlProject").value;
- workerProductionFinance.sync();transportForecast.sync();
+ workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();
  adjustment.setScope(owner?actor:null,pid);
  adjustmentRules.setScope(owner?actor:null,pid);
  cashProjection.setScope(owner?actor:null,pid);
@@ -3551,7 +3570,7 @@ e("controlProject").onchange=()=>load().catch(x=>message.textContent=x.message);
 e("controlReload").onclick=()=>load().catch(x=>message.textContent=x.message);
 const refreshAnalytics=()=>{if(e("sbuildControlAnalytics").open)load().catch(error=>message.textContent=error.message)};
 e("sbuildControlAnalytics").addEventListener("toggle",refreshAnalytics);
-document.addEventListener("sbuild:projects-loaded",()=>{workerProductionFinance.sync();transportForecast.sync();refreshAnalytics()});
+document.addEventListener("sbuild:projects-loaded",()=>{workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();refreshAnalytics()});
 e("controlMaterialForm").onsubmit=async ev=>{ev.preventDefault();const f=ev.currentTarget,d=new FormData(f),row={project_id:e("controlProject").value,zone_id:e("controlZone").value||null,material_name:String(d.get("material")).trim(),unit:String(d.get("unit")).trim(),planned_quantity:Number(d.get("quantity")),updated_by:user.id};
 const x=await sb.from("sbuild_material_estimate_limits").insert(row);message.textContent=x.error?.message||"Ліміт створено";if(!x.error){f.reset();load()}};
 e("qualityReport").onchange=selectQualityReport;
