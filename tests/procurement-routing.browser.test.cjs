@@ -111,7 +111,18 @@ test('approving a material request routes it to the configured recipient for ack
       if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
         if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: role, role, active: true }] };
         if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
-        if (pathname.endsWith('/sbuild_material_requests')) return { json: [request] };
+        if (pathname.endsWith('/sbuild_material_requests')) {
+          if (searchParams.get('status') === 'eq.approved') {
+            assert.equal(role, 'owner');
+            assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
+            return { json: [
+              ...(request.status === 'approved' ? [request] : []),
+              { id: '00000000-0000-4000-8000-000000009880', material_name: 'Ґрунт без відповідального',
+                quantity: 6, unit: 'л' },
+            ] };
+          }
+          return { json: [request] };
+        }
         if (pathname.endsWith('/sbuild_material_request_estimate_links')) {
           assert.equal(searchParams.get('request_id'), 'eq.' + request.id);
           return { json: estimateLink ? [estimateLink] : [] };
@@ -164,6 +175,9 @@ test('approving a material request routes it to the configured recipient for ack
     await ownerPage.getByText('Налаштування збережено.').waitFor();
     await ownerPage.locator('#matRequests').getByRole('button', { name: 'Погодити', exact: true }).click();
     await ownerPage.getByText('Очікує підтвердження відповідального.').waitFor();
+    await ownerPage.getByText('План закупівель', { exact: true }).click();
+    await ownerPage.getByText('Ґрунт без відповідального · 6 л', { exact: true }).waitFor();
+
     assert.equal(await ownerPage.getByRole('button', { name: 'Підтвердити отримання заявки' }).count(), 0);
 
     const link = ownerPage.locator('[data-material-estimate-link]');
@@ -186,6 +200,8 @@ test('approving a material request routes it to the configured recipient for ack
     await foremanPage.getByRole('button', { name: 'Запланувати доставку' }).click();
     await foremanPage.getByText('Постачальник QA · 2026-12-13 · Термінова · Заплановано').waitFor();
     await foremanPage.getByText('План закупівель', { exact: true }).click();
+    assert.equal(await foremanPage.getByText('Погоджені заявки без відповідального', { exact: true }).count(), 0);
+
     await foremanPage.getByText('2026-12-13 · Фарба · Постачальник QA · термінова').waitFor();
     await foremanPage.getByRole('button', { name: 'Позначити відправлення' }).click();
     await foremanPage.getByRole('button', { name: 'Позначити доставку' }).click();

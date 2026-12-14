@@ -141,7 +141,9 @@ export function mountProcurementRouting(sb, root, getContext) {
         controls.append(form);
       }
       if (!view.assignments.length) controls.append(make('p', 'Переданих заявок немає.'));
-      const refreshPlan = mountProcurementPlan(sb, controls, { project: scope.project, assignments: view.assignments, isCurrent: valid });
+      const refreshPlan = mountProcurementPlan(sb, controls, {
+        project: scope.project, assignments: view.assignments, showUnassigned: scope.role === 'owner', isCurrent: valid,
+      });
       for (const row of view.assignments) {
         const line = make('div');
         const request = row.request;

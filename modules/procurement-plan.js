@@ -43,8 +43,8 @@ export function groupSupplierDeliveries(assignments, shipments) {
   return [...suppliers.values()].sort((a, b) => a.supplier.localeCompare(b.supplier, 'uk'));
 }
 
-export function mountProcurementPlan(db, container, { project, assignments, isCurrent }) {
-  if (!assignments.length) return () => {};
+export function mountProcurementPlan(db, container, { project, assignments, showUnassigned, isCurrent }) {
+  if (!assignments.length && !showUnassigned) return () => {};
   const doc = container.ownerDocument;
   const panel = doc.createElement('details');
   const summary = doc.createElement('summary');
@@ -63,17 +63,30 @@ export function mountProcurementPlan(db, container, { project, assignments, isCu
       const query = columns => db.from('sbuild_material_shipments').select(columns)
         .eq('project_id', project).in('request_id', assignments.map(row => row.request_id))
         .order('delivery_on').limit(500);
-      let { data, error } = await query(fields + ',supplier_id');
+      const [shipments, approved] = await Promise.all([
+        assignments.length ? query(fields + ',supplier_id') : { data: [] },
+        showUnassigned
+          ? db.from('sbuild_material_requests').select('id,material_name,quantity,unit')
+            .eq('project_id', project).eq('status', 'approved').order('id').limit(500)
+          : { data: [] },
+      ]);
+      let { data, error } = shipments;
       if (!valid()) return;
       if (error?.code === '42703') ({ data, error } = await query(fields));
       if (!valid()) return;
       if (error || !Array.isArray(data) || data.length === 500) throw error || new Error();
       const { upcoming, unscheduled } = buildProcurementPlan(assignments, data);
+      const assigned = new Set(assignments.map(row => row.request_id));
+      const unassigned = Array.isArray(approved.data) && !approved.error && approved.data.length < 500
+        ? approved.data.filter(row => !assigned.has(row.id)) : null;
+      const line = row => row.material_name + ' · ' + row.quantity + ' ' + row.unit;
       output.replaceChildren();
       for (const [heading, lines] of [
         ['Очікувані доставки', upcoming.map(row => [row.delivery_on, row.material, row.supplier_name,
           row.priority === 'urgent' ? 'термінова' : 'звичайна'].join(' · '))],
-        ['Заявки без плану доставки', unscheduled.map(row => row.material_name + ' · ' + row.quantity + ' ' + row.unit)],
+        ['Заявки без плану доставки', unscheduled.map(line)],
+        ...(showUnassigned ? [['Погоджені заявки без відповідального',
+          unassigned ? unassigned.map(line) : ['Не вдалося повністю завантажити погоджені заявки.']]] : []),
       ]) {
         const title = doc.createElement('h4');
         title.textContent = heading;
