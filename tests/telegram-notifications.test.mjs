@@ -107,6 +107,19 @@ test('procurement notifications send a fixed message without material names, pri
   assert.equal(calls.filter(([operation]) => operation === 'sendMessage').length, 1);
 });
 
+test('the customer report notice sends no project, report or financial information', async () => {
+  const { fetcher, calls } = simulate(body => {
+    assert.deepEqual(body, {
+      chat_id: '100000000000000001',
+      text: 'У вашому кабінеті доступний звіт S-BUILD Control.',
+    });
+    return Response.json({ ok: true, result: { message_id: 13 } });
+  }, { entity: 'customer_report', payload: { project: 'Private site', rows: [{ amount: 3000 }] } });
+  const response = await handleTelegramNotifications(request(), config, fetcher);
+  assert.deepEqual(await response.json(), { sent: 1, skipped: 0, retry: 0, uncertain: 0 });
+  assert.equal(calls.filter(([operation]) => operation === 'sendMessage').length, 1);
+});
+
 test('unknown payload versions are skipped without contacting the provider', async () => {
   const { fetcher, calls } = simulate(() => assert.fail('Unexpected provider request'), { version: 2 });
   const response = await handleTelegramNotifications(request(), config, fetcher);

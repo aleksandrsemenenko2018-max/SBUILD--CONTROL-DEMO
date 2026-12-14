@@ -1140,3 +1140,57 @@ test('charges an exact consumption source and keeps realized material margin out
     await browser.close();
   }
 });
+
+test('a report notice is queued only by explicit action for an allowed customer', async () => {
+  const browser = await launchBrowser();
+  const customer = '00000000-0000-4000-8000-000000000999';
+  const notices = [];
+  let allowed = false;
+  const flow = await openPage(browser, request => {
+    const { pathname, body, searchParams } = request;
+    if (pathname.endsWith('/sbuild_customer_snapshot_candidates')) {
+      assert.equal(searchParams.get('p_project_id'), projectId);
+      assert.equal(searchParams.get('p_week_start'), '2026-11-23');
+      return { json: [{ customer_id: customer, name: 'Замовник QA', allowed }] };
+    }
+    if (pathname.endsWith('/sbuild_set_customer_snapshot_access')) {
+      assert.equal(body.p_customer_id, customer);
+      allowed = body.p_allowed;
+      return { status: 204 };
+    }
+    if (pathname.endsWith('/sbuild_queue_customer_report_notification')) {
+      assert.equal(allowed, true);
+      notices.push(body);
+      return { json: '00000000-0000-4000-8000-000000000998' };
+    }
+    return mock(request);
+  });
+  try {
+    const { page } = flow;
+    await signIn(page);
+    await page.locator('[data-tab="reports"]').click();
+    await page.locator('#sbuildPhotos > summary').click();
+    await page.locator('#photoProject option').filter({ hasText: 'Тестовий об’єкт' }).waitFor({ state: 'attached' });
+    await page.locator('#clientWeek').fill('2026-11-23');
+    const share = page.locator('#customerSnapshotShare');
+    await share.locator(':scope > summary').click();
+    const customerRow = share.locator('li').filter({ hasText: 'Замовник QA' });
+    const notify = customerRow.getByRole('button', { name: 'Повідомити про звіт у Telegram', exact: true });
+    await customerRow.getByRole('button', { name: 'Надати доступ', exact: true }).waitFor();
+    assert.equal(await notify.count(), 0);
+    await customerRow.getByRole('button', { name: 'Надати доступ', exact: true }).click();
+    await notify.waitFor();
+    assert.equal(notices.length, 0);
+    await notify.click();
+    await share.getByText('Сповіщення додано до черги.', { exact: true }).waitFor();
+    assert.deepEqual(notices, [{ p_project_id: projectId, p_week_start: '2026-11-23',
+      p_customer_id: customer, p_confirm: true }]);
+    await customerRow.getByRole('button', { name: 'Відкликати доступ', exact: true }).click();
+    await notify.waitFor({ state: 'hidden' });
+    assert.equal(notices.length, 1);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
