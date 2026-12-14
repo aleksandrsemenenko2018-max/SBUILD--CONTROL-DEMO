@@ -1,3 +1,4 @@
+import { getCatalogWork, searchWorkCatalog } from "./work-catalog.js";
 const statusLabels = {
   assigned: 'Призначено',
   in_progress: 'У роботі',
@@ -44,6 +45,33 @@ function zoneLabels(zones) {
 export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
   const project = panel.querySelector('#assignmentProject');
   const form = panel.querySelector('#assignmentForm');
+  const catalog = form.querySelector('[data-assignment-catalog]');
+  const memory = form.querySelector('[data-assignment-memory]');
+  const insertMemory = form.querySelector('[data-assignment-memory-add]');
+  catalog.append(...searchWorkCatalog().filter(work => work.inspectionSteps.length)
+    .map(work => new Option(work.label, work.id)));
+  const draftMemory = () => {
+    const work = getCatalogWork(catalog.value);
+    if (!work?.inspectionSteps.length) return '';
+    return ['Пам’ятка · ' + work.label,
+      ...work.inspectionSteps.map(step => step.order + '. ' + step.label)].join('\n');
+  };
+  function syncMemory() {
+    memory.textContent = draftMemory();
+    memory.hidden = !memory.textContent;
+    insertMemory.hidden = memory.hidden;
+  }
+  catalog.addEventListener('change', syncMemory);
+  form.addEventListener('reset', () => queueMicrotask(syncMemory));
+  insertMemory.addEventListener('click', () => {
+    const instruction = form.elements.instruction_text;
+    const text = draftMemory();
+    if (!text || instruction.value.includes(text)) return;
+    const next = [instruction.value.trimEnd(), text].filter(Boolean).join('\n\n');
+    if (next.length > instruction.maxLength) return;
+    instruction.value = next;
+    instruction.focus();
+  });
   const priority = form.elements.priority;
   const list = panel.querySelector('#assignmentList');
   const feedback = panel.querySelector('#assignmentStatus');

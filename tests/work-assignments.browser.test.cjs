@@ -78,6 +78,7 @@ async function openRolePanel(role, requests, check, {
 
 test('foreman creates an assignment on the older schema using the roster and full zone path', async () => {
   let task;
+  let generated;
   await openRolePanel('foreman', ({ method, pathname, body, searchParams }) => {
     if (method === 'POST' && pathname === '/rest/v1/rpc/sbuild_work_assignment_roster') {
       assert.equal(body.p_project_id, projectId);
@@ -94,15 +95,20 @@ test('foreman creates an assignment on the older schema using the roster and ful
     if (method === 'POST') {
       assert.deepEqual(body, {
         assigned_to: workerId, due_on: null, project_id: projectId, title, zone_id: roomZone,
-        instruction_text: instruction,
+        instruction_text: generated,
       });
-      task = { ...assignment, due_on: null, instruction_text: instruction };
+      task = { ...assignment, due_on: null, instruction_text: generated };
       return { status: 201, json: null };
     }
   }, async panel => {
     const form = panel.locator('form');
     await form.getByLabel('Назва роботи').fill(title);
     await form.getByLabel('Технологія виконання роботи').fill(instruction);
+    await form.getByLabel('Пам’ятка за видом роботи').selectOption('concrete.work');
+    await form.getByRole('button', { name: 'Додати пам’ятку до інструкції' }).click();
+    generated = await form.getByLabel('Технологія виконання роботи').inputValue();
+    assert.ok(generated.startsWith(instruction));
+    assert.match(generated, /Пам’ятка · Бетонні роботи.*Перевірити опалубку та армування за проєктом/su);
     await form.getByLabel('Зона').selectOption({ label: 'Поверх 2 / Кімната 5' });
     await form.getByLabel('Виконавець').selectOption({ label: 'Тестовий виконавець' });
     assert.equal(await form.getByLabel('Терміновість').isVisible(), false);

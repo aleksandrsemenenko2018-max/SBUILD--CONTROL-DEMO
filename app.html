@@ -1029,6 +1029,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <form id="assignmentForm" class="hidden">
 <label>Назва роботи<input name="title" required maxlength="150"></label>
 <label>Технологія виконання роботи<textarea name="instruction_text" required maxlength="4000"></textarea></label>
+<label>Пам’ятка за видом роботи<select data-assignment-catalog><option value="">Оберіть вид роботи</option></select></label>
+<pre data-assignment-memory hidden style="white-space:pre-wrap"></pre>
+<button type="button" data-assignment-memory-add hidden>Додати пам’ятку до інструкції</button>
 <label>Зона<select name="zone_id" required></select></label>
 <label>Виконавець<select name="assigned_to" required></select></label>
 <label>Строк виконання<input name="due_on" type="date"></label>
