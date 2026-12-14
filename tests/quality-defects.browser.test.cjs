@@ -8,9 +8,11 @@ test('manager registers, assigns and reviews a defect within the selected projec
   const project = { id: '10000000-0000-4000-8000-000000000002', name: 'Тестовий об’єкт', status: 'active' };
   const zone = { id: '10000000-0000-4000-8000-000000000003', name: 'Кімната' };
   const person = { user_id: '10000000-0000-4000-8000-000000000004', full_name: 'Виконавець' };
+  const report = { id: '10000000-0000-4000-8000-000000000005', zone_id: zone.id, description: 'Підготовка основи' };
   const writes = [];
+  const historyRequests = [];
   let defect;
-  const flow = await openPage(browser, ({ method, pathname, body }) => {
+  const flow = await openPage(browser, ({ method, pathname, body, searchParams }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'test', refresh_token: 'test', expires_in: 3600, user: actor } };
     }
@@ -18,7 +20,7 @@ test('manager registers, assigns and reviews a defect within the selected projec
     if (method === 'POST' && pathname.endsWith('/sbuild_work_assignment_roster')) return { json: [person] };
     if (method === 'POST' && pathname.endsWith('/sbuild_open_quality_defect')) {
       writes.push(body);
-      defect = { id: body.p_defect_id, title: body.p_title, description: body.p_description, status: 'opened', revision: 1 };
+      defect = { id: body.p_defect_id, title: body.p_title, description: body.p_description, zone_id: body.p_zone_id, report_id: body.p_report_id, status: 'opened', revision: 1 };
       return { json: defect.id };
     }
     if (method === 'POST' && pathname.endsWith('/sbuild_assign_quality_defect')) {
@@ -35,6 +37,14 @@ test('manager registers, assigns and reviews a defect within the selected projec
       if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'Директор', role: 'owner', active: true }] };
       if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
       if (pathname.endsWith('/sbuild_zones')) return { json: [zone] };
+      if (pathname.endsWith('/sbuild_work_reports')) return { json: [report] };
+      if (pathname.endsWith('/sbuild_quality_defect_events')) {
+        historyRequests.push(searchParams.get('defect_id'));
+        return { json: [
+          { revision: 4, created_at: '2026-12-03T11:10:00Z', new_status: 'accepted', note: 'Перевірено' },
+          { revision: 1, created_at: '2026-12-03T11:00:00Z', new_status: 'opened' },
+        ] };
+      }
       if (pathname.endsWith('/sbuild_quality_defects')) return { json: defect ? [defect] : [] };
       return { json: [] };
     }
@@ -50,6 +60,7 @@ test('manager registers, assigns and reviews a defect within the selected projec
     const panel = page.locator('#qualityDefects');
     await panel.locator('summary').click();
     await panel.locator('[name=zone]').selectOption(zone.id);
+    await panel.locator('[name=report]').selectOption(report.id);
     await panel.locator('[name=title]').fill('Нерівна основа');
     await panel.locator('[name=description]').fill('Зафіксовано під час перевірки');
     await panel.getByRole('button', { name: 'Зареєструвати дефект' }).click();
@@ -58,7 +69,13 @@ test('manager registers, assigns and reviews a defect within the selected projec
     await panel.getByLabel('Прийняти виправлення').fill('Перевірено');
     await panel.getByRole('button', { name: 'Прийняти виправлення' }).click();
     await panel.getByText('Нерівна основа · Прийнято').waitFor();
+    await panel.getByText('Кімната · Підготовка основи').waitFor();
+    assert.deepEqual(historyRequests, []);
+    await panel.getByText('Історія порушення').click();
+    await panel.getByText(/Прийнято · Перевірено/).waitFor();
+    assert.deepEqual(historyRequests, ['eq.' + defect.id]);
     assert.equal(writes[0].p_project_id, project.id);
+    assert.equal(writes[0].p_report_id, report.id);
     assert.equal(writes[1].p_expected_revision, 1);
     assert.equal(writes[2].p_expected_revision, 3);
     assert.equal(writes[2].p_accept, true);

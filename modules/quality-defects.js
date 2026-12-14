@@ -20,7 +20,7 @@ export function mountQualityDefects(supabase, panel) {
     status.textContent = 'Завантажуємо дефекти…';
     try {
       const [defects, zones, reports, roster] = await Promise.all([
-        supabase.from('sbuild_quality_defects').select('id,title,description,status,revision,assigned_to,zone_id,resolution,review_note')
+        supabase.from('sbuild_quality_defects').select('id,title,description,status,revision,assigned_to,zone_id,report_id,resolution,review_note')
           .eq('project_id', project).order('created_at', { ascending: false }).limit(50),
         supabase.from('sbuild_zones').select('id,name').eq('project_id', project).order('name'),
         supabase.from('sbuild_work_reports').select('id,zone_id,description').eq('project_id', project).neq('status', 'owner_approved').limit(100),
@@ -40,7 +40,7 @@ export function mountQualityDefects(supabase, panel) {
       form.elements.zone.onchange = refreshReports;
       refreshReports();
       form.querySelector('button').disabled = false;
-      list.replaceChildren(...defects.data.map(defect => render(defect, manager, roster.data)));
+      list.replaceChildren(...defects.data.map(defect => render(defect, manager, roster.data, zones.data, reports.data)));
       status.textContent = defects.data.length ? '' : 'Дефектів поки немає.';
     } catch {
       if (current === requestId) status.textContent = 'Не вдалося завантажити дефекти. Спробуйте ще раз.';
@@ -66,7 +66,7 @@ export function mountQualityDefects(supabase, panel) {
     await reload();
   }
 
-  function render(defect, manager, roster) {
+  function render(defect, manager, roster, zones, reports) {
     const item = document.createElement('article');
     item.className = 'item';
     const heading = document.createElement('strong');
@@ -77,6 +77,45 @@ export function mountQualityDefects(supabase, panel) {
       line.textContent = text;
       item.append(line);
     }
+    const context = document.createElement('p');
+    const zone = zones.find(entry => entry.id === defect.zone_id);
+    const report = reports.find(entry => entry.id === defect.report_id);
+    context.textContent = [
+      zone?.name,
+      defect.report_id && (report?.description ?? 'Прив’язано до робочого звіту'),
+    ].filter(Boolean).join(' · ');
+    if (context.textContent) item.append(context);
+
+    const history = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = 'Історія порушення';
+    const events = document.createElement('ol');
+    const feedback = document.createElement('p');
+    feedback.setAttribute('role', 'status');
+    history.append(summary, feedback, events);
+    history.ontoggle = async () => {
+      if (!history.open) return;
+      const current = requestId;
+      feedback.textContent = 'Завантажуємо історію…';
+      events.replaceChildren();
+      try {
+        const { data, error } = await supabase.from('sbuild_quality_defect_events')
+          .select('revision,created_at,new_status,note').eq('defect_id', defect.id)
+          .order('revision', { ascending: false }).limit(100);
+        if (current !== requestId || !history.open) return;
+        if (error) throw error;
+        for (const event of data) {
+          const row = document.createElement('li');
+          const date = new Date(event.created_at).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' });
+          row.textContent = [date, states[event.new_status], event.note].filter(Boolean).join(' · ');
+          events.append(row);
+        }
+        feedback.textContent = data.length ? '' : 'Записів історії немає.';
+      } catch {
+        if (current === requestId && history.open) feedback.textContent = 'Не вдалося завантажити історію. Відкрийте її повторно.';
+      }
+    };
+    item.append(history);
     const base = { p_defect_id: defect.id, p_expected_revision: defect.revision };
     function action(label, input, operation, values) {
       const actionForm = document.createElement('form');
