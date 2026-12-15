@@ -43,7 +43,7 @@ export function groupSupplierDeliveries(assignments, shipments) {
   return [...suppliers.values()].sort((a, b) => a.supplier.localeCompare(b.supplier, 'uk'));
 }
 
-export function mountProcurementPlan(db, container, { project, assignments, showUnassigned, isCurrent }) {
+export function mountProcurementPlan(db, container, { project, assignments, showUnassigned, isCurrent, manualAssignment }) {
   if (!assignments.length && !showUnassigned) return () => {};
   const doc = container.ownerDocument;
   const panel = doc.createElement('details');
@@ -86,14 +86,33 @@ export function mountProcurementPlan(db, container, { project, assignments, show
           row.priority === 'urgent' ? 'термінова' : 'звичайна'].join(' · '))],
         ['Заявки без плану доставки', unscheduled.map(line)],
         ...(showUnassigned ? [['Погоджені заявки без відповідального',
-          unassigned ? unassigned.map(line) : ['Не вдалося повністю завантажити погоджені заявки.']]] : []),
+          unassigned ?? ['Не вдалося повністю завантажити погоджені заявки.']]] : []),
       ]) {
         const title = doc.createElement('h4');
         title.textContent = heading;
         const list = doc.createElement('ul');
-        for (const text of lines.length ? lines : ['Немає записів.']) {
+        for (const entry of lines.length ? lines : ['Немає записів.']) {
           const row = doc.createElement('li');
-          row.textContent = text;
+          const description = doc.createElement('span');
+          description.textContent = typeof entry === 'string' ? entry : line(entry);
+          row.append(description);
+          if (typeof entry !== 'string' && manualAssignment) {
+            const label = doc.createElement('label');
+            label.textContent = 'Відповідальний за заявку';
+            const select = doc.createElement('select');
+            select.append(new Option('Оберіть відповідального', ''));
+            for (const [id, name] of manualAssignment.candidates) select.append(new Option(name, id));
+            const button = doc.createElement('button');
+            button.type = 'button';
+            button.textContent = 'Передати заявку';
+            button.disabled = true;
+            select.onchange = () => { button.disabled = !select.value; };
+            button.onclick = () => {
+              if (valid() && select.value) void manualAssignment.submit(entry.id, select.value);
+            };
+            label.append(select);
+            row.append(label, button);
+          }
           list.append(row);
         }
         output.append(title, list);

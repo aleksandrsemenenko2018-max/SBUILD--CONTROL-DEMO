@@ -54,6 +54,19 @@ export function createProcurementRouting(sb, getContext) {
     if (result.data !== true) throw new Error('Налаштування маршруту не підтверджено.');
   }
 
+  async function manuallyAssign(view, request, manager) {
+    requireScope(view.scope);
+    if (view.scope.role !== 'owner' || !view.candidates.has(manager)) {
+      throw new Error('Оберіть відповідального з доступного списку цього об’єкта.');
+    }
+    const result = await sb.rpc('sbuild_manually_assign_material_request', {
+      p_project_id: view.scope.project, p_request_id: request, p_manager_id: manager,
+    });
+    requireScope(view.scope);
+    if (result.error) throw result.error;
+    if (result.data !== true) throw new Error('Передачу заявки не підтверджено.');
+  }
+
   async function acknowledge(view, request) {
     requireScope(view.scope);
     if (!view.assignments.some(row => row.request_id === request &&
@@ -66,7 +79,7 @@ export function createProcurementRouting(sb, getContext) {
     if (result.data !== true) throw new Error('Підтвердження заявки не отримано.');
   }
 
-  return { capture, current, allowed, read, save, acknowledge, reset: () => { generation++; } };
+  return { capture, current, allowed, read, save, manuallyAssign, acknowledge, reset: () => { generation++; } };
 }
 
 export function mountProcurementRouting(sb, root, getContext) {
@@ -143,6 +156,10 @@ export function mountProcurementRouting(sb, root, getContext) {
       if (!view.assignments.length) controls.append(make('p', 'Переданих заявок немає.'));
       const refreshPlan = mountProcurementPlan(sb, controls, {
         project: scope.project, assignments: view.assignments, showUnassigned: scope.role === 'owner', isCurrent: valid,
+        manualAssignment: scope.role === 'owner' ? {
+          candidates: view.candidates,
+          submit: (request, manager) => submit(() => routing.manuallyAssign(view, request, manager), 'Заявку передано.'),
+        } : null,
       });
       for (const row of view.assignments) {
         const line = make('div');

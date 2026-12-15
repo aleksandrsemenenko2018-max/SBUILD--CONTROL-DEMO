@@ -85,6 +85,58 @@ begin
 end;
 $$;
 
+savepoint manual_assignment;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009810',true);
+do $$
+declare
+  pid constant uuid := '00000000-0000-4000-8000-000000009801';
+  rid constant uuid := '00000000-0000-4000-8000-000000009821';
+  recipient constant uuid := '00000000-0000-4000-8000-000000009811';
+begin
+  begin
+    perform public.sbuild_manually_assign_material_request(pid,rid,'00000000-0000-4000-8000-000000009812');
+    raise exception 'Accepted a manager from another project';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform public.sbuild_manually_assign_material_request(pid,'00000000-0000-4000-8000-000000009823',recipient);
+    raise exception 'Accepted a request from another project';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform public.sbuild_manually_assign_material_request(pid,'00000000-0000-4000-8000-000000009824',recipient);
+    raise exception 'Assigned a request before approval';
+  exception when invalid_parameter_value then null; end;
+  assert public.sbuild_manually_assign_material_request(pid,rid,recipient);
+  assert public.sbuild_manually_assign_material_request(pid,rid,recipient);
+  begin
+    perform public.sbuild_manually_assign_material_request(pid,rid,auth.uid());
+    raise exception 'Overwrote the assignment';
+  exception when unique_violation then null; end;
+  assert (select count(*) from public.sbuild_material_request_assignments
+    where request_id = rid and manager_id = recipient) = 1;
+end;
+$$;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000009811',true);
+do $$
+begin
+  assert (select count(*) from public.sbuild_material_request_assignments
+    where request_id = '00000000-0000-4000-8000-000000009821') = 1;
+  begin
+    perform public.sbuild_manually_assign_material_request('00000000-0000-4000-8000-000000009801',
+      '00000000-0000-4000-8000-000000009821',auth.uid());
+    raise exception 'A nonowner assigned the request';
+  exception when insufficient_privilege then null; end;
+end;
+$$;
+reset role;
+do $$
+begin
+  assert (select count(*) from public.sbuild_audit_log
+    where entity_table = 'sbuild_material_request_assignments'
+    and entity_id = '00000000-0000-4000-8000-000000009821' and details->>'mode' = 'manual') = 1;
+end;
+$$;
+rollback to savepoint manual_assignment;
+
 reset role;
 delete from public.sbuild_project_members
 where project_id = '00000000-0000-4000-8000-000000009801' and user_id = '00000000-0000-4000-8000-000000009811';

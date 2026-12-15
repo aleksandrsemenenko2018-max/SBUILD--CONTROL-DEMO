@@ -11,6 +11,9 @@ test('approving a material request routes it to the configured recipient for ack
     unit: 'л', work_type: 'Фарбування', status: 'requested' };
   let manager = null;
   let assignment = null;
+  let manual = null;
+  const pending = { id: '00000000-0000-4000-8000-000000009880',
+    material_name: 'Ґрунт без відповідального', quantity: 6, unit: 'л', status: 'approved' };
   let shipment = null;
   let supplier;
   let overrun = null;
@@ -30,6 +33,14 @@ test('approving a material request routes it to the configured recipient for ack
         assert.equal(role, 'owner');
         assert.equal(body.p_project_id, project.id);
         manager = body.p_manager_id;
+        return { json: true };
+      }
+      if (pathname.endsWith('/rpc/sbuild_manually_assign_material_request')) {
+        assert.equal(role, 'owner');
+        assert.deepEqual(body, { p_project_id: project.id, p_request_id: pending.id, p_manager_id: foreman.id });
+        assert.equal(manual, null);
+        manual = { request_id: pending.id, manager_id: foreman.id, assigned_at: timestamp,
+          acknowledged_at: null, request: pending };
         return { json: true };
       }
       if (pathname.endsWith('/rpc/sbuild_acknowledge_material_request_assignment')) {
@@ -117,8 +128,7 @@ test('approving a material request routes it to the configured recipient for ack
             assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
             return { json: [
               ...(request.status === 'approved' ? [request] : []),
-              { id: '00000000-0000-4000-8000-000000009880', material_name: 'Ґрунт без відповідального',
-                quantity: 6, unit: 'л' },
+              pending,
             ] };
           }
           return { json: [request] };
@@ -137,14 +147,15 @@ test('approving a material request routes it to the configured recipient for ack
         }
         if (pathname.endsWith('/sbuild_material_shipments')) {
           assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
-          assert.ok(['eq.' + request.id, 'in.(' + request.id + ')'].includes(searchParams.get('request_id')));
+          assert.ok(['eq.' + request.id, 'eq.' + pending.id, 'in.(' + request.id + ')',
+            'in.(' + request.id + ',' + pending.id + ')'].includes(searchParams.get('request_id')));
           return { json: shipment ? [shipment] : [] };
         }
         if (pathname.endsWith('/sbuild_material_request_routes')) return { json: manager ? [{ manager_id: manager }] : [] };
         if (pathname.endsWith('/sbuild_material_request_assignments')) {
           assert.equal(searchParams.get('project_id'), 'eq.' + project.id);
           if (role !== 'owner') assert.equal(searchParams.get('manager_id'), 'eq.' + user.id);
-          return { json: assignment && (role === 'owner' || manager === user.id) ? [assignment] : [] };
+          return { json: [assignment, manual].filter(row => row && (role === 'owner' || row.manager_id === user.id)) };
         }
         return { json: [] };
       }
@@ -231,6 +242,15 @@ test('approving a material request routes it to the configured recipient for ack
     assert.equal(overrun.status, 'accepted');
     assert.equal(request.status, 'approved');
     assert.ok(flows.every(flow => !flow.seen.some(({ pathname }) => pathname.endsWith('/sbuild_record_inventory_once'))));
+    const pendingRow = ownerPage.getByRole('listitem').filter({ hasText: 'Ґрунт без відповідального · 6 л' });
+    assert.equal(await pendingRow.getByRole('button', { name: 'Передати заявку' }).isDisabled(), true);
+    await pendingRow.getByLabel('Відповідальний за заявку').selectOption(foreman.id);
+    await pendingRow.getByRole('button', { name: 'Передати заявку' }).click();
+    await ownerPage.getByText('Заявку передано.', { exact: true }).waitFor();
+    await ownerPage.getByText(/Ґрунт без відповідального · 6 л · Виконроб QA · Передано/).waitFor();
+    assert.equal(await ownerPage.getByRole('button', { name: 'Передати заявку' }).count(), 0);
+    assert.equal(await foremanPage.getByRole('button', { name: 'Передати заявку' }).count(), 0);
+    assert.equal(flows[0].seen.filter(row => row.pathname.endsWith('/sbuild_manually_assign_material_request')).length, 1);
     for (const flow of flows) flow.assertClean();
   } finally {
     await browser.close();

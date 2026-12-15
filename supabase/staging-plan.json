@@ -373,6 +373,7 @@
         "staged/material_request_integrity.sql"
       ]
     },
+    {"file": "staged/material_request_manual_assignment.sql", "after": ["staged/material_request_routing.sql"]},
     {
       "file": "staged/material_shipments.sql",
       "after": ["staged/material_request_routing.sql"]
