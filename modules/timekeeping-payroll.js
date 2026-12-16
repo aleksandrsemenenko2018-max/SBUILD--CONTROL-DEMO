@@ -198,7 +198,14 @@ export function mountAttendance({ sb, panel, getState }) {
     const { user, profile } = getState();
     const projectId = project.value;
     const workDate = date.value;
-    if (!user || !profile?.active || !['owner', 'foreman'].includes(profile.role) || !worker.value) return;
+    const shownWeek = week.value;
+    const sameContext = () => {
+      const state = getState();
+      return panel.open && user?.id === state.user?.id && state.profile?.active &&
+        profile?.role === state.profile.role && projectId === project.value;
+    };
+    const sameView = () => sameContext() && week.value === shownWeek;
+    if (save.disabled || !user || !profile?.active || !['owner', 'foreman'].includes(profile.role) || !worker.value) return;
     if (!workDate || workDate > todayInKyiv()) {
       local(message,'dateError');
       return;
@@ -215,16 +222,20 @@ export function mountAttendance({ sb, panel, getState }) {
           ...params, p_status: dayStatus.value === 'day_off' ? 'day_off' : meansPresent ? 'present' : 'absent',
         })
         : await sb.rpc('sbuild_record_daily_attendance', { ...params, p_present: meansPresent });
-      if (user.id !== getState().user?.id || projectId !== project.value) return;
+      if (!sameView()) return;
       if (error) {
         plain(message,error.message);
         return;
       }
-      week.value = mondayOf(workDate);
-      await load();
-      if (!message.textContent) local(message,'saved');
+      const recordedWeek = mondayOf(workDate);
+      week.value = recordedWeek;
+      const reading = load();
+      const refreshed = generation;
+      await reading;
+      if (sameContext() && week.value === recordedWeek && refreshed === generation && !message.textContent)
+        local(message,'saved');
     } catch {
-      if (user.id === getState().user?.id) local(message,'saveError');
+      if (sameView()) local(message,'saveError');
     } finally {
       save.disabled = false;
     }
