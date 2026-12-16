@@ -90,15 +90,16 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
       form.append(translated('button','create'));
       form.onsubmit = event => {
         event.preventDefault();
-        if (!live() || (!directory.value && !supplier.value.trim()) || !delivery.value) return;
+        if (sending || !live() || (!directory.value && !supplier.value.trim()) || !delivery.value) return;
         const values = { p_request_id: request, p_delivery_on: delivery.value, p_priority: priority.value,
           ...(directory.value ? { p_supplier_id: directory.value } : { p_supplier_name: supplier.value.trim() }) };
         const key = JSON.stringify(values);
         if (retry?.key !== key) retry = { key, id: crypto.randomUUID() };
         const operation = directory.value ? 'sbuild_create_material_shipment_from_supplier' : 'sbuild_create_material_shipment';
-        void save(operation, { ...values, p_id: retry.id }, value => {
-          if (value !== retry.id) return false;
-          retry = undefined;
+        const sent = retry;
+        void save(operation, { ...values, p_id: sent.id }, value => {
+          if (value !== sent.id) return false;
+          if (retry === sent) retry = undefined;
           return true;
         });
       };
