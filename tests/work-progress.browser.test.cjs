@@ -60,3 +60,29 @@ test('shows plan completion by operation and project unit and clears the old pro
     await browser.close();
   }
 });
+
+test('a missing approved volume does not present the remaining rows as a complete unit total',async()=>{
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No backend request expected');});
+  try {
+    const {page}=flow;
+    const url=siteOrigin+'/qa-work-progress.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><main></main>'}));
+    await page.goto(url);
+    await page.evaluate(async()=>{
+      const {renderWorkProgress}=await import('/modules/work-progress.js');
+      renderWorkProgress(document.querySelector('main'),[
+        {description:'Штукатурка',planned_quantity:10,approved_quantity:10,unit:'м²'},
+        {description:'Фарбування',planned_quantity:90,approved_quantity:null,unit:'м²'},
+        {description:'Монтаж',planned_quantity:4,approved_quantity:2,unit:'шт'},
+      ]);
+    });
+    const text=await page.locator('main').innerText();
+    assert.match(text,/Разом \(м²\) · Підсумок недоступний/);
+    assert.doesNotMatch(text,/Разом \(м²\).*100\s*%/);
+    assert.match(text,/Разом \(шт\).*2\/4.*50\s*%/);
+    assert.match(text,/Штукатурка.*10\/10.*100\s*%/);
+    assert.match(text,/Фарбування · Обсяг недоступний/);
+    flow.assertClean();
+  } finally {await flow.context.close();await browser.close();}
+});

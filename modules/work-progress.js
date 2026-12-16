@@ -15,6 +15,8 @@ export function renderWorkProgress(output, rows) {
   }
 
   const totals = new Map();
+  const incomplete = new Set();
+  let unknownUnit = false;
   const lines = document.createElement('ul');
   for (const row of rows) {
     const line = document.createElement('li');
@@ -24,6 +26,10 @@ export function renderWorkProgress(output, rows) {
     const name = String(row.description ?? '');
     if (planned === null || approved === null || !unit) {
       line.textContent = name + ' · Обсяг недоступний';
+      if (planned !== 0) {
+        if (unit) incomplete.add(unit);
+        else unknownUnit = true;
+      }
     } else if (planned === 0) {
       line.textContent = name + ' · Факт ' + quantity.format(approved) + ' ' + unit + ' · Без планового обсягу';
     } else {
@@ -40,10 +46,17 @@ export function renderWorkProgress(output, rows) {
     lines.append(line);
   }
 
-  for (const [unit, total] of totals) {
+  if (unknownUnit) {
+    const warning = document.createElement('p');
+    warning.textContent = 'Підсумки недоступні: не підтверджено одиницю виміру однієї з позицій.';
+    output.append(warning);
+  }
+  for (const unit of new Set([...totals.keys(), ...incomplete])) {
     const summary = document.createElement('p');
-    summary.textContent = 'Разом (' + unit + ') · ' + quantity.format(total.approved) + '/' +
-      quantity.format(total.planned) + ' · ' + percent.format(total.approved / total.planned);
+    const total = totals.get(unit);
+    const value = unknownUnit || incomplete.has(unit) ? 'Підсумок недоступний: не всі обсяги підтверджено.'
+      : quantity.format(total.approved) + '/' + quantity.format(total.planned) + ' · ' + percent.format(total.approved / total.planned);
+    summary.textContent = 'Разом (' + unit + ') · ' + value;
     output.append(summary);
   }
   output.append(lines);
