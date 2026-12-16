@@ -1,9 +1,22 @@
+import {getAppLanguage,translateAppText} from './app-language.js';
+
 const currencies = new Set(['USD', 'EUR', 'PLN']);
 const pageSize = 30;
 const decimalRate = /^\d{1,7}(?:\.\d{1,8})?$/;
 const effectiveDate = /^\d{4}-\d{2}-\d{2}$/;
 
 export function mountProjectFxHistory(db, panel) {
+  const language=getAppLanguage(panel.ownerDocument);
+  const label=(node,key,parameters)=>language?language.setText(node,'currencyUi.'+key,parameters):
+    (node.textContent=translateAppText('uk','currencyUi.'+key,parameters));
+  const clear=node=>language?language.setPlainText(node,''):(node.textContent='');
+  const scroll=panel.querySelector('[data-fx-scroll]');
+  scroll?.addEventListener('keydown',event=>{
+    if(event.target!==scroll||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||scroll.scrollWidth<=scroll.clientWidth)return;
+    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+    event.preventDefault();
+    scroll.scrollLeft+=(event.key==='ArrowRight'?1:-1)*40;
+  });
   const form = panel.querySelector('form');
   const save = form.querySelector('button[type=submit]');
   const load = form.querySelector('[data-fx-load]');
@@ -25,7 +38,7 @@ export function mountProjectFxHistory(db, panel) {
     revision = undefined;
     before = undefined;
     results.replaceChildren();
-    status.textContent = '';
+    clear(status);
     save.disabled = true;
     load.disabled = false;
     next.hidden = true;
@@ -35,12 +48,12 @@ export function mountProjectFxHistory(db, panel) {
     if (!append) clearResults();
     const scope = context();
     if (!actor || !scope.projectId || !panel.open || !currencies.has(scope.currency) || !effectiveDate.test(scope.date)) {
-      status.textContent = 'Оберіть валюту й дату курсу.';
+      label(status,'choose');
       return;
     }
     const request = ++ticket;
     const active = () => request === ticket && panel.open;
-    status.textContent = 'Завантажуємо історію курсів…';
+    label(status,'loading');
     load.disabled = true;
     next.hidden = true;
     try {
@@ -64,13 +77,13 @@ export function mountProjectFxHistory(db, panel) {
           line.insertCell().textContent = value;
         }
       }
-      status.textContent = notice || (results.rows.length ? '' : 'Для цієї дати курс ще не зафіксовано.');
+      notice?label(status,notice):results.rows.length?clear(status):label(status,'empty');
       next.hidden = data.length !== pageSize;
       save.disabled = false;
     } catch {
       if (!active()) return;
       clearResults();
-      status.textContent = 'Історія курсу недоступна. Повторіть завантаження.';
+      label(status,'error');
     } finally {
       if (active()) load.disabled = false;
     }
@@ -83,7 +96,7 @@ export function mountProjectFxHistory(db, panel) {
     const rate = form.elements.rate.value.trim().replace(',', '.');
     const source = form.elements.source.value.trim();
     if (!decimalRate.test(rate) || Number(rate) <= 0 || Number(rate) > 1000000 || !source || /[@\p{Cc}]/u.test(source)) {
-      status.textContent = 'Вкажіть додатний курс до восьми десяткових знаків та джерело.';
+      label(status,'invalidRate');
       return;
     }
     const values = { p_project_id: scope.projectId, p_currency: scope.currency, p_effective_on: scope.date,
@@ -94,7 +107,7 @@ export function mountProjectFxHistory(db, panel) {
     const active = () => request === ticket && panel.open;
     save.disabled = load.disabled = true;
     next.hidden = true;
-    status.textContent = 'Зберігаємо курс…';
+    label(status,'saving');
     try {
       const { data, error } = await db.rpc('sbuild_record_project_fx_quote', {
         ...values, p_operation_id: pending.id,
@@ -102,17 +115,17 @@ export function mountProjectFxHistory(db, panel) {
       if (!active()) return;
       if (error?.code === '40001') {
         pending = undefined;
-        await history(false, 'Курс змінився. Перевірте нову редакцію перед збереженням.');
+        await history(false,'conflict');
         return;
       }
       if (error || !Number.isSafeInteger(data) || data < 1) throw error || new Error();
       pending = undefined;
       form.elements.rate.value = '';
       form.elements.source.value = '';
-      await history(false, 'Курс збережено.');
+      await history(false,'saved');
     } catch {
       if (!active()) return;
-      status.textContent = 'Збереження не підтверджено. Повторіть із тими самими значеннями.';
+      label(status,'notSaved');
       save.disabled = load.disabled = false;
     }
   };

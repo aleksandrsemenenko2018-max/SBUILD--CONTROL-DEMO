@@ -678,6 +678,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #sbuildServiceVisits>div>form label,#sbuildServiceVisits [data-service-visits] article{min-width:0;max-width:100%}
 #sbuildServiceVisits>div>form input,#sbuildServiceVisits>div>form select{box-sizing:border-box;max-width:100%;min-width:0}
 #sbuildServiceVisits [data-service-visits] button{white-space:normal;max-width:100%;overflow-wrap:anywhere}
+#projectCurrencyPanel form[hidden],#projectFxHistory [hidden]{display:none!important}
+#projectFxHistory [data-fx-scroll]{max-width:100%;overflow:auto}
+#projectFxHistory [data-fx-scroll]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#projectFxHistory [data-fx-scroll] table{min-width:31rem}
+#projectFxHistory [data-fx-scroll] :is(th,td):is(:nth-child(2),:nth-child(3)){text-align:end;font-variant-numeric:tabular-nums}
 #zoneHierarchyForm{max-width:100%;min-width:0}
 #zoneHierarchyForm label,#zoneHierarchyList li{min-width:0;max-width:100%}
 #zoneHierarchyForm input,#zoneHierarchyForm select,#zoneHierarchyList button{max-width:100%;min-width:0;box-sizing:border-box}
@@ -796,22 +801,22 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </select></label>
 <details id="errorJournal" hidden><summary>Журнал помилок</summary><p role="status"></p><ul></ul></details><div id="projectList"></div><p id="projectFilterEmpty" class="hidden" role="status" data-i18n="projectList.empty">Немає об’єктів за вибраними умовами.</p>
 <details id="projectCurrencySettings" class="sbuild-department-fold">
-<summary>Валютні налаштування об’єктів</summary>
-<label>Об’єкт<select id="projectCurrencySelect"></select></label>
+<summary data-i18n="currencyUi.section">Валютні налаштування об’єктів</summary>
+<label><span data-i18n="currencyUi.project">Об’єкт</span><select id="projectCurrencySelect"></select></label>
 <details id="projectCurrencyPanel" hidden></details>
 <details id="projectFxHistory" hidden>
-<summary>Історія валютних курсів</summary>
+<summary data-i18n="currencyUi.history">Історія валютних курсів</summary>
 <form>
-<label>Валюта курсу<select name="currency"><option>USD</option><option>EUR</option><option>PLN</option></select></label>
-<label>Дата курсу<input name="date" type="date" required></label>
-<button type="button" data-fx-load>Показати історію курсу</button>
-<label>Гривень за одиницю<input name="rate" inputmode="decimal" maxlength="16" required></label>
-<label>Джерело курсу<input name="source" maxlength="120" required></label>
-<button type="submit" disabled>Зафіксувати курс</button>
+<label><span data-i18n="currencyUi.quoteCurrency">Валюта курсу</span><select name="currency"><option>USD</option><option>EUR</option><option>PLN</option></select></label>
+<label><span data-i18n="currencyUi.quoteDate">Дата курсу</span><input name="date" type="date" required></label>
+<button type="button" data-fx-load data-i18n="currencyUi.showHistory">Показати історію курсу</button>
+<label><span data-i18n="currencyUi.rate">Гривень за одиницю</span><input name="rate" inputmode="decimal" maxlength="16" required></label>
+<label><span data-i18n="currencyUi.source">Джерело курсу</span><input name="source" maxlength="120" required></label>
+<button type="submit" disabled data-i18n="currencyUi.saveRate">Зафіксувати курс</button>
 </form>
 <p role="status"></p>
-<div style="overflow-x:auto"><table><thead><tr><th scope="col">Дата</th><th scope="col">Редакція</th><th scope="col">UAH за одиницю</th><th scope="col">Джерело</th></tr></thead><tbody></tbody></table></div>
-<button type="button" data-fx-next hidden>Попередні редакції курсу</button>
+<div data-fx-scroll role="region" tabindex="0" aria-label="Таблиця історії курсів" data-i18n-label="currencyUi.region"><table><thead><tr><th scope="col" data-i18n="currencyUi.date">Дата</th><th scope="col" data-i18n="currencyUi.revision">Редакція</th><th scope="col" data-i18n="currencyUi.uah">UAH за одиницю</th><th scope="col" data-i18n="currencyUi.sourceHeader">Джерело</th></tr></thead><tbody></tbody></table></div>
+<button type="button" data-fx-next hidden data-i18n="currencyUi.older">Попередні редакції курсу</button>
 </details>
 </details><details id="sbuildZoneHierarchy" class="sbuild-department-fold">
 <summary data-i18n="zoneHierarchy.section">Поверхи, приміщення та сегменти</summary>

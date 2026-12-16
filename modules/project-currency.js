@@ -1,3 +1,5 @@
+import {getAppLanguage,translateAppText} from './app-language.js';
+
 const currencies = ['UAH', 'USD', 'EUR', 'PLN'];
 
 function projectPreference(data) {
@@ -10,14 +12,19 @@ function projectPreference(data) {
 
 export function mountProjectCurrency({ sb, panel }) {
   panel.innerHTML = `
-    <summary>Валюта об’єкта</summary>
-    <p>Валюта за замовчуванням для нових операцій із явним зазначенням валюти. Попередні записи зберігають свої валюти.</p>
+    <summary data-i18n="currencyUi.preferences">Валюта об’єкта</summary>
+    <p data-i18n="currencyUi.explain">Валюта за замовчуванням для нових операцій із явним зазначенням валюти. Попередні записи зберігають свої валюти.</p>
     <p data-project-currency-value></p>
     <form hidden>
-      <label>Валюта нових операцій <select name="currency" required></select></label>
-      <button type="submit">Зберегти валюту об’єкта</button>
+      <label><span data-i18n="currencyUi.currencyNew">Валюта нових операцій</span> <select name="currency" required></select></label>
+      <button type="submit" data-i18n="currencyUi.saveCurrency">Зберегти валюту об’єкта</button>
     </form>
     <p role="status"></p>`;
+  const language=getAppLanguage(panel.ownerDocument);
+  const label=(node,key,parameters)=>language?language.setText(node,'currencyUi.'+key,parameters):
+    (node.textContent=translateAppText('uk','currencyUi.'+key,parameters));
+  const clear=node=>language?language.setPlainText(node,''):(node.textContent='');
+  language?.render();
   const current = panel.querySelector('[data-project-currency-value]');
   const form = panel.querySelector('form');
   const select = form.elements.currency;
@@ -42,25 +49,25 @@ export function mountProjectCurrency({ sb, panel }) {
     const context = scope;
     preference = null;
     form.hidden = true;
-    current.textContent = '';
+    clear(current);
     button.disabled = false;
-    message.textContent = '';
+    clear(message);
     if (!context) return;
 
-    message.textContent = 'Завантаження валюти…';
+    label(message,'loadingCurrency');
     try {
       const { data, error } = await sb.rpc('sbuild_project_currency', { p_project_id: context.projectId });
       if (request !== generation) return;
       if (error) throw error;
       preference = projectPreference(data);
-      current.textContent = 'Поточна валюта за замовчуванням: ' + preference.currency;
+      label(current,'current',{message:preference.currency});
       select.value = preference.currency;
       form.hidden = !context.owner;
-      message.textContent = '';
+      clear(message);
       publish(context.projectId, preference);
     } catch {
       if (request !== generation) return;
-      message.textContent = 'Налаштування валюти цього об’єкта недоступне.';
+      label(message,'currencyUnavailable');
       publish(context.projectId, null);
     }
   }
@@ -75,29 +82,29 @@ export function mountProjectCurrency({ sb, panel }) {
     const ticket = JSON.stringify([context.actor, params]);
     if (!pending.has(ticket)) pending.set(ticket, crypto.randomUUID());
     button.disabled = true;
-    message.textContent = 'Збереження…';
+    label(message,'currencySaving');
     try {
       const { error } = await sb.rpc('sbuild_set_project_currency', { ...params, p_change_id: pending.get(ticket) });
       if (!error || error.code === '40001') pending.delete(ticket);
       if (request !== generation) return;
       if (error?.code === '40001') {
         await refresh();
-        if (scope === context && preference) message.textContent = 'Валюта змінилася. Перевірте чинне налаштування.';
+        if (scope === context && preference) label(message,'currencyChanged');
         return;
       }
       if (error?.code === 'PGRST202' || error?.code === '42883' || error?.code === '42501') {
         preference = null;
         form.hidden = true;
-        current.textContent = '';
+        clear(current);
         publish(context.projectId, null);
-        message.textContent = 'Налаштування валюти цього об’єкта недоступне.';
+        label(message,'currencyUnavailable');
         return;
       }
       if (error) throw error;
       await refresh();
-      if (scope === context && preference) message.textContent = 'Валюту об’єкта збережено.';
+      if (scope === context && preference) label(message,'currencySaved');
     } catch {
-      if (request === generation) message.textContent = 'Зміни не підтверджено. Повторіть той самий вибір.';
+      if (request === generation) label(message,'currencyNotSaved');
     } finally {
       if (request === generation) button.disabled = false;
     }
