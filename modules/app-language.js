@@ -874,6 +874,7 @@ const translations = Object.freeze({
   'urgentService.sending': ["Надсилання термінового звернення…", "Отправляем срочное обращение…", "Sending urgent request…"],
   'urgentService.accepted': ["Термінове звернення прийнято. Його можна переглянути в розділі проблем об’єкта.", "Срочное обращение принято. Его можно посмотреть в разделе проблем объекта.", "Urgent request received. Open the project issues to view it."],
   'urgentService.retry': ["Не вдалося підтвердити звернення. Повторіть надсилання з тими самими даними.", "Не удалось подтвердить обращение. Повторите отправку с теми же данными.", "Could not confirm the request. Retry with the same information."],
+  'workerReports.tableTitle': ['Звіти за вибраний період', 'Отчёты за выбранный период', 'Reports for the selected period'],
   'language.label': ['Мова інтерфейсу', 'Язык интерфейса', 'Interface language'],
   'nav.back': ['Назад', 'Назад', 'Back'],
   'nav.home': ['Головна', 'Главная', 'Home'],

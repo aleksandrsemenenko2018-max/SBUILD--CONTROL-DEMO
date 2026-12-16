@@ -1,0 +1,38 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
+
+test('worker period report keeps names and quantities in a keyboard-scrollable table', async () => {
+  const browser = await launchBrowser();
+  const flow = await openPage(browser, () => undefined, {viewport:{width:440,height:920}});
+  try {
+    const { page } = flow;
+    await page.clock.setFixedTime(new Date('2026-12-15T12:00:00Z'));
+    const url = siteOrigin + '/worker-report-table-test.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`
+      <!doctype html><meta charset="utf-8"><details></details><script type="module">
+      import { mountWorkerReportPeriods } from '/modules/worker-report-periods.js';
+      const profile={ role:'worker', active:true };
+      const row={id:'id',project_id:'A',worker_id:'test',work_date:'2026-12-15',description:'Робота QA',unit:'м²',quantity:7.5,status:'submitted'};
+      const db={from(){const q={select(){return q},eq(){return q},gte(){return q},lte(){return q},order(){return q},
+        limit(){return Promise.resolve({data:[row]})}};return q;}};
+      mountWorkerReportPeriods({db,panel:document.querySelector('details'),
+        getState:()=>({user:{id:'test'},profile,projects:[{id:'A',name:'Синтетичний об’єкт'}]})});
+      </script>`}));
+    await page.goto(url);
+    await page.locator('summary').click();
+    await page.locator('select[name=project]').selectOption('A');
+    await page.locator('button[type=submit]').click();
+    const region=page.getByRole('region',{name:'Звіти за вибраний період'});
+    await region.getByText('Робота QA',{exact:true}).waitFor();
+    await region.focus();
+    assert.ok(await region.evaluate(element=>element===document.activeElement && element.scrollWidth>element.clientWidth));
+    await page.keyboard.press('ArrowRight');
+    await page.waitForFunction(()=>document.querySelector('[role=region]').scrollLeft>0);
+    assert.match(await region.getByRole('cell',{name:/7,5/}).innerText(),/7,5 м²/);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

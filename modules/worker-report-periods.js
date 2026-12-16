@@ -172,6 +172,8 @@ export function mountWorkerReportPeriods({ db, panel, getState }) {
     }
     if (!rows.length) return;
     const table = document.createElement('table');
+    table.style.minWidth = '34rem';
+    i18n.setText(table.createCaption(), 'workerReports.tableTitle');
     const header = table.createTHead().insertRow();
     for (const key of ['date', 'work', 'quantity', 'state']) {
       const cell = document.createElement('th');
@@ -187,12 +189,22 @@ export function mountWorkerReportPeriods({ db, panel, getState }) {
       i18n.setText(date, 'workerReports.dateValue', () => ({ date: formatDate(item.work_date) }));
       row.insertCell().append(date);
       row.insertCell().textContent = item.description;
-      setQuantity(row.insertCell(), item.quantity, item.unit);
+      const quantity = row.insertCell();
+      setQuantity(quantity, item.quantity, item.unit);
+      quantity.style.textAlign='end';
+      quantity.style.fontVariantNumeric='tabular-nums';
       const state = row.insertCell();
       if (supportedStatuses.has(item.status)) i18n.setText(state, 'workerReports.status.' + item.status);
       else state.textContent = '—';
     }
-    result.replaceChildren(table);
+    const region=document.createElement('div');
+    region.setAttribute('role','region');
+    region.setAttribute('data-i18n-label','workerReports.tableTitle');
+    region.tabIndex=0;
+    region.style.overflowX='auto';
+    region.append(table);
+    result.replaceChildren(region);
+    i18n.render();
   }
 
   function selectedPeriod() {
