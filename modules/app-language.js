@@ -809,6 +809,13 @@ const translations = Object.freeze({
   'customer.archive': ["Архів прихованих робіт","Архив скрытых работ","Concealed work archive"],
   'app.title': ['S-BUILD Control · Кабінет', 'S-BUILD Control · Кабинет', 'S-BUILD Control · Workspace'],
   'app.tagline': ['Управління будівництвом', 'Управление строительством', 'Construction management'],
+  'install.title': ['На головний екран', 'На главный экран', 'Add to Home Screen'],
+  'install.action': ['Встановити S-BUILD Control', 'Установить S-BUILD Control', 'Install S-BUILD Control'],
+  'install.manual': [
+    'У меню браузера виберіть «Встановити застосунок» або «Додати на головний екран». У Safari на iPhone: «Поділитися» → «На початковий екран».',
+    'В меню браузера выберите «Установить приложение» или «Добавить на главный экран». В Safari на iPhone: «Поделиться» → «На экран Домой».',
+    'In the browser menu, choose Install app or Add to Home Screen. In Safari on iPhone, choose Share → Add to Home Screen.',
+  ],
   'language.label': ['Мова інтерфейсу', 'Язык интерфейса', 'Interface language'],
   'nav.back': ['Назад', 'Назад', 'Back'],
   'nav.home': ['Головна', 'Главная', 'Home'],
