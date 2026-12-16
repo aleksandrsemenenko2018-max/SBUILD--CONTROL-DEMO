@@ -710,6 +710,12 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #weeklyPayrollReview [hidden]{display:none!important}
 #financeAdjustmentRules form :is(input,select,button),#financeAdjustmentPreview form :is(input,select,button){max-width:100%;min-width:0;box-sizing:border-box}
 #financeAdjustmentRules [hidden],#financeAdjustmentPreview [hidden]{display:none!important}
+#estimateWorkerCosts [data-estimate-cost-region]{max-width:100%;overflow:auto}
+#estimateWorkerCosts [data-estimate-cost-region]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#estimateWorkerCosts table{min-width:35rem}
+#estimateWorkerCosts [data-estimate-cost-next][hidden]{display:none!important}
+:is(#workerProductionFinance,#brigadeFinance,#transportForecast) form{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+:is(#workerProductionFinance,#brigadeFinance,#transportForecast) form :is(label,input,button){max-width:100%;min-width:0;box-sizing:border-box}
 #pdfEstimateTableRegion{max-width:100%;overflow:auto}
 #pdfEstimateTableRegion:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #pdfEstimateTableRegion table{min-width:60rem}
@@ -909,11 +915,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div data-finance-rules></div>
 </details>
 <details id="estimateWorkerCosts" class="sbuild-department-fold" hidden>
-<summary>Вартість робіт за кошторисом</summary>
-<p>Погоджені позиції з фіксованою ставкою та фактичні нарахування за пов’язаними звітами.</p>
+<summary data-i18n="estimateLabour.section">Вартість робіт за кошторисом</summary>
+<p data-i18n="estimateLabour.intro">Погоджені позиції з фіксованою ставкою та фактичні нарахування за пов’язаними звітами.</p>
 <p role="status"></p>
-<div style="overflow-x:auto"><table><thead><tr><th scope="col">Позиція</th><th scope="col">Обсяг, факт / план</th><th scope="col">Планова вартість</th><th scope="col">Фактична вартість</th><th scope="col">Стан</th></tr></thead><tbody></tbody></table></div>
-<button type="button" data-estimate-cost-next hidden>Наступні позиції</button>
+<div data-estimate-cost-region role="region" tabindex="0" aria-label="Таблиця планової та фактичної вартості" data-i18n-label="estimateLabour.region"><table><thead><tr><th scope="col" data-i18n="estimateLabour.item">Позиція</th><th scope="col" data-i18n="estimateLabour.volume">Обсяг, факт / план</th><th scope="col" data-i18n="estimateLabour.planned">Планова вартість</th><th scope="col" data-i18n="estimateLabour.actual">Фактична вартість</th><th scope="col" data-i18n="estimateLabour.state">Стан</th></tr></thead><tbody></tbody></table></div>
+<button type="button" data-estimate-cost-next hidden data-i18n="estimateLabour.more">Наступні позиції</button>
 </details>
 <details id="financeCashProjection" class="sbuild-department-fold" hidden>
 <summary data-i18n="cashProjection.section">Чернетка руху коштів</summary>
@@ -986,38 +992,38 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <ol id="projectLedgerHistory"></ol>
 <button id="projectLedgerMore" type="button" hidden data-i18n="ledgerEntry.more">Показати ще</button>
 <details id="brigadeFinance" class="sbuild-department-fold" hidden>
-<summary>Аналітика погоджень бригад</summary>
-<p>Суми розподілу за тижнями. Фактичні виплати ведуться у відомості.</p>
+<summary data-i18n="brigadeAnalytics.section">Аналітика погоджень бригад</summary>
+<p data-i18n="brigadeAnalytics.intro">Суми розподілу за тижнями. Фактичні виплати ведуться у відомості.</p>
 <form>
-<label>Перший тиждень<input type="date" name="first" required></label>
-<label>Останній тиждень<input type="date" name="last" required></label>
-<button type="submit">Показати розподіли</button>
+<label><span data-i18n="brigadeAnalytics.first">Перший тиждень</span><input type="date" name="first" required></label>
+<label><span data-i18n="brigadeAnalytics.last">Останній тиждень</span><input type="date" name="last" required></label>
+<button type="submit" data-i18n="brigadeAnalytics.show">Показати розподіли</button>
 </form>
 <p role="status"></p><ul></ul>
 </details>
 <details id="transportForecast" class="sbuild-department-fold" hidden>
-<summary>План і факт транспортних витрат</summary>
+<summary data-i18n="transportAnalytics.section">План і факт транспортних витрат</summary>
 <ul></ul>
 <form data-forecast-form>
-<label>Дата плану<input type="date" name="date" required></label>
-<label>Запланована сума, грн<input name="amount" inputmode="decimal" required maxlength="17"></label>
-<label>Опис<input name="description" required maxlength="240"></label>
-<button type="submit">Підтвердити план</button>
+<label><span data-i18n="transportAnalytics.date">Дата плану</span><input type="date" name="date" required></label>
+<label><span data-i18n="transportAnalytics.amount">Запланована сума, грн</span><input name="amount" inputmode="decimal" required maxlength="17"></label>
+<label><span data-i18n="transportAnalytics.description">Опис</span><input name="description" required maxlength="240"></label>
+<button type="submit" data-i18n="transportAnalytics.save">Підтвердити план</button>
 </form>
 <form data-forecast-match hidden>
-<label>План<select name="forecast" required></select></label>
-<label>Фактична витрата<select name="actual" required></select></label>
-<button type="submit">Зіставити з фактом</button>
+<label><span data-i18n="transportAnalytics.plan">План</span><select name="forecast" required></select></label>
+<label><span data-i18n="transportAnalytics.actual">Фактична витрата</span><select name="actual" required></select></label>
+<button type="submit" data-i18n="transportAnalytics.match">Зіставити з фактом</button>
 </form>
 <p role="status"></p>
 </details>
 <details id="workerProductionFinance" class="sbuild-department-fold" hidden>
-<summary>Виробіток і нарахування за працівниками</summary>
-<p>Затверджені роботи за зафіксованими ставками до розподілу бригади, утримань і виплат.</p>
+<summary data-i18n="productionLabour.section">Виробіток і нарахування за працівниками</summary>
+<p data-i18n="productionLabour.intro">Затверджені роботи за зафіксованими ставками до розподілу бригади, утримань і виплат.</p>
 <form>
-<label>Початок періоду<input name="start" type="date" required></label>
-<label>Кінець періоду<input name="end" type="date" required></label>
-<button type="submit">Показати нарахування</button>
+<label><span data-i18n="productionLabour.start">Початок періоду</span><input name="start" type="date" required></label>
+<label><span data-i18n="productionLabour.end">Кінець періоду</span><input name="end" type="date" required></label>
+<button type="submit" data-i18n="productionLabour.show">Показати нарахування</button>
 </form>
 <p role="status"></p>
 <ul></ul>

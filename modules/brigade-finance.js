@@ -1,6 +1,9 @@
+import { localizedUi } from './app-language.js';
+
 const money = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
 
 export function mountBrigadeFinance({ sb, panel, getScope }) {
+  const ui = localizedUi(panel.ownerDocument, 'brigadeAnalytics');
   const form = panel.querySelector('form');
   const list = panel.querySelector('ul');
   const status = panel.querySelector('[role=status]');
@@ -11,7 +14,7 @@ export function mountBrigadeFinance({ sb, panel, getScope }) {
   function clear() {
     revision++;
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     button.disabled = false;
   }
 
@@ -26,7 +29,7 @@ export function mountBrigadeFinance({ sb, panel, getScope }) {
     clear();
     const monday = value => new Date(value + 'T12:00:00Z').getUTCDay() === 1;
     if (!monday(first) || !monday(last) || last < first) {
-      status.textContent = 'Оберіть понеділки першого і останнього тижня.';
+      ui.text(status, 'invalid');
       return;
     }
     const request = revision;
@@ -45,15 +48,16 @@ export function mountBrigadeFinance({ sb, panel, getScope }) {
         const approved = row.approved_kopecks != null;
         const amount = approved ? row.approved_kopecks : row.pending_kopecks;
         const production = row.production_totals?.map(entry => entry.quantity + ' ' + entry.unit).join(' · ');
-        item.textContent = [row.team_name, row.week_start, approved ? 'Погоджено' : 'На погодженні',
-          money.format(Number(amount) / 100), production].filter(Boolean).join(' · ');
+        ui.text(item, 'line', t => ({message: [row.team_name, row.week_start, t(approved ? 'brigadeAnalytics.approved' : 'brigadeAnalytics.pending'),
+          money.format(Number(amount) / 100), production].filter(Boolean).join(' · ')}));
         list.append(item);
       }
-      status.textContent = data.length ? '' : 'За вибрані тижні розподілів немає.';
+      if (data.length) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
       if (current()) {
         list.replaceChildren();
-        status.textContent = 'Не вдалося завантажити аналітику.';
+        ui.text(status, 'failed');
       }
     } finally {
       if (current()) button.disabled = false;

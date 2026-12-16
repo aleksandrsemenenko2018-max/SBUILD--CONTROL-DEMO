@@ -22,3 +22,13 @@ decision to cancel. The combined mobile-sized browser scenario uses only
 synthetic read responses and asserts that it performs no writes. This does
 not change approval rules or close the remaining live/physical acceptance for
 №11 or №16.
+
+### Labour cost and worker output
+
+Estimate plan/actual and worker output labels translate in place, including
+missing inputs/rates and loading states. The estimate table has a labelled,
+keyboard-scrollable region; it retains the reported numbers and scope without
+refetching when the language changes.
+Crew-weekly approval analytics and transport plan/actual also translate
+without changing the recorded totals or resetting the owner's unsaved notes.
+All four views share one targeted browser check with read-only synthetic inputs.

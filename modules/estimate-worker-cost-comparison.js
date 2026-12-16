@@ -1,3 +1,5 @@
+import { localizedUi } from './app-language.js';
+
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const decimalCents = value => typeof value === 'string' && /^\d{1,35}$/.test(value);
 const pageSize = 50;
@@ -8,6 +10,7 @@ function amount(cents) {
 }
 
 export function mountEstimateWorkerCosts(db, panel) {
+  const ui = localizedUi(panel.ownerDocument, 'estimateLabour');
   const status = panel.querySelector('[role=status]');
   const results = panel.querySelector('tbody');
   const next = panel.querySelector('[data-estimate-cost-next]');
@@ -25,7 +28,7 @@ export function mountEstimateWorkerCosts(db, panel) {
       results.replaceChildren();
     }
     next.hidden = true;
-    status.textContent = 'Завантажуємо план і факт…';
+    ui.text(status, 'loading');
     try {
       const { data, error } = await db.rpc('sbuild_owner_estimate_worker_plan_fact', {
         p_project_id: project,
@@ -43,23 +46,33 @@ export function mountEstimateWorkerCosts(db, panel) {
         const planned = BigInt(row.planned_worker_cents);
         const actual = row.actual_incomplete ? null : BigInt(row.actual_worker_cents);
         const line = results.insertRow();
-        const state = actual === null ? 'Неповні дані' : actual > planned ? 'Перевищення' : 'У межах плану';
+        const state = actual === null ? 'partial' : actual > planned ? 'over' : 'within';
         const quantities = row.actual_quantity + ' / ' + row.planned_quantity + ' ' + row.unit;
-        for (const value of [row.description, quantities, amount(planned), actual === null ? 'Невідомо' : amount(actual), state]) {
-          line.insertCell().textContent = value;
-        }
+        for (const value of [row.description, quantities, amount(planned)]) line.insertCell().textContent = value;
+        const amountCell = line.insertCell();
+        if (actual === null) ui.text(amountCell, 'unknown');
+        else amountCell.textContent = amount(actual);
+        ui.text(line.insertCell(), state);
       }
       cursor = data.at(-1)?.estimate_item_id;
       next.hidden = data.length !== pageSize;
-      status.textContent = results.rows.length ? '' : 'Погоджених позицій із фіксованою ставкою немає.';
+      if (results.rows.length) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
       if (!current()) return;
       next.hidden = !append;
-      status.textContent = 'Не вдалося отримати план і факт за кошторисом.';
+      ui.text(status, 'failed');
     }
   }
 
   panel.ontoggle = () => { if (panel.open) void load(); else request++; };
+  const region = panel.querySelector('[data-estimate-cost-region]');
+  region.addEventListener('keydown', event => {
+    if (event.target !== region || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        !['ArrowLeft', 'ArrowRight'].includes(event.key) || region.scrollWidth <= region.clientWidth) return;
+    event.preventDefault();
+    region.scrollLeft += event.key === 'ArrowRight' ? 80 : -80;
+  });
   next.onclick = () => void load(true);
   return {
     setScope(nextActor, nextProject) {
@@ -72,7 +85,7 @@ export function mountEstimateWorkerCosts(db, panel) {
       panel.hidden = !actor || !project;
       next.hidden = true;
       results.replaceChildren();
-      status.textContent = '';
+      ui.clear(status);
     },
   };
 }

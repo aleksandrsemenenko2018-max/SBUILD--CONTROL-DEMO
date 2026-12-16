@@ -1,8 +1,10 @@
+import { localizedUi } from './app-language.js';
 import { parseLedgerAmount } from './project-finance-ledger.js';
 
 const money = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
 
 export function mountTransportForecast({ sb, panel, getScope }) {
+  const ui = localizedUi(panel.ownerDocument, 'transportAnalytics');
   const add = panel.querySelector('[data-forecast-form]');
   const match = panel.querySelector('[data-forecast-match]');
   const result = panel.querySelector('ul');
@@ -19,7 +21,7 @@ export function mountTransportForecast({ sb, panel, getScope }) {
     match.elements.forecast.replaceChildren();
     match.elements.actual.replaceChildren();
     match.hidden = true;
-    status.textContent = '';
+    ui.clear(status);
   }
 
   async function refresh() {
@@ -27,7 +29,7 @@ export function mountTransportForecast({ sb, panel, getScope }) {
     const request = generation;
     const scope = getScope();
     if (!scope || !panel.open) return;
-    status.textContent = 'Завантажуємо прогноз…';
+    ui.text(status, 'loading');
     try {
       const [forecasts, actuals] = await Promise.all([
         sb.from('sbuild_project_transport_reconciliation').select('id,planned_on,description,planned_cents,actual_cents,remaining_cents')
@@ -40,8 +42,10 @@ export function mountTransportForecast({ sb, panel, getScope }) {
       if (forecasts.error || actuals.error) throw new Error();
       for (const row of forecasts.data || []) {
         const item = panel.ownerDocument.createElement('li');
-        item.textContent = row.planned_on + ' · ' + row.description + ' · План ' + money.format(Number(row.planned_cents) / 100) +
-          ' · Факт ' + money.format(Number(row.actual_cents) / 100) + ' · Залишок ' + money.format(Number(row.remaining_cents) / 100);
+        ui.text(item, 'item', {
+          date: row.planned_on, name: row.description, start: money.format(Number(row.planned_cents) / 100),
+          end: money.format(Number(row.actual_cents) / 100), message: money.format(Number(row.remaining_cents) / 100),
+        });
         result.append(item);
         match.elements.forecast.add(new Option(row.planned_on + ' · ' + row.description, row.id));
       }
@@ -50,9 +54,10 @@ export function mountTransportForecast({ sb, panel, getScope }) {
           ' · ' + money.format(Number(row.amount_cents) / 100), row.id));
       }
       match.hidden = !match.elements.forecast.length || !match.elements.actual.length;
-      status.textContent = result.childElementCount ? '' : 'Підтверджених планів немає.';
+      if (result.childElementCount) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
-      if (current(request, scope)) status.textContent = 'Звірка транспорту недоступна.';
+      if (current(request, scope)) ui.text(status, 'unavailable');
     }
   }
 
@@ -71,7 +76,7 @@ export function mountTransportForecast({ sb, panel, getScope }) {
           await refresh();
         }
       } catch {
-        if (current(request, scope)) status.textContent = 'Дію не підтверджено. Перевірте дані й повторіть.';
+        if (current(request, scope)) ui.text(status, 'unconfirmed');
       } finally {
         button.disabled = false;
       }
