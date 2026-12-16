@@ -30,9 +30,10 @@ window.addPdf=(projectId, suffix, title, content, overridePath) => {
 };
 const sb={
   from(){
-    let projectId;
-    return {select(){return this;},eq(_,value){projectId=value;return this;},order(){return this;},
-      async limit(){return {data:records.filter(row=>row.project_id===projectId)};}};
+    let projectId, before;
+    return {select(){return this;},eq(_,value){projectId=value;return this;},lt(_,value){before=value;return this;},order(){return this;},
+      async limit(count){return {data:records.filter(row=>row.project_id===projectId && (!before || row.id<before))
+        .sort((left,right)=>right.id.localeCompare(left.id)).slice(0,count)};}};
   },
   storage:{ from(bucket) {return {
     async upload(path, blob, options){
@@ -152,5 +153,24 @@ test('internal member opens only scoped valid blobs and ignores late downloads a
       id:'00000000-0000-4000-8000-000000000902',projectId:siteB,roomId:null,title:'План Б',
       type:'application/pdf',head:'%PDF-',
     }]);
+  });
+});
+
+test('private PDF cabinet shows older documents beyond the first hundred in the same project', async () => {
+  await withPdfCabinet(async page => {
+    await page.evaluate(async ({siteA,siteB}) => {
+      for (let i=1;i<=101;i++) window.addPdf(siteA,String(i).padStart(12,'0'),'Документ '+i,'%PDF-1.4 synthetic local PDF');
+      window.addPdf(siteB,'000000000001','Інший об’єкт','%PDF-1.4 foreign PDF');
+      await window.setScope(siteA,'worker');
+    },{siteA,siteB});
+    assert.equal(await page.getByRole('listitem').count(),100);
+    const older = page.getByText('Документ 1 ·', {exact:false});
+    assert.equal(await older.count(),0);
+    const next = page.getByRole('button',{name:'Показати більше PDF'});
+    await next.click();
+    await older.waitFor();
+    assert.equal(await page.getByRole('listitem').count(),101);
+    assert.equal(await page.getByText('Інший об’єкт',{exact:false}).count(),0);
+    assert.equal(await next.count(),0);
   });
 });

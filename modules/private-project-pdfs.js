@@ -1,6 +1,7 @@
 import { isStorageObjectPath, pdfPreviewBlob } from './upload-safety.js';
 
 const bucket = 'sbuild-project-pdfs';
+const pageSize = 100;
 const limit = 15 * 1024 * 1024;
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const uuidFile = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.pdf$/i;
@@ -41,6 +42,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     </fieldset>
     <p data-pdf-status role="status"></p>
     <ul data-pdf-list></ul>
+    <button type="button" data-pdf-next hidden>Показати більше PDF</button>
   `;
   const upload = panel.querySelector('[data-pdf-upload]');
   const title = panel.querySelector('[data-pdf-title]');
@@ -50,6 +52,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
   const retry = panel.querySelector('[data-pdf-retry]');
   const status = panel.querySelector('[data-pdf-status]');
   const list = panel.querySelector('[data-pdf-list]');
+  const nextPage = panel.querySelector('[data-pdf-next]');
   const attempts = new Map();
   let context = null;
 
@@ -85,6 +88,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     status.textContent = '';
     upload.hidden = true;
     panel.hidden = true;
+    nextPage.hidden = true;
   }
 
   function reset() {
@@ -125,6 +129,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     const next = scope();
     context = null;
     list.replaceChildren();
+    nextPage.hidden = true;
     status.textContent = '';
     panel.hidden = !next;
     upload.hidden = true;
@@ -133,7 +138,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
       return;
     }
     if (previous && previous.actor !== next.actor) attempts.clear();
-    const expected = { actor:next.actor,role:next.role,projectId:next.projectId,rooms:eligibleRooms(next) };
+    const expected = { actor:next.actor,role:next.role,projectId:next.projectId,rooms:eligibleRooms(next), cursor:null, loading:false };
     context = expected;
     const previousRoom = previous?.actor === next.actor && previous.projectId === next.projectId ? room.value : '';
     if (!previous || previous.actor !== next.actor || previous.projectId !== next.projectId) picker.value = title.value = '';
@@ -142,22 +147,42 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     renderUpload(expected);
     const pending = attempts.get(key(expected));
     status.textContent = pending ? 'Є незавершене завантаження PDF. Повторіть той самий запис.' : 'Завантажуємо список PDF…';
+    await loadPage(expected, false);
+  }
+
+  async function loadPage(expected, append) {
+    if (!current(expected) || expected.loading || (append && !expected.cursor)) return;
+    expected.loading = true;
+    nextPage.disabled = true;
     try {
-      const { data,error } = await sb.from('sbuild_project_pdfs')
-        .select('id,project_id,room_id,storage_path,title,file_size').eq('project_id',expected.projectId)
-        .order('id',{ ascending:false }).limit(100);
+      let query = sb.from('sbuild_project_pdfs')
+        .select('id,project_id,room_id,storage_path,title,file_size').eq('project_id',expected.projectId);
+      if (append) query = query.lt('id',expected.cursor);
+      const { data,error } = await query.order('id',{ ascending:false }).limit(pageSize);
       if (!current(expected)) return;
-      if (error) throw error;
-      const rows = (data || []).filter(row => row.project_id === expected.projectId && uuid.test(row.id) && typeof row.title === 'string'
+      if (error || !Array.isArray(data)) throw new Error('Unconfirmed document list');
+      const rows = data.filter(row => row.project_id === expected.projectId && uuid.test(row.id) && typeof row.title === 'string'
         && (!row.room_id || expected.rooms.some(item => item.id === row.room_id))
         && recognizedPath(row.storage_path,row.project_id,row.room_id)
         && Number(row.file_size) >= 5 && Number(row.file_size) <= limit);
-      list.replaceChildren(...rows.map(row => renderDocument(row,expected)));
-      if (!attempts.has(key(expected))) status.textContent = rows.length ? '' : 'Збережених PDF ще немає.';
+      list.append(...rows.map(row => renderDocument(row,expected)));
+      const lastId = data.at(-1)?.id;
+      expected.cursor = data.length === pageSize && uuid.test(lastId) && (!expected.cursor || lastId < expected.cursor)
+        ? lastId : null;
+      nextPage.hidden = !expected.cursor;
+      if (!attempts.has(key(expected))) status.textContent = list.childElementCount ? ''
+        : expected.cursor ? 'На цій сторінці немає доступних PDF.' : 'Збережених PDF ще немає.';
     } catch {
       if (current(expected)) status.textContent = 'Не вдалося завантажити список приватних PDF.';
+    } finally {
+      expected.loading = false;
+      if (current(expected)) nextPage.disabled = false;
     }
   }
+
+  nextPage.onclick = () => {
+    if (context) void loadPage(context,true);
+  };
 
   async function send(expected, attempt) {
     const identity = key(expected);
