@@ -312,6 +312,19 @@ export function getScreedWorkflow(id) {
   return { ...screedWorkflow[id], source:product.technicalSheet || product.source };
 }
 
+const topcemPipeSheet = 'https://cdnmedia.mapei.com/docs/librariesprovider25/products-documents/1_00209_topcem-pronto_en_07a9ebfae5de4064ac46642cae9af968.pdf?sfvrsn=5cfbabb_0#page=3';
+
+export function topcemPipeMeshCheck({sheetConfirmed=false, layout='', meshConfirmed=false, coverMm=null}={}) {
+  const result = (state, text) => ({state, text, source:topcemPipeSheet});
+  if (sheetConfirmed !== true || layout !== 'unbonded-over-pipes')
+    return result('hold', 'Звірте редакцію листа з упаковкою та підтвердьте незчеплену Topcem Pronto над трубами за проєктом. Не переносіть перевірку на іншу схему.');
+  if (meshConfirmed !== true)
+    return result('hold', 'Потрібне проєктне підтвердження легкої сталевої арматури над трубами. Поліпропіленова мікрофібра не є автоматичною заміною. Інші варіанти майстер не погоджує тут.');
+  if (!Number.isFinite(coverMm) || coverMm < 20)
+    return result('hold', 'Для цієї схеми технічний лист вимагає щонайменше 20 мм над трубою. Звірте фактичну товщину й вимоги проєкту.');
+  return result('review', 'Перевірено лише мінімальне покриття над трубою за цим листом. Сітку, загальну товщину, шви та навантаження підтверджують за проєктом до укладання.');
+}
+
 export function renderMaterialReference(root) {
   const doc = root.ownerDocument;
   const add = (parent, tag, text) => {
@@ -352,6 +365,35 @@ export function renderMaterialReference(root) {
       const steps=add(details,'ul','');
       for(const [key,note] of Object.entries(screed)) if(key!=='source') add(steps,'li',note);
       link(details,'Технічна карта матеріалу',screed.source);
+      if(product.id==='mapei-topcem-pronto') {
+        const check=add(details,'details','');
+        add(check,'summary','Незчеплена стяжка Topcem Pronto над трубами');
+        const makeCheck=(text) => {
+          const label=add(check,'label','');
+          const input=add(label,'input','');
+          input.type='checkbox';
+          label.append(text);
+          return input;
+        };
+        const sheet=makeCheck('Звірено редакцію технічного листа з матеріалом.');
+        const layout=makeCheck('За проєктом це незчеплена стяжка над трубами.');
+        const mesh=makeCheck('За проєктом підтверджено сталеву арматуру над трубами.');
+        const label=add(check,'label','Фактичне покриття над трубою, мм ');
+        const cover=add(label,'input','');
+        cover.type='number';
+        cover.min='0';
+        cover.step='any';
+        const response=add(check,'p','');
+        response.setAttribute('role','status');
+        const update=()=>{
+          const outcome=topcemPipeMeshCheck({sheetConfirmed:sheet.checked,layout:layout.checked?'unbonded-over-pipes':'',
+            meshConfirmed:mesh.checked,coverMm:cover.valueAsNumber});
+          response.textContent=outcome.text;
+        };
+        for(const input of [sheet,layout,mesh,cover]) input.addEventListener('input',update);
+        link(check,'Лист Mapei, розділ про незчеплені стяжки',topcemPipeSheet);
+        update();
+      }
     }
     if (product.consumption) {
       const { quantity, unit, thicknessMm } = product.consumption;

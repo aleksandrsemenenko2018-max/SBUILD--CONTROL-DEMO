@@ -1,3 +1,4 @@
+import { topcemPipeMeshCheck } from '../modules/material-reference.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getScreedWorkflow, getDryliningWorkflow, evaluateCl51Sequence, checkPrimerSubstrate, checkMaterialPair, findMaterialByBarcode, materialReference, readMaterialPhoto, searchMaterialDocumentation } from '../modules/material-reference.js';
@@ -173,4 +174,13 @@ test('explicit manufacturer and copied mixed-alphabet code lead to the verified 
   assert.deepEqual(searchMaterialDocumentation('Церезіт СТ-17').map(item=>item.id),['ct17']);
   assert.deepEqual(searchMaterialDocumentation('Церезит СR66').map(item=>item.id),['cr66']);
   assert.deepEqual(searchMaterialDocumentation('Церезіт СR61'),[]);
+});
+
+test('Topcem Pronto above pipes never transfers the mesh rule to an unverified project or fibre', () => {
+  const verified={sheetConfirmed:true,layout:'unbonded-over-pipes',meshConfirmed:true};
+  assert.equal(topcemPipeMeshCheck({...verified,coverMm:19.9}).state,'hold');
+  assert.equal(topcemPipeMeshCheck({...verified,coverMm:20}).state,'review');
+  assert.match(topcemPipeMeshCheck({...verified,coverMm:20}).source,/^https:\/\/cdnmedia\.mapei\.com\//);
+  assert.equal(topcemPipeMeshCheck({...verified,layout:'bonded',coverMm:40}).state,'hold');
+  assert.equal(topcemPipeMeshCheck({...verified,meshConfirmed:false,coverMm:40}).state,'hold');
 });
