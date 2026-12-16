@@ -6,6 +6,82 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'payrollCorrection.section': ["Журнал коригувань виплат","Журнал корректировок выплат","Payroll correction journal"],
+  'payrollCorrection.refresh': ["Оновити журнал","Обновить журнал","Refresh journal"],
+  'payrollCorrection.pending': ["Очікує рішення","Ожидает решения","Awaiting a decision"],
+  'payrollCorrection.approved': ["Погоджено","Согласовано","Approved"],
+  'payrollCorrection.rejected': ["Відхилено","Отклонено","Rejected"],
+  'payrollCorrection.loading': ["Завантажуємо журнал…","Загружаем журнал…","Loading journal…"],
+  'payrollCorrection.unavailable': ["Журнал недоступний для цієї ролі або тижня.","Журнал недоступен для этой роли или недели.","The journal is unavailable for this role or week."],
+  'payrollCorrection.empty': ["За цей тиждень немає зафіксованих виплат.","За эту неделю нет зафиксированных выплат.","No recorded payments for this week."],
+  'payrollCorrection.failed': ["Не вдалося завантажити журнал.","Не удалось загрузить журнал.","Could not load the journal."],
+  'payrollCorrection.saving': ["Зберігаємо рішення…","Сохраняем решение…","Saving decision…"],
+  'payrollCorrection.unconfirmed': ["Дію не підтверджено. Перевірте стан журналу.","Действие не подтверждено. Проверьте журнал.","Action not confirmed. Check the journal."],
+  'payrollCorrection.writeFailed': ["Не вдалося підтвердити дію.","Не удалось подтвердить действие.","Could not confirm the action."],
+  'payrollCorrection.total': ["Зафіксована сума · {message} · Погоджені коригування · {quantity} · Скоригований підсумок · {name}","Зафиксированная сумма · {message} · Согласованные корректировки · {quantity} · Скорректированный итог · {name}","Recorded amount · {message} · Approved adjustments · {quantity} · Adjusted total · {name}"],
+  'payrollCorrection.history': ["{message}","{message}","{message}"],
+  'payrollCorrection.note': ["Примітка до коригування","Примечание к корректировке","Correction note"],
+  'payrollCorrection.approve': ["Погодити коригування","Согласовать корректировку","Approve correction"],
+  'payrollCorrection.reject': ["Відхилити коригування","Отклонить корректировку","Reject correction"],
+  'payrollCorrection.amount': ["Зміна суми зі знаком, грн","Изменение суммы со знаком, грн","Signed amount change, UAH"],
+  'payrollCorrection.reason': ["Підстава коригування","Основание корректировки","Reason for correction"],
+  'payrollCorrection.propose': ["Подати коригування","Подать корректировку","Submit correction"],
+  'payrollCorrection.invalid': ["Вкажіть ненульову суму з точністю до копійки та підставу.","Укажите ненулевую сумму с точностью до копейки и основание.","Enter a nonzero amount to the kopeck and a reason."],
+  'financeAdjustment.preview': ["Чернетка податку, утримання або компенсації","Черновик налога, удержания или компенсации","Tax, withholding or compensation draft"],
+  'financeAdjustment.rules': ["Правила податків, утримань і компенсацій","Правила налогов, удержаний и компенсаций","Tax, withholding and compensation rules"],
+  'financeAdjustment.kind': ["Тип","Тип","Type"],
+  'financeAdjustment.tax': ["Податок","Налог","Tax"],
+  'financeAdjustment.withholding': ["Утримання","Удержание","Withholding"],
+  'financeAdjustment.compensation': ["Компенсація","Компенсация","Compensation"],
+  'financeAdjustment.previewDirection': ["Вплив на витрати","Влияние на расходы","Effect on costs"],
+  'financeAdjustment.direction': ["Вплив","Влияние","Effect"],
+  'financeAdjustment.select': ["Оберіть","Выберите","Select"],
+  'financeAdjustment.increase': ["Збільшення","Увеличение","Increase"],
+  'financeAdjustment.decrease': ["Зменшення","Уменьшение","Decrease"],
+  'financeAdjustment.costIncrease': ["Збільшення витрат","Увеличение расходов","Increase costs"],
+  'financeAdjustment.costDecrease': ["Зменшення витрат","Уменьшение расходов","Decrease costs"],
+  'financeAdjustment.payoutIncrease': ["Збільшення виплати","Увеличение выплаты","Increase payout"],
+  'financeAdjustment.payoutDecrease': ["Зменшення виплати","Уменьшение выплаты","Decrease payout"],
+  'financeAdjustment.method': ["Метод","Метод","Method"],
+  'financeAdjustment.fixed': ["Фіксована сума","Фиксированная сумма","Fixed amount"],
+  'financeAdjustment.previewPercentage': ["Відсоток від бази","Процент от базы","Percentage of basis"],
+  'financeAdjustment.percentage': ["Відсоток","Процент","Percentage"],
+  'financeAdjustment.basis': ["Опис бази","Описание базы","Basis description"],
+  'financeAdjustment.document': ["Підстава або документ","Основание или документ","Reason or document"],
+  'financeAdjustment.source': ["Підстава","Основание","Reason"],
+  'financeAdjustment.amount': ["Сума, грн","Сумма, грн","Amount, UAH"],
+  'financeAdjustment.basisAmount': ["База, грн","База, грн","Basis, UAH"],
+  'financeAdjustment.rate': ["Ставка, %","Ставка, %","Rate, %"],
+  'financeAdjustment.calculate': ["Розрахувати чернетку","Рассчитать черновик","Calculate draft"],
+  'financeAdjustment.save': ["Зберегти правило","Сохранить правило","Save rule"],
+  'financeAdjustment.new': ["Нова чернетка","Новый черновик","New draft"],
+  'financeAdjustment.result': ["Вплив на витрати: {message}. Чернетка потребує погодження директора.","Влияние на расходы: {message}. Черновик требует согласования директора.","Effect on costs: {message}. Director approval is required."],
+  'financeAdjustment.loading': ["Завантажуємо правила…","Загружаем правила…","Loading rules…"],
+  'financeAdjustment.empty': ["Збережених правил немає.","Нет сохранённых правил.","No saved rules."],
+  'financeAdjustment.unavailable': ["Правила недоступні. Перевірте стан сервера.","Правила недоступны. Проверьте состояние сервера.","Rules unavailable. Check server status."],
+  'financeAdjustment.unconfirmed': ["Зміни не підтверджено. Оновіть правила й повторіть дію.","Изменения не подтверждены. Обновите правила и повторите действие.","Changes not confirmed. Refresh the rules and try again."],
+  'financeAdjustment.edit': ["Редагувати правило","Редактировать правило","Edit rule"],
+  'financeAdjustment.reason': ["Причина рішення","Причина решения","Reason for decision"],
+  'financeAdjustment.approve': ["Погодити","Согласовать","Approve"],
+  'financeAdjustment.return': ["Повернути","Вернуть","Return"],
+  'financeAdjustment.retire': ["Архівувати","Архивировать","Archive"],
+  'financeAdjustment.draft': ["Чернетка","Черновик","Draft"],
+  'financeAdjustment.returned': ["Повернено","Возвращено","Returned"],
+  'financeAdjustment.approved': ["Погоджено","Согласовано","Approved"],
+  'financeAdjustment.retired': ["Архів","Архив","Archived"],
+  'financeAdjustment.unknown': ["Перевірте введені дані.","Проверьте введённые данные.","Check the supplied values."],
+  'financeAdjustment.invalidWithholding': ["Утримання має зменшувати виплату.","Удержание должно уменьшать выплату.","Withholding must decrease a payout."],
+  'financeAdjustment.invalidKind': ["Оберіть податок, утримання або компенсацію.","Выберите налог, удержание или компенсацию.","Choose tax, withholding or compensation."],
+  'financeAdjustment.invalidEffect': ["Оберіть, як правило впливає на витрати.","Выберите, как правило влияет на расходы.","Choose how the rule affects costs."],
+  'financeAdjustment.invalidMethod': ["Оберіть спосіб розрахунку.","Выберите способ расчёта.","Choose a calculation method."],
+  'financeAdjustment.invalidBasis': ["Вкажіть підставу або базу розрахунку до 240 символів.","Укажите основание или базу расчёта до 240 символов.","Enter a calculation basis or reason, up to 240 characters."],
+  'financeAdjustment.invalidSource': ["Вкажіть посилання або реквізити документа до 240 символів.","Укажите ссылку или реквизиты документа до 240 символов.","Enter a link or document reference, up to 240 characters."],
+  'financeAdjustment.invalidRate': ["Вкажіть ставку у відсотках із точністю до чотирьох знаків після коми.","Укажите ставку в процентах с точностью до четырёх знаков после запятой.","Enter a percentage with up to four decimal places."],
+  'financeAdjustment.invalidResult': ["Результат поза допустимим діапазоном.","Результат вне допустимого диапазона.","The result is outside the allowed range."],
+  'financeAdjustment.invalidAmount': ["Вкажіть суму в гривнях, до двох знаків після коми.","Укажите сумму в гривнах, до двух знаков после запятой.","Enter a UAH amount with up to two decimal places."],
+  'financeAdjustment.amountRange': ["Сума поза допустимим діапазоном.","Сумма вне допустимого диапазона.","The amount is outside the allowed range."],
+  'financeAdjustment.item': ["{message}","{message}","{message}"],
+  'ledgerEntry.fxConfirm': ["Записати фактичну оплату у {name} ({message} за зафіксованим курсом {quantity} грн)?","Записать фактическую оплату в {name} ({message} по зафиксированному курсу {quantity} грн)?","Record payment in {name} ({message} at the recorded rate of {quantity} UAH)?"],
   'cashProjection.section': ["Чернетка руху коштів","Черновик движения средств","Cash-flow draft"],
   'cashProjection.opening': ["Початковий залишок, грн","Начальный остаток, грн","Opening balance, UAH"],
   'cashProjection.date': ["Дата руху","Дата движения","Movement date"],
@@ -732,4 +808,27 @@ export function mountAppLanguage({ document: doc = globalThis.document, storage 
   };
   appLanguages.set(doc, controller);
   return controller;
+}
+
+export function localizedUi(doc, prefix) {
+  const language = getAppLanguage(doc);
+  const full = key => prefix + '.' + key;
+  return {
+    text(node, key, parameters) {
+      if (language) language.setText(node, full(key), parameters);
+      else node.textContent = translateAppText('uk', full(key), typeof parameters === 'function'
+        ? parameters((sub, params) => translateAppText('uk', sub, params)) : parameters);
+    },
+    clear(node) {
+      if (language) language.setPlainText(node, '');
+      else node.textContent = '';
+    },
+  };
+}
+
+export function financeAdjustmentErrorKey(error) {
+  return [
+    'invalidWithholding', 'invalidKind', 'invalidEffect', 'invalidMethod', 'invalidBasis',
+    'invalidSource', 'invalidRate', 'invalidResult', 'invalidAmount', 'amountRange',
+  ].find(key => translateAppText('uk', 'financeAdjustment.' + key) === error?.message) ?? 'unknown';
 }

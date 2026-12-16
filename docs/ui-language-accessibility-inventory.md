@@ -12,3 +12,13 @@ Baseline: `0e310632514d352ff2a0419161d1d7b4defff3e7`. Static translation markers
 | Reports and photos | Core report authoring and photo attachment controls have identified coverage. Other archive, rules and recheck responses still require a separate delta; do not rerun the already-green estimate or photo tests just to examine those unrelated panels. |
 
 These are locally exercised UI changes, not physical-device or private-HTTPS acceptance. Requirements №11 and №16 remain open for the untested surfaces.
+
+### Corrections, adjustment drafts and FX confirmation
+
+The payroll correction journal and adjustment draft/rule panels now translate
+their headings, labels, statuses and controls. Currency-payment confirmation
+translates without changing the recorded conversion, original input, or the
+decision to cancel. The combined mobile-sized browser scenario uses only
+synthetic read responses and asserts that it performs no writes. This does
+not change approval rules or close the remaining live/physical acceptance for
+№11 or №16.

@@ -704,10 +704,12 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #weeklyFinanceTable:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #weeklyFinanceTable table{min-width:36rem}
 #weeklyFinanceTable :is(th,td):nth-child(2),#weeklyFinanceTable :is(th,td):nth-child(3),#weeklyFinanceTable :is(th,td):nth-child(4){text-align:end;font-variant-numeric:tabular-nums}
-#weeklyPayrollReview [data-payroll-review-rows] form{display:flex;flex-wrap:wrap;gap:8px;align-items:end;max-width:100%}
-#weeklyPayrollReview [data-payroll-review-rows] form label{flex:1 1 12rem;min-width:0}
-#weeklyPayrollReview [data-payroll-review-rows] form input,#weeklyPayrollReview [data-payroll-review-rows] form button{max-width:100%;min-width:0;box-sizing:border-box}
+#weeklyPayrollReview :is([data-payroll-review-rows],[data-payroll-correction-rows]) form{display:flex;flex-wrap:wrap;gap:8px;align-items:end;max-width:100%}
+#weeklyPayrollReview :is([data-payroll-review-rows],[data-payroll-correction-rows]) form label{flex:1 1 12rem;min-width:0}
+#weeklyPayrollReview :is([data-payroll-review-rows],[data-payroll-correction-rows]) form input,#weeklyPayrollReview :is([data-payroll-review-rows],[data-payroll-correction-rows]) form button{max-width:100%;min-width:0;box-sizing:border-box}
 #weeklyPayrollReview [hidden]{display:none!important}
+#financeAdjustmentRules form :is(input,select,button),#financeAdjustmentPreview form :is(input,select,button){max-width:100%;min-width:0;box-sizing:border-box}
+#financeAdjustmentRules [hidden],#financeAdjustmentPreview [hidden]{display:none!important}
 #pdfEstimateTableRegion{max-width:100%;overflow:auto}
 #pdfEstimateTableRegion:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #pdfEstimateTableRegion table{min-width:60rem}
@@ -873,35 +875,35 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p role="status"></p>
 </details>
 <details id="financeAdjustmentPreview" class="sbuild-department-fold" hidden>
-<summary>Чернетка податку, утримання або компенсації</summary>
+<summary data-i18n="financeAdjustment.preview">Чернетка податку, утримання або компенсації</summary>
 <form>
 <div class="grid">
-<label>Тип<select name="kind"><option value="tax">Податок</option><option value="withholding">Утримання</option><option value="compensation">Компенсація</option></select></label>
-<label>Вплив на витрати<select name="direction"><option value="" selected>Оберіть</option><option value="cost_increase">Збільшення</option><option value="cost_decrease">Зменшення</option></select></label>
-<label>Метод<select name="method"><option value="fixed">Фіксована сума</option><option value="percentage">Відсоток від бази</option></select></label>
-<label>Опис бази<input name="basisDescription" required maxlength="160"></label>
-<label>Підстава або документ<input name="sourceReference" required maxlength="160"></label>
-<label data-finance-method="fixed">Сума, грн<input name="fixedAmount" inputmode="decimal" maxlength="17"></label>
-<label data-finance-method="percentage" hidden>База, грн<input name="basisAmount" inputmode="decimal" maxlength="17"></label>
-<label data-finance-method="percentage" hidden>Ставка, %<input name="ratePercent" inputmode="decimal" maxlength="8"></label>
+<label><span data-i18n="financeAdjustment.kind">Тип</span><select name="kind"><option value="tax" data-i18n="financeAdjustment.tax">Податок</option><option value="withholding" data-i18n="financeAdjustment.withholding">Утримання</option><option value="compensation" data-i18n="financeAdjustment.compensation">Компенсація</option></select></label>
+<label><span data-i18n="financeAdjustment.previewDirection">Вплив на витрати</span><select name="direction"><option value="" selected data-i18n="financeAdjustment.select">Оберіть</option><option value="cost_increase" data-i18n="financeAdjustment.increase">Збільшення</option><option value="cost_decrease" data-i18n="financeAdjustment.decrease">Зменшення</option></select></label>
+<label><span data-i18n="financeAdjustment.method">Метод</span><select name="method"><option value="fixed" data-i18n="financeAdjustment.fixed">Фіксована сума</option><option value="percentage" data-i18n="financeAdjustment.previewPercentage">Відсоток від бази</option></select></label>
+<label><span data-i18n="financeAdjustment.basis">Опис бази</span><input name="basisDescription" required maxlength="160"></label>
+<label><span data-i18n="financeAdjustment.document">Підстава або документ</span><input name="sourceReference" required maxlength="160"></label>
+<label data-finance-method="fixed"><span data-i18n="financeAdjustment.amount">Сума, грн</span><input name="fixedAmount" inputmode="decimal" maxlength="17"></label>
+<label data-finance-method="percentage" hidden><span data-i18n="financeAdjustment.basisAmount">База, грн</span><input name="basisAmount" inputmode="decimal" maxlength="17"></label>
+<label data-finance-method="percentage" hidden><span data-i18n="financeAdjustment.rate">Ставка, %</span><input name="ratePercent" inputmode="decimal" maxlength="8"></label>
 </div>
-<button type="submit">Розрахувати чернетку</button>
+<button type="submit" data-i18n="financeAdjustment.calculate">Розрахувати чернетку</button>
 </form>
 <p role="status"></p>
 </details>
 <details id="financeAdjustmentRules" class="sbuild-department-fold" hidden>
-<summary>Правила податків, утримань і компенсацій</summary>
+<summary data-i18n="financeAdjustment.rules">Правила податків, утримань і компенсацій</summary>
 <form>
-<label>Тип<select name="kind"><option value="tax">Податок</option><option value="withholding">Утримання</option><option value="compensation">Компенсація</option></select></label>
-<label>Вплив<select name="direction" required><option value="">Оберіть</option><option value="cost_increase">Збільшення витрат</option><option value="cost_decrease">Зменшення витрат</option><option value="payout_increase">Збільшення виплати</option><option value="payout_decrease">Зменшення виплати</option></select></label>
-<label>Метод<select name="method"><option value="fixed">Фіксована сума</option><option value="percentage">Відсоток</option></select></label>
-<label>Опис бази<input name="basisDescription" required maxlength="240"></label>
-<label>Підстава<input name="sourceReference" required maxlength="240"></label>
-<label data-rule-method="fixed">Сума, грн<input name="fixedAmount" inputmode="decimal" maxlength="17"></label>
-<label data-rule-method="percentage">База, грн<input name="basisAmount" inputmode="decimal" maxlength="17"></label>
-<label data-rule-method="percentage">Ставка, %<input name="ratePercent" inputmode="decimal" maxlength="9"></label>
-<button type="submit">Зберегти правило</button>
-<button data-new-rule type="button">Нова чернетка</button>
+<label><span data-i18n="financeAdjustment.kind">Тип</span><select name="kind"><option value="tax" data-i18n="financeAdjustment.tax">Податок</option><option value="withholding" data-i18n="financeAdjustment.withholding">Утримання</option><option value="compensation" data-i18n="financeAdjustment.compensation">Компенсація</option></select></label>
+<label><span data-i18n="financeAdjustment.direction">Вплив</span><select name="direction" required><option value="" data-i18n="financeAdjustment.select">Оберіть</option><option value="cost_increase" data-i18n="financeAdjustment.costIncrease">Збільшення витрат</option><option value="cost_decrease" data-i18n="financeAdjustment.costDecrease">Зменшення витрат</option><option value="payout_increase" data-i18n="financeAdjustment.payoutIncrease">Збільшення виплати</option><option value="payout_decrease" data-i18n="financeAdjustment.payoutDecrease">Зменшення виплати</option></select></label>
+<label><span data-i18n="financeAdjustment.method">Метод</span><select name="method"><option value="fixed" data-i18n="financeAdjustment.fixed">Фіксована сума</option><option value="percentage" data-i18n="financeAdjustment.percentage">Відсоток</option></select></label>
+<label><span data-i18n="financeAdjustment.basis">Опис бази</span><input name="basisDescription" required maxlength="240"></label>
+<label><span data-i18n="financeAdjustment.source">Підстава</span><input name="sourceReference" required maxlength="240"></label>
+<label data-rule-method="fixed"><span data-i18n="financeAdjustment.amount">Сума, грн</span><input name="fixedAmount" inputmode="decimal" maxlength="17"></label>
+<label data-rule-method="percentage"><span data-i18n="financeAdjustment.basisAmount">База, грн</span><input name="basisAmount" inputmode="decimal" maxlength="17"></label>
+<label data-rule-method="percentage"><span data-i18n="financeAdjustment.rate">Ставка, %</span><input name="ratePercent" inputmode="decimal" maxlength="9"></label>
+<button type="submit" data-i18n="financeAdjustment.save">Зберегти правило</button>
+<button data-new-rule type="button" data-i18n="financeAdjustment.new">Нова чернетка</button>
 </form>
 <p role="status"></p>
 <div data-finance-rules></div>
@@ -1306,10 +1308,10 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button data-payroll-review-refresh type="button" data-i18n="payrollApproval.refresh">Оновити відомість</button>
 <p role="status"></p>
 <div data-payroll-review-rows></div>
-<button data-payroll-correction-open type="button" hidden>Журнал коригувань виплат</button>
+<button data-payroll-correction-open type="button" hidden data-i18n="payrollCorrection.section">Журнал коригувань виплат</button>
 <section data-payroll-correction-journal aria-labelledby="payrollCorrectionHeading" hidden>
-<h3 id="payrollCorrectionHeading">Журнал коригувань виплат</h3>
-<button data-payroll-correction-refresh type="button">Оновити журнал</button>
+<h3 id="payrollCorrectionHeading" data-i18n="payrollCorrection.section">Журнал коригувань виплат</h3>
+<button data-payroll-correction-refresh type="button" data-i18n="payrollCorrection.refresh">Оновити журнал</button>
 <p role="status"></p>
 <div data-payroll-correction-rows></div>
 </section>

@@ -269,8 +269,7 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
           throw new Error('Завантажте й виберіть чинний для дати курс цього об’єкта.');
         const amount = parseLedgerAmount(data.get('amount'));
         const preview = formatCents(convertRecordedMinor(amount,quote.uah_per_unit));
-        if (!window.confirm('Записати фактичну оплату у ' + quote.currency + ' (' + preview +
-            ' за зафіксованим курсом ' + quote.uah_per_unit + ' грн)?')) return;
+        if (!window.confirm(translate('fxConfirm', { name: quote.currency, message: preview, quantity: quote.uah_per_unit }))) return;
         void save({ p_project_id: currentProject, p_occurred_on: day, p_description: description,
           p_currency: quote.currency, p_original_minor: amount, p_quote_id: quote.operation_id });
         return;
