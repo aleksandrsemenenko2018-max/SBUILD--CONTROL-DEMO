@@ -1,4 +1,4 @@
-import { localizedUi } from './app-language.js';
+import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
 import { mountEstimateImportPanel } from './estimate-import-panel.js';
 import { buildReviewedEstimate, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
@@ -129,6 +129,9 @@ export function resetPdfEstimate() {
   csvInput.value = '';
   csvImport.disabled = false;
   pdfInput.value = '';
+  rows.length = 0;
+  materialForm.reset();
+  drawRows();
   pdfInput.dispatchEvent(new Event('change'));
 }
 
@@ -148,10 +151,7 @@ pdfInput.addEventListener('change', () => {
   activePdfRead = null;
   if (previous) void disposePdfRead(previous);
   analyse.disabled = false;
-  rows.length = 0;
   sourceReferences = [];
-  materialForm.reset();
-  drawRows();
   references.replaceChildren();
   statusUi().clear(status);
 });
@@ -236,13 +236,22 @@ analyse.addEventListener('click', async () => {
     }
     if (current !== selection) return;
     const result = estimateCandidates(pages);
+    const noItems = pages.some(page => page.rows.length) ? 'pdfNoQuantities' : 'pdfNoText';
+    if (rows.length) {
+      if (!result.candidates.length) { statusUi().text(status,noItems); return; }
+      const language = getAppLanguage(status.ownerDocument)?.language ?? 'uk';
+      if (!window.confirm(translateAppText(language,'estimateAnalysis.replacePdf'))) {
+        statusUi().text(status,'pdfDraftKept');
+        return;
+      }
+    }
+    materialForm.reset();
     rows.splice(0, rows.length, ...result.candidates.map(row => ({ ...row, approved: false, workerRate: '', customerRate: '' })));
     drawRows();
     sourceReferences = result.references;
     pdfInput.dispatchEvent(new Event('sbuild:pdf-read'));
     references.textContent = result.references.map(describeEstimateReference).join('\n');
-    statusUi().text(status, rows.length ? 'pdfFound'
-      : pages.some(page => page.rows.length) ? 'pdfNoQuantities' : 'pdfNoText', {count:rows.length});
+    statusUi().text(status, rows.length ? 'pdfFound' : noItems, {count:rows.length});
   } catch (error) {
     if (current === selection) statusUi().text(status,readErrorKeys.has(error?.estimateAnalysisKey) ? error.estimateAnalysisKey : 'pdfFailed');
   } finally {

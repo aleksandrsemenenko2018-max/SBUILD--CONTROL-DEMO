@@ -808,3 +808,35 @@ test('shipment form and an already visible invalid-PDF error translate without c
     await browser.close();
   }
 });
+
+test('a replacement PDF cannot discard reviewed estimate rows before a successful explicitly approved analysis',async()=>{
+ const browser=await launchBrowser();
+ const flow=await openPage(browser,()=>undefined);
+ try{
+   const {page}=flow;
+   await openPdfComponent(page);
+   const input=page.locator('#pdf'), analyse=page.locator('#analysePdf'), status=page.locator('#pdfEstimateStatus');
+   await page.locator('#addPdfEstimateRow').click();
+   const label=page.getByLabel('Назва · 1',{exact:true});
+   await label.fill('Збережений вручну рядок');
+   await page.getByLabel('Обсяг · 1',{exact:true}).fill('9.75');
+   await page.getByLabel('Погодити позицію · 1',{exact:true}).check();
+   await input.setInputFiles({name:'invalid.pdf',mimeType:'application/pdf',buffer:Buffer.from('not a PDF fixture')});
+   await analyse.click();
+   await status.filter({hasText:'Невірний формат PDF.'}).waitFor();
+   assert.equal(await label.count(),1);
+   assert.equal(await label.inputValue(),'Збережений вручну рядок');
+   assert.equal(await page.getByLabel('Обсяг · 1',{exact:true}).inputValue(),'9.75');
+   assert.equal(await page.getByLabel('Погодити позицію · 1',{exact:true}).isChecked(),true);
+   await input.setInputFiles({name:'candidate.pdf',mimeType:'application/pdf',buffer:fixture()});
+   const dialog=page.waitForEvent('dialog');
+   const clicking=analyse.click();
+   const confirm=await dialog;
+   assert.match(confirm.message(),/Замінити відкритий кошторис/);
+   await confirm.dismiss();
+   await clicking;
+   await status.filter({hasText:'Попередній кошторис залишився без змін.'}).waitFor();
+   assert.equal(await label.inputValue(),'Збережений вручну рядок');
+   flow.assertClean();
+ }finally{await flow.context.close();await browser.close();}
+});
