@@ -60,9 +60,12 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
   const local=(node,key,params)=>{
     const token='ledgerEntry.'+key;
     if(language)language.setText(node,token,params);
-    else node.textContent=translateAppText('uk',token,params);
+    else node.textContent=translateAppText('uk',token,typeof params==='function'
+      ?params((key,value)=>translateAppText('uk',key,value)):params);
     return node;
   };
+  const translate=(key,params)=>translateAppText(language?.language,'ledgerEntry.'+key,params);
+  const plain=(node,text)=>language?language.setPlainText(node,text):(node.textContent=text);
   const form = document.getElementById('projectLedgerForm');
   const summary = document.getElementById('projectLedgerSummary');
   const history = document.getElementById('projectLedgerHistory');
@@ -117,19 +120,19 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
     reloadQuoteControls();
     more.hidden = true;
     more.disabled = false;
-    status.textContent = '';
+    plain(status,'');
   }
 
   function renderSummary(row) {
     const { charges, payments, advances, refunds, transport, balance } = ledgerTotals(row);
     const items = [
-      ['Нараховано', charges], ['Оплати', payments], ['Аванси', advances],
-      ['Повернення', refunds], ['Транспортні витрати за журналом', transport],
-      [balance < 0n ? 'Кредит замовника' : 'Заборгованість замовника', balance < 0n ? -balance : balance]
+      ['charged', charges], ['payments', payments], ['advances', advances],
+      ['refunds', refunds], ['transport', transport],
+      [balance < 0n ? 'credit' : 'owed', balance < 0n ? -balance : balance]
     ];
     for (const [label, amount] of items) {
       const line = document.createElement('li');
-      line.textContent = label + ' · ' + formatCents(amount);
+      local(line,'summaryEntry',t=>({name:t('ledgerEntry.'+label),message:formatCents(amount)}));
       summary.append(line);
     }
   }
@@ -143,7 +146,7 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
     saving.add(signature);
     const version = revision;
     fieldset.disabled = true;
-    status.textContent = 'Збереження…';
+    local(status,'saving');
     try {
       const method = input.p_currency ? 'sbuild_record_foreign_customer_payment' : 'sbuild_record_project_finance_entry';
       const { error } = await supabase.rpc(method, { p_id: operation, ...input });
@@ -157,8 +160,7 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
       await load();
     } catch (error) {
       if (version !== revision) return;
-      status.textContent = 'Не вдалося підтвердити запис. Оновіть журнал або повторіть ті самі дані. ' +
-        (error.message || '');
+      local(status,'saveError',{message:error.message||''});
       fieldset.disabled = false;
     } finally {
       saving.delete(signature);
@@ -168,20 +170,19 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
   function renderRow(entry) {
     const item = document.createElement('li');
     const line = document.createElement('span');
-    line.textContent = [entry.occurred_on, kindLabels.get(entry.kind), formatCents(BigInt(entry.amount_cents)), entry.description]
-      .join(' · ');
+    local(line,entry.reversed?'reversedRow':'row',t=>({date:entry.occurred_on,
+      role:t('ledgerEntry.'+(kindLabels.has(entry.kind)?'kind.'+entry.kind:'unknown')),
+      message:formatCents(BigInt(entry.amount_cents)),name:entry.description}));
     item.append(line);
-    if (entry.reversed) {
-      item.append(' · Сторновано');
-    } else if (entry.kind !== 'reversal') {
+    if(!entry.reversed&&entry.kind!=='reversal'){
       const reverse = document.createElement('button');
       reverse.type = 'button';
-      reverse.textContent = 'Сторнувати';
+      local(reverse,'reverse');
       reverse.onclick = async () => {
         if (fieldset.disabled) return;
-        const reason = window.prompt('Вкажіть причину сторнування.');
+        const reason = window.prompt(translate('reversePrompt'));
         if (!reason?.trim()) return;
-        if (reason.trim().length > 240) { status.textContent = 'Причина має містити не більше 240 символів.'; return; }
+        if (reason.trim().length > 240) { local(status,'reasonLong'); return; }
         await save({
           p_project_id: currentProject, p_kind: 'reversal', p_amount_cents: null,
           p_occurred_on: today(), p_description: reason.trim(), p_reverses_entry_id: entry.id
@@ -205,7 +206,7 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
   function addHistory(rows) {
     if (!nextPage && !rows.length) {
       const empty = document.createElement('li');
-      empty.textContent = 'Записів ще немає.';
+      local(empty,'empty');
       history.append(empty);
     }
     rows.slice(0, pageSize).forEach(renderRow);
@@ -221,7 +222,7 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
     if (!pid) return;
     currentProject = pid;
     const version = revision;
-    status.textContent = 'Завантаження…';
+    local(status,'loading');
     try {
       const [aggregate, rows] = await Promise.all([
         supabase.from('sbuild_project_finance_balances')
@@ -232,10 +233,10 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
       if (aggregate.error) throw aggregate.error;
       renderSummary(aggregate.data);
       addHistory(rows);
-      status.textContent = '';
+      plain(status,'');
       fieldset.disabled = false;
     } catch {
-      if (version === revision) status.textContent = 'Фінансовий журнал недоступний на цьому сервері.';
+      if (version === revision) local(status,'unavailable');
     }
   }
 
@@ -246,7 +247,7 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
       const rows = await loadHistory(currentProject, nextPage);
       if (version === revision) addHistory(rows);
     } catch {
-      if (version === revision) status.textContent = 'Не вдалося завантажити решту записів.';
+      if (version === revision) local(status,'moreError');
     } finally {
       if (version === revision) more.disabled = false;
     }
@@ -279,7 +280,7 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
         p_occurred_on: data.get('occurredOn'), p_description: description, p_reverses_entry_id: null
       });
     } catch (error) {
-      status.textContent = error.message;
+      plain(status,error.message);
     }
   };
   for (const input of [form.elements.kind, form.elements.occurredOn, paymentCurrency]) {
@@ -303,8 +304,8 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
       selectedFx = new Map(valid.map(q => [q.operation_id,q]));
       quoteSelect.replaceChildren(local(new Option('',''),'chooseQuote'), ...valid.map(q =>
         new Option(q.uah_per_unit + ' грн · v' + q.revision + ' · ' + q.source_label,q.operation_id)));
-      status.textContent = valid.length ? '' : 'Для цієї дати та валюти збережених курсів немає.';
-    } catch { if (current()) status.textContent = 'Не вдалося отримати зафіксовані курси.'; }
+      valid.length?plain(status,''):local(status,'quoteEmpty');
+    } catch { if (current()) local(status,'quoteError'); }
     finally { if (current()) quoteButton.disabled = false; }
   };
   if (sourcesButton) sourcesButton.onclick = async () => {
@@ -316,10 +317,10 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
     if (version !== revision || !hasOwnerAccess()) return;
     sources.replaceChildren();
     if (error || !Array.isArray(data)) {
-      status.textContent = 'Дані про первинну валюту недоступні.';
+      local(status,'originsError');
       return;
     }
-    if (!data.length) status.textContent = 'Для об’єкта не записано валютних оплат.';
+    if (!data.length) local(status,'originsEmpty');
     for (const row of data) {
       const number = BigInt(row.original_minor);
       const item = document.createElement('li');
