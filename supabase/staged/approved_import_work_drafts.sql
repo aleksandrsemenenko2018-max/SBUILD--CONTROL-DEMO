@@ -58,9 +58,9 @@ begin
     nullif(source->>'unit','') is null or coalesce((source->>'quantity')::numeric,0)<=0 then
    raise check_violation using message='Only positive saved work rows can become drafts';
  end if;
- insert into public.sbuild_estimate_items(project_id,zone_id,description,unit,quantity,status)
- values(p_project_id,p_zone_id,source->>'label',source->>'unit',(source->>'quantity')::numeric,'draft')
- returning id into item_id;
+ item_id := gen_random_uuid();
+ insert into public.sbuild_estimate_items(id,project_id,zone_id,description,unit,quantity,status)
+ values(item_id,p_project_id,p_zone_id,source->>'label',source->>'unit',(source->>'quantity')::numeric,'draft');
  insert into sbuild_private.estimate_import_work_drafts
  (project_id,import_id,version,row_number,zone_id,estimate_item_id,created_by)
  values(p_project_id,p_import_id,p_version,p_row_number,p_zone_id,item_id,actor);
