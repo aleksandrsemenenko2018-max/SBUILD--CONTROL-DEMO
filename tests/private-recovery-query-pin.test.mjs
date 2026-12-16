@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {test} from 'node:test';
+import {preflightPrivateAcceptance} from '../scripts/private-acceptance-preflight.mjs';
+
+test('private recovery requires the exact versioned script as usable HTTPS JavaScript before Auth',async()=>{
+ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const gitSha='a'.repeat(40), preview='https://fixture-only.example.invalid';
+ const authOrigin='https://abcdefghijklmnopqrst.supabase.co', publishableKey='sb_publishable_local_fixture_recovery';
+ const recovery='modules/password-recovery.js';
+ const files={
+  'app.html':'<!doctype html><!-- '+authOrigin+' '+publishableKey+' -->',
+  'password-reset.html':"<!doctype html><script type='module'>\nimport { mountPasswordRecovery } from './modules/password-recovery.js?v=2';\n</script>",
+  'sbuild-config.json':'{}','manifest.webmanifest':'{}','service-worker.js':'/* fixture */',
+  [recovery]:'export const stable = 1;',
+ };
+ const manifestBytes=Buffer.from(JSON.stringify({version:1,sourceSha:gitSha,files:Object.entries(files).map(([path,bytes])=>({
+  path,bytes:Buffer.byteLength(bytes),sha256:sha(bytes),
+ }))}));
+ const input={preview:preview+'/app.html',authOrigin,syntheticOnly:true,gitSha,publishableKey,
+  expectedManifestSha256:sha(manifestBytes),expectedAppSha256:sha(files['app.html'])};
+ const calls=[];
+ const probe=(mode)=>preflightPrivateAcceptance(input,{manifestBytes,artifactOnly:true,
+  browser:{newContext(){assert.fail('no Auth browser expected');}},
+  async request(url,{method,redirect}){
+   assert.equal(url.origin,preview);
+   assert.equal(method,'GET');
+   assert.equal(redirect,'error');
+   const path=url.pathname.slice(1)+url.search;
+   calls.push(path);
+   if(path==='sbuild-build-manifest.json')return new Response(manifestBytes);
+   if(path===recovery+'?v=2'){
+    if(mode==='redirect')return new Response(null,{status:302,headers:{location:'/modules/password-recovery.js'}});
+    return new Response(mode==='bytes'?'export const stable = 2;':files[recovery],{
+     status:mode==='partial'?206:200,headers:{'content-type':mode==='mime'?'text/plain':'text/javascript; charset=utf-8'},
+    });
+   }
+   assert.ok(Object.hasOwn(files,path));
+   return new Response(files[path],{headers:{'content-type':path.endsWith('.js')&&!(mode==='bare-mime'&&path===recovery)?'text/javascript':'text/plain'}});
+  },
+ });
+ for(const mode of ['bytes','mime','redirect','partial','bare-mime']){
+  const result=await probe(mode);
+  assert.equal(result.artifactVerified,undefined,mode);
+  assert.equal(result.ready,false,mode);
+ }
+ const result=await probe('valid');
+ assert.equal(result.artifactVerified,true);
+ assert.equal(result.ready,false);
+ assert.equal(result.acceptanceGranted,false);
+ assert.ok(calls.includes(recovery+'?v=2'));
+ assert.ok(calls.every(path=>!path.includes('auth/')));
+});

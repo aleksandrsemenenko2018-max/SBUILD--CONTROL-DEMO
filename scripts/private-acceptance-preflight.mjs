@@ -14,6 +14,11 @@ const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const maxFile=10*1024*1024, maxTotal=30*1024*1024, maxManifest=512*1024;
 const eligiblePath=/^(?:app[.]html|index[.]html|director[.]html|premium-dashboard[.]html|portfolio[.]html|password-reset[.]html|manifest[.]webmanifest|service-worker[.]js|sbuild-config[.]json|modules\/[\w][\w.-]*[.]js|icons\/sbuild-(?:192|512)[.]png)$/u;
 const stageHost=/^([a-z0-9]{20})[.]supabase[.]co$/u;
+const recoveryPage='password-reset.html';
+const recoveryModule='modules/password-recovery.js';
+const recoveryImport="import { mountPasswordRecovery } from './modules/password-recovery.js?v=2';";
+const javascriptMime=/^(?:text|application)\/(?:java|ecma)script$/u;
+const contentType=headers=>(headers.get('content-type')??'').split(';',1)[0].trim().toLowerCase();
 const baselineFiles=['app.html','sbuild-config.json','service-worker.js','manifest.webmanifest'];
 const mainGates=['signIn','workReport','customerReport','procurement','estimateReview'];
 const blocked=code=>({ready:false,code,roles:[],acceptanceGranted:false,externalMessaging:false,productionApproved:false});
@@ -49,9 +54,9 @@ function appBootstrapModules(html) {
   return [...referenced].sort();
 }
 
-async function getPinned(request,url,file) {
+async function getPinned(request,url,file,{ requireOk200=false }={}) {
   const response=await request(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000)});
-  if (!response?.ok || response.redirected || (response.url && response.url!==url.href)) throw Error('response');
+  if (!response?.ok || requireOk200 && response.status!==200 || response.redirected || (response.url && response.url!==url.href)) throw Error('response');
   const advertised=response.headers.get('content-length');
   const compressed=response.headers.get('content-encoding');
   if (advertised && !compressed && Number(advertised)!==file.bytes) throw Error('size');
@@ -100,20 +105,28 @@ export async function preflightPrivateAcceptance(raw, {
     return blocked('SCHEMA_NOT_VERIFIED');
 
   const recorded=new Map(), declaredFiles=new Set(files.map(file=>file.path)), scriptTypes=new Map();
-  let bootstrapModules=[];
+  let bootstrapModules=[], recoveryRequested=false;
   try{
     const manifestUrl=new URL('sbuild-build-manifest.json',preview);
     await getPinned(request,manifestUrl,{bytes:manifestBytes.length,sha256:raw.expectedManifestSha256});
     for(const file of files){
-      const url=new URL(file.path,preview),record=await getPinned(request,url,file);
+      const url=new URL(file.path,preview),record=await getPinned(request,url,file,{
+        requireOk200:file.path===recoveryPage||file.path===recoveryModule,
+      });
       if(file.path.endsWith('.js')){
-        scriptTypes.set(file.path,(record.headers.get('content-type')??'').split(';',1)[0].trim().toLowerCase());
+        scriptTypes.set(file.path,contentType(record.headers));
       }
       if(!file.path.endsWith('.png')){
         const content=record.bytes.toString('utf8');
         if(content.includes(productionRef)||hasPrivilegedClientCredential(content))throw Error('production');
         const keys=[...content.matchAll(/sb_publishable_[A-Za-z0-9_-]+/gu)];
         if(keys.some(([key])=>key!==raw.publishableKey))throw Error('key');
+        if(file.path===recoveryPage){
+          // The recovery build has one fixed, versioned import. Do not follow
+          // arbitrary query strings present in the HTML or in other modules.
+          recoveryRequested=content.split(/\r?\n/u).some(line=>line.trim()===recoveryImport);
+          if(!recoveryRequested||!declaredFiles.has(recoveryModule))return blocked('RECOVERY_IMPORT_NOT_PINNED');
+        }
         if(file.path==='app.html'){
           if(!content.includes(auth.origin)||!content.includes(raw.publishableKey))throw Error('auth-binding');
           bootstrapModules=appBootstrapModules(content);
@@ -125,8 +138,18 @@ export async function preflightPrivateAcceptance(raw, {
     }
   }catch{return blocked('ARTIFACT_NOT_MATCHED');}
 
-  const invalidMimeFiles=bootstrapModules.filter(path=>!/^(?:text|application)\/(?:java|ecma)script$/u.test(scriptTypes.get(path)??''));
+  const invalidMimeFiles=bootstrapModules.filter(path=>!javascriptMime.test(scriptTypes.get(path)??''));
   if(invalidMimeFiles.length)return { ...blocked('APP_BOOTSTRAP_UNUSABLE_MIME'),invalidMimeFiles };
+
+  if(recoveryRequested){
+    const pinned=files.find(file=>file.path===recoveryModule);
+    if(!javascriptMime.test(scriptTypes.get(recoveryModule)??''))return blocked('RECOVERY_IMPORT_UNUSABLE_MIME');
+    const versionedUrl=new URL(recoveryModule+'?v=2',preview);
+    try{
+      const record=await getPinned(request,versionedUrl,pinned,{requireOk200:true});
+      if(!javascriptMime.test(contentType(record.headers)))return blocked('RECOVERY_IMPORT_UNUSABLE_MIME');
+    }catch{return blocked('RECOVERY_IMPORT_NOT_MATCHED');}
+  }
 
   if(artifactOnly)return { ...blocked('PINNED_ARTIFACT_VERIFIED'),
     artifactVerified:true,gitSha:raw.gitSha,verifiedFiles:files.length };
