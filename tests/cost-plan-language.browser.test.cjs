@@ -76,11 +76,13 @@ test('a late owner budget refresh compares saved cents without overwriting the u
   await page.evaluate(()=>window.finish(12527));
   await page.getByRole('status').getByText(/125,27/).waitFor();
   assert.equal(await page.getByLabel('Сума').inputValue(),'130,04');
-  await page.evaluate(()=>{window.finish=null;window.view.update(126.55);});
+  await page.evaluate(()=>{window.finish=null;window.view.syncScope();window.view.update(126.55);});
   await page.waitForFunction(()=>typeof window.finish==='function');
   await page.evaluate(()=>window.finish(12527));
   await page.getByRole('status').getByText(/Перевитрата/).waitFor();
   assert.equal(await page.getByLabel('Сума').inputValue(),'130,04');
+  await page.evaluate(()=>{window.project='B';window.view.syncScope();});
+  assert.equal(await page.getByLabel('Сума').inputValue(),'');
   assert.equal(await page.evaluate(()=>window.sends),0);
  } finally {await browser.close();}
 });

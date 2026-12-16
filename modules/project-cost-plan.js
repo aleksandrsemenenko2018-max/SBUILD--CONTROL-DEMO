@@ -19,10 +19,12 @@ export function mountProjectCostPlan(sb, panel, getScope) {
   let generation = 0;
   let projectActual = null;
   let draftEdited = false;
+  let editorScope = null;
   input.addEventListener('input', () => { draftEdited = true; });
 
   function reset() {
     generation++;
+    editorScope = null;
     form.reset();
     draftEdited = false;
     button.disabled = true;
@@ -30,7 +32,16 @@ export function mountProjectCostPlan(sb, panel, getScope) {
     projectActual = null;
   }
 
+  function syncScope() {
+    const {project, actor, owner} = getScope();
+    const next = owner && project && actor ? JSON.stringify([actor,project]) : null;
+    if (editorScope === next) return;
+    reset();
+    editorScope = next;
+  }
+
   async function show() {
+    syncScope();
     const { project, actor, owner } = getScope();
     if (!owner || !project || !actor || !panel.open) return;
     const current = ++generation;
@@ -96,5 +107,5 @@ export function mountProjectCostPlan(sb, panel, getScope) {
     }
   });
 
-  return { reset, update(actual) { projectActual = actual; void show(); } };
+  return { reset, syncScope, update(actual) { syncScope(); projectActual = actual; void show(); } };
 }
