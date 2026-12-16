@@ -1095,7 +1095,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label>Початок періоду<input id="clientWeek" type="date"></label>
 <label>Кінець періоду (необов’язково)<input id="clientEnd" type="date"></label>
 <button id="clientReportBuild" type="button">Сформувати звіт</button>
-<button id="clientReportSnapshot" type="button">Відкрити збережений тиждень</button>
+<button id="clientReportSnapshot" type="button" data-i18n="clientCharge.archive">Відкрити збережений тиждень</button>
 <button id="clientReportPrint" type="button" disabled>Друкувати / PDF</button>
 <button id="clientReportCsv" type="button" disabled>Завантажити CSV</button>
 <button id="clientLocationCsv" class="hidden" type="button" hidden>Деталізація робіт CSV</button>
@@ -1150,22 +1150,22 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p data-receipt-status role="status"></p><div data-receipt-rows></div></div>
 </details>
 <details id="clientReportCharges" class="sbuild-department-fold hidden">
-<summary>Додаткові позиції для замовника</summary>
+<summary data-i18n="clientCharge.section">Додаткові позиції для замовника</summary>
 <div>
 <form id="clientReportChargeForm">
 <div class="grid">
-<label>Тип позиції<select name="kind"><option value="material">Матеріали</option><option value="other">Додаткові послуги та витрати</option></select></label>
-<label>Дата<input name="date" type="date" required></label>
-<label>Опис для замовника<input name="description" required maxlength="200"></label>
-<label>Сума для замовника, грн (якщо без деталізації)<input name="amount" inputmode="decimal" maxlength="17"></label>
+<label><span data-i18n="clientCharge.kind">Тип позиції</span><select name="kind"><option value="material" data-i18n="clientCharge.material">Матеріали</option><option value="other" data-i18n="clientCharge.other">Додаткові послуги та витрати</option></select></label>
+<label><span data-i18n="clientCharge.date">Дата</span><input name="date" type="date" required></label>
+<label><span data-i18n="clientCharge.description">Опис для замовника</span><input name="description" required maxlength="200"></label>
+<label><span data-i18n="clientCharge.amount">Сума для замовника, грн (якщо без деталізації)</span><input name="amount" inputmode="decimal" maxlength="17"></label>
 <div id="clientChargeMaterialDetails">
-<label>Одиниця матеріалу<input name="unit" maxlength="24"></label>
-<label>Кількість матеріалу<input name="quantity" inputmode="decimal" maxlength="13"></label>
-<label>Ціна матеріалу за одиницю, грн<input name="unitPrice" inputmode="decimal" maxlength="17"></label>
+<label><span data-i18n="clientCharge.unit">Одиниця матеріалу</span><input name="unit" maxlength="24"></label>
+<label><span data-i18n="clientCharge.quantity">Кількість матеріалу</span><input name="quantity" inputmode="decimal" maxlength="13"></label>
+<label><span data-i18n="clientCharge.unitPrice">Ціна матеріалу за одиницю, грн</span><input name="unitPrice" inputmode="decimal" maxlength="17"></label>
 </div>
 </div>
-<label><input name="approved" type="checkbox" required> Погоджено для передачі замовнику</label>
-<button type="submit">Погодити й додати</button>
+<label><input name="approved" type="checkbox" required> <span data-i18n="clientCharge.approved">Погоджено для передачі замовнику</span></label>
+<button type="submit" data-i18n="clientCharge.submit">Погодити й додати</button>
 </form>
 <p id="clientReportChargeStatus" role="status"></p>
 <ul id="clientReportChargeList"></ul>
@@ -1532,7 +1532,7 @@ import { mountProjectTransportTrips } from "./modules/project-transport-trips.js
 import { mountProjectLedger } from "./modules/project-finance-ledger.js";
 import { mountEstimateWorkerCosts } from "./modules/estimate-worker-cost-comparison.js";
 import { mountCashProjection } from "./modules/cash-projection-ui.js";
-import { mountAppLanguage } from "./modules/app-language.js";
+import { mountAppLanguage, translateAppText } from "./modules/app-language.js";
 import { mountDictatedWorkPreview } from "./modules/dictated-work-ui.js";
 import { mountWorkCatalog } from "./modules/work-catalog-ui.js";
 import { mountWorkerReportPeriods } from "./modules/worker-report-periods.js";
@@ -3825,7 +3825,7 @@ function clearClientReport(){
  clientPrint.disabled=true;
  clientCsv.disabled=true;
  clientXlsx.disabled=true;
- clientStatus.textContent="";
+ i18n.setPlainText(clientStatus,"");
  clientResult.replaceChildren();
  clientPhotos.replaceChildren();
  clientChargeList.replaceChildren();
@@ -3839,7 +3839,7 @@ function clearClientChargeForm(){
  clientChargeForm.reset();
  clientChargeForm.elements.kind.onchange?.();
  clientChargeForm.elements.date.value=e("clientWeek").value;
- clientChargeStatus.textContent="";
+ i18n.setPlainText(clientChargeStatus,"");
 }
 e("photoProject").addEventListener("change",()=>{clearClientReport();clearClientChargeForm()});
 e("clientWeek").addEventListener("input",()=>{clearClientReport();clearClientChargeForm()});
@@ -3942,17 +3942,19 @@ function showClientCharges(charges,pid,version){
  for(const charge of charges){
   const row=document.createElement("li"),button=document.createElement("button");
   button.type="button";
-  button.textContent="Скасувати погодження";
-  row.append(charge.charge_date+" · "+clientChargeLabels.get(charge.kind)+" · "+charge.description+" ",button);
+  i18n.setText(button,"clientCharge.revoke");
+  const label=document.createElement("span");
+  i18n.setText(label,"clientCharge.row",t=>({date:charge.charge_date,name:t("clientCharge."+charge.kind)??clientChargeLabels.get(charge.kind),message:charge.description}));
+  row.append(label,button);
   button.onclick=async()=>{
    if(version!==clientVersion||!clientIsOwner()||e("photoProject").value!==pid)return;
-   if(!window.confirm("Вилучити цю позицію з майбутніх звітів? Збережені звіти не зміняться."))return;
+   if(!window.confirm(i18n.translate("clientCharge.revokeQuestion")))return;
    button.disabled=true;
    try{
     const {error}=await sb.rpc("sbuild_revoke_client_report_charge",{p_id:charge.id});
     if(error)throw error;
     if(version===clientVersion)await clientBuild.onclick();
-   }catch{if(version===clientVersion)clientChargeStatus.textContent="Не вдалося скасувати погодження."}
+   }catch{if(version===clientVersion)i18n.setText(clientChargeStatus,"clientCharge.revokeFailed")}
    finally{button.disabled=false}
   };
   clientChargeList.append(row);
@@ -3967,7 +3969,7 @@ clientChargeForm.onsubmit=async event=>{
  if(!clientIsOwner())return;
  const pid=e("photoProject").value,start=e("clientWeek").value;
  const actor=user.id,button=clientChargeForm.querySelector("button");
- if(!pid||!start){clientChargeStatus.textContent="Оберіть об’єкт і тиждень.";return}
+ if(!pid||!start){i18n.setText(clientChargeStatus,"clientCharge.choosePeriod");return}
  button.disabled=true;
  try{
   const row=reportChargeInput(new FormData(clientChargeForm),pid,reportWeek(start));
@@ -3978,12 +3980,15 @@ clientChargeForm.onsubmit=async event=>{
   pendingClientCharges.delete(signature);
   if(actor!==user?.id||pid!==e("photoProject").value||start!==e("clientWeek").value)return;
   clearClientChargeForm();
-  clientChargeStatus.textContent="Позицію погоджено.";
+  i18n.setText(clientChargeStatus,"clientCharge.saved");
   await clientBuild.onclick();
  }catch(error){
   if(actor===user?.id&&pid===e("photoProject").value&&start===e("clientWeek").value){
-   clientChargeStatus.textContent=["42P01","PGRST205"].includes(error.code)?
-    "Сховище додаткових позицій недоступне.":error.message||"Не вдалося погодити позицію.";
+   const key=["42P01","PGRST205"].includes(error.code)?"clientCharge.missingStore":
+    ["clientCharge.invalidDetails","clientCharge.invalidQuantity","clientCharge.invalidCharge","clientCharge.invalidApproval",
+     "financeAdjustment.invalidAmount","financeAdjustment.amountRange"].find(key=>translateAppText("uk",key)===error.message);
+   if(key||!error.message)i18n.setText(clientChargeStatus,key??"clientCharge.failed");
+   else i18n.setPlainText(clientChargeStatus,error.message);
   }
  }finally{button.disabled=false}
 };
@@ -4015,8 +4020,8 @@ clientBuild.onclick=async()=>{
  clearClientReport();
  const version=clientVersion;
  const project=projects.find(item=>item.id===e("photoProject").value);
- if(profile?.role!=="owner"||!profile.active){clientStatus.textContent="Звіт замовнику може формувати директор.";return}
- if(!project){clientStatus.textContent="Оберіть об’єкт.";return}
+ if(profile?.role!=="owner"||!profile.active){i18n.setPlainText(clientStatus,"Звіт замовнику може формувати директор.");return}
+ if(!project){i18n.setPlainText(clientStatus,"Оберіть об’єкт.");return}
  clientBuild.disabled=true;
  try{
   const end=e("clientEnd").value;
@@ -4096,7 +4101,7 @@ clientBuild.onclick=async()=>{
   }else{
    clientReport=buildClientReport(project.name,period,work,zones,chargeRows);
    if(charges)showClientCharges(charges,pid,version);
-   else clientStatus.textContent="Сховище додаткових позицій недоступне.";
+   else i18n.setPlainText(clientStatus,"Сховище додаткових позицій недоступне.");
   }
   if(end)clientReport.customPeriod=true;
   renderClientPreview();
@@ -4130,8 +4135,8 @@ clientBuild.onclick=async()=>{
   clientPhotos.append(heading,instruction);
   for(const photo of photos)addClientPhoto(photo,included.get(published?photo.operation_id:photo.report_id),clientPhotoCaption(photo.stage),version);
  }catch(error){
-  if(version===clientVersion)clientStatus.textContent=clientReport?
-   "Звіт сформовано, але фотографії недоступні.":(error.message||"Не вдалося сформувати звіт.");
+  if(version===clientVersion)i18n.setPlainText(clientStatus,clientReport?
+   "Звіт сформовано, але фотографії недоступні.":(error.message||"Не вдалося сформувати звіт."));
  }finally{clientBuild.disabled=false}
 };
 
@@ -4139,30 +4144,30 @@ clientSnapshot.onclick=async()=>{
  if(profile?.role!=="owner"||!profile.active)return;
  const pid=e("photoProject").value,start=e("clientWeek").value;
  if(e("clientEnd").value){
-  clientStatus.textContent="Очистіть кінець періоду, щоб відкрити щотижневий знімок.";
+  i18n.setText(clientStatus,"clientCharge.archiveExact");
   return;
  }
  if(!pid||!start||new Date(start+"T00:00:00Z").getUTCDay()!==1){
-  clientStatus.textContent="Оберіть об’єкт і понеділок потрібного тижня.";
+  i18n.setText(clientStatus,"clientCharge.archiveMonday");
   return;
  }
  clearClientReport();
  const version=clientVersion;
  clientSnapshot.disabled=true;
- clientStatus.textContent="Завантаження збереженого звіту…";
+ i18n.setText(clientStatus,"clientCharge.archiveLoading");
  try{
   const {data,error}=await sb.from("sbuild_client_report_snapshots").select("report,generated_at")
    .eq("project_id",pid).eq("week_start",start).maybeSingle();
   if(version!==clientVersion)return;
-  if(error)throw new Error("Сховище щотижневих звітів недоступне.");
-  if(!data){clientStatus.textContent="Звіт за цей тиждень ще не збережено.";return}
+  if(error){i18n.setText(clientStatus,"clientCharge.archiveUnavailable");return}
+  if(!data){i18n.setText(clientStatus,"clientCharge.archiveMissing");return}
   clientReport=readClientReportSnapshot(data.report,start);
   renderClientPreview();
   clientPrint.disabled=false;
   clientCsv.disabled=!clientHasRows();
   clientXlsx.disabled=clientCsv.disabled;
-  clientStatus.textContent="Збережений звіт · без вкладень.";
- }catch(error){if(version===clientVersion)clientStatus.textContent=error.message}
+  i18n.setText(clientStatus,"clientCharge.archiveOpened");
+ }catch(error){if(version===clientVersion)i18n.setPlainText(clientStatus,error.message)}
  finally{clientSnapshot.disabled=false}
 };
 
@@ -4193,7 +4198,7 @@ clientXlsx.onclick=async()=>{
   const rows=clientLocationRows(report.locationTotals,report.workTypeTotals);
   const file=await spreadsheetBlob(clientReportXlsxRows(report),rows.length?[{name:"Деталізація робіт",rows}]:[]);
   if(version===clientVersion)downloadSpreadsheet(file,"sbuild-zvit-"+report.period.start);
- }catch(error){if(version===clientVersion)clientStatus.textContent=error.message}
+ }catch(error){if(version===clientVersion)i18n.setPlainText(clientStatus,error.message)}
  finally{if(version===clientVersion)clientXlsx.disabled=false}
 };
 
@@ -4201,7 +4206,7 @@ clientPrint.onclick=async()=>{
  if(!clientReport||!clientIsOwner())return;
  const version=clientVersion,photoVersion=clientPhotoVersion,receiptSelection=selectedClientReceipts;
  const preview=window.open("","_blank");
- if(!preview){clientStatus.textContent="Дозвольте відкрити вікно попереднього перегляду.";return}
+ if(!preview){i18n.setPlainText(clientStatus,"Дозвольте відкрити вікно попереднього перегляду.");return}
  preview.opener=null;
  const doc=preview.document;
  doc.documentElement.lang="uk";

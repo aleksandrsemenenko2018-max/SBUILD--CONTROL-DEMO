@@ -45,3 +45,10 @@ The separate read-only histories localize filters, summaries, visible states,
 recorded purchase/customer price labels and retry actions. One mobile-sized
 browser scenario verifies the exact search scope and prices, keeps typed
 filters intact, and confirms inactive price access does not request/read rows.
+
+### Client charges and saved weekly reports
+
+The manual charge form and its revoke confirmation, plus weekly archive
+validation/loading/result messages, now translate. Tests reuse the actual
+handlers with synthetic reads, cancel revocation and start no writes. Charge
+amounts, archive contents and the underlying access checks are unchanged.
