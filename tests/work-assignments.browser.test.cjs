@@ -1510,3 +1510,37 @@ test('worker must choose the intended report when multiple submitted reports sha
     assert.deepEqual(writes,[{status:'submitted',report_id:nextId}]);
   });
 });
+
+test('an unavailable linked report cannot silently turn a checklist draft into a general one',async()=>{
+  const qualityPath='/rest/v1/sbuild_quality_checklists';
+  let finalized=false;
+  const written=[];
+  await openRolePanel('worker',({method,pathname,searchParams,body})=>{
+    if(method==='GET'&&pathname==='/rest/v1/sbuild_work_reports'&&
+       searchParams.get('select')==='id,description,zone_id,status,work_date,worker_id'){
+      return {json:[{...report,worker_id:workerId,status:finalized?'owner_approved':'submitted'}]};
+    }
+    if(pathname===qualityPath&&method==='GET')return {json:written};
+    if(pathname===qualityPath&&method==='POST'){
+      written.push({...body,id:'synthetic-general'});
+      return {status:201,json:null};
+    }
+  },async panel=>{
+    const form=panel.locator('#controlQualityForm'), selected=form.locator('#qualityReport');
+    const create=form.getByRole('button',{name:'Створити чекліст'});
+    await selected.selectOption(reportId);
+    await form.getByLabel('Назва перевірки').fill('Чернетка пов’язаного огляду');
+    finalized=true;
+    await panel.locator('#controlReload').click();
+    await selected.locator('option[value="'+reportId+'"]:not(:disabled)').waitFor({state:'detached'});
+    assert.equal(await selected.inputValue(),reportId);
+    assert.equal(await create.isDisabled(),true);
+    assert.equal(await form.getByLabel('Назва перевірки').inputValue(),'Чернетка пов’язаного огляду');
+    assert.deepEqual(written,[]);
+    await selected.selectOption('');
+    await create.click();
+    await panel.locator('#controlQuality').getByText(/Чернетка пов’язаного огляду/).waitFor();
+    assert.equal(written.length,1);
+    assert.equal(written[0].report_id,null);
+  },{panelSelector:'#sbuildControlAnalytics'});
+});

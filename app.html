@@ -4415,17 +4415,20 @@ const templates={
 };
 let availableQualityReports=new Map();
 const pendingChecklistCreates=new Set();
-let readyChecklistScope=null, checklistDraftRevision=0;
+let readyChecklistScope=null, checklistDraftRevision=0, checklistReportContext=null;
 const checklistScope=(actor,pid)=>actor&&pid?actor+":"+pid:null;
 function syncChecklistCreate(){
  const scope=checklistScope(user?.id,e("controlProject").value);
- e("controlQualityForm").querySelector("button").disabled=!scope||scope!==readyChecklistScope||pendingChecklistCreates.has(scope);
+ const report=e("qualityReport").value;
+ e("controlQualityForm").querySelector("button").disabled=!scope||scope!==readyChecklistScope||
+  pendingChecklistCreates.has(scope)||Boolean(report&&!availableQualityReports.has(report));
 }
 function selectQualityReport(){
  const report=availableQualityReports.get(e("qualityReport").value);
  const zone=e("qualityZone");
- zone.disabled=!!report;
+ zone.disabled=Boolean(e("qualityReport").value);
  if(report)zone.value=report.zone_id||"";
+ syncChecklistCreate();
 }
 async function load(){
  const version=++analyticsVersion;
@@ -4485,10 +4488,21 @@ async function load(){
  i18n.setText(e("qualityZone").options[0],"checklistUi.allZones");
  const qualityById=new Map((qualityReports.data||[]).map(report=>[report.id,report]));
  availableQualityReports=new Map([...qualityById].filter(([,report])=>report.status!=="owner_approved"));
+ const reportSelect=e("qualityReport"), reportContext=JSON.stringify([actor,authEpoch,pid]);
+ if(checklistReportContext!==reportContext)reportSelect.value="";
+ const previousReport=reportSelect.value;
+ checklistReportContext=reportContext;
  fill("qualityReport",[...availableQualityReports.values()].map(report=>({
    id:report.id,name:report.work_date+" · "+report.description
  })),"Загальна перевірка");
- i18n.setText(e("qualityReport").options[0],"checklistUi.generalReport");
+ i18n.setText(reportSelect.options[0],"checklistUi.generalReport");
+ if(previousReport&&!availableQualityReports.has(previousReport)){
+  const stale=new Option("",previousReport);
+  stale.disabled=true;
+  i18n.setText(stale,"checklistUi.reportUnavailable");
+  reportSelect.add(stale);
+  reportSelect.value=previousReport;
+ }
  selectQualityReport();
  readyChecklistScope=checklistScope(actor,pid);
  syncChecklistCreate();
