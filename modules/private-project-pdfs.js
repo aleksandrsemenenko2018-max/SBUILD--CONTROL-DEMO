@@ -225,10 +225,14 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
       if (error || typeof data !== 'string' || !uuid.test(data)) throw new Error('Unconfirmed registration');
       if (attempts.get(identity) !== attempt) return;
       attempts.delete(identity);
-      if (!current(expected,attempt.roomId,true)) return;
+      const visible = context;
+      // A same-project list refresh replaces context, not the locked upload.
+      if (!visible || key(visible) !== identity || !current(visible,null,true)) return;
       title.value = picker.value = '';
-      await refresh();
-      if (context?.actor === expected.actor && context.projectId === expected.projectId) {
+      const reading = refresh();
+      const refreshed = context;
+      await reading;
+      if (refreshed && key(refreshed) === identity && current(refreshed,null,true)) {
         ui.text(status,'registered');
       }
     } catch {

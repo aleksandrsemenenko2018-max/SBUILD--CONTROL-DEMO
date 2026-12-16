@@ -66,6 +66,7 @@ const sb={
       window.configuration.loseRegister=false;
       return {error:{status:503}};
     }
+    if(window.configuration.holdRegistration) await new Promise(resolve=>{window.releaseRegistration=resolve;});
     return {data:id};
   }
 };
@@ -222,5 +223,30 @@ test('changing the chosen PDF during validation never uploads the outdated selec
     assert.equal(events.uploads.length,1);
     assert.equal(events.register.length,1);
     assert.equal(events.register[0].params.p_title,'Поточний вибір QA');
+  });
+});
+
+test('a same-project list refresh cannot leave a confirmed PDF queued again in the upload form',async()=>{
+  await withPdfCabinet(async page=>{
+    const form=page.getByRole('group',{name:'Додати PDF'});
+    const title=form.getByLabel('Назва документа');
+    const file=form.getByLabel('Файл PDF');
+    const status=page.getByRole('status');
+    await page.evaluate(()=>{window.configuration.holdRegistration=true;});
+    await title.fill('Контрольний план');
+    await file.setInputFiles({name:'synthetic.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n local synthetic drawing')});
+    await form.getByRole('button',{name:'Завантажити PDF',exact:true}).click();
+    await page.waitForFunction(()=>typeof window.releaseRegistration==='function');
+    await page.evaluate(site=>window.setScope(site,'owner'),siteA);
+    await page.getByRole('listitem').filter({hasText:'Контрольний план'}).waitFor();
+    await page.evaluate(()=>window.releaseRegistration());
+    await page.waitForFunction(()=>!document.querySelector('[data-pdf-title]').disabled);
+    assert.equal(await title.inputValue(),'');
+    assert.equal(await file.evaluate(node=>node.files.length),0);
+    await status.filter({hasText:'Приватний PDF зареєстровано.'}).waitFor();
+    const events=await page.evaluate(()=>window.events);
+    assert.equal(events.uploads.length,1);
+    assert.equal(events.register.length,1);
+    assert.equal(await page.getByRole('listitem').count(),1);
   });
 });
