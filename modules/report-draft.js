@@ -128,7 +128,10 @@ export function mountReportDraft({
       return;
     }
     try {
-      sessionStorage.setItem(id, JSON.stringify({ description: description.value, zone: unconfirmedZone?.value ?? zone.value, measures, issue }));
+      // A pending submission may only clear the exact save it captured, even
+      // when a subsequent deliberate save contains the same values.
+      sessionStorage.setItem(id, JSON.stringify({ saveId: crypto.randomUUID(),
+        description: description.value, zone: unconfirmedZone?.value ?? zone.value, measures, issue }));
       revision++;
       sync('Чернетку збережено в цій вкладці без розцінок і файлів.');
     } catch {
