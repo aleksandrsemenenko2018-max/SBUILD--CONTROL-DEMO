@@ -248,6 +248,8 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
     const ticket = { scope: context, recognizer: null };
     audio = ticket;
     start.disabled = true;
+    stop.textContent = 'Скасувати перевірку диктування';
+    stop.hidden = false;
     status.textContent = 'Перевіряємо підтримку локального диктування українською…';
     const available = () => audio === ticket && current(ticket.scope);
     const unavailable = 'Локальне диктування українською недоступне. Вставте або введіть текст.';
@@ -293,14 +295,19 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
       };
       recognizer.onend = () => stopAudio(ticket,'Диктування завершено. Розберіть текст і перевірте рядки.');
       recognizer.start();
-      stop.hidden = false;
+      if (!available()) return;
+      stop.textContent = 'Зупинити диктування';
       status.textContent = 'Триває локальне диктування українською…';
     } catch {
       stopAudio(ticket,unavailable);
     }
   };
   stop.onclick = () => {
-    if (!audio?.recognizer) return;
+    if (!audio) return;
+    if (!audio.recognizer) {
+      stopAudio(audio,'Перевірку диктування скасовано. Вставте або введіть текст.');
+      return;
+    }
     stop.disabled = true;
     try { audio.recognizer.stop(); } catch { clearAudio(); }
   };

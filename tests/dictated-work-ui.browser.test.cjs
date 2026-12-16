@@ -154,3 +154,18 @@ test('an old availability result does not start the microphone after scope switc
     assert.equal(await page.getByLabel('Український текст робіт').inputValue(),'');
   },{ wait:true });
 });
+
+test('a user can cancel a pending local speech probe before it starts the microphone',async()=>{
+  await withPreview(async page=>{
+    const start=page.getByRole('button',{name:'Увімкнути локальне диктування'});
+    await page.getByLabel('Український текст робіт').fill('Робочий текст до перевірки');
+    await start.click();
+    await page.waitForFunction(()=>typeof window.releaseProbe==='function');
+    await page.getByRole('button',{name:'Скасувати перевірку диктування'}).click({timeout:2500});
+    await page.getByRole('status').getByText(/Перевірку диктування скасовано/).waitFor();
+    assert.equal(await start.isEnabled(),true);
+    await page.evaluate(async()=>{window.releaseProbe('available');await Promise.resolve();});
+    assert.deepEqual(await page.evaluate(()=>window.started),[]);
+    assert.equal(await page.getByLabel('Український текст робіт').inputValue(),'Робочий текст до перевірки');
+  },{wait:true});
+});
