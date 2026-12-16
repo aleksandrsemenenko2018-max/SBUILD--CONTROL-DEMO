@@ -375,6 +375,7 @@ export function mountPlanClassification(invoke) {
   pdfInput.addEventListener('sbuild:pdf-read', fillLines);
   project.addEventListener('change', () => {
     version++;
+    form.elements.consent.checked = false;
     result.textContent = '';
     submit.disabled = !lineList.childElementCount;
   });
@@ -392,7 +393,7 @@ export function mountPlanClassification(invoke) {
     result.textContent = 'Класифікуємо вибрані рядки…';
     try {
       const { data, error } = await invoke({ projectId, lines });
-      if (current !== version) return;
+      if (current !== version || project.value !== projectId) return;
       if (error || !Array.isArray(data?.items)) throw new Error('Серверна класифікація недоступна.');
       const labels = {
         painting: 'фарбування', plaster: 'штукатурення', electrical: 'електрика', plumbing: 'сантехніка',
@@ -414,8 +415,9 @@ export function mountPlanClassification(invoke) {
     const pending = project.value;
     panel.classList.toggle('hidden', !availableProjects.length);
     project.replaceChildren(new Option('Оберіть об’єкт', ''), ...availableProjects.map(row => new Option(row.name, row.id)));
-    if (availableProjects.some(row => row.id === pending)) project.value = pending;
-    if (!availableProjects.length) clear();
+    const retainsSelected = availableProjects.some(row => row.id === pending);
+    if (retainsSelected) project.value = pending;
+    if (!availableProjects.length || (pending && !retainsSelected)) clear();
   };
 }
 

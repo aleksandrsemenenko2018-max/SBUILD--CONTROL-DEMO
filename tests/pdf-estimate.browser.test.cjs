@@ -659,6 +659,20 @@ test('opens a private project PDF in the page viewer and removes it when the pro
   }
 });
 
+async function openPdfComponent(page, classifier = '<script type="module" src="/modules/pdf-estimate-ui.js"></script>') {
+  const url=siteOrigin+'/pdf-component-test.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`
+      <!doctype html><input id="pdf" type="file"><input id="estimateCsvFile" type="file">
+      <div id="pdfEstimateRows"></div><p id="pdfEstimateStatus"></p><pre id="pdfEstimateReferences"></pre>
+      <form id="pdfEstimateMaterialForm"><select name="work"></select></form>
+      <select id="pdfEstimateProcurement"></select>
+      ${['analysePdf','readEstimateCsv','pdfEstimateProcurementDraft','addPdfEstimateRow',
+        'exportPdfWorkerEstimate','exportPdfCustomerEstimate','exportPdfWorkerXlsx','exportPdfCustomerXlsx',
+        'printPdfWorkerEstimate','printPdfCustomerEstimate'].map(id=>'<button id="'+id+'">Run</button>').join('')}
+      ${classifier}`}));
+    await page.goto(url);
+}
+
 test('replacing a stalled PDF cancels that read and leaves the next file usable', async () => {
   const browser = await launchBrowser();
   const flow=await openPage(browser,()=>undefined);
@@ -678,17 +692,7 @@ test('replacing a stalled PDF cancels that read and leaves the next file usable'
       }`,
     }));
 
-    const url=siteOrigin+'/pdf-cancellation-test.html';
-    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`
-      <!doctype html><input id="pdf" type="file"><input id="estimateCsvFile" type="file">
-      <div id="pdfEstimateRows"></div><p id="pdfEstimateStatus"></p><pre id="pdfEstimateReferences"></pre>
-      <form id="pdfEstimateMaterialForm"><select name="work"></select></form>
-      <select id="pdfEstimateProcurement"></select>
-      ${['analysePdf','readEstimateCsv','pdfEstimateProcurementDraft','addPdfEstimateRow',
-        'exportPdfWorkerEstimate','exportPdfCustomerEstimate','exportPdfWorkerXlsx','exportPdfCustomerXlsx',
-        'printPdfWorkerEstimate','printPdfCustomerEstimate'].map(id=>'<button id="'+id+'">Run</button>').join('')}
-      <script type="module" src="/modules/pdf-estimate-ui.js"></script>`}));
-    await page.goto(url);
+    await openPdfComponent(page);
 
     const input=page.locator('#pdf'), analyse=page.locator('#analysePdf'), data=fixture();
     await input.setInputFiles({name:'old.pdf',mimeType:'application/pdf',buffer:data});
@@ -705,6 +709,54 @@ test('replacing a stalled PDF cancels that read and leaves the next file usable'
     assert.equal(await page.getByLabel('Назва · 1').inputValue(),'New work');
     assert.equal(await page.getByLabel('Обсяг · 1').inputValue(),'22');
     assert.equal(await page.evaluate(()=>window.qaPdfReads[0].destroyed),1);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
+
+test('classification consent and delayed result are cleared if the selected project is removed', async () => {
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>undefined);
+  try {
+    const {page}=flow;
+    await page.route('https://esm.sh/pdfjs-dist@4.10.38/legacy/build/pdf.mjs', route=>route.fulfill({
+      contentType:'application/javascript', headers:{'access-control-allow-origin':'*'},
+      body:`export const GlobalWorkerOptions={};
+      export function getDocument(){
+        return {async destroy(){}, promise:Promise.resolve({numPages:1,
+          async getPage(){return {async getTextContent(){return {items:[{str:'Painting 12 m2',width:100,transform:[1,0,0,1,20,80]}]};}};}})};
+      }`
+    }));
+    await openPdfComponent(page,`
+      <section id="pdfClassification"><form>
+        <select name="project"></select><div data-classification-lines></div>
+        <input name="consent" type="checkbox"><button type="submit">Classify</button>
+      </form><p role="status"></p></section>
+      <script type="module">
+      import {mountPlanClassification} from '/modules/pdf-estimate-ui.js';
+      window.projects=mountPlanClassification(body=>new Promise(resolve=>{window.releaseClassification=()=>resolve({
+        data:{items:body.lines.map(line=>({...line,category:'painting'}))}
+      });}));
+      window.projects([{id:'A',name:'A'},{id:'B',name:'B'}]);
+      </script>`);
+    await page.waitForFunction(()=>typeof window.projects==='function');
+    await page.locator('#pdf').setInputFiles({name:'synthetic.pdf',mimeType:'application/pdf',buffer:fixture()});
+    await page.locator('#analysePdf').click();
+    const panel=page.locator('#pdfClassification');
+    await panel.locator('select').selectOption('A');
+    const line=panel.locator('[data-classification-lines] input');
+    await line.check();
+    await panel.locator('[name=consent]').check();
+    await panel.getByRole('button',{name:'Classify'}).click();
+    await page.waitForFunction(()=>typeof window.releaseClassification==='function');
+    await page.evaluate(async()=>{window.projects([{id:'B',name:'B'}]);window.releaseClassification();
+      await new Promise(requestAnimationFrame);});
+    assert.equal(await line.count(),0);
+    assert.equal(await panel.locator('[name=consent]').isChecked(),false);
+    assert.equal((await panel.locator('[role=status]').textContent()).trim(),'');
+    assert.equal(await panel.getByRole('button',{name:'Classify'}).isDisabled(),true);
     flow.assertClean();
   } finally {
     await flow.context.close();
