@@ -24,5 +24,6 @@ test('only exact artifact evidence can close the checklist and cannot approve pr
  assert.throws(()=>reviewPrivateEvidence({...base,checks:[{...checks[0],gitSha:'3'.repeat(40)}]}));
  assert.throws(()=>reviewPrivateEvidence({...base,checks:[checks[0],checks[0]]}));
  assert.throws(()=>reviewPrivateEvidence({...base,checks:[{...checks[0],evidenceRef:'password is...'}]}));
+ assert.throws(()=>reviewPrivateEvidence({...base,checks:[{...checks[0],verifiedAt:'2026-02-30T10:21:00Z'}]}));
  assert.throws(()=>reviewPrivateEvidence({...base,targetKind:'production',checks}));
 });

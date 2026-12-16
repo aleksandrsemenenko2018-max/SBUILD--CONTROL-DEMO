@@ -4,7 +4,9 @@ import { localConstructionAnswer } from '../modules/local-construction-helper.js
 
 test('local helper refuses financial requests without echoing the query or producing figures', () => {
   for (const query of ['Ціна матеріалу CT 17 500 грн', 'Покажи зарплату бригади', 'How much profit in USD?',
-    'Маржа по CT17', 'Оплата за матеріал 98765']) {
+    'Маржа по CT17', 'Оплата за матеріал 98765', 'Сколько стоит CT17?',
+    'Нужна смета на CT 17', 'Скільки коштує CL 51?', 'Розцінка CT 17',
+    'Аванс по CL 51', 'How much does CT17 cost?', 'Show payroll for CL 51']) {
     assert.deepEqual(localConstructionAnswer(query), { kind: 'blocked' });
   }
 });

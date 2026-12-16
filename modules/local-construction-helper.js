@@ -1,7 +1,7 @@
 import { checkMaterialPair, materialReference } from './material-reference.js';
 import { httpsUrl } from './upload-safety.js';
 
-const finance = /(?:^|[^\p{L}\p{N}])(?:ціна|ціни|ціну|цен\p{L}*|вартіст\p{L}*|стоимост\p{L}*|зарплат\p{L}*|заробітк\p{L}*|оплат\p{L}*|виплат\p{L}*|выплат\p{L}*|борг\p{L}*|долг\p{L}*|прибут\p{L}*|прибыл\p{L}*|марж\p{L}*|бюджет\p{L}*|кошторис\p{L}*|ставк\p{L}*|рахунк\p{L}*|грош\p{L}*|грн|uah|usd|eur|pln|price\p{L}*|cost\p{L}*|profit\p{L}*|salary|wages?|payment\p{L}*|budget\p{L}*|invoice\p{L}*|estimate\s+total)(?=[^\p{L}\p{N}]|$)|[€$₴]/iu;
+const finance = /(?:^|[^\p{L}\p{N}])(?:ціна|ціни|ціну|цен\p{L}*|вартіст\p{L}*|стоимост\p{L}*|зарплат\p{L}*|заробітк\p{L}*|оплат\p{L}*|виплат\p{L}*|выплат\p{L}*|борг\p{L}*|долг\p{L}*|прибут\p{L}*|прибыл\p{L}*|марж\p{L}*|бюджет\p{L}*|кошторис\p{L}*|смет(?:а|ы|е|у|ой|ный|ная|ные|ных)|розцін\p{L}*|расцен\p{L}*|скільки\s+коштує|сколько\s+стоит|аванс\p{L}*|ставк\p{L}*|рахунк\p{L}*|грош\p{L}*|грн|uah|usd|eur|pln|price\p{L}*|cost\p{L}*|profit\p{L}*|salary|wages?|payment\p{L}*|payout\p{L}*|payroll|down\s+payment|budget\p{L}*|invoice\p{L}*|estimate\s+total)(?=[^\p{L}\p{N}]|$)|[€$₴]/iu;
 const compatibility = /сумісн|совместим|compatib/iu;
 
 function words(text) {

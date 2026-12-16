@@ -23,6 +23,12 @@ on:
 permissions:
   contents: read
 
+# A newer commit on the integration branch includes the earlier candidate.
+# Leave manual release checks and other branches/PRs independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.event_name == 'push' && github.ref == 'refs/heads/codex/release-integration') && 'release-integration-push' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/codex/release-integration' }}
+
 jobs:
   browser:
     if: >-
