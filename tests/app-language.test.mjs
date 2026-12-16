@@ -114,3 +114,18 @@ test('dynamic role and status bindings update without persistent account data, e
   assert.equal(status.getAttribute('data-i18n'), null);
   i18n.destroy();
 });
+
+test('approval and extra work labels use the shared language switch', () => {
+  const route = element({ 'data-i18n': 'approvalControl.route' });
+  const confirm = element({ 'data-i18n': 'extraWork.submit' });
+  const content = element({}, { textContent: 'Пропозиція QA', value: 'Пропозиція QA' });
+  const { document } = documentFixture([route,confirm,content]);
+  const i18n = mountAppLanguage({document});
+  i18n.setLanguage('en');
+  assert.equal(route.textContent, 'Approval route for new reports');
+  assert.equal(confirm.textContent, 'Submit additional work');
+  i18n.setLanguage('ru');
+  assert.equal(confirm.textContent, 'Подать дополнительные работы');
+  assert.equal(content.value, 'Пропозиція QA');
+  i18n.destroy();
+});
