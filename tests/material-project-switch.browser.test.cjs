@@ -59,3 +59,60 @@ test('clears warehouse data and blocks submission while another project loads', 
     await browser.close();
   }
 });
+
+test('a warehouse read failure does not discard the current material draft’s confirmed zone',async()=>{
+  const browser=await launchBrowser();
+  const user={id:'00000000-0000-4000-8000-000000000091',aud:'authenticated'};
+  const project={id:'00000000-0000-4000-8000-000000000092',name:'Контрольний об’єкт'};
+  const zone={id:'00000000-0000-4000-8000-000000000093',name:'Підтверджена зона'};
+  let unavailable=false, zoneAvailable=true;
+  const flow=await openPage(browser,({method,pathname})=>{
+    if(method==='POST'&&pathname==='/auth/v1/token')return {json:{
+      access_token:'synthetic',refresh_token:'synthetic-refresh',expires_in:3600,user,
+    }};
+    if(method==='GET'&&pathname==='/auth/v1/user')return {json:user};
+    if(method==='GET'&&pathname.startsWith('/rest/v1/')){
+      if(pathname.endsWith('/sbuild_profiles'))return {json:[{full_name:'QA',role:'worker',active:true}]};
+      if(pathname.endsWith('/sbuild_projects'))return {json:[project]};
+      if(pathname.endsWith('/sbuild_zones'))return {json:zoneAvailable?[zone]:[]};
+      if(pathname.endsWith('/sbuild_inventory_balances')&&unavailable)
+        return {status:503,json:{code:'QA503',message:'Склад тимчасово недоступний'}};
+      return {json:[]};
+    }
+  });
+  try {
+    const {page}=flow;
+    await page.goto(siteOrigin+'/app.html');
+    await page.waitForFunction(()=>typeof document.querySelector('#login').onsubmit==='function');
+    await page.locator('#email').fill('qa-warehouse@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    await page.locator('#sbuildMaterials > summary').click();
+    const form=page.locator('#matRequestForm');
+    const selector=page.locator('#matZone');
+    const button=form.locator('button');
+    await selector.selectOption(zone.id);
+    await form.locator('[name=material]').fill('Клей для контрольної ділянки');
+    unavailable=true;
+    await page.locator('#matReload').click();
+    await page.locator('#matStatus').filter({hasText:'Склад тимчасово недоступний'}).waitFor();
+    assert.equal(await selector.isDisabled(),true);
+    assert.equal(await button.isDisabled(),true);
+    unavailable=false;
+    await page.locator('#matReload').click();
+    await page.waitForFunction(()=>!document.querySelector('#matZone').disabled);
+    assert.equal(await selector.inputValue(),zone.id);
+    unavailable=true;
+    await page.locator('#matReload').click();
+    await page.waitForFunction(()=>document.querySelector('#matZone').disabled);
+    unavailable=false;
+    zoneAvailable=false;
+    await page.locator('#matReload').click();
+    await page.waitForFunction(()=>!document.querySelector('#matZone').disabled);
+    assert.equal(await selector.inputValue(),'');
+    assert.equal(await form.locator('[name=material]').inputValue(),'Клей для контрольної ділянки');
+    assert.equal(flow.seen.filter(x=>x.method==='POST'&&x.pathname==='/rest/v1/sbuild_material_requests').length,0);
+    flow.assertClean();
+  } finally { await flow.context.close(); await browser.close(); }
+});

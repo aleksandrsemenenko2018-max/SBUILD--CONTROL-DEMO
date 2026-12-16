@@ -2980,7 +2980,7 @@ const fill=(id,rows,placeholder)=>{const x=e(id),old=x.value;x.replaceChildren()
  if(key)i18n.setText(option,"materialForms."+key);
  x.add(option);
  }for(const r of rows)x.add(new Option(r.name,r.id));if([...x.options].some(o=>o.value===old))x.value=old;};
-let version=0, displayedProject=null, custodyRequests=[];
+let version=0, displayedProject=null, custodyRequests=[], interruptedMaterialZone=null;
 const custodySection=document.createElement("details");
 const custodySummary=document.createElement("summary");
 custodySummary.textContent="Матеріали у працівників";
@@ -3081,6 +3081,7 @@ function clearMaterialProject(){
 }
 resetPrivateReceiptRows=()=>{
  version++;
+ interruptedMaterialZone=null;
  clearMaterialProject();
  for(const id of ["matExpenses","matBudgetStatus"]){
   e(id).replaceChildren();
@@ -3105,9 +3106,11 @@ function renderMaterialExpenseRows(expenses,pid,actor){
  e("matExpenses").append(item)}
 }
 async function load(refreshCustodyPanel=true){
- const actor=user?.id;
+ const actor=user?.id,epoch=authEpoch;
  fill("matProject",actor?projects:[]);const pid=e("matProject").value;
- if(pid!==displayedProject||!pid)resetPrivateReceiptRows();
+ const remembered=interruptedMaterialZone?.actor===actor&&interruptedMaterialZone?.project===pid&&
+  interruptedMaterialZone?.epoch===epoch?interruptedMaterialZone:null;
+ if(pid!==displayedProject||!pid){resetPrivateReceiptRows();interruptedMaterialZone=remembered;}
  const current=++version;
  if(!actor||!pid)return;
  const canReadExpenses=hasPrivateExpenseAccess();
@@ -3121,9 +3124,11 @@ async function load(refreshCustodyPanel=true){
  canReadExpenses?sb.from("sbuild_material_budgets").select("budget_amount").eq("project_id",pid).maybeSingle():skipped,
  sb.from("sbuild_material_request_progress").select("request_id,received_quantity,issued_quantity").eq("project_id",pid)
  ]);
- if(current!==version||actor!==user?.id||pid!==e("matProject").value)return;
+ if(current!==version||actor!==user?.id||epoch!==authEpoch||pid!==e("matProject").value)return;
  const bad=[z,r,inv,bal].find(v=>v.error);
  if(bad){
+  const zone=displayedProject===pid?e("matZone").value:"";
+  if(zone)interruptedMaterialZone={actor,epoch,project:pid,zone};
   clearMaterialProject();
   for(const id of ["matExpenseForm","matBudgetForm","matBudgetStatus"])e(id).classList.add("hidden");
   e("matExpenses").replaceChildren();
@@ -3143,7 +3148,10 @@ async function load(refreshCustodyPanel=true){
  refreshWarehousePrices();
  e("matZone").disabled=false;
  for(const id of ["matRequestForm","matMoveForm"])e(id).querySelector("button").disabled=false;
- fill("matZone",z.data||[],"Оберіть зону");fill("matDest",projects.filter(p=>p.id!==pid),"Інший об'єкт");fill("matMoveRequest",(r.data||[]).filter(q=>["approved","ordered","delivered"].includes(q.status)).map(q=>({id:q.id,name:q.material_name+" · "+q.quantity+" "+q.unit+" ("+q.status+")"})),"Без заявки");
+ fill("matZone",z.data||[],"Оберіть зону");
+ if(remembered&&(z.data||[]).some(zone=>zone.id===remembered.zone))e("matZone").value=remembered.zone;
+ interruptedMaterialZone=null;
+ fill("matDest",projects.filter(p=>p.id!==pid),"Інший об'єкт");fill("matMoveRequest",(r.data||[]).filter(q=>["approved","ordered","delivered"].includes(q.status)).map(q=>({id:q.id,name:q.material_name+" · "+q.quantity+" "+q.unit+" ("+q.status+")"})),"Без заявки");
  const requests=e("matRequests");requests.replaceChildren();
  const progressByRequest=new Map((progress.data||[]).map(row=>[row.request_id,row]));
  for(const q of r.data||[]){const line=document.createElement("div");line.className="item";const span=document.createElement("span");span.textContent=q.material_name+" · "+q.quantity+" "+q.unit+" · "+q.work_type+" · "+q.status;line.append(span);
