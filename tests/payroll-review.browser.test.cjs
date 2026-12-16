@@ -198,7 +198,12 @@ test('delegated approver decides a correction and keeps the original payout sepa
     await panel.locator('summary').click();
     await panel.getByRole('button', { name: 'Журнал коригувань виплат' }).click();
     const journal = panel.locator('[data-payroll-correction-journal]');
-    await journal.getByLabel('Примітка до коригування').fill('Звірив документи');
+    const note = journal.getByLabel('Примітка до коригування');
+    await note.fill('Звірив документи');
+    const parentReload = page.waitForResponse(response => response.url().endsWith('/sbuild_weekly_payout_summary'));
+    await page.locator('#weeklyFinanceDate').dispatchEvent('change');
+    await parentReload;
+    assert.equal(await note.inputValue(), 'Звірив документи');
     await journal.getByRole('button', { name: 'Погодити коригування' }).click();
     await journal.getByText(/Погоджено.*Звірення виплати.*Звірив документи/).waitFor();
     await journal.getByText(/Зафіксована сума · 125,00.*Скоригований підсумок · 120,00/).waitFor();

@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { requiredPrivateChecks, reviewPrivateEvidence } from '../scripts/review-private-release-evidence.mjs';
+const base={version:1,gitSha:'1'.repeat(40),artifactSha256:'2'.repeat(64),syntheticOnly:true,targetKind:'private-staging'};
+function pass(id,scope='private-staging'){
+ return {id,scope,status:'pass',gitSha:base.gitSha,artifactSha256:base.artifactSha256,
+  verifiedAt:'2026-12-16T10:21:00Z',evidenceRef:'qa/evidence-001'};
+}
+
+test('mock/isolated evidence never establishes a full release or private acceptance',()=>{
+ const [first,second]=requiredPrivateChecks;
+ const result=reviewPrivateEvidence({...base,checks:[pass(first,'mock'),pass(second)]});
+ assert.deepEqual(result.accepted,[second]);
+ assert.equal(result.pending.length,requiredPrivateChecks.length-1);
+ assert.equal(result.pending[0].reason,'not private staging evidence');
+ assert.equal(result.productionApproved,false);
+ assert.equal(result.allPrivateGatesRecorded,false);
+});
+
+test('only exact artifact evidence can close the checklist and cannot approve production',()=>{
+ const checks=requiredPrivateChecks.map(id=>pass(id,id==='owner-device-acceptance'?'device':'private-staging'));
+ assert.equal(reviewPrivateEvidence({...base,checks}).allPrivateGatesRecorded,true);
+ assert.equal(reviewPrivateEvidence({...base,checks}).productionApproved,false);
+ assert.throws(()=>reviewPrivateEvidence({...base,checks:[{...checks[0],gitSha:'3'.repeat(40)}]}));
+ assert.throws(()=>reviewPrivateEvidence({...base,checks:[checks[0],checks[0]]}));
+ assert.throws(()=>reviewPrivateEvidence({...base,checks:[{...checks[0],evidenceRef:'password is...'}]}));
+ assert.throws(()=>reviewPrivateEvidence({...base,targetKind:'production',checks}));
+});

@@ -13,6 +13,7 @@ export function mountPayrollReview(supabase, panel, getScope) {
   let revision = 0;
   let busy = false;
   let sheetScope = null;
+  let loadingScope = null;
 
   const params = scope => ({ p_project_id: scope.project, p_week_start: scope.week });
   const current = scope => {
@@ -26,6 +27,7 @@ export function mountPayrollReview(supabase, panel, getScope) {
     revision++;
     busy = false;
     sheetScope = null;
+    loadingScope = null;
     journal.reset();
     panel.open = false;
     rosterForm.hidden = true;
@@ -38,6 +40,7 @@ export function mountPayrollReview(supabase, panel, getScope) {
     const scope = getScope();
     if (busy || !scope.active || !scope.project || !scope.week) return;
     const generation = ++revision;
+    loadingScope = scope;
     sheetScope = null;
     journal.reset();
     rosterForm.hidden = true;
@@ -66,6 +69,8 @@ export function mountPayrollReview(supabase, panel, getScope) {
       status.textContent = data.items.length ? '' : 'За цей тиждень немає рядків.';
     } catch {
       if (generation === revision && current(scope)) status.textContent = 'Не вдалося завантажити відомість.';
+    } finally {
+      if (generation === revision) loadingScope = null;
     }
   }
 
@@ -144,7 +149,15 @@ export function mountPayrollReview(supabase, panel, getScope) {
       p_duty: rosterForm.elements.duty.value || null,
     }, scope);
   };
+  function refreshIfOpen() {
+    if (!panel.open) return;
+    // The parent may emit a delayed refresh for the same selection. Do not close
+    // an open corrections journal or discard its input for that duplicate event.
+    if ((loadingScope && current(loadingScope)) || (sheetScope && current(sheetScope))) return;
+    if (!getScope().active || !getScope().project || !getScope().week) { reset(); return; }
+    load();
+  }
   panel.ontoggle = () => { if (panel.open) load(); };
   panel.querySelector('[data-payroll-review-refresh]').onclick = load;
-  return { reset, refreshIfOpen() { if (panel.open) load(); } };
+  return { reset, refreshIfOpen };
 }

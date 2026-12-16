@@ -5,12 +5,13 @@ const systemOptions=Object.freeze([
    'CL 51: звірити основу, підготовку і внутрішню зону з технічним описом',
    'CL 51: перевірити кути, проходки і монтаж стрічки за вузлом',
    'CL 51: підтвердити твердіння першого шару перед нанесенням другого',
+   'CL 51: звірити кількість шарів і товщину із системним описом',
    'CL 51: перевірити суцільність покриття і зберегти фото до облицювання',
   ])}),
  Object.freeze({value:'w112',specialty:'drywall',title:'Knauf W112.ua, двошарова перегородка',
   source:'https://knauf.com/uk-UA/sistemi/sistemi-sukhogo-budivnictva/sistemi-stin/w11',
   checks:Object.freeze([
-   'W112: звірити каркас, дверні отвори й примикання з системним вузлом',
+   'W112: звірити каркас, дверні отвори, примикання та вимоги вогне- й звукоізоляції',
    'W112: перевірити комунікації та зафіксувати приховані ділянки перед закриттям',
    'W112: звірити зміщення стиків і кріплення окремо для кожного шару',
    'W112: підтвердити вимоги проєкту та повторний огляд перед прийманням',
@@ -33,7 +34,8 @@ export function composeKnownChecklist(specialty,system,base) {
  if(system&&!item)throw Error('Система не відповідає спеціальності.');
  if(!Array.isArray(base)||!base.length||base.length>30||base.some(text=>typeof text!=='string'||!text.trim()))
   throw Error('Базовий чекліст недоступний.');
- return [...new Set([...(item?.checks??[]),...base])].map(text=>({text,done:false}));
+ // A confirmed system already defines the sequence; appending generic checklists can duplicate or invert its stages.
+ return [...new Set(item?.checks??base)].map(text=>({text,done:false}));
 }
 
 export function mountChecklistSystemSelection(form) {
