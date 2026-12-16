@@ -1,3 +1,4 @@
+import { renderManufacturerDirectory } from './manufacturer-documentation-directory.js';
 import { renderCableReference } from './cable-reference-table.js';
 import { cn69 } from './cn69-specification.js';
 
@@ -294,6 +295,7 @@ export function renderMaterialReference(root) {
   const list = root.querySelector('[data-reference-products]');
   renderCableReference(root.querySelector('[data-cable-reference]'));
   const query = root.querySelector('[data-reference-search]');
+  renderManufacturerDirectory(root.querySelector('[data-manufacturer-directory]'),query);
   const emptySearch = root.querySelector('[data-reference-empty]');
   const cards = new Map();
   for (const product of materialReference) {
