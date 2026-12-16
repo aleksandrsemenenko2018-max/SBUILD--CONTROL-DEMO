@@ -43,7 +43,7 @@ begin
    where m.project_id=p_project_id and p.user_id=p_member_id and p.active and p.role='worker' for share of p,m;
  if not found or actor=p_member_id then raise insufficient_privilege; end if;
  insert into public.sbuild_project_submission_overrides(operation_id,project_id,member_id,capability,blocked,reason,changed_by)
- values (p_operation_id,p_project_id,p_member_id,p_blocked,note,actor);
+ values (p_operation_id,p_project_id,p_member_id,p_capability,p_blocked,note,actor);
  return p_operation_id;
 end;
 $$;
