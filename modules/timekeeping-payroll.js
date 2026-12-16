@@ -1,4 +1,5 @@
 import { mountPayrollReview } from "./payroll-review-ui.js";
+import {getAppLanguage,translateAppText} from './app-language.js';
 
 const kyivDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -32,13 +33,13 @@ function fill(select, items, emptyLabel = '') {
   if ([...select.options].some(option => option.value === previous)) select.value = previous;
 }
 
-function table(columns, rows) {
+function table(columns, rows, setHeading=(node,value)=>{node.textContent=value;}) {
   const output = document.createElement('table');
   const header = output.createTHead().insertRow();
   for (const label of columns) {
     const heading = document.createElement('th');
     heading.scope = 'col';
-    heading.textContent = label;
+    setHeading(heading,label);
     header.append(heading);
   }
   const body = output.createTBody();
@@ -211,10 +212,25 @@ export function mountAttendance({ sb, panel, getState }) {
 }
 
 export function mountWeeklyPayroll({ sb, panel, getState }) {
+  const language=getAppLanguage(panel.ownerDocument);
+  function local(node,key,parameters){
+    const token='weeklyPayroll.'+key;
+    if(language)language.setText(node,token,parameters);
+    else node.textContent=translateAppText('uk',token,parameters);
+    return node;
+  }
+  const plain=(node,text)=>language?language.setPlainText(node,text):(node.textContent=text);
+  const inline=(key,parameters)=>local(document.createElement('span'),key,parameters);
   const project = panel.querySelector('#weeklyFinanceProject');
   const week = panel.querySelector('#weeklyFinanceDate');
   const message = panel.querySelector('#weeklyFinanceMessage');
   const output = panel.querySelector('#weeklyFinanceTable');
+  output.addEventListener('keydown',event=>{
+    if(event.target!==output||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||output.scrollWidth<=output.clientWidth)return;
+    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+    event.preventDefault();
+    output.scrollLeft+=(event.key==='ArrowRight'?1:-1)*Math.max(40,Math.round(output.clientWidth*.15));
+  });
   const review = mountPayrollReview(sb, panel.querySelector('#weeklyPayrollReview'), () => ({
     actor: getState().user?.id, project: project.value, week: week.value,
     active: getState().profile?.active,
@@ -226,7 +242,8 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
     panel.open = false;
     project.replaceChildren();
     output.replaceChildren();
-    message.textContent = '';
+    output.tabIndex=-1;
+    plain(message,'');
     week.value = mondayOf(todayInKyiv());
     review.reset();
   }
@@ -235,8 +252,9 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
     const request = ++generation;
     const { user, profile, projects } = getState();
     output.replaceChildren();
+    output.tabIndex=-1;
     if (!user || !profile?.active || !projects.length) {
-      message.textContent = 'Немає доступних об’єктів.';
+      local(message,'noProjects');
       return;
     }
     fill(project, projects);
@@ -244,10 +262,10 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
     const start = week.value;
     review.refreshIfOpen();
     if (!isMonday(start)) {
-      message.textContent = 'Оберіть понеділок як початок тижня.';
+      local(message,'monday');
       return;
     }
-    message.textContent = 'Завантаження…';
+    local(message,'loading');
     const selected = () => request === generation && user.id === getState().user?.id;
     try {
       const { data, error } = await sb.rpc('sbuild_weekly_payout_summary', {
@@ -255,7 +273,7 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
       });
       if (!selected()) return;
       if (error) {
-        message.textContent = error.message;
+        plain(message,error.message);
         return;
       }
       const owner = profile.role === 'owner';
@@ -264,17 +282,18 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
         const earned = Number(worker.earned_amount);
         const paid = worker.paid_amount === null ? null : Number(worker.paid_amount);
         const ready = Number(worker.missing_rate_count) === 0;
-        const status = worker.paid_on
-          ? 'Виплачено ' + worker.paid_on + (ready && earned > paid ? ' · Доплата ' + money.format(earned - paid) : '')
-          : ready ? 'Не виплачено' : 'Є роботи без погодженої розцінки';
-        const values = [worker.full_name || 'Працівник', worker.report_count, money.format(earned),
-          paid === null ? '—' : money.format(paid), status];
+        const status=worker.paid_on?inline('paidOn',{date:worker.paid_on}):inline(ready?'unpaid':'missingRate');
+        const state=document.createElement('span');
+        state.append(status);
+        if(worker.paid_on&&ready&&earned>paid)state.append(' · ',inline('supplement',{message:money.format(earned-paid)}));
+        const values = [worker.full_name || inline('worker'), worker.report_count, money.format(earned),
+          paid === null ? '—' : money.format(paid), state];
         if (!owner) return values;
         const canPay = weekClosed && ready && earned > 0 && paid === null;
         if (!canPay) return [...values, '—'];
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = 'Позначити фактичну виплату';
+        local(button,'record');
         button.addEventListener('click', async () => {
           button.disabled = true;
           try {
@@ -283,25 +302,25 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
             });
             if (!selected()) return;
             if (saveError) {
-              message.textContent = saveError.message;
+              plain(message,saveError.message);
               return;
             }
             await load();
-            if (!message.textContent) message.textContent = 'Виплату зафіксовано.';
+            if (!message.textContent) local(message,'stored');
           } catch {
-            if (selected()) message.textContent = 'Не вдалося зафіксувати виплату.';
+            if (selected()) local(message,'saveError');
           } finally {
             button.disabled = false;
           }
         });
         return [...values, button];
       });
-      const columns = ['Працівник', 'Затверджені роботи', 'Нараховано', 'Виплачено', 'Стан'];
-      if (owner) columns.push('Дія');
-      if (rows.length) output.append(table(columns, rows));
-      message.textContent = rows.length ? '' : 'За цей тиждень нарахувань немає.';
+      const columns = ['worker','approved','earned','paid','state'];
+      if(owner)columns.push('action');
+      if(rows.length){output.append(table(columns,rows,local));output.tabIndex=0;plain(message,'')}
+      else local(message,'noRows');
     } catch {
-      if (selected()) message.textContent = 'Не вдалося завантажити нарахування.';
+      if (selected()) local(message,'loadError');
     }
   }
 

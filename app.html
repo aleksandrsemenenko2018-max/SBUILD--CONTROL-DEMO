@@ -691,6 +691,10 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #opsIssues .operationFields{display:flex;flex-wrap:wrap;gap:8px;align-items:end;max-width:100%}
 #opsIssues .operationFields label{flex:1 1 8rem;min-width:0}
 #opsIssues .operationFields select{width:100%;min-width:0}
+#weeklyFinanceTable{max-width:100%;overflow:auto}
+#weeklyFinanceTable:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#weeklyFinanceTable table{min-width:36rem}
+#weeklyFinanceTable :is(th,td):nth-child(2),#weeklyFinanceTable :is(th,td):nth-child(3),#weeklyFinanceTable :is(th,td):nth-child(4){text-align:end;font-variant-numeric:tabular-nums}
 #weeklyPayrollReview [hidden]{display:none!important}
 #pdfEstimateTableRegion{max-width:100%;overflow:auto}
 #pdfEstimateTableRegion:focus-visible{outline:2px solid currentColor;outline-offset:2px}
@@ -1266,7 +1270,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div id="brigadePayList"></div>
 </div>
 </details>
-<details id="sbuildWeeklyFinance" class="sbuild-department-fold" style="margin:14px 0"><summary>Тижневі нарахування · виплати</summary><div style="padding:12px"><div class="grid"><label>Тиждень від<input id="weeklyFinanceDate" type="date"></label><label>Об'єкт<select id="weeklyFinanceProject"></select></label></div><button id="weeklyFinanceRefresh" type="button">Розрахувати</button><p id="weeklyFinanceMessage" role="status"></p><div id="weeklyFinanceTable" style="overflow-x:auto"></div><details id="weeklyPayrollReview">
+<details id="sbuildWeeklyFinance" class="sbuild-department-fold" style="margin:14px 0"><summary data-i18n="weeklyPayroll.section">Тижневі нарахування · виплати</summary><div style="padding:12px"><div class="grid"><label><span data-i18n="weeklyPayroll.week">Тиждень від</span><input id="weeklyFinanceDate" type="date"></label><label><span data-i18n="weeklyPayroll.project">Об'єкт</span><select id="weeklyFinanceProject"></select></label></div><button id="weeklyFinanceRefresh" type="button" data-i18n="weeklyPayroll.calculate">Розрахувати</button><p id="weeklyFinanceMessage" role="status"></p><div id="weeklyFinanceTable" role="region" tabindex="-1" aria-label="Таблиця тижневих нарахувань" data-i18n-label="weeklyPayroll.region"></div><details id="weeklyPayrollReview">
 <summary>Перевірка та погодження відомості</summary>
 <form hidden>
 <label>Учасник об’єкта<select name="member" required></select></label>
