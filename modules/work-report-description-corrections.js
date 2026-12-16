@@ -1,6 +1,15 @@
 const statuses = { proposed: 'На розгляді', accepted: 'Погоджено', returned: 'Повернуто' };
 
 export function mountReportDescriptionCorrections(db, row, report, permissions) {
+  return mountCorrections(db, row, report, permissions);
+}
+
+export function mountReportQuantityCorrections(db, row, report, permissions) {
+  return mountCorrections(db, row, report, permissions, true);
+}
+
+function mountCorrections(db, row, report, permissions, quantity = false) {
+  const keyName = quantity ? 'quantity' : 'description';
   function element(tag, text = '') {
     const node = row.ownerDocument.createElement(tag);
     node.textContent = text;
@@ -8,7 +17,8 @@ export function mountReportDescriptionCorrections(db, row, report, permissions) 
   }
   function field(parent, caption, size) {
     const label = element('label', caption);
-    const control = element('textarea');
+    const control = element(size === 15 ? 'input' : 'textarea');
+    if (size === 15) { control.type = 'text'; control.inputMode = 'decimal'; }
     control.required = true;
     control.maxLength = size;
     label.append(control);
@@ -19,7 +29,9 @@ export function mountReportDescriptionCorrections(db, row, report, permissions) 
   const list = element('div');
   const status = element('p');
   status.setAttribute('role', 'status');
-  panel.append(element('summary', 'Виправлення опису'), status, list);
+  panel.append(element('summary', quantity ? 'Виправлення обсягу' : 'Виправлення опису'));
+  if (quantity) panel.append(element('p', 'Окремий запис не змінює погоджений звіт, виставлений рахунок чи виплату.'));
+  panel.append(status, list);
   row.append(panel);
   let sequence = 0;
   let busy = false;
@@ -32,8 +44,9 @@ export function mountReportDescriptionCorrections(db, row, report, permissions) 
     status.textContent = 'Завантажуємо виправлення…';
     list.replaceChildren();
     try {
-      const { data, error } = await db.from('sbuild_work_report_description_correction_history')
-        .select('id,original_description,replacement_description,reason,proposed_by,status,review_reason')
+      const { data, error } = await db.from('sbuild_work_report_' + keyName + '_correction_history')
+        .select(quantity ? 'id,original_quantity,replacement_quantity,source_unit,reason,proposed_by,status,review_reason'
+          : 'id,original_description,replacement_description,reason,proposed_by,status,review_reason')
         .eq('project_id', report.project_id).eq('report_id', report.id)
         .order('proposed_at', { ascending: false }).limit(50);
       if (!current()) return;
@@ -41,14 +54,14 @@ export function mountReportDescriptionCorrections(db, row, report, permissions) 
       for (const correction of data) {
         const card = element('article');
         card.append(element('strong', statuses[correction.status]),
-          element('p', 'Початковий опис: ' + correction.original_description),
-          element('p', 'Запропонований опис: ' + correction.replacement_description),
+          element('p', quantity ? 'Початковий обсяг: ' + correction.original_quantity + ' ' + correction.source_unit : 'Початковий опис: ' + correction.original_description),
+          element('p', quantity ? 'Запропонований обсяг: ' + correction.replacement_quantity + ' ' + correction.source_unit : 'Запропонований опис: ' + correction.replacement_description),
           element('p', 'Підстава: ' + correction.reason));
         if (correction.review_reason) card.append(element('p', 'Рішення: ' + correction.review_reason));
         if (correction.status === 'proposed' && permissions.owner && permissions.actor !== correction.proposed_by) {
           const form = element('form');
           const reason = field(form, 'Підстава рішення', 1000);
-          for (const [value, label] of [['accepted', 'Погодити опис'], ['returned', 'Повернути виправлення']]) {
+          for (const [value, label] of [['accepted', quantity ? 'Погодити запис обсягу' : 'Погодити опис'], ['returned', 'Повернути виправлення']]) {
             const button = element('button', label);
             button.value = value;
             form.append(button);
@@ -56,7 +69,7 @@ export function mountReportDescriptionCorrections(db, row, report, permissions) 
           form.onsubmit = event => {
             event.preventDefault();
             if (!event.submitter || !reason.value.trim()) return;
-            void write('sbuild_review_work_report_description_correction', {
+            void write('sbuild_review_work_report_' + keyName + '_correction', {
               p_id: correction.id, p_outcome: event.submitter.value, p_reason: reason.value.trim(),
             });
           };
@@ -66,21 +79,29 @@ export function mountReportDescriptionCorrections(db, row, report, permissions) 
       }
       if (permissions.author) {
         const form = element('form');
-        const replacement = field(form, 'Виправлений опис роботи', 150);
+        const replacement = field(form, quantity ? 'Виправлений обсяг роботи' : 'Виправлений опис роботи', quantity ? 15 : 150);
         const reason = field(form, 'Причина виправлення', 1000);
-        form.append(element('button', 'Подати виправлення опису'));
+        form.append(element('button', quantity ? 'Подати виправлення обсягу' : 'Подати виправлення опису'));
         form.onsubmit = event => {
           event.preventDefault();
-          const values = { p_report_id: report.id, p_replacement_description: replacement.value.trim(),
+          let next = replacement.value.trim();
+          if (quantity) {
+            next = next.replace(',', '.');
+            if (!/^\d{1,11}(?:\.\d{1,3})?$/.test(next)) {
+              status.textContent = 'Введіть обсяг від нуля з точністю до трьох знаків після коми.';
+              return;
+            }
+          }
+          const values = { p_report_id: report.id, ['p_replacement_' + keyName]: next,
             p_reason: reason.value.trim() };
-          if (!values.p_replacement_description || !values.p_reason) return;
+          if (!next || !values.p_reason) return;
           const key = JSON.stringify(values);
           if (retry?.key !== key) retry = { key, id: crypto.randomUUID() };
-          void write('sbuild_propose_work_report_description_correction', { ...values, p_id: retry.id });
+          void write('sbuild_propose_work_report_' + keyName + '_correction', { ...values, p_id: retry.id });
         };
         list.append(form);
       }
-      status.textContent = message || (data.length ? '' : 'Виправлень опису ще немає.');
+      status.textContent = message || (data.length ? '' : (quantity ? 'Виправлень обсягу ще немає.' : 'Виправлень опису ще немає.'));
     } catch {
       if (current()) status.textContent = 'Не вдалося завантажити виправлення.';
     }

@@ -1755,7 +1755,7 @@ document.addEventListener("sbuild:projects-loaded",projectStaffTitles.sync);
 const additionalWorkProposals=mountAdditionalWorkProposals(sb,$("additionalWorkProposals"),()=>
  user?.id&&profile?.active&&["owner","worker","brigadier"].includes(profile.role)?{actor:user.id,projects,role:profile.role}:null);
 document.addEventListener("sbuild:projects-loaded",additionalWorkProposals.sync);
-import { mountReportDescriptionCorrections } from "./modules/work-report-description-corrections.js";
+import { mountReportDescriptionCorrections, mountReportQuantityCorrections } from "./modules/work-report-description-corrections.js";
 import { mountReportEvidencePreflight } from "./modules/report-evidence-preflight.js";
 import { mountWorkReportSupplement } from "./modules/work-report-supplements.js";
 function filterReportCards(){
@@ -1790,11 +1790,15 @@ if(profile?.active&&projects.some(project=>project.id===r.project_id)&&(r.worker
  mountReportEvidencePreflight(sb,d,r,canReadEvidence);
 if(canSubmitSupplement())mountWorkReportSupplement(d,r,{sb,canSubmit:canSubmitSupplement,
  units:[...$("reportForm").querySelector('[name="unit"]').options].map(option=>option.value).filter(Boolean),refresh:loadReports});
-if(r.status==="owner_approved"&&(ownerAccess()||canSubmitSupplement()))mountReportDescriptionCorrections(sb,d,r,{
- actor,owner:ownerAccess(),author:canSubmitSupplement(),
- current:()=>d.isConnected&&actor===user?.id&&(ownerAccess()||canSubmitSupplement())&&
-  projects.some(project=>project.id===r.project_id)
-});
+if(r.status==="owner_approved"&&(ownerAccess()||canSubmitSupplement())){
+ const correctionPermissions={
+  actor,owner:ownerAccess(),author:canSubmitSupplement(),
+  current:()=>d.isConnected&&actor===user?.id&&(ownerAccess()||canSubmitSupplement())&&
+   projects.some(project=>project.id===r.project_id)
+ };
+ mountReportDescriptionCorrections(sb,d,r,correctionPermissions);
+ mountReportQuantityCorrections(sb,d,r,correctionPermissions);
+}
 if(ownerAccess())mountWorkReportHistory(d,r,{sb,canRead:()=>ownerAccess()&&projects.some(project=>project.id===r.project_id)});
 if(profile?.active&&r.worker_id===actor&&projects.some(project=>project.id===r.project_id)){const copy=document.createElement("button");copy.type="button";copy.textContent="Копіювати в новий звіт";copy.onclick=()=>copyExistingWorkReport(r).catch(error=>err(error.message));d.append(" ",copy)}if(manager&&!["owner_approved","returned"].includes(r.status)){const edit=document.createElement("button");edit.textContent="Редагувати";edit.onclick=async()=>{const desc=prompt("Вид робіт",r.description);if(desc===null)return;const qty=prompt("Кількість",String(r.quantity));if(qty===null)return;const q=Number(qty.replace(",","."));if(!desc.trim()||!Number.isFinite(q)||q<=0)return err("Невірні дані");const {error}=await sb.from("sbuild_work_reports").update({description:desc.trim(),quantity:q,status:"submitted",foreman_approved_by:null,owner_approved_by:null}).eq("id",r.id);if(error)return err(error);await loadReports();status("Звіт виправлено")};d.append(" ",edit)}if(manager&&r.status==="submitted"&&r.approval_route!=="direct"){const b=document.createElement("button");b.textContent="Погодити виконробом";b.onclick=async()=>{const {error}=await sb.from("sbuild_work_reports").update({status:"foreman_approved",foreman_approved_by:user.id}).eq("id",r.id).eq("status","submitted");if(error)return err(error);await loadReports();status("Перший етап погоджено")};d.append(" ",b)}if(owner&&r.status==="submitted"&&r.approval_route==="direct"&&r.worker_id!==user?.id){const b=document.createElement("button");b.textContent="Остаточно погодити напряму";b.onclick=async()=>{if(!confirm("Остаточно затвердити звіт?"))return;const {error}=await sb.rpc("sbuild_finalize_work_report",{p_report_id:r.id});if(error)return err(error);await loadReports();status("Звіт затверджено директором")};d.append(" ",b)}if(owner&&r.status==="foreman_approved"){const b=document.createElement("button");b.textContent="Затвердити директором";b.onclick=async()=>{if(!confirm("Остаточно затвердити звіт?"))return;const {error}=await sb.from("sbuild_work_reports").update({status:"owner_approved",owner_approved_by:user.id}).eq("id",r.id).eq("status","foreman_approved");if(error)return err(error);await loadReports();status("Звіт затверджено директором")};d.append(" ",b)}return d}));filterReportCards()}
 
