@@ -14,8 +14,16 @@ test('worker period report keeps names and quantities in a keyboard-scrollable t
       import { mountWorkerReportPeriods } from '/modules/worker-report-periods.js';
       const profile={ role:'worker', active:true };
       const row={id:'id',project_id:'A',worker_id:'test',work_date:'2026-12-15',description:'Робота QA',unit:'м²',quantity:7.5,status:'submitted'};
-      const db={from(){const q={select(){return q},eq(){return q},gte(){return q},lte(){return q},order(){return q},
-        limit(){return Promise.resolve({data:[row]})}};return q;}};
+      const db={from(){
+        let count=null, after=false;
+        const q={
+          select(fields,options){if(options?.count==='exact')count=1;return q;},
+          eq(){return q;},gte(){return q;},lte(){return q;},order(){return q;},limit(){return q;},
+          gt(){after=true;return q;},
+          then(resolve,reject){return Promise.resolve({data:after?[]:[row],count}).then(resolve,reject);},
+        };
+        return q;
+      }};
       mountWorkerReportPeriods({db,panel:document.querySelector('details'),
         getState:()=>({user:{id:'test'},profile,projects:[{id:'A',name:'Синтетичний об’єкт'}]})});
       </script>`}));
