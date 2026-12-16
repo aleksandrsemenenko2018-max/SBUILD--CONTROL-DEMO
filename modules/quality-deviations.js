@@ -1,8 +1,16 @@
+import { localizedUi } from './app-language.js';
+
 export function mountQualityDeviations({ sb, host, checklist, mayPropose, manager, actor, isCurrent }) {
   const doc = host.ownerDocument;
+  const ui = localizedUi(doc, 'checklistUi');
+  const caption = key => {
+    const node = doc.createElement('span');
+    ui.text(node, key);
+    return node;
+  };
   const panel = doc.createElement('details');
   const summary = doc.createElement('summary');
-  summary.textContent = 'Відхилення від технології';
+  ui.text(summary, 'deviation');
   const list = doc.createElement('ol');
   const status = doc.createElement('p');
   status.setAttribute('role', 'status');
@@ -11,9 +19,9 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
   description.required = true;
   description.maxLength = 2000;
   const label = doc.createElement('label');
-  label.append('Пояснення відхилення', description);
+  label.append(caption('explain'), description);
   const send = doc.createElement('button');
-  send.textContent = 'Подати відхилення';
+  ui.text(send, 'propose');
   proposal.append(label, send);
   proposal.hidden = !mayPropose;
   panel.append(summary, list, proposal, status);
@@ -34,14 +42,14 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
       if (error) throw error;
       if (current(request)) await load();
     } catch {
-      if (current(request)) status.textContent = 'Рішення не підтверджено.';
+      if (current(request)) ui.text(status, 'decisionFailed');
     } finally { button.disabled = false; }
   }
 
   async function load() {
     const request = ++generation;
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     if (!current(request)) return;
     try {
       const { data, error } = await sb.from('sbuild_quality_deviation_history').select('*')
@@ -50,20 +58,21 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
       if (error || !Array.isArray(data)) throw new Error();
       for (const row of data) {
         const item = doc.createElement('li');
-        const state = { proposed: 'На розгляді', approved: 'Погоджено', returned: 'Повернуто' }[row.status];
-        item.textContent = [row.description, state, row.reason].filter(Boolean).join(' · ');
+        const line = doc.createElement('span');
+        ui.text(line, 'line', t => ({message: [row.description, t('checklistUi.' + row.status), row.reason].filter(Boolean).join(' · ')}));
+        item.append(line);
         if (manager && row.status === 'proposed' && row.proposed_by !== actor) {
           const response = doc.createElement('form');
           const reason = doc.createElement('input');
           reason.required = true;
           reason.maxLength = 2000;
           const tag = doc.createElement('label');
-          tag.append('Причина рішення', reason);
+          tag.append(caption('decisionReason'), reason);
           response.append(tag);
-          for (const [value, text] of [['approved', 'Погодити відхилення'], ['returned', 'Повернути відхилення']]) {
+          for (const [value, text] of [['approved', 'approveDeviation'], ['returned', 'returnDeviation']]) {
             const button = doc.createElement('button');
             button.value = value;
-            button.textContent = text;
+            ui.text(button, text);
             response.append(button);
           }
           response.onsubmit = event => review(event, row, event.submitter?.value, reason, request);
@@ -71,9 +80,9 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
         }
         list.append(item);
       }
-      if (!data.length) status.textContent = 'Заявлених відхилень немає.';
+      if (!data.length) ui.text(status, 'deviationEmpty');
     } catch {
-      if (current(request)) status.textContent = 'Історія відхилень недоступна.';
+      if (current(request)) ui.text(status, 'deviationUnavailable');
     }
   }
 
@@ -96,7 +105,7 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
         await load();
       }
     } catch {
-      if (current(request)) status.textContent = 'Подання не підтверджено. Повторіть ті самі дані.';
+      if (current(request)) ui.text(status, 'deviationFailed');
     } finally { send.disabled = false; }
   };
 }

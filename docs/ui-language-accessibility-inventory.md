@@ -67,3 +67,10 @@ Localized inspection controls, status history and the guidance source label.
 The existing technical text, review restrictions and source URLs stay intact.
 One focused browser scenario uses read-only fixtures and preserves evidence
 scope and notes through language changes.
+
+### Checklists and deviations
+
+The checklist selector, ordered-step controls and linked deviation panel
+localize without rewriting the technical steps. One focused component scenario
+preserves selected trades, partial checks and review notes; it confirms
+unfinished ordered inspections still cannot be submitted and sends no writes.
