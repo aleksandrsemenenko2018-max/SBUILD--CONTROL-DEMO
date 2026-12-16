@@ -951,6 +951,7 @@ const translations = Object.freeze({
     'Do not use these values for other conditions. Check material and insulation, the number of loaded conductors, temperature, grouping, voltage drop, short-circuit conditions, protection and the project requirements.',
   ],
   'cableReference.area': ['Переріз, мм²', 'Сечение, мм²', 'Cross-section, mm²'],
+  'privatePdf.chooseLocation': ['Попереднє приміщення недоступне. Оберіть місце.','Прежнее помещение недоступно. Выберите место.','The previous room is unavailable. Choose a location.'],
   'privatePdf.title': ["Приватні PDF проєкту", "Приватные PDF проекта", "Private project PDFs"],
   'privatePdf.add': ["Додати PDF", "Добавить PDF", "Add PDF"],
   'privatePdf.name': ["Назва документа", "Название документа", "Document title"],

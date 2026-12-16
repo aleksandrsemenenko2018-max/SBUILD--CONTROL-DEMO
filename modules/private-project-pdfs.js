@@ -2,6 +2,7 @@ import { getAppLanguage, localizedUi } from './app-language.js';
 import { isStorageObjectPath, pdfPreviewBlob } from './upload-safety.js';
 
 const bucket = 'sbuild-project-pdfs';
+const unavailableRoom = 'unavailable-room';
 const pageSize = 100;
 const limit = 15 * 1024 * 1024;
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -78,7 +79,8 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     upload.hidden = expected.role !== 'owner';
     if (upload.hidden) return;
     const pending = attempts.get(key(expected));
-    title.disabled = room.disabled = picker.disabled = register.disabled = Boolean(pending);
+    title.disabled = room.disabled = picker.disabled = Boolean(pending);
+    register.disabled = Boolean(pending) || room.value === unavailableRoom;
     retry.hidden = !pending;
     retry.disabled = !pending || pending.busy;
   }
@@ -152,6 +154,13 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     ui.text(entireProject,'project');
     room.replaceChildren(entireProject, ...expected.rooms.map(item => new Option(item.name,item.id)));
     if (expected.rooms.some(item => item.id === previousRoom)) room.value = previousRoom;
+    else if (previousRoom) {
+      const missing = new Option('', unavailableRoom, false, true);
+      missing.disabled = true;
+      ui.text(missing, 'chooseLocation');
+      room.prepend(missing);
+      room.value = unavailableRoom;
+    }
     renderUpload(expected);
     const pending = attempts.get(key(expected));
     ui.text(status,pending?'resume':'loading');
@@ -243,9 +252,13 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     }
   }
 
+  room.addEventListener('change', () => {
+    if (context) renderUpload(context);
+  });
+
   register.onclick = async () => {
     const expected = context;
-    if (!expected || !current(expected,null,true) || attempts.has(key(expected))) return;
+    if (!expected || room.value === unavailableRoom || !current(expected,null,true) || attempts.has(key(expected))) return;
     const chosenRoom = room.value || null;
     const cleanTitle = title.value.trim();
     const file = picker.files[0];

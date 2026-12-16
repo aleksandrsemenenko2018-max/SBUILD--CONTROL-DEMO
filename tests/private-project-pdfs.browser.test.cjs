@@ -75,6 +75,7 @@ const cabinet=mountPrivateProjectPdfs({sb,panel:document.getElementById('pdfs'),
     window.events.opens.push({...record,type:blob.type,head:await blob.slice(0,5).text()});
   }});
 window.setScope=async (projectId,role)=>{snapshot={actor,role,projectId,rooms};await cabinet.refresh();};
+window.removeRoom=async ()=>{snapshot={...snapshot,rooms:rooms.filter(entry=>entry.id!==room)};await cabinet.refresh();};
 await cabinet.refresh();
 </script>`;
 
@@ -248,5 +249,33 @@ test('a same-project list refresh cannot leave a confirmed PDF queued again in t
     assert.equal(events.uploads.length,1);
     assert.equal(events.register.length,1);
     assert.equal(await page.getByRole('listitem').count(),1);
+  });
+});
+
+test('a lost PDF room cannot silently turn an unsaved upload into a project-wide document',async()=>{
+  await withPdfCabinet(async page=>{
+    const form=page.getByRole('group',{name:'Додати PDF'});
+    const room=form.getByLabel('Приміщення');
+    const title=form.getByLabel('Назва документа');
+    const file=form.getByLabel('Файл PDF');
+    const register=form.getByRole('button',{name:'Завантажити PDF',exact:true});
+    await room.selectOption(roomA);
+    await title.fill('Креслення приміщення');
+    await file.setInputFiles({name:'fixture.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nQA')});
+    await page.evaluate(()=>window.removeRoom());
+    assert.equal(await room.locator('option:checked').textContent(),'Попереднє приміщення недоступне. Оберіть місце.');
+    assert.equal(await title.inputValue(),'Креслення приміщення');
+    assert.equal(await register.isDisabled(),true);
+    await page.evaluate(()=>window.removeRoom());
+    assert.equal(await register.isDisabled(),true);
+    assert.deepEqual(await page.evaluate(()=>window.events.uploads),[]);
+    await room.selectOption('');
+    await register.click();
+    await page.getByText(/Креслення приміщення · Об’єкт загалом/).waitFor();
+    const actions=await page.evaluate(()=>window.events);
+    assert.equal(actions.uploads.length,1);
+    assert.match(actions.uploads[0].path,new RegExp('^'+siteA+'/project/'));
+    assert.equal(actions.register.length,1);
+    assert.equal(actions.register[0].params.p_room_id,null);
   });
 });
