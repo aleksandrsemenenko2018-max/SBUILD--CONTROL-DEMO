@@ -65,7 +65,7 @@ end;
 $$;
 
 create function sbuild_private.enforce_project_submission_block()
-returns trigger language plpgsql security definer set search_path = '' as $
+returns trigger language plpgsql security definer set search_path = '' as $submission$
 declare
  person uuid;
  capability_key text;
@@ -86,7 +86,7 @@ begin
  end if;
  return new;
 end;
-$;
+$submission$;
 revoke execute on function sbuild_private.enforce_project_submission_block() from public,anon,authenticated,service_role;
 create trigger enforce_material_request_submission_block before insert on public.sbuild_material_requests
  for each row execute function sbuild_private.enforce_project_submission_block();
