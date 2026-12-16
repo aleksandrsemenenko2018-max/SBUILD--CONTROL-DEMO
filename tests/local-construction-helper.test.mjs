@@ -28,3 +28,13 @@ test('the light Baumit MPI 25 L variant never receives the standard MPI 25 direc
   assert.deepEqual(localConstructionAnswer('Як застосувати Baumit MPI 25 L?'),{kind:'unknown'});
   assert.deepEqual(localConstructionAnswer('Baumit MPI25L для стін'),{kind:'unknown'});
 });
+
+test('documented pair never answers for an unverified third product or substrate', () => {
+  for (const query of [
+    'Чи сумісні CT 17 і CL 51 та QA Mix 99?',
+    'Чи сумісні CT 17 і CL 51 на старій фарбі?',
+  ]) assert.deepEqual(localConstructionAnswer(query), { kind: 'unknown' });
+  const answer = localConstructionAnswer('Are Ceresit CT 17 and Ceresit CL 51 compatible?');
+  assert.equal(answer.kind, 'source');
+  assert.match(answer.href, /^https:\/\//);
+});

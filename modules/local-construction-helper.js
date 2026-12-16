@@ -3,6 +3,8 @@ import { httpsUrl } from './upload-safety.js';
 
 const finance = /(?:^|[^\p{L}\p{N}])(?:ціна|ціни|ціну|цен\p{L}*|вартіст\p{L}*|стоимост\p{L}*|зарплат\p{L}*|заробітк\p{L}*|оплат\p{L}*|виплат\p{L}*|выплат\p{L}*|борг\p{L}*|долг\p{L}*|прибут\p{L}*|прибыл\p{L}*|марж\p{L}*|бюджет\p{L}*|кошторис\p{L}*|смет(?:а|ы|е|у|ой|ный|ная|ные|ных)|розцін\p{L}*|расцен\p{L}*|скільки\s+коштує|сколько\s+стоит|аванс\p{L}*|ставк\p{L}*|рахунк\p{L}*|грош\p{L}*|грн|uah|usd|eur|pln|price\p{L}*|cost\p{L}*|profit\p{L}*|salary|wages?|payment\p{L}*|payout\p{L}*|payroll|down\s+payment|budget\p{L}*|invoice\p{L}*|estimate\s+total)(?=[^\p{L}\p{N}]|$)|[€$₴]/iu;
 const compatibility = /сумісн|совместим|compatib/iu;
+// Extra material, substrate, or work conditions are not covered by a documented pair.
+const pairQuestionWord = /^(?:чи|сумісн(?:і|ий|а|е|ість)|і|й|та|з|із|зі|совместим(?:ы|ый|ая|ое|ость)|ли|и|с|со|is|are|compatible|compatibility|and|with)$/u;
 
 function words(text) {
   return text.normalize('NFKC').toLocaleLowerCase('uk').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -10,7 +12,9 @@ function words(text) {
 
 const productNames = materialReference.map(product => ({
   product,
-  aliases: [...new Set([words(product.name), words(product.id), words(product.id.replace(/([a-z])(\d)/g, '$1 $2'))])],
+  aliases: [...new Set([words(product.name), words(product.id), words(product.id.replace(/([a-z])(\d)/g, '$1 $2')),
+    words(product.name.split(' ')[0] + ' ' + product.id),
+    words(product.name.split(' ')[0] + ' ' + product.id.replace(/([a-z])(\d)/g, '$1 $2'))])],
 }));
 
 export function localConstructionAnswer(query) {
@@ -22,6 +26,17 @@ export function localConstructionAnswer(query) {
   const products = productNames.filter(({ aliases }) => aliases.some(alias => key.includes(' ' + alias + ' ')))
     .map(({ product }) => product);
   if (compatibility.test(text) && products.length === 2) {
+    let remainder = key;
+    for (const { product, aliases } of productNames) {
+      if (!products.includes(product)) continue;
+      const alias = [...aliases].sort((left, right) => right.length - left.length)
+        .find(value => remainder.includes(' ' + value + ' '));
+      if (!alias) return { kind: 'unknown' };
+      remainder = remainder.replace(' ' + alias + ' ', ' ');
+    }
+    if (!remainder.trim().split(/\s+/u).filter(Boolean).every(word => pairQuestionWord.test(word))) {
+      return { kind: 'unknown' };
+    }
     const pair = checkMaterialPair(products[0].id, products[1].id);
     return pair.state === 'documented' ? { kind: 'source', text: pair.text, href: pair.source } : { kind: 'unknown' };
   }
