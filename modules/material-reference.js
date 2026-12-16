@@ -430,17 +430,25 @@ export function renderMaterialReference(root) {
   const codeForm = scan.querySelector('form');
   const photo = scan.querySelector('input[type="file"]');
   let scanVersion = 0;
+  let photoOwnsResult = false;
   codeForm.addEventListener('submit', event => {
     event.preventDefault();
     scanVersion++;
+    photoOwnsResult = false;
     setMatch(findMaterialByBarcode(codeForm.elements.code.value));
   });
   photo.addEventListener('change', async () => {
-    if (!photo.files[0]) return;
     const current = ++scanVersion;
+    const file = photo.files[0];
+    if (!file) {
+      if (photoOwnsResult) status.replaceChildren();
+      photoOwnsResult = false;
+      return;
+    }
+    photoOwnsResult = true;
     status.textContent = 'Читаємо штрихкод…';
     try {
-      const match = await readMaterialPhoto(photo.files[0]);
+      const match = await readMaterialPhoto(file);
       if (scanVersion === current) setMatch(match);
     } catch (error) {
       if (scanVersion === current) status.textContent = error.message;
