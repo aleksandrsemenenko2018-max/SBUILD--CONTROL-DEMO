@@ -10,6 +10,9 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
   let role;
   let retry;
   let operation;
+  const proposalSnapshot = () => JSON.stringify([
+    'zone', 'description', 'unit', 'quantity', 'rate', 'currency',
+  ].map(name => form.elements[name].value));
 
   async function load(projectId, notice = '') {
     const scope = getScope();
@@ -91,8 +94,10 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
       }
       status.textContent = notice || (history.data.length ? '' : 'Пропозицій поки немає.');
       if (['worker', 'brigadier'].includes(role)) {
+        const selectedZone = form.elements.zone.value;
         form.elements.zone.replaceChildren(new Option('Оберіть зону', ''),
           ...zones.data.map(zone => new Option(zone.name, zone.id)));
+        if (names.has(selectedZone)) form.elements.zone.value = selectedZone;
         form.hidden = false;
       }
     } catch {
@@ -100,7 +105,7 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
     }
   }
 
-  async function write(procedure, values) {
+  async function write(procedure, values, snapshot) {
     const scope = getScope();
     if (operation || !scope?.actor || !panel.open || !chooser.value) return;
     const marker = {};
@@ -116,7 +121,7 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
       if (error || data !== values.p_id) throw error || new Error();
       if (procedure === 'sbuild_propose_additional_work') {
         retry = undefined;
-        form.reset();
+        if (proposalSnapshot() === snapshot) form.reset();
       }
       await load(project, 'Пропозицію збережено.');
     } catch {
@@ -128,7 +133,7 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
 
   form.onsubmit = event => {
     event.preventDefault();
-    if (!['worker', 'brigadier'].includes(getScope()?.role) || !panel.open) return;
+    if (operation || !['worker', 'brigadier'].includes(getScope()?.role) || !panel.open) return;
     const price = form.elements.rate.value.trim();
     const match = /^(\d{1,9})(?:[.,](\d{1,2}))?$/.exec(price);
     const amount = match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null;
@@ -145,9 +150,9 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
     if (!details.p_description || !details.p_zone_id || !Number.isFinite(details.p_quantity)) return;
     const key = JSON.stringify(details);
     if (retry?.key !== key) retry = { key, id: crypto.randomUUID() };
-    void write('sbuild_propose_additional_work', { ...details, p_id: retry.id });
+    void write('sbuild_propose_additional_work', { ...details, p_id: retry.id }, proposalSnapshot());
   };
   panel.ontoggle = () => { if (panel.open) void load(chooser.value); else revision++; };
-  chooser.onchange = () => { form.reset(); void load(chooser.value); };
+  chooser.onchange = () => { form.reset(); form.elements.zone.value = ''; void load(chooser.value); };
   return { sync: () => load(chooser.value) };
 }
