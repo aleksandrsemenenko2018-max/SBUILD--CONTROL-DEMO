@@ -348,7 +348,7 @@ main{padding:13px 12px 116px!important;background:radial-gradient(ellipse at 50%
 import {summarizeApproved} from "./modules/estimate-finance.js";
 import {readOwnerWorkReportRates} from "./modules/work-report-rates.js";
 import {openPdfPreview} from "./modules/upload-safety.js";
-import {createClient} from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import {createClient} from "./modules/vendor-supabase.js";
 import { signupConfirmationUrl } from "./modules/auth-signup-redirect.js";
 const sb=createClient("https://nwwrxisppqarulclufaf.supabase.co","sb_publishable_80fQO1XELeLhANWkblFxtg_cGJ7N0-7");
 const $=id=>document.getElementById(id), status=s=>$("status").textContent=/^(Підключено до Supabase|Увійдіть для роботи)$/.test(s)?"":s;
