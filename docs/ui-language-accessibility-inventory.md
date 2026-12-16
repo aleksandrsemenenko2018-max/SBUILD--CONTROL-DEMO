@@ -38,3 +38,10 @@ All four views share one targeted browser check with read-only synthetic inputs.
 Search, edit, revision and source labels localize without changing stored
 guidance, the search matching or owner-only editing. One read-only browser
 scenario verifies source links, typed content and the read-only role.
+
+### Stock movement and price histories
+
+The separate read-only histories localize filters, summaries, visible states,
+recorded purchase/customer price labels and retry actions. One mobile-sized
+browser scenario verifies the exact search scope and prices, keeps typed
+filters intact, and confirms inactive price access does not request/read rows.

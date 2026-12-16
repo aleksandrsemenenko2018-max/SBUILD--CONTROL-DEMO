@@ -717,6 +717,8 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #projectKnowledgeGuidance form :is(input,select,textarea,button){max-width:100%;min-width:0;box-sizing:border-box}
 #projectKnowledgeGuidance :is(h4,p,a){overflow-wrap:anywhere}
 #projectKnowledgeGuidance form[hidden]{display:none!important}
+#materialMovementHistory form :is(input,select,button){max-width:100%;min-width:0;box-sizing:border-box}
+#materialMovementHistory [data-movement-next][hidden],#warehousePriceHistory button[hidden]{display:none!important}
 :is(#workerProductionFinance,#brigadeFinance,#transportForecast) form{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
 :is(#workerProductionFinance,#brigadeFinance,#transportForecast) form :is(label,input,button){max-width:100%;min-width:0;box-sizing:border-box}
 #pdfEstimateTableRegion{max-width:100%;overflow:auto}
@@ -2968,8 +2970,9 @@ const procurementRouting=mountProcurementRouting(sb,procurementRoot,()=>({
 const refreshProcurement=()=>{if(procurementSection.open)void procurementRouting.refresh();};
 procurementSection.addEventListener("toggle",refreshProcurement);
 const pricesSection=document.createElement("details");
+pricesSection.id="warehousePriceHistory";
 const pricesSummary=document.createElement("summary");
-pricesSummary.textContent="Ціни складських рухів";
+i18n.setText(pricesSummary,"stockHistory.prices");
 const pricesRoot=document.createElement("div");
 pricesSection.hidden=true;
 pricesSection.append(pricesSummary,pricesRoot);
@@ -2977,7 +2980,7 @@ e("matHistory").after(pricesSection);
 const inventoryHistoryPanel=document.createElement("details");
 inventoryHistoryPanel.id="materialMovementHistory";
 inventoryHistoryPanel.hidden=true;
-inventoryHistoryPanel.innerHTML='<summary>Історія руху матеріалів</summary><form><label>Від<input type="date" name="from" required></label><label>До<input type="date" name="to" required></label><label>Пошук матеріалу<input name="search" type="search" maxlength="100"></label><label>Вид руху<select name="kind"><option value="">Усі</option><option value="receipt">Прихід</option><option value="issue">Видача</option><option value="return">Повернення</option><option value="transfer_in">Переміщення на об’єкт</option><option value="transfer_out">Переміщення з об’єкта</option><option value="writeoff">Списання</option><option value="adjustment">Коригування</option></select></label><label>Сортування<select name="order"><option value="latest">Спочатку нові</option><option value="oldest">Спочатку давні</option></select></label><button type="submit">Показати рухи</button></form><p role="status"></p><ol></ol><button type="button" data-movement-next hidden>Наступні рухи</button>';
+inventoryHistoryPanel.innerHTML='<summary data-i18n="stockHistory.section">Історія руху матеріалів</summary><form><label><span data-i18n="stockHistory.from">Від</span><input type="date" name="from" required></label><label><span data-i18n="stockHistory.to">До</span><input type="date" name="to" required></label><label><span data-i18n="stockHistory.search">Пошук матеріалу</span><input name="search" type="search" maxlength="100"></label><label><span data-i18n="stockHistory.kind">Вид руху</span><select name="kind"><option value="" data-i18n="stockHistory.all">Усі</option><option value="receipt" data-i18n="stockHistory.receipt">Прихід</option><option value="issue" data-i18n="stockHistory.issue">Видача</option><option value="return" data-i18n="stockHistory.return">Повернення</option><option value="transfer_in" data-i18n="stockHistory.transfer_in">Переміщення на об’єкт</option><option value="transfer_out" data-i18n="stockHistory.transfer_out">Переміщення з об’єкта</option><option value="writeoff" data-i18n="stockHistory.writeoff">Списання</option><option value="adjustment" data-i18n="stockHistory.adjustment">Коригування</option></select></label><label><span data-i18n="stockHistory.order">Сортування</span><select name="order"><option value="latest" data-i18n="stockHistory.latest">Спочатку нові</option><option value="oldest" data-i18n="stockHistory.oldest">Спочатку давні</option></select></label><button type="submit" data-i18n="stockHistory.show">Показати рухи</button></form><p role="status"></p><ol></ol><button type="button" data-movement-next hidden data-i18n="stockHistory.more">Наступні рухи</button>';
 pricesSection.after(inventoryHistoryPanel);
 const knowledgeGuidancePanel=document.createElement("details");
 knowledgeGuidancePanel.id="projectKnowledgeGuidance";

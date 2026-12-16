@@ -1,13 +1,12 @@
+import { localizedUi } from './app-language.js';
 import { todayInKyiv } from './timekeeping-payroll.js';
 
-const kindLabels = {
-  receipt: 'Прихід', issue: 'Видача', return: 'Повернення', transfer_in: 'Переміщення на об’єкт',
-  transfer_out: 'Переміщення з об’єкта', writeoff: 'Списання', adjustment: 'Коригування',
-};
+const kinds = new Set(['receipt', 'issue', 'return', 'transfer_in', 'transfer_out', 'writeoff', 'adjustment']);
 const pageSize = 30;
 const dates = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Kyiv' });
 
 export function mountInventoryMovementHistory(db, panel, getScope) {
+  const ui = localizedUi(panel.ownerDocument, 'stockHistory');
   const form = panel.querySelector('form');
   const list = panel.querySelector('ol');
   const status = panel.querySelector('[role=status]');
@@ -31,7 +30,7 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
     panel.hidden = true;
     list.replaceChildren();
     next.hidden = true;
-    status.textContent = '';
+    ui.clear(status);
   }
 
   function sync() {
@@ -51,7 +50,7 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
     const valid = () => version === revision && request === lock && panel.open &&
       getScope()?.project === scope.project && getScope()?.actor === scope.actor;
     next.disabled = true;
-    status.textContent = 'Завантажуємо рухи…';
+    ui.text(status, 'loading');
     try {
       const { search, kind, order } = activeRange;
       const filtered = search || kind || order==='oldest';
@@ -64,19 +63,21 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
       if (error || !Array.isArray(data) || data.some(row => row.project_id !== scope.project)) throw new Error();
       const rows = data.map(row => {
         const entry = list.ownerDocument.createElement('li');
-        entry.textContent = [dates.format(new Date(row.created_at)), kindLabels[row.kind] ?? row.kind,
-          row.material_name, row.quantity + ' ' + row.unit].join(' · ');
+        ui.text(entry, 'line', t => ({message: [dates.format(new Date(row.created_at)),
+          kinds.has(row.kind) ? t('stockHistory.' + row.kind) : row.kind,
+          row.material_name, row.quantity + ' ' + row.unit].join(' · ')}));
         return entry;
       });
       list.append(...rows);
       cursor = data.at(-1) || before;
-      status.textContent = list.children.length ? '' : 'За вибраний період рухів немає.';
-      next.textContent = 'Наступні рухи';
+      if (list.children.length) ui.clear(status);
+      else ui.text(status, 'empty');
+      ui.text(next, 'more');
       next.hidden = data.length < pageSize;
     } catch {
       if (valid()) {
-        status.textContent = 'Не вдалося завантажити рухи. Повторіть спробу.';
-        next.textContent = 'Повторити';
+        ui.text(status, 'failed');
+        ui.text(next, 'retry');
         next.hidden = false;
       }
     } finally {
@@ -94,7 +95,7 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
     list.replaceChildren();
     next.hidden = true;
     if (!from.value || !to.value || from.value > to.value) {
-      status.textContent = 'Перевірте дати періоду.';
+      ui.text(status, 'invalid');
       activeRange = undefined;
       return;
     }

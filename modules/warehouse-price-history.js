@@ -1,11 +1,14 @@
+import { localizedUi } from './app-language.js';
+
 export function mountWarehousePriceHistory(sb, root, getContext) {
   const doc = root.ownerDocument;
+  const ui = localizedUi(doc, 'stockHistory');
   const status = doc.createElement('p');
   status.setAttribute('role', 'status');
   const list = doc.createElement('ul');
   const more = doc.createElement('button');
   more.type = 'button';
-  more.textContent = 'Наступні рухи';
+  ui.text(more, 'more');
   root.append(status, list, more);
   const pageSize = 30;
   const format = new Intl.NumberFormat('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -17,7 +20,7 @@ export function mountWarehousePriceHistory(sb, root, getContext) {
   function reset() {
     revision++;
     current = cursor = null;
-    status.textContent = '';
+    ui.clear(status);
     list.replaceChildren();
     more.hidden = true;
     root.hidden = true;
@@ -32,7 +35,7 @@ export function mountWarehousePriceHistory(sb, root, getContext) {
       return revision === ticket && next.actor === actor && next.project === project;
     };
     more.disabled = true;
-    status.textContent = 'Завантаження цін…';
+    ui.text(status, 'pricesLoading');
     try {
       const { data, error } = await sb.rpc('sbuild_owner_inventory_price_history', {
         p_project_id: project, p_limit: pageSize,
@@ -43,24 +46,27 @@ export function mountWarehousePriceHistory(sb, root, getContext) {
       if (!Array.isArray(data) || data.some(row => row.project_id !== project)) throw new Error('Отримано дані іншого об’єкта.');
       for (const row of data) {
         const item = doc.createElement('li');
-        item.textContent = [
+        ui.text(item, 'line', t => ({message: [
           row.created_at.slice(0, 10), row.material_name, row.quantity + ' ' + row.unit,
-          'Закупівля за одиницю: ' + money(row.purchase_price),
-          'Ціна замовнику за одиницю: ' + money(row.customer_price)
-        ].join(' · ');
+          t('stockHistory.purchase', { message: money(row.purchase_price) }),
+          t('stockHistory.customer', { message: money(row.customer_price) }),
+        ].join(' · ')}));
         list.append(item);
       }
       cursor = data.at(-1) || cursor;
       more.hidden = data.length < pageSize;
-      more.textContent = 'Наступні рухи';
-      status.textContent = list.children.length ? '' : 'Рухів для об’єкта немає.';
+      ui.text(more, 'more');
+      if (list.children.length) ui.clear(status);
+      else ui.text(status, 'pricesEmpty');
     } catch (error) {
       if (!valid()) return;
       list.replaceChildren();
       cursor = null;
-      status.textContent = error?.message ? 'Ціни недоступні. ' + error.message : 'Ціни недоступні.';
+      if (error?.message) ui.text(status, 'pricesError', t => ({message: error.message === 'Отримано дані іншого об’єкта.'
+        ? t('stockHistory.otherSite') : error.message}));
+      else ui.text(status, 'pricesFailed');
       more.hidden = false;
-      more.textContent = 'Повторити';
+      ui.text(more, 'retry');
     } finally {
       if (valid()) more.disabled = false;
     }
