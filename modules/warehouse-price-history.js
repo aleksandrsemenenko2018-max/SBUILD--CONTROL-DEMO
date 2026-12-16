@@ -1,5 +1,17 @@
 import { localizedUi } from './app-language.js';
 
+const movementDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Kyiv', calendar: 'gregory', numberingSystem: 'latn',
+  year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+function dateInKyiv(timestamp) {
+  const instant = new Date(timestamp);
+  if (timestamp == null || !Number.isFinite(instant.getTime())) return '—';
+  const parts = Object.fromEntries(movementDay.formatToParts(instant).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 export function mountWarehousePriceHistory(sb, root, getContext) {
   const doc = root.ownerDocument;
   const ui = localizedUi(doc, 'stockHistory');
@@ -47,7 +59,7 @@ export function mountWarehousePriceHistory(sb, root, getContext) {
       for (const row of data) {
         const item = doc.createElement('li');
         ui.text(item, 'line', t => ({message: [
-          row.created_at.slice(0, 10), row.material_name, row.quantity + ' ' + row.unit,
+          dateInKyiv(row.created_at), row.material_name, row.quantity + ' ' + row.unit,
           t('stockHistory.purchase', { message: money(row.purchase_price) }),
           t('stockHistory.customer', { message: money(row.customer_price) }),
         ].join(' · ')}));
