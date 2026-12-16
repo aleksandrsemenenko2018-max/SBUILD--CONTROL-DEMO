@@ -29,7 +29,7 @@ function renderPublishedProgress(doc, reports) {
   return section;
 }
 
-export function mountCustomerCabinet({ db, panel, getActor }) {
+export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs = 12_000 }) {
   const select = panel.querySelector('select');
   const status = panel.querySelector('[role=status]');
   const result = panel.querySelector('[data-customer-reports]');
@@ -137,6 +137,26 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
     }
   }
 
+  async function loadMemberships(name) {
+    const controller = new AbortController();
+    let timer;
+    try {
+      const query = db.rpc(name, {}, { get: true });
+      const response = typeof query?.abortSignal === 'function' ? query.abortSignal(controller.signal) : query;
+      return await Promise.race([
+        response,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            controller.abort();
+            reject(new Error('Customer project feed timed out'));
+          }, membershipTimeoutMs);
+        })
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function open() {
     const actor = getActor();
     const previous = select.value;
@@ -147,10 +167,10 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
     status.textContent = 'Завантажуємо об’єкти…';
     try {
       const results = await Promise.allSettled([
-        db.rpc('sbuild_customer_visible_projects', {}, { get: true }),
-        db.rpc('sbuild_customer_hidden_work_projects', {}, { get: true }),
-        db.rpc('sbuild_customer_request_projects', {}, { get: true })
-      ]);
+        'sbuild_customer_visible_projects',
+        'sbuild_customer_hidden_work_projects',
+        'sbuild_customer_request_projects',
+      ].map(loadMemberships));
       if (request !== generation || getActor() !== actor) return;
       const [reportProjects, archiveProjects, requestMemberships] = results.map(result => {
         const response = result.status === 'fulfilled' ? result.value : null;

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
 
-test('an unavailable customer project feed is not reported as a confirmed empty list', async () => {
+test('a stalled customer project feed can be refreshed without claiming the cabinet is empty', async () => {
   const browser = await launchBrowser();
   const flow = await openPage(browser, () => undefined);
   try {
@@ -18,8 +18,9 @@ test('an unavailable customer project feed is not reported as a confirmed empty 
         </section><script type="module">
         import {mountCustomerCabinet} from '/modules/customer-cabinet.js';
         window.down=true;
-        const db={rpc: async name => name==='sbuild_customer_visible_projects' && window.down ? {error:{status:503}} : {data:[]}};
-        await mountCustomerCabinet({db,panel:document.querySelector('section'),getActor:()=> 'synthetic-client'}).open();
+        const db={rpc: name => name==='sbuild_customer_visible_projects' && window.down
+          ? new Promise(resolve => {window.releaseStaleMembership=resolve;}) : Promise.resolve({data:[]})};
+        await mountCustomerCabinet({db,panel:document.querySelector('section'),getActor:()=> 'synthetic-client',membershipTimeoutMs:50}).open();
         </script>`,
     }));
     await page.goto(url);
@@ -31,6 +32,11 @@ test('an unavailable customer project feed is not reported as a confirmed empty 
     await page.getByRole('button',{name:'Оновити'}).click();
     await empty.waitFor();
     assert.equal(await notice.count(),0);
+    await page.evaluate(async () => {
+      window.releaseStaleMembership({data:[{project_id:'other',name:'Запізнілий об’єкт'}]});
+      await new Promise(requestAnimationFrame);
+    });
+    assert.equal(await page.getByText('Запізнілий об’єкт').count(),0);
     flow.assertClean();
   } finally {
     await flow.context.close();
