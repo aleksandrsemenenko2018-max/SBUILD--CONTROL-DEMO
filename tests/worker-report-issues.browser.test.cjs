@@ -50,3 +50,37 @@ test('the report editor lists only the current project’s worker issues and kee
     await browser.close();
   }
 });
+
+test('keyboard focus identifies which worker issue a note or resolution action belongs to', async () => {
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No server request expected');});
+  try {
+    const {page}=flow;
+    await page.route(siteOrigin+'/qa-worker-report-focus.html',route=>route.fulfill({contentType:'text/html; charset=utf-8',
+      body:'<!doctype html><details open><summary>QA</summary><p role="status"></p><div data-worker-report-issues></div></details>'}));
+    await page.goto(siteOrigin+'/qa-worker-report-focus.html');
+    await page.evaluate(async()=>{
+      const {mountWorkerReportIssues}=await import('/modules/worker-report-issues.js');
+      const panel=document.querySelector('details');
+      const db={async rpc(name){
+        if (name!=='sbuild_worker_report_issues') throw Error('No write expected');
+        return {data:[{id:'a',title:'Протікання труби'},{id:'b',title:'Тріщина стіни'}]};
+      }};
+      await mountWorkerReportIssues({panel,db,getScope:()=>({actor:'worker',projectId:'test'})}).sync();
+    });
+    await page.locator('summary').focus();
+    for (const title of ['Протікання труби','Тріщина стіни']) {
+      await page.keyboard.press('Tab');
+      const first=await page.locator(':focus').evaluate(node=>({
+        type:node.tagName, context:document.getElementById(node.getAttribute('aria-describedby'))?.textContent,
+      }));
+      assert.deepEqual(first,{type:'TEXTAREA',context:title});
+      await page.keyboard.press('Tab');
+      const second=await page.locator(':focus').evaluate(node=>({
+        type:node.tagName, context:document.getElementById(node.getAttribute('aria-describedby'))?.textContent,
+      }));
+      assert.deepEqual(second,{type:'BUTTON',context:title});
+    }
+    flow.assertClean();
+  } finally { await flow.context.close(); await browser.close(); }
+});

@@ -1,7 +1,10 @@
+let panelCount = 0;
+
 export function mountWorkerReportIssues({ panel, db, getScope }) {
   const list=panel.querySelector('[data-worker-report-issues]'), status=panel.querySelector('[role=status]');
   const element=(tag,text) => { const node=panel.ownerDocument.createElement(tag); if (text) node.textContent=text; return node; };
   let epoch=0;
+  const headingPrefix='sbuild-worker-issue-'+ ++panelCount +'-';
   function reset() {
     epoch++;
     list.replaceChildren(); status.textContent='';
@@ -18,9 +21,12 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
       if (!current()) return;
       if (error || !Array.isArray(data)) throw Error();
       status.textContent=data.length ? '' : 'Відкритих питань, що стосуються вас, немає.';
-      for (const issue of data) {
+      for (const [index, issue] of data.entries()) {
         const row=element('section'), title=element('h4',issue.title), label=element('label','Як вирішили питання');
         const note=element('textarea'), resolve=element('button','Позначити вирішеним');
+        title.id=headingPrefix+index;
+        note.setAttribute('aria-describedby',title.id);
+        resolve.setAttribute('aria-describedby',title.id);
         resolve.type='button'; note.maxLength=1000;
         label.append(note); row.append(title,label,resolve); list.append(row);
         resolve.onclick=async()=>{
