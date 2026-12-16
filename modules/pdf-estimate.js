@@ -102,14 +102,20 @@ function tableQuantity(columns, layout) {
 
 const aggregateLabel = /^(?:total|subtotal|grand total|sum|разом|усього|всього|підсумок|проміжний підсумок)\s*:?$/iu;
 
-function spatialQuantity(row, layout) {
-  const cells = Array.from({ length: layout.count }, () => []);
+function positionedTableCells(row, layout) {
+  const cells = Array.from({ length: layout.spatialColumnCount }, () => []);
   for (const block of row.blocks) {
     const index = layout.boundaries.findIndex(boundary => block.x < boundary);
     if (index < 0 || block.end > layout.boundaries[index]) return null;
     cells[index].push(block);
   }
 
+  return cells;
+}
+
+function spatialQuantity(row, layout) {
+  const cells=positionedTableCells(row,layout);
+  if(!cells)return null;
   // Counts and unit symbols must land close to their own title. A price in an
   // otherwise empty row cannot shift into quantity merely by being next in order.
   for (const index of [layout.unit, layout.quantity]) {
@@ -121,14 +127,16 @@ function spatialQuantity(row, layout) {
   return tableQuantity(cells.map(items => items.map(item => item.text).join(' ')), layout);
 }
 
-function spatialLayout(row) {
-  if (row.cells.length < 3 || row.cells.length > 24) return null;
-  const header = estimateColumns(row.cells.map(cell => cell.text));
-  if (!header) return null;
+function withTablePositions(row, header) {
+  if (!header || row.cells.length < 3 || row.cells.length > 24) return null;
   const boundaries = row.cells.slice(1).map((cell, index) =>
     cell.x - Math.min(14, (cell.x - row.cells[index].end) / 2));
   boundaries.push(Infinity);
-  return { ...header, cells: row.cells, boundaries, y: row.y, source: row.source };
+  return { ...header, spatialColumnCount: row.cells.length, cells: row.cells, boundaries, y: row.y, source: row.source };
+}
+
+function spatialLayout(row) {
+  return withTablePositions(row, estimateColumns(row.cells.map(cell => cell.text)));
 }
 
 function explicitRoomHeading(line) {
@@ -157,7 +165,7 @@ export function estimateCandidates(pages) {
       const columns = line.split(/\s*[|;]\s*/);
       const drawingHeader = columns.length >= 4 ? readDrawingScheduleHeader(columns) : null;
       if (drawingHeader) {
-        drawing = drawingHeader;
+        drawing = row.blocks ? withTablePositions(row, drawingHeader) : drawingHeader;
         layout = null;
         coordinates = null;
         continue;
@@ -171,13 +179,19 @@ export function estimateCandidates(pages) {
         continue;
       }
       if (coordinates && coordinates.y - row.y > 48) coordinates = null;
-      if (drawing && columns.length === drawing.totalColumns) {
-        const value = readDrawingScheduleRow(columns, drawing);
+      if (drawing) {
+        // Resolve by the physical columns, not by the number of nonempty cells:
+        // a rectangle needs no height, and a price must never shift into a missing dimension.
+        const cells = drawing.boundaries && row.blocks ? positionedTableCells(row, drawing) : null;
+        const drawingColumns = drawing.boundaries
+          ? cells?.map(parts => parts.map(part => part.text).join(' ')) : columns;
+        const evidence = drawing.header + ' · ' + source;
+        const value = drawingColumns && readDrawingScheduleRow(drawingColumns, drawing);
         if (value) {
           const { operands, ...result } = value;
           const basis = sourceBasis(result.label, result.quantity, result.unit, 'Розрахунок за розмірами PDF: ' + operands);
-          candidates.push({ page, source, kind: 'work', ...result, basis, ...room });
-        } else references.push({ page, source });
+          candidates.push({ page, source: evidence, kind: 'work', ...result, basis, ...room });
+        } else references.push({ page, source: evidence });
         continue;
       }
 

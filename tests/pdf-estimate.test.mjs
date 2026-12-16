@@ -159,3 +159,26 @@ test('groups approved outputs by explicit PDF room headings without assigning an
   assert.equal(estimateMaterialRequirement({ ...candidates[0], approved: true },
     { name: 'Суміш', unit: 'кг', rate: '1', reserve: '' }).roomLabel, 'Кухня');
 });
+
+test('real PDF drawing coordinates preserve sparse optional dimensions without treating the adjacent price as width',()=>{
+ const row=(y,cells)=>cells.map(([x,width,str])=>({str,width,transform:[1,0,0,1,x,y]}));
+ const {candidates,references}=estimateCandidates([{page:7,rows:positionedRows([
+  ...row(130,[[20,130,'Room: Utility room']]),
+  ...row(110,[[20,60,'Description'],[130,66,'Calculation'],[300,65,'Length (mm)'],
+   [420,60,'Width (cm)'],[535,63,'Height (m)'],[650,38,'Count'],[730,32,'Rate']]),
+  ...row(90,[[20,70,'Wall panels'],[130,88,'Rectangle area'],[336,25,'2500'],[453,20,'80'],[665,12,'2'],[748,47,'91342']]),
+  ...row(75,[[20,84,'Missing width'],[130,90,'Rectangle area'],[336,25,'2500'],[665,12,'2'],[748,47,'91343']]),
+  ...row(60,[[20,130,'Conflicting width'],[130,90,'Rectangle area'],[336,25,'2500'],[440,42,'2 m'],[665,12,'2'],[748,47,'91344']]),
+  ...row(45,[[20,150,'Orphan annotation 7 m2']]),
+ ])},{page:8,lines:['Independent line 2 m²']}]);
+ assert.deepEqual(candidates.map(({label,quantity,unit,page,roomLabel})=>({label,quantity,unit,page,roomLabel})),[
+  {label:'Wall panels',quantity:4,unit:'м²',page:7,roomLabel:'Utility room'},
+  {label:'Independent line',quantity:2,unit:'м²',page:8,roomLabel:undefined}
+ ]);
+ assert.equal(references.length,3);
+ assert.match(references[0].source,/Missing width/);
+ assert.match(references[2].source,/Orphan annotation/);
+ const csv=estimateCsv(buildReviewedEstimate([{...candidates[0],approved:true}], 'customer'));
+ assert.match(csv,/2500 mm × 80 cm/);
+ assert.doesNotMatch(csv,/91342|91343|91344/);
+});
