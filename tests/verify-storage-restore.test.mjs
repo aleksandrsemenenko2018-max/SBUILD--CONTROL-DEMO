@@ -19,6 +19,11 @@ test('storage acceptance requires all four private buckets and exact bytes', () 
  assert.throws(()=>verifyRestoredEntries({version:1,objects:[...entries,entries[0]]},entries),/Duplicate/);
  assert.throws(()=>verifyRestoredEntries(manifest,entries.slice(1)),/object count/);
  assert.throws(()=>verifyRestoredEntries(manifest,[...entries.slice(1),entries[1]]),/do not match/);
+ const legacy=[{...entries[0],bucket:'sbuild-project-documents'},...entries.slice(1)];
+ assert.throws(()=>verifyRestoredEntries({version:1,objects:legacy},legacy),/Invalid/);
+ assert.deepEqual(verifyRestoredEntries({version:1,objects:legacy},legacy,'sbuild-project-documents'),
+   {matched:4,buckets:4,exactBytes:true});
+ assert.throws(()=>verifyRestoredEntries(manifest,entries,'arbitrary-drawing-bucket'),/Unsupported/);
  assert.throws(()=>verifyRestoredEntries({version:1,objects:[{...entries[0],key:'../outside'},...entries.slice(1)]},entries),/Invalid/);
  assert.throws(()=>verifyRestoredEntries(manifest,[{...entries[0],sha256:'a'.repeat(64)},...entries.slice(1)]),/bytes or key/);
 });

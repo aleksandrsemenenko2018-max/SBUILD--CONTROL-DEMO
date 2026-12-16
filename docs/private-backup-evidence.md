@@ -1,8 +1,9 @@
 # Private backup and restore: one matched rehearsal
 
-This does not run a backup or authorize creation of a paid clone. The existing
-isolated SQL rehearsal proves a disposable database and private work photo can
-be restored from separate copies. It is not proof of a hosted restore.
+This does not run a backup or authorize creation of a paid clone. The isolated rehearsal restores a disposable PostgreSQL checkpoint and bytes
+for all four private file classes from separate copies, then checks the restored
+SQL policies before opening those files. It is not proof of a hosted restore or
+a live Supabase Storage/Auth/HTTPS check.
 
 1. In an approved private test environment, use the same four **synthetic**
    artifacts as the HTTPS workflow: work photo, question attachment, purchase

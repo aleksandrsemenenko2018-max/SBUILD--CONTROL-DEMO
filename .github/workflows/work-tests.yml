@@ -86,7 +86,7 @@ jobs:
       - name: Verify migrations in disposable databases
         shell: bash
         run: bash tests/sql/run-isolated.sh
-      - name: Rehearse database and private photo recovery
+      - name: Rehearse database and four private file classes
         run: |
           docker pull postgres:17-bookworm
           bash tests/sql/run-backup-restore-rehearsal.sh
