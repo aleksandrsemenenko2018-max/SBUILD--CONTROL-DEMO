@@ -159,7 +159,7 @@ const materialBrandAliases = Object.freeze({
 
 function materialSearchTerms(value) {
   const normalized = String(value).normalize('NFKC').toLocaleLowerCase('uk')
-    .normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
+    .normalize('NFD').replace(/\u0301/gu, '').normalize('NFC');
   // Mix-ups between Cyrillic and Latin letters on known labelled product codes
   // are common. Restrict normalization to known prefixes adjacent to a number.
   const codes = normalized.replace(/(^|[^\p{L}\p{N}])([cс][trlmnтлмн])[\s-]*(\d+)(?![\p{L}\p{N}])/gu,

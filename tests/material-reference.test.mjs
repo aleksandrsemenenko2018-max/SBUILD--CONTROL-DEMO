@@ -174,6 +174,7 @@ test('explicit manufacturer and copied mixed-alphabet code lead to the verified 
   assert.deepEqual(searchMaterialDocumentation('Церезіт СТ-17').map(item=>item.id),['ct17']);
   assert.deepEqual(searchMaterialDocumentation('Церезит СR66').map(item=>item.id),['cr66']);
   assert.deepEqual(searchMaterialDocumentation('Церезіт СR61'),[]);
+  assert.deepEqual(searchMaterialDocumentation('Мапе́й Topcem Pronto').map(item=>item.id),['mapei-topcem-pronto']);
 });
 
 test('Topcem Pronto above pipes never transfers the mesh rule to an unverified project or fibre', () => {
