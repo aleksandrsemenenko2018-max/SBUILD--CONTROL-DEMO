@@ -509,6 +509,13 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
       assert.match(body.p_receipts[0].image_base64, /^iVBORw0KGgo/);
       return { json: writes.length === 1 };
     }
+    if (pathname.endsWith('/sbuild_client_report_foreign_payments')) {
+      assert.ok(attachedPayment);
+      assert.equal(searchParams.get('p_project_id'),projectId);
+      assert.equal(searchParams.get('p_start'),'2026-11-23');
+      assert.equal(searchParams.get('p_end'),'2026-11-29');
+      return {json:[{paid_on:'2026-11-30',currency:'USD',original_minor:'200',booked_uah_cents:'8500'}]};
+    }
     if (pathname.endsWith('/sbuild_client_report_payments')) {
       return { json: attachedPayment ? [{ payment_id: paymentId, occurred_on: '2026-11-30', amount_cents: '8500' }] : [] };
     }
@@ -639,6 +646,9 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     await paymentPanel.getByRole('checkbox').check();
     await paymentPanel.getByRole('button', { name: 'Підтвердити прив’язку' }).click();
     await paymentPanel.locator('li').filter({ hasText: /2026-11-30.*85,00/u }).waitFor();
+    await paymentPanel.getByRole('button',{name:'Додати оригінальну валюту підтверджених оплат до звіту'}).click();
+    await preview.getByText(/2\.00 USD.*85\.00 UAH.*вже у балансі/u).waitFor();
+    await preview.getByText(/Залишок за фінансовим журналом · 11[\s\u00a0]010,51/u).waitFor();
     assert.match(await preview.innerText(), /12[\s\u00a0]510,51/u);
 
     const photos = page.locator('#clientReportPhotos');
@@ -662,6 +672,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     assert.match(csv, /Погоджена доплата.*10\.50/);
     assert.match(csv, /12510\.51/);
     assert.match(csv, /Залишок за фінансовим журналом.*11010\.51/);
+    assert.match(csv,/2\.00 USD.*85\.00 UAH.*вже у балансі/u);
     assert.match(csv, /Ґрунтовка.*3\.5/);
     assert.doesNotMatch(csv, /9999|PRIVATE/);
 
