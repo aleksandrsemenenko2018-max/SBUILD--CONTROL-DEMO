@@ -255,3 +255,6 @@ run_suite sbuild_private_receipts_test tests/sql/private-receipts-fixture.sql   
 bash tests/sql/run-scheduler-activation.sh
 
 bash tests/sql/run-concurrency.sh
+
+run_suite sbuild_estimate_import_rooms_test tests/sql/estimate-import-room-baseline-fixture.sql \
+  supabase/staged/estimate_import_room_provenance.sql tests/sql/estimate-import-room-provenance.sql

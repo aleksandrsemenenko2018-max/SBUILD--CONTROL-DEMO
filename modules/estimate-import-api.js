@@ -11,6 +11,14 @@ function normalizeProvenance(row, normalized) {
     if (typeof row[key] !== 'string') return false;
     normalized[key] = row[key];
   }
+  if (row.roomSource != null && row.roomLabel == null) return false;
+  for (const [key, maxLength] of [['roomLabel', 120], ['roomSource', 2000]]) {
+    if (row[key] == null) continue;
+    if (typeof row[key] !== 'string' || !row[key].trim()
+        || [...row[key].trim()].length > maxLength
+        || /[\u0000-\u001F\u007F-\u009F]/u.test(row[key])) return false;
+    normalized[key] = row[key].trim();
+  }
   if (row.basis == null) return true;
   const { label, unit, quantity, description } = row.basis;
   if (typeof label !== 'string' || typeof unit !== 'string' || typeof description !== 'string'

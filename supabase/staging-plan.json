@@ -236,6 +236,7 @@
       "file": "staged/estimate_import_version_approval.sql",
       "after": []
     },
+    {"file": "staged/estimate_import_room_provenance.sql", "after": ["staged/estimate_import_version_approval.sql"]},
     {
       "file": "staged/estimate_fixed_worker_rates.sql",
       "after": ["staged/work_report_submit_once.sql"]
