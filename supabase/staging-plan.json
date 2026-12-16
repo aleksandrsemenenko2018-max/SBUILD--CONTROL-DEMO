@@ -616,7 +616,8 @@
     {"file": "staged/project_cash_projection_compare.sql", "after": ["staged/project_cash_projection_drafts.sql", "staged/project_finance_ledger_scope.sql"]},
     {"file": "staged/project_submission_overrides.sql", "after": ["staged/material_request_integrity.sql", "staged/project_issue_assignment.sql"]},
     {"file": "staged/worker_report_issues.sql", "after": ["staged/project_issue_assignment.sql"]},
-    {"file": "staged/submitted_report_issue.sql", "after": ["staged/work_report_submit_once.sql", "staged/project_submission_overrides.sql"]}
+    {"file": "staged/submitted_report_issue.sql", "after": ["staged/work_report_submit_once.sql", "staged/project_submission_overrides.sql"]},
+    {"file": "staged/work_report_quantity_impact.sql", "after": ["staged/work_report_quantity_corrections.sql", "staged/client_operation_publication.sql", "staged/attendance_weekly_payroll.sql"]}
   ],
   "activation": [
     {

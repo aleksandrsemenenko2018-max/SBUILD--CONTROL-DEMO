@@ -1,3 +1,4 @@
+import { explainQuantityImpact } from './report-correction-impact.js';
 const statuses = { proposed: 'На розгляді', accepted: 'Погоджено', returned: 'Повернуто' };
 
 export function mountReportDescriptionCorrections(db, row, report, permissions) {
@@ -58,6 +59,25 @@ function mountCorrections(db, row, report, permissions, quantity = false) {
           element('p', quantity ? 'Запропонований обсяг: ' + correction.replacement_quantity + ' ' + correction.source_unit : 'Запропонований опис: ' + correction.replacement_description),
           element('p', 'Підстава: ' + correction.reason));
         if (correction.review_reason) card.append(element('p', 'Рішення: ' + correction.review_reason));
+        if(quantity&&permissions.owner&&correction.status==='accepted'){
+          const impact=element('button','Перевірити видані рахунки та виплати');
+          impact.type='button';
+          const context=element('div');
+          card.append(impact,context);
+          impact.onclick=async()=>{
+            if(!current()||impact.disabled)return;
+            impact.disabled=true;
+            try{
+              const {data,error}=await db.rpc('sbuild_owner_quantity_correction_impact',{
+                p_project_id:report.project_id,p_correction_id:correction.id,
+              },{get:true});
+              if(!current())return;
+              const lines=!error&&explainQuantityImpact(data);
+              context.replaceChildren(...(lines||['Пов’язаний облік не вдалося перевірити.']).map(text=>element('p',text)));
+            }catch{if(current())context.textContent='Пов’язаний облік не вдалося перевірити.';}
+            finally{if(current())impact.disabled=false;}
+          };
+        }
         if (correction.status === 'proposed' && permissions.owner && permissions.actor !== correction.proposed_by) {
           const form = element('form');
           const reason = field(form, 'Підстава рішення', 1000);

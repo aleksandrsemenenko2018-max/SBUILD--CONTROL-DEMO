@@ -1,5 +1,7 @@
-# №95: immutable volume addendum
+# №95: immutable volume addendum and accounting context
 
-An author of an approved report may propose a corrected volume (zero is allowed), with a reason. The original volume and unit are stored with the separate record. An authorized owner other than the author may accept or return it once. A retry with the same operation ID and exact data returns the same record; a changed retry is rejected.
+An author of an approved report may propose a corrected volume with a reason. The original volume and unit are stored with the separate record. An authorized owner other than the author may accept or return it once. A retry with the same operation ID and exact data returns the same record; a changed retry is rejected.
 
-Accepting an addendum records a reviewed fact only. It does not rewrite the original approved report, release a budget limit, amend an issued customer report, or post or reverse payment. The choice of which already-issued customer period, payroll correction and warehouse/estimate records need compensating posting requires prior review; no silent automatic financial changes are triggered. Operator rollback can hide the client addendum controls while preserving records of reviews.
+The owner can read whether that exact original report is a component of a new client publication and whether a same-week snapshot or paid weekly record exists. Only the new publication link is proof of exact membership. A legacy snapshot or a recorded weekly payment is not proof that the specific volume was billed or paid, and other payment routes are not evaluated. Neither published data nor balances are edited. Compensating postings remain a separate workflow to approve with the customer/payroll rules.
+
+Operator rollback can hide the client addendum controls while preserving records of reviews.
