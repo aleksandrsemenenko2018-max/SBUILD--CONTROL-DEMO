@@ -1,12 +1,11 @@
 import { pdfPreviewBlob } from './upload-safety.js';
 
-const endpoint = 'https://esm.sh/pdfjs-dist@4.10.38/legacy/build/';
+import { loadPdfJs } from './local-pdfjs.js';
 
 async function loadLocalPdf(file) {
   if (!file || file.size > 20 * 1024 * 1024) throw new Error('Оберіть PDF до 20 МБ.');
   const blob = await pdfPreviewBlob(file);
-  const pdfjs = await import(endpoint + 'pdf.mjs');
-  pdfjs.GlobalWorkerOptions.workerSrc = endpoint + 'pdf.worker.mjs';
+  const pdfjs = await loadPdfJs();
   return { loading: pdfjs.getDocument({
     data: new Uint8Array(await blob.arrayBuffer()),
     isEvalSupported: false,

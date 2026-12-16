@@ -5,7 +5,7 @@ import { maxEstimateCsvBytes, readEstimateCsv } from './estimate-csv-import.js';
 import { readEstimateXlsx } from './estimate-xlsx-import.js';
 import { estimateMaterialDraft, stageMaterialRequestDraft } from './material-request-draft.js';
 
-const endpoint = 'https://esm.sh/pdfjs-dist@4.10.38/legacy/build/';
+import { loadPdfJs } from './local-pdfjs.js';
 const pdfInput = document.getElementById('pdf');
 const analyse = document.getElementById('analysePdf');
 const csvInput = document.getElementById('estimateCsvFile');
@@ -216,9 +216,8 @@ analyse.addEventListener('click', async () => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (current !== selection) return;
     if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new Error('Невірний формат PDF.');
-    const pdfjs = await import(endpoint + 'pdf.mjs');
+    const pdfjs = await loadPdfJs();
     if (current !== selection) return;
-    pdfjs.GlobalWorkerOptions.workerSrc = endpoint + 'pdf.worker.mjs';
     read.loading = pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true, useSystemFonts: false });
     const document = await read.loading.promise;
     if (current !== selection) return;

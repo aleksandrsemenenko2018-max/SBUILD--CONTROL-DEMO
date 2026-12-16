@@ -678,7 +678,7 @@ test('replacing a stalled PDF cancels that read and leaves the next file usable'
   const flow=await openPage(browser,()=>undefined);
   try {
     const {page}=flow;
-    await page.route('https://esm.sh/pdfjs-dist@4.10.38/legacy/build/pdf.mjs',route=>route.fulfill({
+    await page.route(siteOrigin + '/modules/vendor-pdfjs.js',route=>route.fulfill({
       contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},
       body:`export const GlobalWorkerOptions={};
       window.qaPdfReads=[];
@@ -721,7 +721,7 @@ test('classification consent and delayed result are cleared if the selected proj
   const flow=await openPage(browser,()=>undefined);
   try {
     const {page}=flow;
-    await page.route('https://esm.sh/pdfjs-dist@4.10.38/legacy/build/pdf.mjs', route=>route.fulfill({
+    await page.route(siteOrigin + '/modules/vendor-pdfjs.js', route=>route.fulfill({
       contentType:'application/javascript', headers:{'access-control-allow-origin':'*'},
       body:`export const GlobalWorkerOptions={};
       export function getDocument(){
