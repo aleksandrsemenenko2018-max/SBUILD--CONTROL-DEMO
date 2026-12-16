@@ -124,18 +124,26 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
       if (!current()) return;
       if (error || !Array.isArray(data)) throw new Error();
       const verifiedReports = [];
-      for (const { week_start, report } of data) {
-        let knownTotal = 0;
-        let unpricedCount = 0;
-        for (const [, rows] of report.groups) {
-          for (const row of rows) {
-            if (row.subtotal === null) unpricedCount++;
-            else knownTotal += row.subtotal;
+      let unavailable = false;
+      for (const snapshot of data) {
+        let clean;
+        try {
+          const { week_start, report } = snapshot;
+          let knownTotal = 0;
+          let unpricedCount = 0;
+          for (const [, rows] of report.groups) {
+            for (const row of rows) {
+              if (row.subtotal === null) unpricedCount++;
+              else knownTotal += row.subtotal;
+            }
           }
+          clean = readClientReportSnapshot({
+            project: report.project, period: report.period, groups: report.groups, knownTotal, unpricedCount
+          }, week_start);
+        } catch {
+          unavailable = true;
+          continue;
         }
-        const clean = readClientReportSnapshot({
-          project: report.project, period: report.period, groups: report.groups, knownTotal, unpricedCount
-        }, week_start);
         verifiedReports.push(clean);
         const details = panel.ownerDocument.createElement('details');
         const summary = panel.ownerDocument.createElement('summary');
@@ -145,7 +153,8 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
         result.append(details);
       }
       result.prepend(renderPublishedProgress(panel.ownerDocument, verifiedReports));
-      if (!data.length) ui.text(status, 'noReports');
+      if (unavailable) ui.text(status, verifiedReports.length ? 'someReportsUnavailable' : 'reportsUnavailable');
+      else if (!data.length) ui.text(status, 'noReports');
     } catch {
       if (current()) {
         result.replaceChildren();

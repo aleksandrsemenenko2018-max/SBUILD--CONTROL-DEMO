@@ -832,6 +832,7 @@ const translations = Object.freeze({
   'customer.noReports': ["Для цього об’єкта немає доступних звітів.","Для этого объекта нет доступных отчётов.","No reports are available for this project."],
   'customer.archiveUnavailable': ["Архів прихованих робіт не вдалося завантажити. Спробуйте оновити.","Не удалось загрузить архив скрытых работ. Попробуйте обновить.","The concealed-work archive could not be loaded. Try refreshing."],
   'customer.reportsUnavailable': ["Звіти недоступні. Спробуйте оновити.","Отчёты недоступны. Попробуйте обновить.","Reports are unavailable. Try refreshing."],
+  'customer.someReportsUnavailable': ["Частину звітів не вдалося перевірити. Спробуйте оновити.","Не удалось проверить часть отчётов. Попробуйте обновить.","Some reports could not be verified. Try refreshing."],
   'customerRecheck.title': ["Запитати перевірку обсягу","Запросить проверку объёма","Request a quantity recheck"],
   'customerRecheck.submit': ["Подати запит","Отправить запрос","Submit request"],
   'customerRecheck.submitted': ["Запит подано.","Запрос отправлен.","Request submitted."],

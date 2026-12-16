@@ -84,3 +84,43 @@ test('authorized customer sees a hidden-photo read failure separately from repor
     await browser.close();
   }
 });
+
+test('authorized customer can read valid weekly reports when one separate snapshot is malformed', async () => {
+  const browser = await launchBrowser();
+  const flow = await openPage(browser, () => undefined);
+  try {
+    const {page}=flow;
+    const url=siteOrigin+'/customer-partial-reports-test.html';
+    await page.route(url, route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><html lang="uk"><section>
+      <select></select><button data-customer-refresh>Оновити</button><p role="status"></p>
+      <div data-customer-reports></div><details data-customer-archive><div data-archive-photos></div></details>
+      <details data-customer-requests hidden><form><input name="subject"><textarea name="body"></textarea>
+      <button type="submit">Подати</button></form><p role="status"></p><ol></ol></details>
+      </section><script type="module">
+      import {mountCustomerCabinet} from '/modules/customer-cabinet.js';
+      const db={rpc:async name=>{
+        if(name==='sbuild_customer_visible_projects')return {data:[{project_id:'a',name:'Синтетичний об’єкт'}]};
+        if(name==='sbuild_customer_report_snapshots')return {data:[
+          {week_start:'2026-11-23',report:{project:'Синтетичний об’єкт',period:{start:'2026-11-23',end:'2026-11-29'},groups:[
+            ['Кімната',[{date:'2026-11-23',description:'Перевірений рядок',quantity:'5',unit:'м²',subtotal:2500}]]
+          ]}},
+          {week_start:'2026-11-30',report:{project:'Синтетичний об’єкт',period:{start:'2026-11-30',end:'2026-12-06'},groups:[
+            ['Кімната',[{date:'2026-12-01',description:'Пошкоджений рядок',quantity:'5',unit:'м²',subtotal:'invalid'}]]
+          ]}}
+        ]};
+        return {data:[]};
+      }};
+      await mountCustomerCabinet({db,panel:document.querySelector('section'),getActor:()=> 'synthetic-client'}).open();
+      </script>`}));
+    await page.goto(url);
+    const result=page.locator('[data-customer-reports]');
+    await result.locator('summary').getByText('2026-11-23 — 2026-11-29',{exact:true}).click({timeout:3000});
+    await result.getByText('Перевірений рядок',{exact:true}).waitFor();
+    assert.equal(await result.getByText('Пошкоджений рядок',{exact:true}).count(),0);
+    await page.getByText('Частину звітів не вдалося перевірити. Спробуйте оновити.',{exact:true}).waitFor();
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
