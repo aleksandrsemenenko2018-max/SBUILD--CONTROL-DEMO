@@ -61,3 +61,35 @@ test('private photo annotations validate bounds, retain retry IDs, and never app
     await browser.close();
   }
 });
+
+test('acknowledging a photo question preserves the next typed note and marker',async()=>{
+ const browser=await launchBrowser();
+ const flow=await openPage(browser,()=>undefined);
+ try{
+   const {page}=flow;
+   const delayed=fixture.replace(
+     "return window.calls.length===1?{error:{status:503}}:{data:body.p_question_id};",
+     "return new Promise(resolve=>{window.releasePhotoQuestion=()=>resolve({data:body.p_question_id});});");
+   const url=siteOrigin+'/work-photo-questions-delayed.html';
+   await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:delayed}));
+   await page.goto(url);
+   await page.getByText('Питань до цього фото ще немає.').waitFor();
+   const x=page.getByLabel('X',{exact:true}),y=page.getByLabel('Y',{exact:true});
+   const note=page.getByLabel('Питання',{exact:true});
+   await x.fill('0.2');await y.fill('0.25');
+   await note.fill('Перше питання');
+   await page.getByRole('button',{name:'Додати питання'}).click();
+   await page.waitForFunction(()=>typeof window.releasePhotoQuestion==='function');
+   await x.fill('0.35');await note.fill('Наступне питання ще не відправлено');
+   await page.evaluate(()=>window.releasePhotoQuestion());
+   await page.getByText('Питання збережено.',{exact:true}).waitFor();
+   assert.equal(await page.getByRole('listitem').getByText('Перше питання',{exact:true}).count(),1);
+   assert.equal(await note.inputValue(),'Наступне питання ще не відправлено');
+   assert.equal(await x.inputValue(),'0.35');
+   const calls=await page.evaluate(()=>window.calls);
+   assert.equal(calls.length,1);
+   assert.equal(calls[0].body.p_x,0.2);
+   assert.equal(calls[0].body.p_note,'Перше питання');
+   flow.assertClean();
+ }finally{await flow.context.close();await browser.close();}
+});

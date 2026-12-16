@@ -146,6 +146,9 @@ export function mountWorkPhotoQuestions({ sb,panel,image,getScope }) {
     if (!attempts.has(fingerprint)) attempts.set(fingerprint,crypto.randomUUID());
     const id = attempts.get(fingerprint);
     const ticket = {};
+    const fields = [mode,x,y,width,height,note];
+    const submittedFields = fields.map(field => field.value);
+    const submittedCorner = firstCorner;
     pending = ticket;
     save.disabled = true;
     try {
@@ -156,7 +159,7 @@ export function mountWorkPhotoQuestions({ sb,panel,image,getScope }) {
       if (error || data !== id) throw new Error('Unconfirmed');
       attempts.delete(fingerprint);
       if (!live(context)) return;
-      clear();
+      if (firstCorner === submittedCorner && fields.every((field,index) => field.value === submittedFields[index])) clear();
       await refresh();
       if (pending === ticket && current && scopeKey(current) === scopeKey(context)) status.textContent = 'Питання збережено.';
     } catch {
