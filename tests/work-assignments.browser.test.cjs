@@ -398,7 +398,7 @@ test('floor and facade checklists persist their trade-specific inspection items'
       await form.getByLabel('Спеціальність').selectOption(specialty);
       await form.getByLabel('Назва перевірки').fill(title);
       await form.getByRole('button', { name: 'Створити чекліст' }).click();
-      await result.getByText(title + ' · draft', { exact: true }).waitFor();
+      await result.getByText(title + ' · Чернетка', { exact: true }).waitFor();
       const checklist = saved.find(item => item.specialty === specialty);
       assert.equal(checklist.project_id, projectId);
       assert.equal(checklist.created_by, workerId);
@@ -1260,7 +1260,7 @@ test('ordered inspection unlocks only the next step and retains an incomplete dr
     await form.getByLabel('Перевіряти кроки послідовно').check();
     await form.getByRole('button', { name: 'Створити чекліст' }).click();
     const result = panel.locator('#controlQuality');
-    await result.getByText('Упорядкована перевірка · draft', { exact: true }).waitFor();
+    await result.getByText('Упорядкована перевірка · Чернетка', { exact: true }).waitFor();
     const checks = result.getByRole('checkbox');
     const submit = result.getByRole('button', { name: 'Подати чекліст' });
     assert.ok(await checks.nth(1).isDisabled());
@@ -1283,7 +1283,7 @@ test('ordered inspection unlocks only the next step and retains an incomplete dr
     for (let index = 0; index < checklist.items.length; index++) await checks.nth(index).check();
     assert.ok(await submit.isEnabled());
     await submit.click();
-    await result.getByText('Упорядкована перевірка · submitted', { exact: true }).waitFor();
+    await result.getByText('Упорядкована перевірка · Подано', { exact: true }).waitFor();
     assert.equal(updates[1].status, 'submitted');
     assert.ok(updates[1].items.every(item => item.done));
   }, { panelSelector: '#sbuildControlAnalytics' });
@@ -1344,7 +1344,7 @@ test('thickness inspection records both failed and accepted readings against pro
     await result.getByRole('button', { name: 'Записати замір' }).click();
     await result.getByText('Останній замір: 8 мм · у межах допуску').waitFor();
     await result.getByRole('button', { name: 'Зберегти', exact: true }).click();
-    await result.getByText('Товщина штукатурки · submitted', { exact: true }).waitFor();
+    await result.getByText('Товщина штукатурки · Подано', { exact: true }).waitFor();
     assert.deepEqual(readings, [7.5, 8]);
   }, { panelSelector: '#sbuildControlAnalytics' });
 });
