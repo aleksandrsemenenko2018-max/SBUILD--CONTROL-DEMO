@@ -675,6 +675,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #projectLedgerChart .finance-chart-month{display:grid;grid-template-columns:var(--finance-month-width) minmax(0,1fr);gap:.5rem;align-items:center;margin:10px 0}
 #projectLedgerChart .finance-chart-bars{display:grid;gap:3px;border-left:1px solid currentColor;min-height:10px}
 #projectLedgerChart .finance-chart-bars>div{background:var(--series);height:8px;border-radius:0 3px 3px 0}
+#opsIssueForm label{min-width:0}
+#opsIssueForm textarea{width:100%;box-sizing:border-box}
+#opsIssues .operationFields{display:flex;flex-wrap:wrap;gap:8px;align-items:end;max-width:100%}
+#opsIssues .operationFields label{flex:1 1 8rem;min-width:0}
+#opsIssues .operationFields select{width:100%;min-width:0}
 #weeklyPayrollReview [hidden]{display:none!important}
 #pdfEstimateTableRegion{max-width:100%;overflow:auto}
 #pdfEstimateTableRegion:focus-visible{outline:2px solid currentColor;outline-offset:2px}
@@ -1170,7 +1175,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <details data-service-night-intervals class="sbuild-department-fold" hidden></details>
 </div>
 </details>
-<details id="sbuildOperations"><summary>Завдання, проблеми та відвідуваність</summary><div style="padding:12px"><label>Об'єкт<select id="opsProject"></select></label><h3>Повідомити про проблему / питання</h3><form id="opsIssueForm"><input name="title" placeholder="Коротка назва проблеми" minlength="3" required><textarea name="description" placeholder="Опис, що потрібно вирішити"></textarea><label>Категорія<select name="category"><option value="problem">Проблема</option><option value="design">Питання до проєктувальника</option><option value="quality">Якість</option><option value="safety">Безпека</option><option value="other">Інше</option></select></label><label>Пріоритет<select name="priority"><option value="normal">Звичайний</option><option value="high">Високий</option><option value="urgent">Терміновий</option><option value="low">Низький</option></select></label><button>Створити питання</button></form><h3>Відкриті та виконані питання</h3><div id="opsIssues"></div><button type="button" id="opsOpenAttendance">Відкрити табель відвідуваності</button><p id="opsStatus" role="status"></p><button type="button" id="opsReload">Оновити</button></div></details><details id="sbuildMaterials"><summary>Матеріали, закупівлі, склад, витрати</summary><div style="padding:12px"><label>Об'єкт<select id="matProject"></select></label><label>Зона<select id="matZone"></select></label><h3>Заявка на матеріал</h3><form id="matRequestForm"><input name="material" placeholder="Матеріал" required><input name="work" placeholder="Вид робіт" required><input name="unit" placeholder="Одиниця" required><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" required><button>Надіслати заявку</button></form><p id="matRequestDraftStatus" role="status"></p><div id="matRequests"></div><h3>Рух матеріалів</h3><form id="matMoveForm"><select name="kind"><option value="receipt">Прихід / закупівля</option><option value="issue">Видача</option><option value="writeoff">Списання</option><option value="transfer">Переміщення</option></select><input name="material" placeholder="Матеріал" required><input name="unit" placeholder="Одиниця" required><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" required><input name="cost" type="number" min="0" step=".01" placeholder="Ціна закупівлі за одиницю"><input name="retail" type="number" min="0" step=".01" placeholder="Ціна замовнику за одиницю"><label>Куди перемістити<select id="matDest"></select></label><label>Заявка<select id="matMoveRequest"><option value="">Без заявки</option></select></label><input name="receipt" placeholder="Номер чека або посилання"><label>Фото чека / PDF<input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button>Записати рух</button></form><h3>Інші витрати</h3><form id="matExpenseForm"><label>Тип документа<select name="document_type"><option value="receipt">Чек</option><option value="invoice">Рахунок</option><option value="delivery_note">Накладна</option></select></label><input name="description" placeholder="Опис" required><input name="amount" type="number" min="0" step=".01" placeholder="Сума" required><input name="receipt" placeholder="Чек або посилання"><label>Фото чека / PDF<input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button>Зберегти витрату</button></form><p id="matStatus" role="status"></p><button type="button" id="matReload">Оновити</button><h3>Залишки</h3><div id="matStock" style="white-space:pre-line"></div><h3>Бюджет матеріалів і витрат</h3><form id="matBudgetForm"><label>Ліміт витрат на об’єкт, грн<input name="budget" type="number" min="0" step=".01" required></label><button>Зберегти ліміт</button></form><p id="matBudgetStatus"></p><h3>Витрати</h3><div id="matExpenses" style="white-space:pre-line"></div><h3>Рух матеріалів</h3><div id="matHistory" style="white-space:pre-line"></div></div></details><details id="sbuildMaterialCalculator" class="sbuild-department-fold" style="margin:14px 0">
+<details id="sbuildOperations"><summary data-i18n="operations.section">Завдання, проблеми та відвідуваність</summary><div style="padding:12px"><label><span data-i18n="operations.project">Об'єкт</span><select id="opsProject"></select></label><h3 data-i18n="operations.createHeading">Повідомити про проблему / питання</h3><form id="opsIssueForm"><label><span data-i18n="operations.title">Коротка назва проблеми</span><input name="title" minlength="3" required></label><label><span data-i18n="operations.description">Опис, що потрібно вирішити</span><textarea name="description"></textarea></label><label><span data-i18n="operations.category">Категорія</span><select name="category"><option value="problem" data-i18n="operations.category.problem">Проблема</option><option value="design" data-i18n="operations.category.design">Питання до проєктувальника</option><option value="quality" data-i18n="operations.category.quality">Якість</option><option value="safety" data-i18n="operations.category.safety">Безпека</option><option value="other" data-i18n="operations.category.other">Інше</option></select></label><label><span data-i18n="operations.priority">Пріоритет</span><select name="priority"><option value="normal" data-i18n="operations.priority.normal">Звичайний</option><option value="high" data-i18n="operations.priority.high">Високий</option><option value="urgent" data-i18n="operations.priority.urgent">Терміновий</option><option value="low" data-i18n="operations.priority.low">Низький</option></select></label><button data-i18n="operations.submit">Створити питання</button></form><h3 data-i18n="operations.listHeading">Відкриті та виконані питання</h3><div id="opsIssues"></div><button type="button" id="opsOpenAttendance" data-i18n="operations.attendance">Відкрити табель відвідуваності</button><p id="opsStatus" role="status"></p><button type="button" id="opsReload" data-i18n="operations.reload">Оновити</button></div></details><details id="sbuildMaterials"><summary>Матеріали, закупівлі, склад, витрати</summary><div style="padding:12px"><label>Об'єкт<select id="matProject"></select></label><label>Зона<select id="matZone"></select></label><h3>Заявка на матеріал</h3><form id="matRequestForm"><input name="material" placeholder="Матеріал" required><input name="work" placeholder="Вид робіт" required><input name="unit" placeholder="Одиниця" required><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" required><button>Надіслати заявку</button></form><p id="matRequestDraftStatus" role="status"></p><div id="matRequests"></div><h3>Рух матеріалів</h3><form id="matMoveForm"><select name="kind"><option value="receipt">Прихід / закупівля</option><option value="issue">Видача</option><option value="writeoff">Списання</option><option value="transfer">Переміщення</option></select><input name="material" placeholder="Матеріал" required><input name="unit" placeholder="Одиниця" required><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" required><input name="cost" type="number" min="0" step=".01" placeholder="Ціна закупівлі за одиницю"><input name="retail" type="number" min="0" step=".01" placeholder="Ціна замовнику за одиницю"><label>Куди перемістити<select id="matDest"></select></label><label>Заявка<select id="matMoveRequest"><option value="">Без заявки</option></select></label><input name="receipt" placeholder="Номер чека або посилання"><label>Фото чека / PDF<input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button>Записати рух</button></form><h3>Інші витрати</h3><form id="matExpenseForm"><label>Тип документа<select name="document_type"><option value="receipt">Чек</option><option value="invoice">Рахунок</option><option value="delivery_note">Накладна</option></select></label><input name="description" placeholder="Опис" required><input name="amount" type="number" min="0" step=".01" placeholder="Сума" required><input name="receipt" placeholder="Чек або посилання"><label>Фото чека / PDF<input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button>Зберегти витрату</button></form><p id="matStatus" role="status"></p><button type="button" id="matReload">Оновити</button><h3>Залишки</h3><div id="matStock" style="white-space:pre-line"></div><h3>Бюджет матеріалів і витрат</h3><form id="matBudgetForm"><label>Ліміт витрат на об’єкт, грн<input name="budget" type="number" min="0" step=".01" required></label><button>Зберегти ліміт</button></form><p id="matBudgetStatus"></p><h3>Витрати</h3><div id="matExpenses" style="white-space:pre-line"></div><h3>Рух матеріалів</h3><div id="matHistory" style="white-space:pre-line"></div></div></details><details id="sbuildMaterialCalculator" class="sbuild-department-fold" style="margin:14px 0">
 <summary>Калькулятор матеріалів</summary>
 <form id="materialCalculatorForm" style="padding:12px">
 <label>Матеріал<select name="kind"></select></label>
@@ -3147,6 +3152,20 @@ const fill=(id,rows,placeholder)=>{const select=el(id),old=select.value;select.r
 let revision=0, visibleProject=null;
 const issueList=el("opsIssues"), projectSelect=el("opsProject"), form=el("opsIssueForm");
 const submit=form.querySelector("button");
+const operationStates=["open","assigned","in_progress","resolved","closed"];
+const operationPriorities=["low","normal","high","urgent"];
+const plainStatus=value=>i18n.setPlainText(status,value);
+const localStatus=key=>i18n.setText(status,"operations."+key);
+function localizedNode(tag,key){
+ const item=document.createElement(tag);i18n.setText(item,"operations."+key);return item;
+}
+function labeledSelect(key,select){
+ const label=document.createElement("label");
+ label.append(localizedNode("span",key),select);return label;
+}
+function enumNode(kind,value,allowed){
+ return localizedNode("span",allowed.includes(value)?kind+"."+value:"unknown");
+}
 resetOperationsView=()=>{
  revision++;
  visibleProject=null;
@@ -3154,7 +3173,7 @@ resetOperationsView=()=>{
  issueList.replaceChildren();
  form.reset();
  submit.disabled=true;
- status.textContent="";
+ plainStatus("");
 };
 async function load(message=""){
  const actor=user?.id;
@@ -3164,40 +3183,48 @@ async function load(message=""){
  visibleProject=null;
  issueList.replaceChildren();
  submit.disabled=true;
- if(!actor||!pid){status.textContent="Немає доступних об’єктів.";return}
- status.textContent="Завантаження питань…";
+ if(!actor||!pid){localStatus("unavailable");return}
+ localStatus("loading");
  try{
  const [issues,members]=await Promise.all([sb.from("sbuild_issues").select("id,title,description,category,priority,status,assigned_to,reported_by,created_at").eq("project_id",pid).order("created_at",{ascending:false}).limit(150),sb.from("sbuild_project_members").select("user_id").eq("project_id",pid)]);
  if(!current())return;
- if(issues.error||members.error){status.textContent=issues.error?.message||members.error?.message;return}
+ if(issues.error||members.error){plainStatus(issues.error?.message||members.error?.message);return}
  const ids=(members.data||[]).map(x=>x.user_id);const people=ids.length?await sb.from("sbuild_profiles").select("user_id,full_name").in("user_id",ids).eq("active",true):{data:[],error:null};
  if(!current())return;
- if(people.error){status.textContent=people.error.message;return}
+ if(people.error){plainStatus(people.error.message);return}
  const names=new Map((people.data||[]).map(p=>[p.user_id,p.full_name||p.user_id]));
  const manager=["owner","foreman","technical_director"].includes(profile?.role);
  const list=issueList;
  visibleProject=pid;
  submit.disabled=false;
- status.textContent=message;
+ message?localStatus(message):plainStatus("");
  for(const issue of issues.data||[]){
- const row=document.createElement("div");row.className="item";const label=document.createElement("div");
- label.textContent=issue.title+" · "+issue.priority+" · "+issue.status+" · "+(issue.assigned_to?names.get(issue.assigned_to)||"Призначено":"Не призначено")+(issue.description?" · "+issue.description:"");row.append(label);
- if(manager){const select=document.createElement("select");select.add(new Option("Відповідальний",""));for(const [id,name] of names)select.add(new Option(name,id));select.value=issue.assigned_to||"";row.append(select);
- const state=document.createElement("select");for(const x of ["open","assigned","in_progress","resolved","closed"])state.add(new Option(x,x));state.value=issue.status;row.append(state);
- const button=document.createElement("button");button.textContent="Оновити";button.onclick=async()=>{
+ const row=document.createElement("div");row.className="item";const caption=document.createElement("div");
+ const assigned=issue.assigned_to?names.get(issue.assigned_to):null;
+ caption.append(issue.title," · ",enumNode("priority",issue.priority,operationPriorities)," · ",
+  enumNode("state",issue.status,operationStates)," · ",assigned||localizedNode("span",issue.assigned_to?"assigned":"unassigned"));
+ if(issue.description)caption.append(" · ",issue.description);
+ row.append(caption);
+ if(manager){
+ const controls=document.createElement("div");controls.className="operationFields";
+ const select=document.createElement("select");const blank=localizedNode("option","unassigned");blank.value="";select.add(blank);
+ for(const [id,name] of names)select.add(new Option(name,id));select.value=issue.assigned_to||"";
+ const state=document.createElement("select");for(const x of operationStates){const option=localizedNode("option","state."+x);option.value=x;state.add(option)}state.value=issue.status;
+ controls.append(labeledSelect("assignee",select),labeledSelect("state",state));
+ const button=localizedNode("button","reload");button.type="button";button.onclick=async()=>{
   if(!current()||visibleProject!==pid||button.disabled)return;
   button.disabled=true;
   try{
    const result=await sb.from("sbuild_issues").update({assigned_to:select.value||null,status:state.value}).eq("id",issue.id).eq("project_id",pid);
    if(!current())return;
-   if(result.error){status.textContent=result.error.message;return}
-   await load("Питання оновлено");
-  }catch(error){if(current())status.textContent=error.message}
+   if(result.error){plainStatus(result.error.message);return}
+   await load("updated");
+  }catch(error){if(current())plainStatus(error.message)}
   finally{button.disabled=false}
- };row.append(button)}
+ };controls.append(button);row.append(controls)}
  list.append(row)}
- if(!issues.data?.length)list.textContent="Питань поки немає";
- }catch(error){if(current())status.textContent=error.message}
+ if(!issues.data?.length)list.append(localizedNode("p","empty"));
+ }catch(error){if(current())plainStatus(error.message)}
 }
 const refreshOperations=()=>{if(el("sbuildOperations").open)void load()};
 projectSelect.onchange=refreshOperations;
@@ -3214,10 +3241,10 @@ form.onsubmit=async ev=>{
  try{
   const result=await sb.from("sbuild_issues").insert({project_id:pid,title:String(d.get("title")).trim(),description:String(d.get("description")||""),category:d.get("category"),priority:d.get("priority"),reported_by:actor,status:"open"});
   if(!current())return;
-  if(result.error){status.textContent=result.error.message;return}
+  if(result.error){plainStatus(result.error.message);return}
   form.reset();
-  await load("Питання створено");
- }catch(error){if(current())status.textContent=error.message}
+  await load("created");
+ }catch(error){if(current())plainStatus(error.message)}
  finally{if(current())submit.disabled=false}
 };
 el("opsOpenAttendance").onclick=()=>attendancePanel.open(el("opsProject").value);

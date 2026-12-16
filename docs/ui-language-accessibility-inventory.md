@@ -1,0 +1,14 @@
+# UI language and form accessibility inventory
+
+Baseline: `0e310632514d352ff2a0419161d1d7b4defff3e7`. Static translation markers were counted in `app.html`; the counts indicate a surface to inspect, not estimated language coverage. Modules can render controls after page load. The isolated tests already covering login/navigation, core report editing, the estimate table, and the photo upload form were not rerun manually.
+
+| Main surface | Coverage / next action |
+| --- | --- |
+| Tasks, issues and attendance entry | Before this change the issue form had no static translation markers. Its title and description relied on placeholders. Assignment and state had unnamed selects, raw English codes appeared in Ukrainian, and feedback stayed Ukrainian. This package covers that issue workflow and checks name/choice/feedback continuity at 360 CSS px. The separate attendance table and task assignment editor remain distinct. |
+| Materials, procurement and warehouse | Main panel had no static translation markers. Request and movement forms include placeholder-only inputs, and movement types and feedback need localization. Next narrow UI package: requests and stock movement labels/feedback without changing inventory or approval rules. |
+| Project routing, zones and service visits | Zone and service panels have headings, options and run-time messages still mostly Ukrainian. Preserve project names, user-entered descriptions, and existing role gating. |
+| Weekly finance/analytics | Weekly and ledger panels retain untranslated controls, statuses and report names. Treat this as presentation only; do not change rates, recognition, posting, or access rules. |
+| Material reference and calculator | Directions, product labels and messages are separate from app controls. Translate controls without inventing translations of manufacturer specifications. |
+| Reports and photos | Core report authoring and photo attachment controls have identified coverage. Other archive, rules and recheck responses still require a separate delta; do not rerun the already-green estimate or photo tests just to examine those unrelated panels. |
+
+These are locally exercised UI changes, not physical-device or private-HTTPS acceptance. Requirements №11 and №16 remain open for the untested surfaces.
