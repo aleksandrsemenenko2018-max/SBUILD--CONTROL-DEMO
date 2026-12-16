@@ -371,6 +371,9 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
   const reads = [];
   const approvals = [];
   const workLinks = [];
+  const draftWork = [];
+  let catalogueItemAvailable = false;
+  const issueZone = '00000000-0000-4000-8000-000000000079';
   const estimateItem = '00000000-0000-4000-8000-000000000080';
   const capsWrites = [];
   const mock = ({ method, pathname, body }) => {
@@ -391,7 +394,8 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
     }
     if (method === 'GET' && pathname.startsWith('/rest/v1/')) return {
       json: pathname.endsWith('/sbuild_profiles') ? [{ full_name: 'QA', role: 'owner', active: true }]
-        : pathname.endsWith('/sbuild_projects') ? [project] : []
+        : pathname.endsWith('/sbuild_projects') ? [project]
+        : pathname.endsWith('/sbuild_zones') ? [{ id: issueZone, project_id: project.id, name: 'Кімната Б' }] : []
     };
     if (method !== 'POST' || body?.p_project_id !== project.id) return;
     const latest = drafts.at(-1);
@@ -414,8 +418,11 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
         return { json: { ...metadata(latest), is_latest: true, approved_at: null, rows: [
           { row_number: 1, label: 'Суміш суха', kind: 'material', unit: 'кг', quantity: 12.75, candidates: [] },
           { row_number: 2, label: 'Монтаж панелі', kind: 'work', unit: 'м²', quantity: 6.25,
-            candidates: [{ id: estimateItem, description: 'Панель чинна', zone_name:'Кімната Б' }] },
+            candidates: catalogueItemAvailable ? [{ id: estimateItem, description: 'Панель чинна', zone_name:'Кімната Б' }] : [] },
         ] } };
+      case '/rest/v1/rpc/sbuild_draft_approved_import_work':
+        draftWork.push(body);
+        return { json: '00000000-0000-4000-8000-000000000088' };
       case '/rest/v1/rpc/sbuild_link_approved_import_work':
         workLinks.push(body);
         return { json: metadata(latest) };
@@ -538,6 +545,19 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
     assert.equal(approvals[0].p_version, 3);
     await reviewLink.click();
     const mapped = restored.locator('[data-estimate-work-link-rows]');
+    const draftAction = mapped.getByRole('button', { name: 'Створити чернетку позиції' });
+    await draftAction.click();
+    await restored.getByText('Спочатку виберіть зону цієї роботи.').waitFor();
+    assert.deepEqual(draftWork, []);
+    await mapped.getByLabel('Зона нової чернетки: Монтаж панелі', { exact: true }).selectOption(issueZone);
+    fresh.page.once('dialog', dialog => dialog.accept());
+    await draftAction.click();
+    await restored.getByText(/Чернетку створено/).waitFor();
+    assert.deepEqual(draftWork,[{ p_project_id: project.id, p_import_id: importId, p_version: 3, p_row_number: 2, p_zone_id: issueZone }]);
+    assert.deepEqual(workLinks, []);
+    // A different, already-approved catalogue row becomes visible through a separate workflow.
+    catalogueItemAvailable = true;
+    await reviewLink.click();
     await mapped.getByLabel(/Монтаж панелі/).selectOption(estimateItem);
     assert.deepEqual(workLinks, []);
     fresh.page.once('dialog', dialog => dialog.accept());
