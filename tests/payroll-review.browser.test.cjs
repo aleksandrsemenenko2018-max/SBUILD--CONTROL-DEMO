@@ -109,8 +109,12 @@ test('accountant can re-review drifted earnings and retry an idempotent correcti
     await page.locator('#email').fill('accountant@example.invalid');
     await page.locator('#password').fill('mock-password');
     await page.locator('#login button').first().click();
+    await page.locator('#identity').filter({ hasText: 'Бухгалтер QA' }).waitFor({ state: 'attached' });
     await page.locator('nav [data-tab=reports]').click();
     await page.locator('#sbuildWeeklyFinance > summary').click();
+    const projectPicker = page.locator('#weeklyFinanceProject');
+    await projectPicker.locator('option').filter({ hasText: project.name }).waitFor({ state: 'attached' });
+    await projectPicker.selectOption(project.id);
     await page.locator('#weeklyFinanceDate').fill('2026-11-23');
     const panel = page.locator('#weeklyPayrollReview');
     await panel.locator('summary').click();
