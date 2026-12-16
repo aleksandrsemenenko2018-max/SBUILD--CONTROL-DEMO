@@ -1,15 +1,19 @@
+import { getAppLanguage, localizedUi } from './app-language.js';
+
 const internalRoles = new Set(['owner', 'foreman', 'technical_director', 'commercial_director', 'brigadier', 'worker', 'accountant']);
 
 export function mountUrgentServiceRequest({ sb, panel, getState }) {
   panel.innerHTML = `
-    <h3>Термінове сервісне звернення</h3>
+    <h3 data-i18n="urgentService.title">Термінове сервісне звернення</h3>
     <form id="urgentServiceRequestForm">
-      <label>Назва термінового звернення<input name="title" minlength="3" maxlength="150" required></label>
-      <label>Опис проблеми<textarea name="description" maxlength="4000" required></textarea></label>
-      <button type="submit">Надіслати термінове звернення</button>
+      <label><span data-i18n="urgentService.name">Назва термінового звернення</span><input name="title" minlength="3" maxlength="150" required></label>
+      <label><span data-i18n="urgentService.details">Опис проблеми</span><textarea name="description" maxlength="4000" required></textarea></label>
+      <button type="submit" data-i18n="urgentService.submit">Надіслати термінове звернення</button>
     </form>
     <p id="urgentServiceRequestStatus" role="status"></p>
   `;
+  const ui=localizedUi(panel.ownerDocument,'urgentService');
+  getAppLanguage(panel.ownerDocument)?.render();
   const form = panel.querySelector('form');
   const title = form.elements.title;
   const description = form.elements.description;
@@ -31,7 +35,8 @@ export function mountUrgentServiceRequest({ sb, panel, getState }) {
     title.value = draft?.title || '';
     description.value = draft?.description || '';
     title.disabled = description.disabled = submit.disabled = !draft || draft.sending;
-    status.textContent = draft?.message || '';
+    if(draft?.message) ui.text(status,draft.message);
+    else ui.clear(status);
   }
 
   function setScope(context) {
@@ -58,7 +63,7 @@ export function mountUrgentServiceRequest({ sb, panel, getState }) {
     current.draft.title = title.value;
     current.draft.description = description.value;
     current.draft.message = '';
-    status.textContent = '';
+    ui.clear(status);
   }
 
   async function submitRequest() {
@@ -69,7 +74,7 @@ export function mountUrgentServiceRequest({ sb, panel, getState }) {
     const cleanTitle = draft.title.trim();
     const cleanDescription = draft.description.trim();
     if (cleanTitle.length < 3 || cleanTitle.length > 150 || !cleanDescription || cleanDescription.length > 4000) {
-      draft.message = 'Вкажіть назву від 3 до 150 символів і опис проблеми.';
+      draft.message = 'invalid';
       render();
       return;
     }
@@ -77,7 +82,7 @@ export function mountUrgentServiceRequest({ sb, panel, getState }) {
     if (!draft.requests.has(payload)) draft.requests.set(payload, crypto.randomUUID());
     const issueId = draft.requests.get(payload);
     draft.sending = true;
-    draft.message = 'Надсилання термінового звернення…';
+    draft.message = 'sending';
     render();
 
     let confirmed = false;
@@ -94,9 +99,9 @@ export function mountUrgentServiceRequest({ sb, panel, getState }) {
     if (confirmed) {
       draft.requests.delete(payload);
       draft.title = draft.description = '';
-      draft.message = 'Термінове звернення прийнято. Його можна переглянути в розділі проблем об’єкта.';
+      draft.message = 'accepted';
     } else {
-      draft.message = 'Не вдалося підтвердити звернення. Повторіть надсилання з тими самими даними.';
+      draft.message = 'retry';
     }
     if (current?.key !== key || !active(current)) return;
     render();
