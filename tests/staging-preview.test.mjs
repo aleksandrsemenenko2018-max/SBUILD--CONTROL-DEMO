@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { buildStagingPreview } from '../scripts/build-staging-preview.mjs';
+import { buildStagingPreview, hasPrivilegedClientCredential } from '../scripts/build-staging-preview.mjs';
 
 test('staging preview cannot use the production project and rewrites all public entry points', async () => {
   const parent = await mkdtemp(join(tmpdir(), 'sbuild-stage-'));
@@ -63,4 +63,20 @@ test('staging preview cannot use the production project and rewrites all public 
   } finally {
     await rm(parent, { recursive: true, force: true });
   }
+});
+
+test('client artifact guard detects privileged tokens without classifying public keys as privileged', () => {
+  const sample = role => [
+    Buffer.from(JSON.stringify({ alg:'HS256',typ:'JWT' })).toString('base64url'),
+    Buffer.from(JSON.stringify({ role })).toString('base64url'),
+    'synthetic_signature_not_a_credential',
+  ].join('.');
+  assert.equal(hasPrivilegedClientCredential(sample('service_role')),true);
+  assert.equal(hasPrivilegedClientCredential(sample('supabase_admin')),true);
+  assert.equal(hasPrivilegedClientCredential(sample('anon')),false);
+  assert.equal(hasPrivilegedClientCredential('sb_secret_'+'fake_test_fixture_only'),true);
+  assert.equal(hasPrivilegedClientCredential('sb_publishable_synthetic_test_key'),false);
+  assert.equal(hasPrivilegedClientCredential('123456789:'+'SyntheticInvalidTestSignatureOnly'),true);
+  assert.equal(hasPrivilegedClientCredential('sk-proj-'+'SyntheticInvalidOpenAIForThisTest'),true);
+  assert.equal(hasPrivilegedClientCredential('provider=process.env.get("OPENAI_API_KEY")'),false);
 });

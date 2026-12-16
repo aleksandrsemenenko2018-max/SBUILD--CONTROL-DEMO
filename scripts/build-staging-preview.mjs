@@ -32,6 +32,19 @@ function addStagingScriptPolicy(html, backend) {
   return html.replace(charset, declaration => declaration + meta);
 }
 
+
+// Only the publishable project key may be embedded by this builder. Never quote matched bytes in errors.
+export function hasPrivilegedClientCredential(source) {
+  if (/(?:\bsb_secret_[A-Za-z0-9_-]{12,}\b|\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{24,}\b|\b[0-9]{6,12}:[A-Za-z0-9_-]{30,}\b)/.test(source)) return true;
+  for (const match of source.matchAll(/\beyJ[A-Za-z0-9_-]{8,}\.([A-Za-z0-9_-]{12,})\.[A-Za-z0-9_-]{16,}\b/g)) {
+    try {
+      const payload=JSON.parse(Buffer.from(match[1], 'base64url').toString('utf8'));
+      if (payload?.role==='service_role' || payload?.role==='supabase_admin') return true;
+    } catch { /* Not a JSON credential payload. */ }
+  }
+  return false;
+}
+
 export async function buildStagingPreview(destination, stagingUrl, stagingKey, sourceSha) {
   if (sourceSha != null && (typeof sourceSha !== 'string' || !/^[a-f0-9]{40}$/.test(sourceSha))) {
     throw Error('Supply the exact commit SHA (40 lower-case hex characters).');
@@ -47,6 +60,8 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey, s
       stagingKey === productionKey) {
     throw new Error('Specify a new output directory, a distinct Supabase HTTPS project URL and its publishable key.');
   }
+  const safeConfig = JSON.stringify({ ...config, supabase_project: match[1] }, null, 2) + '\n';
+  if (hasPrivilegedClientCredential(safeConfig)) throw Error('Unsafe Supabase configuration in sbuild-config.json');
   const output = resolve(destination);
   const pages = ['index.html', 'app.html', 'director.html', 'premium-dashboard.html', 'portfolio.html'];
   const pwaFiles = ['manifest.webmanifest', 'service-worker.js'];
@@ -59,7 +74,7 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey, s
       .replaceAll(productionRef, match[1])
       .replaceAll(productionKey, stagingKey)
       .replaceAll('https://t.me/SBuildControlBot', 'https://example.invalid/telegram-disabled');
-    if (staged.includes(productionRef) || staged.includes(productionKey) ||
+    if (hasPrivilegedClientCredential(staged) || staged.includes(productionRef) || staged.includes(productionKey) ||
         [...staged.matchAll(/sb_publishable_[a-zA-Z0-9_-]+/g)].some(key => key[0] !== stagingKey)) {
       throw new Error('Unsafe Supabase configuration in ' + basename(path));
     }
@@ -71,7 +86,7 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey, s
   const artifacts = [
     ...files,
     ...await Promise.all(icons.map(async path => [path, await readFile(resolve(root, path))])),
-    ['sbuild-config.json', JSON.stringify({ ...config, supabase_project: match[1] }, null, 2) + '\n'],
+    ['sbuild-config.json', safeConfig],
   ].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   await Promise.all(artifacts.map(([path, data]) => writeFile(resolve(output, path), data)));
   const manifest = {

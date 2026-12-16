@@ -18,3 +18,5 @@ Before accepting №348, name the owner of retention for each class, define appr
 ## Temporary specialist rollout (№34)
 
 Read-only shape check on the same stage found one policy and thirteen routines with membership/staff table references, plus 43 policies referring to the central project access helper. These text-based counts overlap and are not exhaustive proofs. A date check added only to the helper would not establish expiry for every path; review the direct references, Storage and edge invitation/approval handlers before proposing the migration. The role history must remain readable to authorized owners and expired users must not retain a current project assignment, file privileges or pending-report submission. No hosted access has been changed.
+
+The owner-only staging artifact builder rejects recognizable privileged API credentials in browser assets or local public configuration without printing matched values. This defensive guard complements source review and is not evidence that deployed edge configuration is correct.
