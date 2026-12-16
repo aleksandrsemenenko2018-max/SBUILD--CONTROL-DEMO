@@ -185,9 +185,11 @@ export function estimateCandidates(pages) {
       const columns = line.split(/\s*[|;]\s*/);
       const drawingHeader = columns.length >= 4 ? readDrawingScheduleHeader(columns) : null;
       if (drawingHeader) {
-        drawing = row.blocks ? withTablePositions(row, drawingHeader) : drawingHeader;
+        // An ambiguous new schedule is a boundary, not a row in the previous schedule.
+        drawing = drawingHeader.ambiguous ? null : row.blocks ? withTablePositions(row, drawingHeader) : drawingHeader;
         layout = null;
         coordinates = null;
+        if (!drawing) references.push({ page, source, reason: 'geometry' });
         continue;
       }
       const spatialHeader = row.blocks ? spatialLayout(row) : null;

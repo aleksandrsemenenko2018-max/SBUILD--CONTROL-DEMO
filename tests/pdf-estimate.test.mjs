@@ -264,3 +264,19 @@ test('a separate drawing block cannot inherit dimensions from a distant table he
     [7, 'Unbound B | Rectangle area | 1 | 7', 'geometry'],
   ]);
 });
+
+test('a contradictory drawing header cannot inherit a previous quantity column',()=>{
+ const header='Description | Calculation | Length (m) | Width (m) | Qty | Notes';
+ const ambiguous='Description | Calculation | Length (m) | Width (m) | Count | Quantity';
+ const rejected='Uncertain panels | Rectangle area | 4 | 5 | 2 | 9';
+ const {candidates,references}=estimateCandidates([{page:11,lines:[
+   header,'Verified panels | Rectangle area | 2 | 3 | 2 | A',
+   ambiguous,rejected,
+   header,'Later verified panels | Rectangle area | 2 | 5 | 1 | B',
+ ]}]);
+ assert.deepEqual(candidates.map(({label,quantity})=>[label,quantity]),[
+   ['Verified panels',12],['Later verified panels',10],
+ ]);
+ assert.ok(references.some(({page,source,reason})=>page===11&&source===ambiguous&&reason==='geometry'));
+ assert.ok(references.some(({page,source,reason})=>page===11&&source===rejected&&reason==='geometry'));
+});

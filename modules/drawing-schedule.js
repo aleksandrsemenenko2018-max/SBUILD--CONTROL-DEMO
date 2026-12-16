@@ -18,11 +18,13 @@ export function readDrawingScheduleHeader(columns) {
     const matches = normalized.flatMap((cell, index) => pattern.test(cell) ? [index] : []);
     return matches.length === 1 ? matches[0] : -1;
   };
-  const label = find(/^(назва|найменування|опис роботи|description|item|name)$/u);
-  const measure = find(/^(вимір|розрахунок|measure|calculation)$/u);
-  if (label < 0 || measure < 0) return null;
+  const labelTitle = /^(назва|найменування|опис роботи|description|item|name)$/u;
+  const measureTitle = /^(вимір|розрахунок|measure|calculation)$/u;
+  if (!normalized.some(cell => labelTitle.test(cell)) || !normalized.some(cell => measureTitle.test(cell))) return null;
+  const label = find(labelTitle);
+  const measure = find(measureTitle);
   const countColumns = normalized.filter(cell => /^(кількість|к-сть|count|qty|quantity)$/u.test(cell));
-  if (countColumns.length > 1) return null;
+  if (label < 0 || measure < 0 || countColumns.length > 1) return { ambiguous: true };
   const count = find(/^(кількість|к-сть|count|qty|quantity)$/u);
   const sizes = dimensions.map(pattern => {
     const column = find(pattern);
