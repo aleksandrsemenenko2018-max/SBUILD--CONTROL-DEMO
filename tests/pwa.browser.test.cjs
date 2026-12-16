@@ -117,3 +117,43 @@ test('the installed shell works offline and updates without losing the draft', a
     sessionStorage.getItem('sbuild:report-draft:v1:synthetic-worker:synthetic-project')), 'Чернетка до оновлення');
   assert.equal(page.url(), appUrl);
 });
+
+test('the private cabinet recovers from a transient gateway response without masking access denial',async t=>{
+ const prefix='/preview/', worker=await readFile(resolve(__dirname,'../service-worker.js'));
+ let gateway=200;
+ const server=createServer((req,res)=>{
+   if(req.url===prefix+'service-worker.js')return res.writeHead(200,{'Content-Type':'text/javascript'}).end(worker);
+   if(req.url===prefix+'setup')return res.writeHead(200,{'Content-Type':'text/html'}).end('<title>QA setup</title>');
+   if(req.url===prefix+'app.html')return res.writeHead(gateway,{'Content-Type':'text/html','Cache-Control':'no-store'})
+     .end(gateway===200?'<h1>Confirmed private cabinet</h1>':'<h1>Gateway response '+gateway+'</h1>');
+   res.writeHead(404).end();
+ });
+ server.listen(0,'127.0.0.1');
+ await once(server,'listening');
+ t.after(()=>server.close());
+ const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({executablePath:process.env.BROWSER_TEST_CHROMIUM});
+ t.after(()=>browser.close());
+ const context=await browser.newContext();
+ await context.route(url=>url.origin!==origin,route=>route.abort());
+ const page=await context.newPage();
+ await page.goto(origin+prefix+'setup');
+ await page.evaluate(()=>navigator.serviceWorker.register('./service-worker.js'));
+ await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+ const app=origin+prefix+'app.html';
+ await page.goto(app);
+ gateway=503;
+ const unavailable=await page.goto(app);
+ assert.equal(unavailable.status(),503);
+ assert.equal(await page.locator('h1').textContent(),'Кабінет тимчасово недоступний');
+ assert.equal(unavailable.headers()['cache-control'],'no-store');
+ assert.deepEqual(await page.evaluate(()=>caches.keys()),[]);
+ gateway=200;
+ await page.getByRole('link',{name:'Відкрити кабінет'}).click();
+ assert.equal(page.url(),app);
+ assert.equal(await page.locator('h1').textContent(),'Confirmed private cabinet');
+ gateway=403;
+ const denied=await page.goto(app);
+ assert.equal(denied.status(),403);
+ assert.equal(await page.locator('h1').textContent(),'Gateway response 403');
+});
