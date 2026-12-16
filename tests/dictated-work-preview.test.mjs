@@ -94,3 +94,22 @@ test('missing scope and oversized input are refused rather than truncated', () =
   assert.throws(() => prepareDictatedWork(Array(51).fill('Комора | Контроль | 2 шт').join('\n'), scope), RangeError);
   assert.deepEqual(prepareDictatedWork('   \n ', scope), { projectId,requiresConfirmation:true,lines:[] });
 });
+
+test('explicit Ukrainian halves remain exact quantities while approximate wording requires review',()=>{
+  const preview=prepareDictatedWork([
+    'Комора — Покриття — півтора погонного метра',
+    'Комора — Покриття — два з половиною погонні метри',
+    'Комора — Покриття — близько півтора погонного метра',
+    'Комора — Покриття — один або два з половиною погонні метри',
+    'Комора — Покриття — півтори погонного метра',
+  ].join('\n'),scope);
+  assert.equal(preview.requiresConfirmation,true);
+  assert.deepEqual(preview.lines.map(({quantity,unit,zoneId,catalogId,issues})=>
+    [quantity,unit,zoneId,catalogId,issues]),[
+    [1.5,'м.п.','storage','flooring',[]],
+    [2.5,'м.п.','storage','flooring',[]],
+    [null,'м.п.','storage','flooring',['quantity_unrecognized']],
+    [null,'м.п.','storage','flooring',['quantity_unrecognized']],
+    [1.5,'м.п.','storage','flooring',[]],
+  ]);
+});

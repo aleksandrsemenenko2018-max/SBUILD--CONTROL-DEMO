@@ -54,7 +54,12 @@ function quantityOf(raw) {
     const words = nameKey(plain).split(' ');
     const comma = words.indexOf('кома');
     const whole = words.findIndex(word => ['ціла','цілі','цілих'].includes(word));
-    if (comma !== -1) {
+    if (words.length === 1 && ['півтора','півтори'].includes(words[0])) {
+      value = 1.5;
+    } else if (words.at(-2) === 'з' && words.at(-1) === 'половиною') {
+      const leading = cardinal(words.slice(0,-2));
+      if (leading !== null) value = leading + 0.5;
+    } else if (comma !== -1) {
       const leading = cardinal(words.slice(0,comma));
       const fraction = words.slice(comma+1).map(word => digits.get(word));
       if (leading !== null && fraction.length >= 1 && fraction.length <= 2 && fraction.every(digit => digit !== undefined)) {
