@@ -6,6 +6,14 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'customer.title': ["Кабінет замовника","Кабинет заказчика","Customer workspace"],
+  'customer.project': ["Об’єкт","Объект","Project"],
+  'customer.refresh': ["Оновити звіти","Обновить отчёты","Refresh reports"],
+  'customer.requests': ["Мої заявки","Мои заявки","My requests"],
+  'customer.subject': ["Тема","Тема","Subject"],
+  'customer.body': ["Опис","Описание","Description"],
+  'customer.submit': ["Подати заявку","Подать заявку","Submit request"],
+  'customer.archive': ["Архів прихованих робіт","Архив скрытых работ","Concealed work archive"],
   'app.title': ['S-BUILD Control · Кабінет', 'S-BUILD Control · Кабинет', 'S-BUILD Control · Workspace'],
   'app.tagline': ['Управління будівництвом', 'Управление строительством', 'Construction management'],
   'language.label': ['Мова інтерфейсу', 'Язык интерфейса', 'Interface language'],
