@@ -1,4 +1,4 @@
-export function mountReportCreationPermission(db, panel, getScope) {
+export function mountReportCreationPermission(db, panel, getScope, behavior = {}) {
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
   const project = form.elements.project;
@@ -39,7 +39,7 @@ export function mountReportCreationPermission(db, panel, getScope) {
     if (!project.value) return;
     status.textContent = 'Завантажуємо працівників…';
     try {
-      const { data, error } = await db.rpc('sbuild_work_report_creation_candidates', { p_project_id: project.value });
+      const { data, error } = await db.rpc(behavior.candidates ?? 'sbuild_work_report_creation_candidates', { p_project_id: project.value, ...behavior.args });
       if (!current()) return;
       if (error || !Array.isArray(data)) throw error || new Error();
       candidates = new Map(data.map(row => [row.member_id, row]));
@@ -71,7 +71,7 @@ export function mountReportCreationPermission(db, panel, getScope) {
     const current = () => request === ticket && panel.open && getScope()?.actor === scope.actor;
     submit.disabled = true;
     try {
-      const { data, error } = await db.rpc('sbuild_set_work_report_creation_block', { ...values, p_operation_id: id });
+      const { data, error } = await db.rpc(behavior.save ?? 'sbuild_set_work_report_creation_block', { ...values, p_operation_id: id, ...behavior.args });
       if (!current()) return;
       if (error || data !== id) throw error || new Error();
       pending = undefined;
