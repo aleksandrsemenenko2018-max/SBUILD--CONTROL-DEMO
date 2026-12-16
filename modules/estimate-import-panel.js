@@ -28,6 +28,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
   let pending = null;
   let conflict = false;
   let cleanDraft = null;
+  const hasDraftInput = () => Boolean(title.value.trim() || editor.rows().length);
   const draftFingerprint = (rows = editor.rows()) => JSON.stringify([title.value.trim(), rows]);
 
   function controls() {
@@ -165,7 +166,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
 
   create.addEventListener('click', () => {
     if (!scope() || busy) return;
-    if (editor.rows().length && !window.confirm('Очистити редактор для нової чернетки?')) return;
+    if (hasDraftInput() && !window.confirm('Очистити редактор для нової чернетки?')) return;
     editor.clear();
     active = pending = null;
     cleanDraft = null;
@@ -182,7 +183,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
     const id = imports.value;
     if (!id) return;
     const requested = version.value ? Number(version.value) : undefined;
-    const before = JSON.stringify(editor.rows());
+    const before = draftFingerprint();
     void run(async (pid, current) => {
       const document = await getEstimateImport(db, { projectId: pid, importId: id, version: requested });
       if (!current()) return;
@@ -190,8 +191,8 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       if (document.project_id !== pid || document.import_id !== id || !Number.isSafeInteger(document.version) ||
           document.version < 1 || (requested !== undefined && document.version !== requested) ||
           !Array.isArray(document.rows)) throw new Error('Некоректна версія чернетки.');
-      if (JSON.stringify(editor.rows()) !== before) throw new Error('Редактор змінився. Відкрийте версію ще раз.');
-      if (editor.rows().length && !window.confirm('Замінити рядки редактора збереженою версією?')) return;
+      if (draftFingerprint() !== before) throw new Error('Редактор змінився. Відкрийте версію ще раз.');
+      if (hasDraftInput() && !window.confirm('Замінити назву й рядки редактора збереженою версією?')) return;
       editor.replace(document.rows);
       title.value = document.title;
       cleanDraft = draftFingerprint();
