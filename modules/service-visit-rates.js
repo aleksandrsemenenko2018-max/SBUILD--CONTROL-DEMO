@@ -24,31 +24,38 @@ function rateText(row) {
 
 export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
   panel.innerHTML = `
-    <summary>Тарифи та кошториси виїздів</summary>
+    <summary data-i18n="serviceVisitRates.section">Тарифи та кошториси виїздів</summary>
     <form data-service-rate-form>
       <fieldset>
-        <legend>Нова версія тарифу</legend>
-        <label>Валюта тарифу <select name="currency" required></select></label>
-        <label>Сума працівнику <input name="worker" inputmode="decimal" maxlength="20" required></label>
-        <label>Сума клієнту <input name="client" inputmode="decimal" maxlength="20" required></label>
+        <legend data-i18n="serviceVisitRates.newRate">Нова версія тарифу</legend>
+        <label><span data-i18n="serviceVisitRates.currency">Валюта тарифу</span> <select name="currency" required></select></label>
+        <label><span data-i18n="serviceVisitRates.worker">Сума працівнику</span> <input name="worker" inputmode="decimal" maxlength="20" required></label>
+        <label><span data-i18n="serviceVisitRates.client">Сума клієнту</span> <input name="client" inputmode="decimal" maxlength="20" required></label>
         <p data-service-uah-guide hidden>Стартові орієнтири за виїзд: працівник 250–300 грн, клієнт 400–500 грн. Це не ліміти або автоматичні нарахування; вкажіть власні суми.</p>
-        <button type="submit">Зберегти версію тарифу</button>
+        <button type="submit" data-i18n="serviceVisitRates.saveRate">Зберегти версію тарифу</button>
       </fieldset>
     </form>
-    <label>Виїзд для кошторису <select name="visit"></select></label>
+    <label><span data-i18n="serviceVisitRates.visit">Виїзд для кошторису</span> <select name="visit"></select></label>
     <form data-service-quote-form hidden>
       <fieldset>
-        <legend>Нова версія кошторису</legend>
-        <label>Версія тарифу <select name="rate" required></select></label>
-        <label>Індивідуальна сума працівнику <input name="worker" inputmode="decimal" maxlength="20"></label>
-        <label>Індивідуальна сума клієнту <input name="client" inputmode="decimal" maxlength="20"></label>
-        <label>Причина коригування <input name="note" maxlength="500"></label>
-        <button type="submit">Зберегти кошторис виїзду</button>
+        <legend data-i18n="serviceVisitRates.newQuote">Нова версія кошторису</legend>
+        <label><span data-i18n="serviceVisitRates.rate">Версія тарифу</span> <select name="rate" required></select></label>
+        <label><span data-i18n="serviceVisitRates.workerOverride">Індивідуальна сума працівнику</span> <input name="worker" inputmode="decimal" maxlength="20"></label>
+        <label><span data-i18n="serviceVisitRates.clientOverride">Індивідуальна сума клієнту</span> <input name="client" inputmode="decimal" maxlength="20"></label>
+        <label><span data-i18n="serviceVisitRates.reason">Причина коригування</span> <input name="note" maxlength="500"></label>
+        <button type="submit" data-i18n="serviceVisitRates.saveQuote">Зберегти кошторис виїзду</button>
       </fieldset>
     </form>
     <ul data-service-quotes></ul>
     <div data-service-recognition></div>
     <p role="status"></p>`;
+  const language = getAppLanguage(panel.ownerDocument);
+  const optionLabel = (key, fallback) => {
+    const option = new Option(fallback, '');
+    language?.setText(option, key);
+    return option;
+  };
+  language?.render();
   const rateForm = panel.querySelector('[data-service-rate-form]');
   const guide = panel.querySelector('[data-service-uah-guide]');
   getAppLanguage(panel.ownerDocument)?.setText(guide, 'serviceVisitRates.uahGuide');
@@ -66,7 +73,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
   let pendingActor = null;
   let generation = 0;
   let quoteGeneration = 0;
-  rateForm.elements.currency.replaceChildren(new Option('Оберіть валюту', ''),
+  rateForm.elements.currency.replaceChildren(optionLabel('serviceVisitRates.chooseCurrency', 'Оберіть валюту'),
     ...currencies.map(currency => new Option(currency, currency)));
 
   function clearQuotes() {
@@ -185,9 +192,9 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       if (rateResult.error || visitResult.error) throw Error('Service rates unavailable');
       for (const rate of rateResult.data ?? []) rates.set(rate.id, rate);
       for (const visit of visitResult.data ?? []) visits.set(visit.id, visit);
-      quoteForm.elements.rate.replaceChildren(new Option('Оберіть версію', ''),
+      quoteForm.elements.rate.replaceChildren(optionLabel('serviceVisitRates.chooseRate', 'Оберіть версію'),
         ...Array.from(rates.values(), rate => new Option('Версія ' + rate.version + ' · ' + rateText(rate), rate.id)));
-      visitSelect.replaceChildren(new Option('Оберіть виїзд', ''),
+      visitSelect.replaceChildren(optionLabel('serviceVisitRates.chooseVisit', 'Оберіть виїзд'),
         ...Array.from(visits.values(), visit => new Option(visit.scheduled_on + ' · ' + visit.title, visit.id)));
       if (visits.has(previous)) visitSelect.value = previous;
       rateForm.querySelector('fieldset').disabled = false;
