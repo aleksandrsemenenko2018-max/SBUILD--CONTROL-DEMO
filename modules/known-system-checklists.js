@@ -34,6 +34,15 @@ const systemOptions=Object.freeze([
    'CL 51: звірити кількість шарів і товщину із системним описом',
    'CL 51: перевірити суцільність покриття і зберегти фото до облицювання',
   ])}),
+ Object.freeze({value:'cr66-mineral-taped',specialty:'waterproofing',title:'Ceresit CR 66 / CL 152, проєктні примикання на мінеральній основі',
+  source:'https://www.ceresit.ua/catalog/gidroizolicija/elastycna-cementna-hidroizoljacija/produkti.html/ceresit-cr-66/SAP_0201WJC014C4.html',
+  checks:Object.freeze([
+   'CR 66: звірити точну двокомпонентну систему, мінеральну основу, умови та проєктні примикання; не підміняти її CL 51 або CR 65',
+   'CR 66: оглянути міцну, рівну, шорстку й очищену основу, звірити ремонт і зволоження перед нанесенням',
+   'CR 66: звірити пропорцію компонентів з технічним листом; сухий компонент А додають до рідкого B, не до води',
+   'CR 66: у потрібних вузлах закласти CL 152 у перший шар і накрити другим; наступні шари йдуть мокрим по мокрому',
+   'CR 66: перевірити покриття стрічки та суцільність, зафіксувати вузли до закриття; сумнівну ділянку передати на огляд',
+  ])}),
  Object.freeze({value:'w112',specialty:'drywall',title:'Knauf W112.ua, двошарова перегородка',
   source:'https://knauf.com/uk-UA/sistemi/sistemi-sukhogo-budivnictva/sistemi-stin/w11',
   checks:Object.freeze([

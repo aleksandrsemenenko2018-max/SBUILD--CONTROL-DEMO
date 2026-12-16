@@ -1,3 +1,4 @@
+import { guidanceForDefect } from '../modules/defect-guidance.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { composeKnownChecklist, knownChecklistSystems } from '../modules/known-system-checklists.js';
@@ -44,4 +45,16 @@ test('CM 9 creates an ordered scoped tile checklist without applying it by defau
  assert.ok(checks.every(item=>item.done===false));
  assert.deepEqual(composeKnownChecklist('tiling','',base),[{text:base[0],done:false}]);
  assert.throws(()=>composeKnownChecklist('flooring',option.value,base),/не відповідає/);
+});
+
+test('CR 66 ordered checklist and stopped intercoat defect use one exact manufacturer contract', () => {
+  const system=knownChecklistSystems('waterproofing').find(row=>row.value==='cr66-mineral-taped');
+  const active=composeKnownChecklist('waterproofing',system.value,['Базові перевірки']);
+  assert.equal(active.length,5);
+  assert.match(active[3].text,/мокрим по мокрому/);
+  assert.throws(()=>composeKnownChecklist('tiling',system.value,['Базові перевірки']),/спеціальності/);
+  const interrupted=guidanceForDefect('cr66-dry-intercoat');
+  assert.equal(interrupted.source,system.source);
+  assert.match(interrupted.action,/не підтверджує спосіб відновлення/);
+  assert.match(interrupted.action,/не закривайте/);
 });

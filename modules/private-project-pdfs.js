@@ -1,3 +1,4 @@
+import { getAppLanguage, localizedUi } from './app-language.js';
 import { isStorageObjectPath, pdfPreviewBlob } from './upload-safety.js';
 
 const bucket = 'sbuild-project-pdfs';
@@ -31,19 +32,21 @@ async function identicalPdf(expected, candidate) {
 
 export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
   panel.innerHTML = `
-    <h3>Приватні PDF проєкту</h3>
+    <h3 data-i18n="privatePdf.title">Приватні PDF проєкту</h3>
     <fieldset data-pdf-upload hidden>
-      <legend>Додати PDF</legend>
-      <label>Назва документа<input data-pdf-title maxlength="200"></label>
-      <label>Приміщення<select data-pdf-room></select></label>
-      <label>Файл PDF<input type="file" accept="application/pdf,.pdf" data-pdf-file></label>
-      <button type="button" data-pdf-register>Завантажити PDF</button>
-      <button type="button" data-pdf-retry hidden>Повторити завантаження PDF</button>
+      <legend data-i18n="privatePdf.add">Додати PDF</legend>
+      <label><span data-i18n="privatePdf.name">Назва документа</span><input data-pdf-title maxlength="200"></label>
+      <label><span data-i18n="privatePdf.room">Приміщення</span><select data-pdf-room></select></label>
+      <label><span data-i18n="privatePdf.file">Файл PDF</span><input type="file" accept="application/pdf,.pdf" data-pdf-file></label>
+      <button type="button" data-pdf-register data-i18n="privatePdf.upload">Завантажити PDF</button>
+      <button type="button" data-pdf-retry hidden data-i18n="privatePdf.retry">Повторити завантаження PDF</button>
     </fieldset>
     <p data-pdf-status role="status"></p>
     <ul data-pdf-list></ul>
-    <button type="button" data-pdf-next hidden>Показати більше PDF</button>
+    <button type="button" data-pdf-next hidden data-i18n="privatePdf.more">Показати більше PDF</button>
   `;
+  const ui=localizedUi(panel.ownerDocument,'privatePdf');
+  getAppLanguage(panel.ownerDocument)?.render();
   const upload = panel.querySelector('[data-pdf-upload]');
   const title = panel.querySelector('[data-pdf-title]');
   const room = panel.querySelector('[data-pdf-room]');
@@ -85,7 +88,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     picker.value = title.value = '';
     room.replaceChildren();
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     upload.hidden = true;
     panel.hidden = true;
     nextPage.hidden = true;
@@ -98,11 +101,14 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
 
   function renderDocument(row, expected) {
     const item = document.createElement('li');
-    const location = expected.rooms.find(entry => entry.id === row.room_id)?.name || 'Об’єкт загалом';
-    item.textContent = row.title + ' · ' + location + ' ';
+    const location = expected.rooms.find(entry => entry.id === row.room_id)?.name;
+    const label=panel.ownerDocument.createElement('span');
+    if(location) ui.plain(label,location);
+    else ui.text(label,'project');
+    item.append(row.title + ' · ',label,' ');
     const open = document.createElement('button');
     open.type = 'button';
-    open.textContent = 'Відкрити PDF';
+    ui.text(open,'open');
     open.onclick = async () => {
       if (!current(expected,row.room_id)) return;
       open.disabled = true;
@@ -115,7 +121,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
         if (!current(expected,row.room_id)) return;
         await onOpen({ blob,id:row.id,projectId:row.project_id,roomId:row.room_id,title:row.title });
       } catch {
-        if (current(expected,row.room_id)) status.textContent = 'Не вдалося відкрити підтверджений PDF.';
+        if (current(expected,row.room_id)) ui.text(status,'openFailed');
       } finally {
         open.disabled = false;
       }
@@ -130,7 +136,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     context = null;
     list.replaceChildren();
     nextPage.hidden = true;
-    status.textContent = '';
+    ui.clear(status);
     panel.hidden = !next;
     upload.hidden = true;
     if (!next) {
@@ -142,11 +148,13 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     context = expected;
     const previousRoom = previous?.actor === next.actor && previous.projectId === next.projectId ? room.value : '';
     if (!previous || previous.actor !== next.actor || previous.projectId !== next.projectId) picker.value = title.value = '';
-    room.replaceChildren(new Option('Об’єкт загалом',''), ...expected.rooms.map(item => new Option(item.name,item.id)));
+    const entireProject=new Option('','');
+    ui.text(entireProject,'project');
+    room.replaceChildren(entireProject, ...expected.rooms.map(item => new Option(item.name,item.id)));
     if (expected.rooms.some(item => item.id === previousRoom)) room.value = previousRoom;
     renderUpload(expected);
     const pending = attempts.get(key(expected));
-    status.textContent = pending ? 'Є незавершене завантаження PDF. Повторіть той самий запис.' : 'Завантажуємо список PDF…';
+    ui.text(status,pending?'resume':'loading');
     await loadPage(expected, false);
   }
 
@@ -170,10 +178,12 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
       expected.cursor = data.length === pageSize && uuid.test(lastId) && (!expected.cursor || lastId < expected.cursor)
         ? lastId : null;
       nextPage.hidden = !expected.cursor;
-      if (!attempts.has(key(expected))) status.textContent = list.childElementCount ? ''
-        : expected.cursor ? 'На цій сторінці немає доступних PDF.' : 'Збережених PDF ще немає.';
+      if (!attempts.has(key(expected))) {
+        if(list.childElementCount) ui.clear(status);
+        else ui.text(status,expected.cursor ? 'emptyPage' : 'empty');
+      }
     } catch {
-      if (current(expected)) status.textContent = 'Не вдалося завантажити список приватних PDF.';
+      if (current(expected)) ui.text(status,'loadFailed');
     } finally {
       expected.loading = false;
       if (current(expected)) nextPage.disabled = false;
@@ -189,7 +199,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     if (attempt.busy || !current(expected,attempt.roomId,true)) return;
     attempt.busy = true;
     renderUpload(expected);
-    status.textContent = 'Завантажуємо приватний PDF…';
+    ui.text(status,'uploading');
     try {
       const storage = sb.storage.from(bucket);
       if (!attempt.uploaded) {
@@ -219,10 +229,10 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
       title.value = picker.value = '';
       await refresh();
       if (context?.actor === expected.actor && context.projectId === expected.projectId) {
-        status.textContent = 'Приватний PDF зареєстровано.';
+        ui.text(status,'registered');
       }
     } catch {
-      if (current(expected,attempt.roomId,true)) status.textContent = 'Не вдалося підтвердити PDF. Повторіть завантаження.';
+      if (current(expected,attempt.roomId,true)) ui.text(status,'unconfirmed');
     } finally {
       attempt.busy = false;
       if (context?.actor === expected.actor && context.projectId === expected.projectId) renderUpload(context);
@@ -237,12 +247,12 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     const file = picker.files[0];
     if (!file || !cleanTitle || cleanTitle.length > 200 || file.type && file.type !== 'application/pdf'
       || !current(expected,chosenRoom,true)) {
-      status.textContent = 'Оберіть доступне приміщення, назву й файл PDF до 15 МіБ.';
+      ui.text(status,'input');
       return;
     }
     let blob;
     try { blob = await verifiedPdf(file); } catch {
-      if (current(expected,chosenRoom,true)) status.textContent = 'Оберіть дійсний файл PDF до 15 МіБ.';
+      if (current(expected,chosenRoom,true)) ui.text(status,'invalid');
       return;
     }
     if (!current(expected,chosenRoom,true) || attempts.has(key(expected))) return;

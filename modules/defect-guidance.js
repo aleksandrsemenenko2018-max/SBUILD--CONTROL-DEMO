@@ -11,6 +11,11 @@ const guidance = Object.freeze({
     source:'https://www.ceresit.ua/catalog/oblicjuvannja/hidroizolicijni-stricky/produkti.html/ceresit-cl-152/SAP_0201SMC013Q6.html',
     action:'Зупиніть облицювання й перевірте відповідність вузлу. Стрічка працює між шарами системи; технічний опис не підтверджує, що її можна наклеїти поверх будь-якого готового облицювання. Для вже закритої ділянки спосіб відкриття і повторної герметизації погодьте з виконробом.',
   }),
+  'cr66-dry-intercoat': Object.freeze({
+    product:'Ceresit CR 66', condition:'Перший шар висох, другий не нанесено',
+    source:'https://www.ceresit.ua/catalog/gidroizolicija/elastycna-cementna-hidroizoljacija/produkti.html/ceresit-cr-66/SAP_0201WJC014C4.html',
+    action:'Не продовжуйте за схемою CL 51. Для CR 66 виробник указує мокрим по мокрому, але цей опис не підтверджує спосіб відновлення вже сухого шару. Зафіксуйте ділянку й час нанесення, не закривайте та погодьте повторну підготовку після огляду.',
+  }),
   'w112-uncertain-joints': Object.freeze({
     product:'Knauf W112.ua', condition:'Стики шарів або кріплення не звірені перед закриттям',
     source:'https://knauf.com/uk-UA/sistemi/sistemi-sukhogo-budivnictva/sistemi-stin/w11',

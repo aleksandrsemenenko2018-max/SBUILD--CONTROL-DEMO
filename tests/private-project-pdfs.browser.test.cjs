@@ -10,6 +10,8 @@ const segmentA = '00000000-0000-4000-8000-000000000812';
 const html = `<!doctype html><html lang="uk"><meta charset="utf-8"><section id="pdfs"></section>
 <script type="module">
 import { mountPrivateProjectPdfs } from '/modules/private-project-pdfs.js';
+import { mountAppLanguage } from '/modules/app-language.js';
+window.language=mountAppLanguage();
 const a=${JSON.stringify(siteA)}, b=${JSON.stringify(siteB)}, room=${JSON.stringify(roomA)}, segment=${JSON.stringify(segmentA)};
 const actor='internal-user';
 const rooms=[{id:room,project_id:a,kind:'room',name:'Кімната 1'},
@@ -172,5 +174,18 @@ test('private PDF cabinet shows older documents beyond the first hundred in the 
     assert.equal(await page.getByRole('listitem').count(),101);
     assert.equal(await page.getByText('Інший об’єкт',{exact:false}).count(),0);
     assert.equal(await next.count(),0);
+  });
+});
+
+test('PDF cabinet labels and live empty status translate without resetting the owner draft', async () => {
+  await withPdfCabinet(async page => {
+    await page.getByText('Збережених PDF ще немає.',{exact:true}).waitFor();
+    await page.getByLabel('Назва документа').fill('Креслення QA');
+    await page.getByLabel('Приміщення').selectOption(roomA);
+    await page.evaluate(()=>window.language.setLanguage('en'));
+    await page.getByText('No PDFs have been saved.',{exact:true}).waitFor();
+    assert.equal(await page.getByLabel('Document title').inputValue(),'Креслення QA');
+    assert.equal(await page.getByLabel('Room').inputValue(),roomA);
+    assert.deepEqual(await page.evaluate(()=>window.events.uploads),[]);
   });
 });
