@@ -93,3 +93,30 @@ test('acknowledging a photo question preserves the next typed note and marker',a
    flow.assertClean();
  }finally{await flow.context.close();await browser.close();}
 });
+
+test('a confirmed photo question does not mask a failed reload of the question list',async()=>{
+ const browser=await launchBrowser();
+ const flow=await openPage(browser,()=>undefined);
+ try{
+   const {page}=flow;
+   const variant=fixture
+     .replace("async limit(){return {data:rows", "async limit(){if(window.calls.length&&!window.restoreQuestions)return {error:{status:503}};return {data:rows")
+     .replace("return window.calls.length===1?{error:{status:503}}:{data:body.p_question_id};","return {data:body.p_question_id};");
+   assert.notEqual(variant,fixture);
+   const url=siteOrigin+'/work-photo-questions-readback.html';
+   await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:variant}));
+   await page.goto(url);
+   await page.getByText('Питань до цього фото ще немає.').waitFor();
+   await page.getByLabel('X',{exact:true}).fill('0.2');
+   await page.getByLabel('Y',{exact:true}).fill('0.25');
+   await page.getByLabel('Питання',{exact:true}).fill('Перевірити край');
+   await page.getByRole('button',{name:'Додати питання'}).click();
+   await page.getByText('Питання збережено, але список не вдалося оновити.',{exact:true}).waitFor({timeout:2000});
+   assert.equal(await page.getByLabel('Питання',{exact:true}).inputValue(),'');
+   assert.equal(await page.getByRole('listitem').count(),0);
+   await page.evaluate(async()=>{window.restoreQuestions=true;await window.switchScope('photo-a','worker');});
+   assert.equal(await page.getByRole('listitem').getByText('Перевірити край',{exact:true}).count(),1);
+   assert.equal(await page.evaluate(()=>window.calls.length),1);
+   flow.assertClean();
+ }finally{await flow.context.close();await browser.close();}
+});

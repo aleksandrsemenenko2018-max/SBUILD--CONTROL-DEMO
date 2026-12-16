@@ -97,8 +97,11 @@ export function mountWorkPhotoQuestions({ sb,panel,image,getScope }) {
       renderMarkers();
       status.textContent = questions.length ? '' : 'Питань до цього фото ще немає.';
       save.disabled = false;
+      return true;
     } catch {
-      if (live(context)) status.textContent = 'Не вдалося завантажити питання до фото.';
+      if (!live(context)) return;
+      status.textContent = 'Не вдалося завантажити питання до фото.';
+      return false;
     }
   }
 
@@ -160,8 +163,10 @@ export function mountWorkPhotoQuestions({ sb,panel,image,getScope }) {
       attempts.delete(fingerprint);
       if (!live(context)) return;
       if (firstCorner === submittedCorner && fields.every((field,index) => field.value === submittedFields[index])) clear();
-      await refresh();
-      if (pending === ticket && current && scopeKey(current) === scopeKey(context)) status.textContent = 'Питання збережено.';
+      const refreshed = await refresh();
+      if (refreshed !== undefined && pending === ticket && current && scopeKey(current) === scopeKey(context)) {
+        status.textContent = refreshed ? 'Питання збережено.' : 'Питання збережено, але список не вдалося оновити.';
+      }
     } catch {
       if (live(context)) status.textContent = 'Не вдалося підтвердити питання. Повторіть ті самі дані.';
     } finally {
