@@ -280,6 +280,14 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
     }
     fragment.append(section);
   }
+  if(report.foreignPayments?.length){
+    const section=make('section');
+    section.append(make('h2','Оригінальна валюта підтверджених оплат'));
+    for(const row of report.foreignPayments){
+      section.append(make('p',row.date+' · '+row.original+' · облік: '+row.booked+' (вже у балансі)'));
+    }
+    fragment.append(section);
+  }
   fragment.append(renderClientPurchasePlan(doc, report.purchasePlan ?? []));
   if (selectedReceipts.length) {
     const section = make('section');
@@ -344,6 +352,10 @@ export function clientReportRows(report, subtotalCell = value => value) {
   for (const row of report.financialBalance ?? []) {
     rows.push([report.project, report.period.start, report.period.end, 'Фінансовий баланс за журналом',
       report.period.end, row.label, '', '', '', row.cents / 100]);
+  }
+  for (const row of report.foreignPayments ?? []) {
+    rows.push([report.project, report.period.start, report.period.end, 'Підтверджені оплати: оригінальна валюта',
+      row.date,row.original+' · облік: '+row.booked+' (вже у балансі)','','','','']);
   }
   if (hasUnitPrices) {
     rows[0].push('Ціна за одиницю, UAH');

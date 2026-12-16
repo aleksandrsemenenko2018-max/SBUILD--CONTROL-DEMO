@@ -241,7 +241,10 @@ run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
   tests/sql/customer-archive-photo-fixture.sql supabase/staged/work_photo_evidence.sql \
   supabase/staged/customer_hidden_work_archive.sql tests/sql/customer-hidden-work-archive.sql \
   supabase/staged/work_report_quantity_corrections.sql tests/sql/work-report-quantity-impact-fixture.sql \
-  supabase/staged/work_report_quantity_impact.sql tests/sql/work-report-quantity-impact.sql | tee "$publication_log"
+  supabase/staged/work_report_quantity_impact.sql tests/sql/work-report-quantity-impact.sql \
+  supabase/staged/project_currency.sql supabase/staged/project_historical_fx_quotes.sql \
+  supabase/staged/project_payment_currency_source.sql supabase/staged/client_report_foreign_payments.sql \
+  tests/sql/client-report-foreign-payments.sql | tee "$publication_log"
 sed -n 's/^SBUILD_PUBLICATION_FIXTURE //p' "$publication_log" | node tests/client-publication-db-export.integration.mjs
 rm -f -- "$publication_log"
 trap - EXIT

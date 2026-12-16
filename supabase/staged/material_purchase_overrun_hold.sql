@@ -21,18 +21,18 @@ alter table sbuild_private.material_estimate_purchase_budgets enable row level s
 revoke all on sbuild_private.material_estimate_purchase_budgets from public,anon,authenticated,service_role;
 
 create function public.sbuild_material_estimate_purchase_budget(p_project_id uuid,p_request_id uuid)
-returns bigint language plpgsql stable security definer set search_path='' as $
+returns bigint language plpgsql stable security definer set search_path='' as $$
 begin
  if auth.uid() is null or sbuild_private.is_owner() is distinct from true or
     sbuild_private.can_access_project(p_project_id) is distinct from true then raise insufficient_privilege; end if;
  return (select b.ceiling_cents from public.sbuild_material_request_estimate_links l
   join sbuild_private.material_estimate_purchase_budgets b on b.estimate_item_id=l.estimate_item_id and b.project_id=l.project_id
   where l.request_id=p_request_id and l.project_id=p_project_id);
-end $;
+end $$;
 
 create function public.sbuild_set_material_estimate_purchase_budget(p_project_id uuid,p_request_id uuid,p_operation_id uuid,
  p_ceiling_cents bigint,p_reason text)
-returns uuid language plpgsql security definer set search_path='' as $
+returns uuid language plpgsql security definer set search_path='' as $$
 declare
  actor uuid:=auth.uid();
  linked public.sbuild_material_request_estimate_links%rowtype;
@@ -59,7 +59,7 @@ begin
  insert into sbuild_private.material_estimate_purchase_budgets(estimate_item_id,project_id,operation_id,ceiling_cents,set_by,reason)
  values(linked.estimate_item_id,p_project_id,p_operation_id,p_ceiling_cents,actor,note);
  return p_operation_id;
-end $;
+end $$;
 
 revoke all on function public.sbuild_material_estimate_purchase_budget(uuid,uuid),
  public.sbuild_set_material_estimate_purchase_budget(uuid,uuid,uuid,bigint,text) from public,anon,authenticated,service_role;

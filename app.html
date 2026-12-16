@@ -1068,6 +1068,8 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p role="status"></p><ul></ul></details><details id="customerRequestInbox" hidden><summary>Заявки замовників</summary><p role="status"></p><ol></ol></details><details id="customerRecheckInbox" hidden><summary>Запити на перевірку обсягів</summary><p role="status"></p><ul></ul></details><details id="clientReportPayments" hidden>
 <summary>Оплати виданого звіту</summary>
 <ul></ul>
+<button type="button" id="clientShowForeignPayments">Додати оригінальну валюту підтверджених оплат до звіту</button>
+<p id="clientForeignPaymentStatus" aria-live="polite"></p>
 <form hidden>
 <label>Записаний платіж<select name="payment" required></select></label>
 <label><input type="checkbox" name="confirm" required> Підтверджую прив’язку всього платежу до вибраного виданого звіту</label>
@@ -1446,6 +1448,7 @@ import { normalizeClientPurchasePlan, mountClientPurchasePlanEditor } from "./mo
 import { clientFinancialBalanceRows } from "./modules/client-report-financial-balance.js";
 import { mountConsumptionClientCharge } from "./modules/consumption-client-charge.js";
 import { buildClientReport, buildPublishedClientReport, frozenPublicationHeadings, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, clientLocationRows, clientLocationCsv, readClientReportSnapshot, renderClientReport, reportPeriod, reportWeek } from "./modules/client-report.js";
+import { normalizeForeignReportPayments } from "./modules/client-report-foreign-payments.js";
 import { summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
 import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
@@ -3678,7 +3681,30 @@ const reportPayments=mountClientReportPayments({
    p_start:clientReport.period.start,p_end:clientReport.period.end};
  }
 });
+e("clientShowForeignPayments").onclick=async()=>{
+ const exact=clientReport,version=clientVersion,actor=user?.id,button=e("clientShowForeignPayments");
+ const state=e("clientForeignPaymentStatus");
+ const current=()=>clientReport===exact&&version===clientVersion&&actor===user?.id&&clientIsOwner();
+ if(!current()||!exact?.issuedProject||button.disabled)return;
+ button.disabled=true;
+ try {
+  const {data,error}=await sb.rpc("sbuild_client_report_foreign_payments",{
+   p_project_id:exact.issuedProject,p_start:exact.period.start,p_end:exact.period.end,
+  },{get:true});
+  if(!current())return;
+  if(error)throw error;
+  exact.foreignPayments=normalizeForeignReportPayments(data);
+  renderClientPreview();
+  state.textContent=exact.foreignPayments.length?"Валютні суми додано довідково, без перерахунку балансу.":"Підтверджених валютних оплат у цьому періоді немає.";
+ }catch{if(current()){
+  delete exact.foreignPayments;
+  renderClientPreview();
+  state.textContent="Не вдалося підтвердити валютні оплати для цього виданого звіту.";
+ }}finally{if(current())button.disabled=false;}
+};
 function clearClientReport(){
+ e("clientShowForeignPayments").disabled=false;
+ e("clientForeignPaymentStatus").textContent="";
  reportPayments.reset();
  resetCustomerSharing();
  customerRecheckInbox.reset();
