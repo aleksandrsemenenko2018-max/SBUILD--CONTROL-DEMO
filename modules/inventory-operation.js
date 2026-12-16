@@ -1,3 +1,5 @@
+const movementId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
 export function createInventoryOperation(send, newId = () => crypto.randomUUID()) {
   let pending;
   let running = false;
@@ -17,7 +19,16 @@ export function createInventoryOperation(send, newId = () => crypto.randomUUID()
         p_operation_id: pending.id,
         p_receipt_reference: pending.receipt
       });
-      if (!result.error) pending = null;
+      if (result?.error) return result;
+      // The SQL RPC acknowledges a movement with a UUID. A lost or malformed
+      // success response can follow a commit, so keep the same ID and receipt.
+      if (typeof result?.data !== 'string' || !movementId.test(result.data)) {
+        return { data: null, error: {
+          code: 'SBUILD_UNCONFIRMED_INVENTORY',
+          message: 'Сервер не підтвердив складський рух. Повторіть із тими самими даними.',
+        } };
+      }
+      pending = null;
       return result;
     } finally {
       running = false;
