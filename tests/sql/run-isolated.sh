@@ -160,7 +160,9 @@ run_suite sbuild_work_estimate_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/estimate_operation_identity.sql tests/sql/estimate-operation-identity.sql \
   tests/sql/estimate-import-jsonb-contract-baseline.sql supabase/staged/estimate_import_version_approval.sql \
   supabase/staged/approved_import_work_link.sql tests/sql/approved-import-work-link.sql \
-  supabase/staged/approved_import_work_drafts.sql tests/sql/approved-import-work-drafts.sql
+  supabase/staged/approved_import_work_drafts.sql tests/sql/approved-import-work-drafts.sql \
+  tests/sql/approved-import-work-promotion-fixture.sql supabase/staged/approved_import_work_promotions.sql \
+  tests/sql/approved-import-work-promotions.sql
 
 run_suite sbuild_quality_checklist_independent_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/quality-report-link-fixture.sql \

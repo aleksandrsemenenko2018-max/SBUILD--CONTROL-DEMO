@@ -25,7 +25,7 @@ export const gateRoots = Object.freeze({
   ],
   "estimateReview": [
     "staged/estimate_import_room_provenance.sql",
-    "staged/approved_import_work_drafts.sql"
+    "staged/approved_import_work_promotions.sql"
   ]
 });
 const validState = new Set(['verified', 'missing', 'present-unverified']);

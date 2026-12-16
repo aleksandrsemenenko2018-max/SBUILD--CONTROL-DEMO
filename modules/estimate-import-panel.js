@@ -315,8 +315,57 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
           const makeDraft = document.createElement('button');
           makeDraft.type = 'button';
           makeDraft.textContent = 'Створити чернетку позиції';
-          draftFields.append(zone,makeDraft);
+          const reviewDraft = document.createElement('button');
+          reviewDraft.type='button';
+          reviewDraft.textContent='Підготувати погодження чернетки';
+          const approvalFields=document.createElement('div');
+          draftFields.append(zone,makeDraft,reviewDraft,approvalFields);
           linkWorkRows.append(draftFields);
+          reviewDraft.onclick = () => {
+            if (linkWork.disabled || active !== selected || linkWorkVersion !== selected) return;
+            approvalFields.replaceChildren();
+            const rowArgs={...args,p_row_number:item.row_number};
+            void run(async (activePid,stillCurrent) => {
+              if(activePid!==pid) return;
+              const {data:draft,error}=await db.rpc('sbuild_read_import_work_draft',rowArgs);
+              if(!stillCurrent()||active!==selected) return;
+              if(error||!draft) {linkWorkStatus.textContent='Спочатку створіть чернетку цієї позиції.';return;}
+              if(draft.status==='approved'){linkWorkStatus.textContent='Позицію погоджено. Повторно відкрийте зіставлення.';return;}
+              if(draft.status!=='draft'||!Array.isArray(draft.candidates)||!draft.candidates.length) {
+                linkWorkStatus.textContent='Немає погодженої позиції каталогу з тією самою одиницею.';
+                return;
+              }
+              const catalogue=document.createElement('select');
+              catalogue.setAttribute('aria-label','Каталог для чернетки: '+item.label);
+              catalogue.append(new Option('Погоджена позиція каталогу',''),...draft.candidates.map(row=>new Option(row.title,row.id)));
+              const reason=document.createElement('input');
+              reason.setAttribute('aria-label','Підстава погодження: '+item.label);
+              reason.maxLength=500;
+              const approveDraft=document.createElement('button');
+              approveDraft.type='button';
+              approveDraft.textContent='Погодити позицію без ставок';
+              approvalFields.append(catalogue,reason,approveDraft);
+              approveDraft.onclick=()=>{
+                if(linkWork.disabled||active!==selected||linkWorkVersion!==selected) return;
+                const chosen=catalogue.value,note=reason.value.trim();
+                if(!draft.candidates.some(row=>row.id===chosen)||!note){
+                  linkWorkStatus.textContent='Виберіть позицію каталогу й вкажіть підставу.';
+                  return;
+                }
+                if(!window.confirm('Погодити тільки плановий обсяг і каталог, не встановлюючи ставок або виплат?')) return;
+                void run(async (activePid,currentApproval)=>{
+                  if(activePid!==pid) return;
+                  const {data:id,error:failed}=await db.rpc('sbuild_promote_import_work_draft',{
+                    ...rowArgs,p_catalogue_id:chosen,p_reason:note,
+                  });
+                  if(!currentApproval()||active!==selected) return;
+                  if(failed||id!==draft.id){linkWorkStatus.textContent='Не вдалося підтвердити погодження позиції.';return;}
+                  approvalFields.replaceChildren();
+                  linkWorkStatus.textContent='Позицію погоджено без ставок. Повторно відкрийте зіставлення.';
+                });
+              };
+            });
+          };
           makeDraft.onclick = () => {
             if (linkWork.disabled || active !== selected || linkWorkVersion !== selected) return;
             const zoneId = zone.value;
