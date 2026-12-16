@@ -204,6 +204,22 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
     make('p', report.project),
     make('p', report.period.start + ' — ' + report.period.end)
   );
+  if (report.financialBalance?.length) {
+    const section = make('section');
+    section.append(make('h2', 'Фінансовий баланс за журналом на ' + report.period.end));
+    for (const row of report.financialBalance) {
+      section.append(make('p', row.label + ' · ' + amount.format(row.cents / 100)));
+    }
+    fragment.append(section);
+  }
+  if(report.foreignPayments?.length){
+    const section=make('section');
+    section.append(make('h2','Оригінальна валюта підтверджених оплат'));
+    for(const row of report.foreignPayments){
+      section.append(make('p',row.date+' · '+row.original+' · облік: '+row.booked+' (вже у балансі)'));
+    }
+    fragment.append(section);
+  }
   const materials = (report.charges ?? []).filter(row => row.kind === 'material');
   const expenses = (report.charges ?? []).filter(row => row.kind !== 'material');
   function renderCharges(title, subtotal, rows) {
@@ -281,23 +297,6 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
   if (report.publishedTotal !== undefined && report.charges?.length) {
     fragment.append(make('strong', 'Разом до оплати · ' + amount.format(report.publishedTotal / 100)));
   }
-  if (report.financialBalance?.length) {
-    const section = make('section');
-    section.append(make('h2', 'Фінансовий баланс за журналом на ' + report.period.end));
-    for (const row of report.financialBalance) {
-      section.append(make('p', row.label + ' · ' + amount.format(row.cents / 100)));
-    }
-    fragment.append(section);
-  }
-  if(report.foreignPayments?.length){
-    const section=make('section');
-    section.append(make('h2','Оригінальна валюта підтверджених оплат'));
-    for(const row of report.foreignPayments){
-      section.append(make('p',row.date+' · '+row.original+' · облік: '+row.booked+' (вже у балансі)'));
-    }
-    fragment.append(section);
-  }
-  fragment.append(renderClientPurchasePlan(doc, report.purchasePlan ?? []));
   if (selectedReceipts.length) {
     const section = make('section');
     section.append(ui('h2', 'receipts'));
@@ -312,6 +311,7 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
     }
     fragment.append(section);
   }
+  fragment.append(renderClientPurchasePlan(doc, report.purchasePlan ?? []));
   return fragment;
 }
 
