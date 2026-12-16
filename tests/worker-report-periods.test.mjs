@@ -46,7 +46,7 @@ function simulatedDatabase(pages) {
 test('queries an explicit worker, project and inclusive range, paginates, and strips rates', async () => {
   const page = Array.from({ length: 200 }, (_, index) => row(index));
   const { db, queries } = simulatedDatabase([
-    { data: page },
+    { data: page, count: 206 },
     { data: [
       row(200, { work_date: scope.end, unit: 'шт' }),
       row(201, { work_date: scope.start }),
@@ -59,13 +59,13 @@ test('queries an explicit worker, project and inclusive range, paginates, and st
   const rows = await readWorkerReportPeriod(db, scope);
   assert.deepEqual(queries, [
     ['sbuild_work_reports', [
-      ['select', 'id,project_id,worker_id,work_date,description,quantity,unit,status'],
+      ['select', 'id,project_id,worker_id,work_date,description,quantity,unit,status', { count: 'exact' }],
       ['eq', 'worker_id', scope.actor], ['eq', 'project_id', scope.project],
       ['gte', 'work_date', scope.start], ['lte', 'work_date', scope.end],
       ['order', 'id'], ['limit', 200],
     ]],
     ['sbuild_work_reports', [
-      ...queries[0][1], ['gt', 'id', page.at(-1).id],
+      queries[0][1][0].slice(0, 2), ...queries[0][1].slice(1), ['gt', 'id', page.at(-1).id],
     ]],
   ]);
   assert.equal(rows.length, 202);
@@ -92,4 +92,25 @@ test('a failed later page never returns partial totals', async () => {
     { data: null, error: { message: 'Network offline' } },
   ]);
   await assert.rejects(readWorkerReportPeriod(db, scope), /unavailable/);
+});
+
+test('server-capped short pages do not silently cut the report or its totals', async () => {
+  const capped = simulatedDatabase([
+    { data: [row(1), row(2)], count: 5 },
+    { data: [row(3), row(4)] },
+    { data: [row(5)] },
+  ]);
+  const complete = await readWorkerReportPeriod(capped.db, scope);
+  assert.deepEqual(complete.map(item => item.id), ['0001', '0002', '0003', '0004', '0005']);
+  assert.equal(summarizeWorkerReports(complete).get('м²'), 11.25);
+  assert.deepEqual(capped.queries.map(([, calls]) => calls.at(-1)), [
+    ['limit', 200], ['gt', 'id', '0002'], ['gt', 'id', '0004'],
+  ]);
+  const short = simulatedDatabase([{ data: [row(1)], count: 1 }]);
+  assert.equal((await readWorkerReportPeriod(short.db, scope)).length, 1);
+  assert.equal(short.queries.length, 1, 'a confirmed single page needs no follow-up read');
+  const cutOff = simulatedDatabase([{ data: [row(1)], count: 2 }, { data: [] }]);
+  await assert.rejects(readWorkerReportPeriod(cutOff.db, scope), /incomplete/);
+  const noCount = simulatedDatabase([{ data: [row(1)] }, { data: [row(2)] }, { data: [] }]);
+  assert.equal((await readWorkerReportPeriod(noCount.db, scope)).length, 2);
 });

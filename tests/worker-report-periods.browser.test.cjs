@@ -9,7 +9,7 @@ test('worker period panel clears data across project and account switches', { ti
     release: Promise.withResolvers(),
   }]));
   const seen = [];
-  const data = (project, worker, date, description) => ({ data: [{
+  const data = (project, worker, date, description) => ({ count: 1, data: [{
     id: 'id', project_id: project, worker_id: worker, work_date: date, description,
     unit: 'м²', quantity: 7.5, status: 'submitted', worker_rate: 8888, client_rate: 9999,
   }] });

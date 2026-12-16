@@ -34,21 +34,31 @@ export async function readWorkerReportPeriod(db, { actor, project, start, end },
   if (!actor || !project || !workerReportPeriod({ mode: 'custom', start, end })) return [];
   const rows = [];
   let cursor;
+  let expected = null;
+  let read = 0;
   while (isCurrent()) {
-    let query = db.from('sbuild_work_reports').select(reportFields)
+    const table = db.from('sbuild_work_reports');
+    // The server may impose a lower row cap than our requested page size.
+    // Count the exact scoped query once; without a count, read to an empty page.
+    let query = (cursor ? table.select(reportFields) : table.select(reportFields, { count: 'exact' }))
       .eq('worker_id', actor).eq('project_id', project)
       .gte('work_date', start).lte('work_date', end).order('id').limit(pageSize);
     if (cursor) query = query.gt('id', cursor);
-    const { data, error } = await query;
+    const { data, count, error } = await query;
     if (!isCurrent()) return [];
     if (error || !Array.isArray(data)) throw new Error('Worker report list unavailable');
+    if (!cursor && Number.isSafeInteger(count) && count >= 0) expected = count;
+    read += data.length;
+    if (expected !== null && (read > expected || (!data.length && read < expected))) {
+      throw new Error('Worker report period is incomplete; reload the period');
+    }
     for (const row of data) {
       if (row.worker_id !== actor || row.project_id !== project || !calendarDate(row.work_date) ||
           row.work_date < start || row.work_date > end) continue;
       const { id, work_date, description, quantity, unit, status } = row;
       rows.push({ id, work_date, description, quantity, unit, status });
     }
-    if (data.length < pageSize) {
+    if (!data.length || read === expected) {
       return rows.sort((left, right) =>
         right.work_date.localeCompare(left.work_date) || left.id.localeCompare(right.id));
     }
