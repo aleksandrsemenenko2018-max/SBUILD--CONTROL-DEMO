@@ -12,7 +12,8 @@ export const gateRoots = Object.freeze({
     "staged/work_report_final_delegation.sql",
     "staged/work_report_quantity_corrections.sql",
     "staged/private_work_photo_context.sql",
-    "staged/private_project_photo_archive.sql"
+    "staged/private_project_photo_archive.sql",
+    "staged/submitted_report_issue.sql"
   ],
   "customerReport": [
     "staged/customer_snapshot_access.sql",
