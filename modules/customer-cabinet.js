@@ -33,6 +33,10 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
   const select = panel.querySelector('select');
   const status = panel.querySelector('[role=status]');
   const result = panel.querySelector('[data-customer-reports]');
+  const membershipNotice = panel.ownerDocument.createElement('p');
+  membershipNotice.setAttribute('role','status');
+  membershipNotice.hidden = true;
+  status.after(membershipNotice);
   const archive = panel.querySelector('[data-customer-archive]');
   const archiveList = archive.querySelector('[data-archive-photos]');
   let requestProjects = new Set();
@@ -59,6 +63,8 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
     requestProjects = new Set();
     customerRequests.sync();
     status.textContent = '';
+    membershipNotice.hidden = true;
+    membershipNotice.textContent = '';
     result.replaceChildren();
   }
 
@@ -151,6 +157,14 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
         return !response?.error && Array.isArray(response?.data) ? response.data : null;
       });
       if (reportProjects === null && archiveProjects === null && requestMemberships === null) throw new Error();
+      const incomplete = [reportProjects, archiveProjects, requestMemberships].some(rows => rows === null);
+      if (incomplete) {
+        const locale = panel.ownerDocument.documentElement.lang;
+        membershipNotice.hidden = false;
+        membershipNotice.textContent = locale === 'en' ? 'Some projects could not be checked. Try refreshing.'
+          : locale === 'ru' ? 'Не удалось проверить часть объектов. Попробуйте обновить.'
+            : 'Не вдалося перевірити частину об’єктів. Спробуйте оновити.';
+      }
       const visible = new Map((reportProjects ?? []).map(row => [row.project_id, row]));
       for (const row of archiveProjects ?? []) visible.set(row.project_id, row);
       for (const row of requestMemberships ?? []) {
@@ -160,7 +174,7 @@ export function mountCustomerCabinet({ db, panel, getActor }) {
       const data = [...visible.values()];
       select.replaceChildren(...data.map(row => new Option(row.name, row.project_id)));
       if (data.some(row => row.project_id === previous)) select.value = previous;
-      if (!data.length) { status.textContent = 'Немає доступних об’єктів.'; return; }
+      if (!data.length) { status.textContent = incomplete ? '' : 'Немає доступних об’єктів.'; return; }
       await loadReports();
     } catch {
       if (request === generation && getActor() === actor) status.textContent = 'Об’єкти недоступні. Спробуйте оновити.';
