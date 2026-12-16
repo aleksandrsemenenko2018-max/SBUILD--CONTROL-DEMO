@@ -163,7 +163,14 @@ export function mountPayrollReview(supabase, panel, getScope) {
     // The parent may emit a delayed refresh for the same selection. Do not close
     // an open corrections journal or discard its input for that duplicate event.
     if ((loadingScope && current(loadingScope)) || (sheetScope && current(sheetScope))) return;
-    if (!getScope().active || !getScope().project || !getScope().week) { reset(); return; }
+    const scope = getScope();
+    if (!scope.active || !scope.week) { reset(); return; }
+    if (!scope.project) {
+      // Keep the user's open panel while the first project list is loading.
+      // If a prior scope is gone, discard its private rows as before.
+      if (sheetScope || loadingScope) reset();
+      return;
+    }
     load();
   }
   panel.ontoggle = refreshIfOpen;

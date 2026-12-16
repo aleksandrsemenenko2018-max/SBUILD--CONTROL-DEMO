@@ -262,9 +262,11 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
     active: getState().profile?.active,
   }));
   let generation = 0;
+  let waitingForProjects = false;
 
   function reset() {
     generation += 1;
+    waitingForProjects = false;
     panel.open = false;
     project.replaceChildren();
     output.replaceChildren();
@@ -279,6 +281,7 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
     const { user, profile, projects } = getState();
     output.replaceChildren();
     output.tabIndex=-1;
+    waitingForProjects = Boolean(user && profile?.active && !projects.length);
     if (!user || !profile?.active || !projects.length) {
       local(message,'noProjects');
       return;
@@ -350,6 +353,9 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
     }
   }
 
+  panel.ownerDocument.addEventListener('sbuild:projects-loaded', () => {
+    if (panel.open && waitingForProjects && getState().projects.length) void load();
+  });
   panel.addEventListener('toggle', () => { if (panel.open) load(); });
   panel.querySelector('#weeklyFinanceRefresh').addEventListener('click', load);
   project.addEventListener('change', load);
