@@ -14,7 +14,8 @@ test('staging preview cannot use the production project and rewrites all public 
   const productionKey = /sb_publishable_[\w-]+/.exec(realPage)[0];
   const testUrl = 'https://abcdefghijklmnopqrst.supabase.co';
   const testKey = 'sb_publishable_synthetic_test_key';
-  const run = (url, key) => buildStagingPreview(output, url, key);
+  const sourceSha = '1234567890abcdef1234567890abcdef12345678';
+  const run = (url, key) => buildStagingPreview(output, url, key, sourceSha);
   try {
     await assert.rejects(() => run('https://' + production + '.supabase.co', testKey));
     await assert.rejects(() => run(testUrl, productionKey));
@@ -22,7 +23,19 @@ test('staging preview cannot use the production project and rewrites all public 
     await assert.rejects(() => run(testUrl + '.example.invalid', testKey));
     await assert.rejects(() => run('http://abcdefghijklmnopqrst.supabase.co', testKey));
     await assert.rejects(() => run(testUrl + '/auth/v1', testKey));
+    await assert.rejects(() => buildStagingPreview(output,testUrl,testKey,'short'));
     await run(testUrl, testKey);
+    const artifact = JSON.parse(await readFile(join(output, 'sbuild-build-manifest.json'), 'utf8'));
+    assert.equal(artifact.sourceSha,sourceSha);
+    assert.ok(artifact.files.some(row=>row.path==='app.html'));
+    assert.ok(artifact.files.some(row=>row.path==='sbuild-config.json'));
+    assert.ok(artifact.files.some(row=>row.path==='modules/pwa.js'));
+    for (const row of artifact.files) {
+      const bytes=await readFile(join(output,row.path));
+      assert.equal(bytes.length,row.bytes);
+      assert.equal(createHash('sha256').update(bytes).digest('hex'),row.sha256);
+    }
+    assert.ok(!JSON.stringify(artifact).includes(testKey));
     for (const name of ['app.html', 'director.html', 'index.html', 'premium-dashboard.html']) {
       const html = await readFile(join(output, name), 'utf8');
       assert.ok(html.includes(testUrl));

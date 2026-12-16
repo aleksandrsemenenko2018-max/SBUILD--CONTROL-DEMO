@@ -32,7 +32,10 @@ function addStagingScriptPolicy(html, backend) {
   return html.replace(charset, declaration => declaration + meta);
 }
 
-export async function buildStagingPreview(destination, stagingUrl, stagingKey) {
+export async function buildStagingPreview(destination, stagingUrl, stagingKey, sourceSha) {
+  if (sourceSha != null && (typeof sourceSha !== 'string' || !/^[a-f0-9]{40}$/.test(sourceSha))) {
+    throw Error('Supply the exact commit SHA (40 lower-case hex characters).');
+  }
   const config = JSON.parse(await readFile(resolve(root, 'sbuild-config.json'), 'utf8'));
   const productionRef = config.supabase_project;
   const productionKey = (await readFile(resolve(root, 'index.html'), 'utf8')).match(/sb_publishable_[a-zA-Z0-9_-]+/)?.[0];
@@ -65,11 +68,19 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey) {
   await mkdir(output);
   await mkdir(resolve(output, 'modules'));
   await mkdir(resolve(output, 'icons'));
-  await Promise.all([
-    ...files.map(([path, data]) => writeFile(resolve(output, path), data)),
-    ...icons.map(async path => writeFile(resolve(output, path), await readFile(resolve(root, path))))
-  ]);
-  await writeFile(resolve(output, 'sbuild-config.json'), JSON.stringify({ ...config, supabase_project: match[1] }, null, 2) + '\n');
+  const artifacts = [
+    ...files,
+    ...await Promise.all(icons.map(async path => [path, await readFile(resolve(root, path))])),
+    ['sbuild-config.json', JSON.stringify({ ...config, supabase_project: match[1] }, null, 2) + '\n'],
+  ].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  await Promise.all(artifacts.map(([path, data]) => writeFile(resolve(output, path), data)));
+  const manifest = {
+    version: 1, sourceSha: sourceSha ?? null,
+    files: artifacts.map(([path,data]) => ({
+      path, bytes: Buffer.byteLength(data), sha256: createHash('sha256').update(data).digest('hex'),
+    })),
+  };
+  await writeFile(resolve(output, 'sbuild-build-manifest.json'), JSON.stringify(manifest,null,2) + '\n');
   return output;
 }
 
