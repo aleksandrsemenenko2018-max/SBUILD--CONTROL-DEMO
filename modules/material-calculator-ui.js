@@ -1,5 +1,6 @@
 import { calculateMaterial, materialCalculators, materialRequestOptions } from './material-calculator.js';
 import { stageMaterialRequestDraft } from './material-request-draft.js';
+import { localizedUi } from './app-language.js';
 
 export function mountMaterialCalculator() {
   const form = document.getElementById('materialCalculatorForm');
@@ -128,7 +129,7 @@ export function mountMaterialCalculator() {
     stageMaterialRequestDraft(draft);
   });
 
-  request.addEventListener('reset', () => { draftStatus.textContent = ''; });
+  request.addEventListener('reset', () => localizedUi(document, 'materialDraftCopy').clear(draftStatus));
   renderFields();
   return {
     reset() {
