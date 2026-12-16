@@ -33,3 +33,29 @@ test('isolated preview and Auth checks distinguish failure without leaking respo
     { module: 'supabase_auth', code: 'UNAVAILABLE' }
   ]);
 });
+
+test('monitor accepts the exact private app URL and checks its sibling configuration', async () => {
+  const ref = 'abcdefghijklmnopqrst';
+  const paths = [];
+  const rows = await checkStagingAvailability({
+    preview: 'https://preview.example.invalid/reviews/owner/app.html',
+    project: 'https://' + ref + '.supabase.co',
+    publishableKey: 'sb_publishable_synthetic_test_key_12345',
+    request: async (url, options) => {
+      paths.push(url.href);
+      assert.equal(options.redirect, 'error');
+      if (url.pathname === '/reviews/owner/app.html') return new Response('<form id="login"></form>', {
+        headers:{'content-type':'text/html'}
+      });
+      if (url.pathname === '/reviews/owner/sbuild-config.json') return Response.json({supabase_project:ref});
+      if (url.pathname === '/auth/v1/health') return Response.json({version:'synthetic'});
+      return new Response(null,{status:404});
+    }
+  });
+  assert.deepEqual(paths, [
+    'https://preview.example.invalid/reviews/owner/app.html',
+    'https://preview.example.invalid/reviews/owner/sbuild-config.json',
+    'https://' + ref + '.supabase.co/auth/v1/health'
+  ]);
+  assert.ok(rows.every(row => row.code === 'OK'));
+});

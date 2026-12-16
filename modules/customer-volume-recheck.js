@@ -1,8 +1,11 @@
+import { localizedUi } from './app-language.js';
+
 export function appendCustomerRechecks({ db, container, report, project, isCurrent }) {
   const doc = container.ownerDocument;
+  const ui = localizedUi(doc, 'customerRecheck');
   const section = doc.createElement('details');
   const summary = doc.createElement('summary');
-  summary.textContent = 'Запитати перевірку обсягу';
+  ui.text(summary, 'title');
   section.append(summary);
   for (const [groupIndex, [zone, rows]] of report.groups.entries()) {
     for (const [lineIndex, row] of rows.entries()) {
@@ -10,7 +13,7 @@ export function appendCustomerRechecks({ db, container, report, project, isCurre
       label.textContent = [zone, row.description, row.quantity + ' ' + row.unit].join(' · ');
       const button = doc.createElement('button');
       button.type = 'button';
-      button.textContent = 'Подати запит';
+      ui.text(button, 'submit');
       const status = doc.createElement('span');
       status.setAttribute('role', 'status');
       button.onclick = async () => {
@@ -23,11 +26,11 @@ export function appendCustomerRechecks({ db, container, report, project, isCurre
           });
           if (!isCurrent()) return;
           if (error || data !== true) throw new Error();
-          status.textContent = 'Запит подано.';
+          ui.text(status, 'submitted');
         } catch {
           if (isCurrent()) {
             button.disabled = false;
-            status.textContent = 'Запит не підтверджено. Спробуйте ще раз.';
+            ui.text(status, 'notConfirmed');
           }
         }
       };
@@ -39,6 +42,7 @@ export function appendCustomerRechecks({ db, container, report, project, isCurre
 }
 
 export function mountCustomerRecheckInbox({ db, panel, getScope }) {
+  const ui = localizedUi(panel.ownerDocument, 'customerRecheck');
   const list = panel.querySelector('ul');
   const status = panel.querySelector('[role=status]');
   let revision = 0;
@@ -46,13 +50,13 @@ export function mountCustomerRecheckInbox({ db, panel, getScope }) {
     revision++;
     panel.open = false;
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
   }
   panel.addEventListener('toggle', async () => {
     const request = ++revision;
     const scope = getScope();
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     if (!panel.open || !scope) return;
     const current = () => {
       const active = getScope();
@@ -68,9 +72,9 @@ export function mountCustomerRecheckInbox({ db, panel, getScope }) {
         item.textContent = [row.week_start, source.description, source.quantity + ' ' + source.unit, row.requested_at].join(' · ');
         list.append(item);
       }
-      if (!data.length) status.textContent = 'Запитів немає.';
+      if (!data.length) ui.text(status, 'empty');
     } catch {
-      if (current()) status.textContent = 'Запити недоступні.';
+      if (current()) ui.text(status, 'unavailable');
     }
   });
   return { reset, sync() { panel.hidden = !getScope(); } };

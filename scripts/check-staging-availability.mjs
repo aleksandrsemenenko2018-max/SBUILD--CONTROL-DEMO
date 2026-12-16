@@ -13,7 +13,10 @@ export async function checkStagingAvailability({ preview, project, publishableKe
       !/^sb_publishable_[A-Za-z0-9_-]{16,}$/.test(publishableKey ?? '')) {
     throw new Error('Потрібні погоджена HTTPS-адреса прев’ю та окремий тестовий Supabase.');
   }
-  if (!site.pathname.endsWith('/')) site.pathname += '/';
+  // A private preview may be shared as a directory or as its exact app URL.
+  const isAppPage = site.pathname.endsWith('/app.html');
+  if (!isAppPage && !site.pathname.endsWith('/')) site.pathname += '/';
+  const appPage = isAppPage ? site : new URL('app.html', site);
 
   async function check(module, url, headers, validate) {
     try {
@@ -26,9 +29,9 @@ export async function checkStagingAvailability({ preview, project, publishableKe
   }
 
   return Promise.all([
-    check('preview', new URL('app.html', site), {}, async res =>
+    check('preview', appPage, {}, async res =>
       res.headers.get('content-type')?.includes('text/html') && /id=["']login["']/.test(await res.text())),
-    check('staging_config', new URL('sbuild-config.json', site), {}, async res =>
+    check('staging_config', new URL('sbuild-config.json', appPage), {}, async res =>
       (await res.json()).supabase_project === ref),
     check('supabase_auth', new URL('auth/v1/health', backend), { apikey: publishableKey }, async res =>
       typeof (await res.json()).version === 'string')
