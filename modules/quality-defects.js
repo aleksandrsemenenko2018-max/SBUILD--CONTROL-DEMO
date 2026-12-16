@@ -1,9 +1,12 @@
+import { mountDefectGuidance } from './defect-guidance.js';
+
 const states = {
   opened: 'Відкрито', assigned: 'Призначено', remediated: 'Очікує приймання',
   returned: 'На доопрацюванні', accepted: 'Прийнято',
 };
 
 export function mountQualityDefects(supabase, panel) {
+  const resetGuidance=mountDefectGuidance(panel.querySelector('[data-defect-guidance]'));
   const form = panel.querySelector('[data-open-defect]');
   const status = panel.querySelector('[role=status]');
   const list = panel.querySelector('[data-defect-list]');
@@ -182,6 +185,7 @@ export function mountQualityDefects(supabase, panel) {
       panel.open = false;
       panel.hidden = !actor || !project;
       form.reset();
+      resetGuidance();
       form.elements.zone.onchange = null;
       form.elements.zone.replaceChildren();
       form.elements.report.replaceChildren();

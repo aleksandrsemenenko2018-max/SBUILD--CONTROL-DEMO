@@ -798,6 +798,10 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <option value="joint">Стик</option>
 <option value="abutment">Примикання</option><option value="general">Загальнобудівельні</option></select></label><label>Назва перевірки<input name="title" maxlength="150" required></label><label>Звіт про роботу<select id="qualityReport"><option value="">Загальна перевірка</option></select></label><label>Зона<select id="qualityZone"></select></label><label><input type="checkbox" name="ordered_steps"> Перевіряти кроки послідовно</label><button>Створити чекліст</button></form><div id="controlQuality"></div><details id="qualityDefects" class="sbuild-department-fold" hidden>
 <summary>Дефекти та повторне приймання</summary>
+<details data-defect-guidance><summary>Рекомендації за матеріалом та ознакою</summary>
+<label>Відомий матеріал і ситуація<select><option value="">Оберіть точний випадок</option></select></label>
+<p>Якщо немає точної відповідності проєкту та матеріалу, потрібен огляд; підказка не погоджує виправлення автоматично.</p>
+<div data-defect-guidance-result></div></details>
 <form data-open-defect>
 <label>Зона<select name="zone" required></select></label>
 <label>Пов’язаний звіт<select name="report"></select></label>
