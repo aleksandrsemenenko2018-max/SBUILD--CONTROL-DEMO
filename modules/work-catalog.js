@@ -127,3 +127,11 @@ export function measurePanelBreakers({ mode, deviceGroups } = {}) {
   }
   return { mode,deviceCount,quantity,unit:measurement.unit };
 }
+
+export function listMeasureOperationChoices(unit) {
+  return entries.flatMap(row => row.quantityModes
+    ? row.quantityModes.filter(mode => mode.unit === unit).map(mode => ({
+        key: row.id + '.' + mode.id, label: row.label + ' · ' + mode.label
+      }))
+    : row.unit === unit ? [{ key: row.id, label: row.label }] : []);
+}

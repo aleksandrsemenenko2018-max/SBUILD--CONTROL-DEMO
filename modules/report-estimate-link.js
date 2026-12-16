@@ -1,9 +1,17 @@
+import { listMeasureOperationChoices } from './work-catalog.js';
 import { mountEstimateFixedWorkerRate } from './estimate-fixed-worker-rate.js';
 export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {}) {
   const loadButton = panel.querySelector('[data-load-estimate-items]');
   const field = panel.querySelector('[data-estimate-item-field]');
   const select = panel.querySelector('[data-estimate-item]');
   const status = panel.querySelector('[data-estimate-item-status]');
+  const operation = panel.querySelector('[data-estimate-operation]');
+  const operationOpen = panel.querySelector('[data-load-estimate-operation]');
+  const operationSelect = panel.querySelector('[data-estimate-operation-options]');
+  const operationSave = panel.querySelector('[data-save-estimate-operation]');
+  const operationStatus = panel.querySelector('[data-estimate-operation-status]');
+  let operationRevision = 0;
+  let operationRequest = null;
   let revision = 0;
   let loaded;
   let items = new Map();
@@ -13,7 +21,72 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
   }, applyRate);
   select.addEventListener('change', fixedRate.sync);
 
+  function clearOperation() {
+    ++operationRevision;
+    operationRequest = null;
+    if (operation) operation.hidden = true;
+    if (operationSelect) operationSelect.hidden = true;
+    if (operationSave) operationSave.hidden = true;
+    if (operationStatus) operationStatus.textContent = '';
+  }
+
+  function selectionChanged() {
+    clearOperation();
+    if (operationOpen) operationOpen.hidden = !select.value;
+  }
+  select.addEventListener('change', selectionChanged);
+
+  if (operationOpen) operationOpen.onclick = async () => {
+    selectionChanged();
+    const item = items.get(select.value), scope = getScope(), ticket = operationRevision;
+    if (!item || !matches(loaded)) return;
+    const current = () => operationRevision === ticket && select.value === item.id && matches(scope);
+    operation.hidden = false;
+    operationStatus.textContent = 'Читаємо операцію…';
+    try {
+      const { data, error } = await db.rpc('sbuild_list_estimate_operations', {
+        p_project_id: scope.project, p_zone_id: scope.zone,
+      });
+      if (!current()) return;
+      if (error || !Array.isArray(data)) throw Error();
+      const mapped = data.find(row => row.estimate_item_id === item.id);
+      if (mapped) { operationStatus.textContent = mapped.operation_label; return; }
+      operationStatus.textContent = 'До позиції ще не прив’язано операцію.';
+      if (scope.role !== 'owner') return;
+      const choices = listMeasureOperationChoices(item.unit);
+      if (!choices.length) return;
+      operationSelect.replaceChildren(new Option('Оберіть операцію',''),
+        ...choices.map(choice => new Option(choice.label,choice.key)));
+      operationSelect.hidden = false;
+      operationSave.hidden = false;
+      operationRequest = { item, scope, current };
+    } catch {
+      if (current()) operationStatus.textContent = 'Не вдалося отримати операцію кошторису.';
+    }
+  };
+
+  if (operationSave) operationSave.onclick = async () => {
+    const sent = operationRequest, key = operationSelect.value;
+    if (!sent?.current() || !key || operationSave.disabled || getScope().role !== 'owner') return;
+    operationSave.disabled = true;
+    try {
+      const { data, error } = await db.rpc('sbuild_link_estimate_operation', {
+        p_project_id: sent.scope.project, p_estimate_item_id: sent.item.id, p_operation_key: key,
+      });
+      if (!sent.current()) return;
+      if (error || data !== sent.item.id) throw Error();
+      operationStatus.textContent = 'Прив’язано: ' + listMeasureOperationChoices(sent.item.unit).find(x => x.key === key).label;
+      operationSelect.hidden = true;
+      operationSave.hidden = true;
+      operationRequest = null;
+    } catch {
+      if (sent.current()) operationStatus.textContent = 'Не вдалося прив’язати. Перевірте чинний кошторис.';
+    } finally { operationSave.disabled = false; }
+  };
+
   function reset() {
+    clearOperation();
+    if (operationOpen) operationOpen.hidden = true;
     revision++;
     fixedRate.reset();
     loaded = null;
