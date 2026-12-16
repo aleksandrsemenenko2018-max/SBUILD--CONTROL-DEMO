@@ -1,3 +1,5 @@
+import { getAppLanguage, localizedUi } from './app-language.js';
+
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const internalRoles = new Set(['owner','foreman','technical_director','commercial_director','brigadier','worker','accountant']);
 const editorRoles = new Set(['owner', 'foreman']);
@@ -75,19 +77,21 @@ export async function readPdfRemarks(db, { pdfId, page }, isCurrent = () => true
 export function mountProjectPdfRemarks({ db, panel, getScope }) {
   const document = panel.ownerDocument;
   panel.innerHTML = `
-    <h3>Зауваження до креслення</h3>
+    <h3 data-i18n="pdfRemarks.title">Зауваження до креслення</h3>
     <fieldset data-remark-editor hidden>
-      <legend>Нове зауваження</legend>
-      <label>Позначка<select data-remark-kind><option value="point">Точка</option><option value="area">Прямокутник</option></select></label>
-      <button type="button" data-remark-place aria-pressed="false">Позначити на сторінці</button>
-      <label>Зона<select data-remark-zone></select></label>
-      <label>Зауваження<textarea data-remark-note maxlength="2000"></textarea></label>
-      <button type="button" data-remark-save>Зберегти зауваження</button>
+      <legend data-i18n="pdfRemarks.new">Нове зауваження</legend>
+      <label><span data-i18n="pdfRemarks.mark">Позначка</span><select data-remark-kind><option value="point" data-i18n="pdfRemarks.point">Точка</option><option value="area" data-i18n="pdfRemarks.area">Прямокутник</option></select></label>
+      <button type="button" data-remark-place aria-pressed="false" data-i18n="pdfRemarks.place">Позначити на сторінці</button>
+      <label><span data-i18n="pdfRemarks.zone">Зона</span><select data-remark-zone></select></label>
+      <label><span data-i18n="pdfRemarks.note">Зауваження</span><textarea data-remark-note maxlength="2000"></textarea></label>
+      <button type="button" data-remark-save data-i18n="pdfRemarks.save">Зберегти зауваження</button>
     </fieldset>
-    <button type="button" data-remark-retry hidden>Повторити збереження</button>
+    <button type="button" data-remark-retry hidden data-i18n="pdfRemarks.retry">Повторити збереження</button>
     <p data-remark-status role="status"></p>
     <ol data-remark-list></ol>
   `;
+  const ui = localizedUi(document, 'pdfRemarks');
+  getAppLanguage(document)?.render();
   const find = marker => panel.querySelector('[data-remark-' + marker + ']');
   const editor = find('editor');
   const kind = find('kind');
@@ -190,16 +194,17 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
     if (!current(expected)) return;
     const request = ++loadRequest;
     const unchanged = () => current(expected) && request === loadRequest;
-    status.textContent = 'Завантажуємо зауваження…';
+    ui.text(status, 'loading');
     try {
       const rows = await readPdfRemarks(db, expected, unchanged);
       if (!unchanged()) return;
       rendered = rows;
       renderRows(expected);
-      status.textContent = attempts.has(key(expected)) ? 'Є непідтверджене збереження. Повторіть той самий запис.'
-        : rows.length ? '' : 'На цій сторінці ще немає зауважень.';
+      if (attempts.has(key(expected))) ui.text(status, 'pending');
+      else if (rows.length) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
-      if (unchanged()) status.textContent = 'Не вдалося завантажити зауваження.';
+      if (unchanged()) ui.text(status, 'loadFailed');
     }
   }
 
@@ -222,7 +227,8 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
     clearPlacement();
     kind.value = 'point';
     zone.replaceChildren();
-    note.value = status.textContent = '';
+    note.value = '';
+    ui.clear(status);
     list.replaceChildren();
     panel.hidden = true;
     controlState(null);
@@ -252,7 +258,9 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
     frame.addEventListener('click', pick);
     context = { actor: next.actor, role: next.role, projectId: next.projectId,
       pdfId, page, frame, overlay, originalPosition, positionChanged };
-    zone.replaceChildren(new Option('Без прив’язки до зони', ''), ...zones(next).map(item => new Option(item.name, item.id)));
+    const noZone = new Option('', '');
+    ui.text(noZone, 'noZone');
+    zone.replaceChildren(noZone, ...zones(next).map(item => new Option(item.name, item.id)));
     const pending = attempts.get(key(context));
     if (pending) {
       draft = pending.geometry;
@@ -273,16 +281,16 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
     if (!point) return;
     if (kind.value === 'area' && !corner) {
       corner = point;
-      status.textContent = 'Позначте протилежний кут.';
+      ui.text(status, 'opposite');
     } else {
       draft = pdfRemarkGeometry(point, corner);
       if (!draft) {
-        status.textContent = 'Оберіть другий кут з іншою шириною та висотою.';
+        ui.text(status, 'cornerInvalid');
         return;
       }
       corner = null;
       placement = false;
-      status.textContent = 'Позначку вибрано. Введіть зауваження і збережіть.';
+      ui.text(status, 'selected');
     }
     paint(expected);
     controlState(expected);
@@ -293,7 +301,8 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
     const wasPlacing = placement;
     clearPlacement();
     placement = !wasPlacing;
-    status.textContent = !placement ? '' : kind.value === 'area' ? 'Позначте перший кут.' : 'Оберіть точку на сторінці.';
+    if (placement) ui.text(status, kind.value === 'area' ? 'firstCorner' : 'pickPoint');
+    else ui.clear(status);
     paint(context);
     controlState(context);
   };
@@ -303,7 +312,7 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
   kind.onchange = () => {
     if (!current(context, true) || attempts.has(key(context))) return;
     clearPlacement();
-    status.textContent = '';
+    ui.clear(status);
     paint(context);
     controlState(context);
   };
@@ -315,7 +324,7 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
     const identity = key(expected);
     attempt.busy = true;
     controlState(expected);
-    status.textContent = 'Зберігаємо зауваження…';
+    ui.text(status, 'saving');
     let acknowledged = false;
     try {
       const { data, error } = await db.rpc('sbuild_add_project_pdf_remark', attempt.payload);
@@ -337,7 +346,7 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
         await refresh(active);
       } else {
         controlState(active);
-        status.textContent = 'Не вдалося підтвердити збереження. Повторіть той самий запис.';
+        ui.text(status, 'unconfirmed');
       }
     }
   }
@@ -348,7 +357,7 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
     const text = note.value.replaceAll('\r\n', '\n').trim();
     const zoneId = zone.value || null;
     if (!text || text.length > 2000 || /[\x00-\x08\x0b-\x1f\x7f-\x9f]/.test(text)) {
-      status.textContent = 'Введіть текст зауваження до 2000 символів.';
+      ui.text(status, 'invalidNote');
       return;
     }
     if (zoneId && !zones(access()).some(item => item.id === zoneId)) return;
