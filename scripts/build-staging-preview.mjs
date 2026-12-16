@@ -63,14 +63,17 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey, s
   const safeConfig = JSON.stringify({ ...config, supabase_project: match[1] }, null, 2) + '\n';
   if (hasPrivilegedClientCredential(safeConfig)) throw Error('Unsafe Supabase configuration in sbuild-config.json');
   const output = resolve(destination);
-  const pages = ['index.html', 'app.html', 'director.html', 'premium-dashboard.html', 'portfolio.html'];
+  const pages = ['index.html', 'app.html', 'director.html', 'premium-dashboard.html', 'portfolio.html', 'password-reset.html'];
   const pwaFiles = ['manifest.webmanifest', 'service-worker.js'];
   const icons = ['icons/sbuild-192.png', 'icons/sbuild-512.png'];
   const modules = (await readdir(resolve(root, 'modules'))).filter(name => /^[\w.-]+\.js$/.test(name));
   const inputs = [...pages, ...pwaFiles, ...modules.map(name => `modules/${name}`)];
   const files = await Promise.all(inputs.map(async path => {
-    const source = await readFile(resolve(root, path), 'utf8');
-    const staged = source
+    const recovery = path === 'password-reset.html';
+    const source = await readFile(resolve(root, recovery ? 'scripts/private-preview/password-reset.html' : path), 'utf8');
+    const staged = (recovery ? source
+      .replace('__SBUILD_STAGING_BACKEND__', url.origin)
+      .replace('__SBUILD_STAGING_KEY__', stagingKey) : source)
       .replaceAll(productionRef, match[1])
       .replaceAll(productionKey, stagingKey)
       .replaceAll('https://t.me/SBuildControlBot', 'https://example.invalid/telegram-disabled');
