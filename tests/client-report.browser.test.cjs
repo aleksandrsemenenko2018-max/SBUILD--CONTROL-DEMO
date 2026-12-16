@@ -1027,7 +1027,7 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
     await cabinet.getByText('Мої заявки', { exact: true }).click();
     const requests = cabinet.locator('[data-customer-requests]');
     await requests.getByLabel('Тема').fill('Збережена назва');
-    const language = cabinet.locator('[data-app-language]');
+    const language = page.locator('[data-app-language]');
     await language.selectOption('en');
     await cabinet.getByRole('heading', { name: 'Customer workspace' }).waitFor();
     assert.equal(await requests.getByLabel('Subject').inputValue(), 'Збережена назва');
