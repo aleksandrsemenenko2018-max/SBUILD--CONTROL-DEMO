@@ -36,6 +36,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
   };
   let sequence = 0;
   let current;
+  let rosterScope;
   const pendingVisits = new Map();
 
   function reset() {
@@ -103,8 +104,13 @@ export function mountServiceVisits({ sb, panel, getState }) {
     const specialists = new Map((roster.data ?? []).map(item => [item.user_id, item.full_name]));
     current = { actor, projectId };
     form.classList.toggle('hidden', !manager);
-    form.elements.specialist.replaceChildren(label(new Option('',''),'chooseSpecialist'),
+    const specialist = form.elements.specialist;
+    const nextRosterScope = manager ? JSON.stringify([actor,profile.role,projectId]) : null;
+    const previousSpecialist = nextRosterScope && nextRosterScope === rosterScope ? specialist.value : '';
+    specialist.replaceChildren(label(new Option('',''),'chooseSpecialist'),
       ...Array.from(specialists, ([id, name]) => new Option(name, id)));
+    if (specialists.has(previousSpecialist)) specialist.value = previousSpecialist;
+    rosterScope = nextRosterScope;
     for (const visit of visits.data ?? []) {
       const card = document.createElement('article');
       card.className = 'item';
@@ -176,6 +182,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
   const changeSelection = () => {
     for (const { controller } of sections) controller.suspend();
     form.reset();
+    rosterScope = undefined;
     void refresh();
   };
   filter.onchange = project.onchange = changeSelection;
@@ -187,6 +194,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
       clearSections();
       urgent.reset();
       pendingVisits.clear();
+      rosterScope = undefined;
       form.reset();
       project.replaceChildren();
       panel.open = false;

@@ -111,3 +111,53 @@ test('owner marks a completed site for service and retries a one-off visit witho
     await browser.close();
   }
 });
+
+test('reopening the service board restores only a specialist still confirmed in the same roster',async()=>{
+  const browser=await launchBrowser();
+  let roster=[{user_id:workerId,full_name:'Тестовий майстер'}], rosterReads=0;
+  const flow=await openPage(browser,({method,pathname})=>{
+    const endpoint=pathname.split('/').at(-1);
+    const user={id:ownerId,aud:'authenticated',email:'service@example.invalid'};
+    if(endpoint==='token')return {json:{user,access_token:'qa-access',refresh_token:'qa-refresh',expires_in:3600}};
+    if(endpoint==='user')return {json:user};
+    if(endpoint==='sbuild_profiles')return {json:[{user_id:ownerId,role:'owner',active:true}]};
+    if(endpoint==='sbuild_projects')return {json:[completed]};
+    if(endpoint==='sbuild_service_projects')return {json:[{project_id:completed.id}]};
+    if(endpoint==='sbuild_work_assignment_roster'){rosterReads++;return {json:roster};}
+    if(method==='GET'&&pathname.startsWith('/rest/v1/'))return {json:[]};
+  });
+  try {
+    const {page}=flow;
+    await page.goto(siteOrigin+'/app.html');
+    await page.waitForFunction(()=>typeof document.querySelector('#login').onsubmit==='function');
+    await page.locator('#email').fill('service@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    const panel=page.locator('#sbuildServiceVisits'), header=panel.locator(':scope > summary');
+    const specialist=panel.getByLabel('Спеціаліст'), title=panel.getByLabel('Причина виїзду'), date=panel.getByLabel('Дата виїзду');
+    await header.click();
+    await specialist.selectOption(workerId);
+    await title.fill('Незбережене обслуговування');
+    await date.fill('2026-12-22');
+    const refresh=async()=>{
+      await header.click();
+      const read=page.waitForResponse(r=>r.url().endsWith('/sbuild_work_assignment_roster'));
+      await header.click();
+      await read;
+      await specialist.waitFor({state:'visible'});
+    };
+    await refresh();
+    assert.equal(await specialist.inputValue(),workerId);
+    assert.equal(await title.inputValue(),'Незбережене обслуговування');
+    assert.equal(await date.inputValue(),'2026-12-22');
+    roster=[];
+    await refresh();
+    assert.equal(await specialist.inputValue(),'');
+    assert.equal(await title.inputValue(),'Незбережене обслуговування');
+    assert.equal(await date.inputValue(),'2026-12-22');
+    assert.equal(rosterReads,3);
+    assert.equal(flow.seen.filter(r=>r.pathname.endsWith('/sbuild_schedule_service_visit')).length,0);
+    flow.assertClean();
+  } finally {await flow.context.close();await browser.close();}
+});
