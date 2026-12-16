@@ -322,7 +322,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     return row;
   }
 
-  async function reload() {
+  async function reload({ draftPriority } = {}) {
     const request = ++generation;
     const { user, profile, projects } = getState();
     ui.clear(feedback);
@@ -379,6 +379,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     form.classList.toggle('hidden', !manager);
     if (manager) {
       priority.disabled = !tasks.hasPriorityField;
+      if (!priority.disabled && draftPriority === 'urgent') priority.value = draftPriority;
       priority.closest('label').classList.toggle('hidden', priority.disabled);
       fill(form.elements.zone_id, zones, 'chooseZone', ui);
       fill(form.elements.assigned_to, [...roster].map(([id, name]) => ({ id, name })), 'chooseWorker', ui);
@@ -397,7 +398,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     else ui.text(feedback, 'empty');
   }
 
-  const load = () => reload().catch(() => {
+  const load = options => reload(options).catch(() => {
     ui.text(feedback, 'loadFailed');
   });
 
@@ -405,10 +406,14 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const submit = form.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
     submit.disabled = true;
     const { user } = getState();
-    const values = Object.fromEntries(new FormData(form));
     const projectId = project.value;
+    const current = () => user?.id === getState().user?.id && projectId === project.value;
+    const capture = () => JSON.stringify([[...new FormData(form)], catalog.value]);
+    const submitted = capture();
+    const values = Object.fromEntries(new FormData(form));
     try {
       if (values.priority !== 'urgent') delete values.priority;
       if (!values.predecessor_assignment_id) delete values.predecessor_assignment_id;
@@ -421,15 +426,17 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
         ...values, project_id: projectId, title: values.title.trim(),
         instruction_text: values.instruction_text.trim(), due_on: values.due_on || null,
       });
-      if (projectId !== project.value || user?.id !== getState().user?.id) return;
+      if (!current()) return;
       if (error) ui.plain(feedback, error.message);
       else {
-        form.reset();
-        await load();
-        ui.text(feedback, 'created');
+        const edited = capture() !== submitted;
+        const draftPriority = edited ? priority.value : undefined;
+        if (!edited) form.reset();
+        await load({ draftPriority });
+        if (current()) ui.text(feedback, 'created');
       }
     } catch {
-      ui.text(feedback, 'createFailed');
+      if (current()) ui.text(feedback, 'createFailed');
     } finally {
       submit.disabled = false;
     }

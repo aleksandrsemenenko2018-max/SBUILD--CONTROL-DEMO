@@ -1401,3 +1401,51 @@ test('records ambient readings and displays the server start and deadline of a s
 
   }, { panelSelector: '#sbuildControlAnalytics' });
 });
+
+test('late assignment save preserves a new title and instruction typed by the foreman', async () => {
+  let entered, release;
+  const pending = new Promise(resolve => { entered = resolve; });
+  const reply = new Promise(resolve => { release = resolve; });
+  const writes = [];
+  let tasks = [];
+  try {
+    await openRolePanel('foreman', ({ method, pathname, body }) => {
+      if (method === 'POST' && pathname.endsWith('/sbuild_work_assignment_roster')) {
+        return { json: [{ user_id: workerId, full_name: 'Тестовий виконавець' }] };
+      }
+      if (pathname !== assignmentPath) return;
+      if (method === 'GET') return { json: tasks };
+      if (method === 'POST') {
+        writes.push(body);
+        entered();
+        return reply.then(() => {
+          tasks = [{ ...assignment, ...body }];
+          return { status: 201, json: null };
+        });
+      }
+    }, async panel => {
+      const form = panel.locator('#assignmentForm');
+      const titleInput = form.getByLabel('Назва роботи');
+      const instructions = form.getByLabel('Технологія виконання роботи');
+      const submit = form.locator('[type=submit]');
+      await titleInput.fill(title);
+      await instructions.fill(instruction);
+      await form.getByLabel('Зона').selectOption(roomZone);
+      await form.getByLabel('Виконавець').selectOption(workerId);
+      await submit.click();
+      await pending;
+      await titleInput.fill('Друге завдання');
+      await instructions.fill('Інструкція до наступного завдання');
+      assert.equal(await submit.isDisabled(), true);
+      release();
+      await panel.locator('#assignmentList').getByText(title, { exact: false }).first().waitFor();
+      assert.equal(await titleInput.inputValue(), 'Друге завдання');
+      assert.equal(await instructions.inputValue(), 'Інструкція до наступного завдання');
+      assert.equal(writes.length, 1);
+      assert.equal(writes[0].title, title);
+      assert.equal(writes[0].instruction_text, instruction);
+    });
+  } finally {
+    release();
+  }
+});
