@@ -27,20 +27,29 @@ export function mountEstimateWorkerCosts(db, panel) {
       cursor = undefined;
       results.replaceChildren();
     }
+    const before = cursor;
     next.hidden = true;
     ui.text(status, 'loading');
     try {
       const { data, error } = await db.rpc('sbuild_owner_estimate_worker_plan_fact', {
         p_project_id: project,
         p_limit: pageSize,
-        ...(cursor ? { p_after_id: cursor } : {}),
+        ...(before ? { p_after_id: before } : {}),
       }, { get: true });
       if (!current()) return;
       if (error || !Array.isArray(data) || data.length > pageSize || data.some(row =>
-        !uuid.test(row.estimate_item_id) || row.currency !== 'UAH' || !decimalCents(row.planned_worker_cents)
+        typeof row?.estimate_item_id !== 'string' || !uuid.test(row.estimate_item_id) || row.currency !== 'UAH' || !decimalCents(row.planned_worker_cents)
           || typeof row.actual_incomplete !== 'boolean' ||
           (row.actual_incomplete ? row.actual_worker_cents !== null : !decimalCents(row.actual_worker_cents)))) {
         throw new Error();
+      }
+      // The RPC orders UUIDs ascending and returns rows strictly after the cursor.
+      // Reject the whole page before adding any rows if a cache/backend repeats it.
+      let last = before?.toLowerCase();
+      for (const row of data) {
+        const id = row.estimate_item_id.toLowerCase();
+        if (last && id <= last) throw new Error();
+        last = id;
       }
       for (const row of data) {
         const planned = BigInt(row.planned_worker_cents);
@@ -54,7 +63,7 @@ export function mountEstimateWorkerCosts(db, panel) {
         else amountCell.textContent = amount(actual);
         ui.text(line.insertCell(), state);
       }
-      cursor = data.at(-1)?.estimate_item_id;
+      cursor = data.at(-1)?.estimate_item_id ?? before;
       next.hidden = data.length !== pageSize;
       if (results.rows.length) ui.clear(status);
       else ui.text(status, 'empty');
