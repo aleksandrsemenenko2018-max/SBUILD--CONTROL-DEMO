@@ -6,6 +6,8 @@ const compatibility = /сумісн|совместим|compatib/iu;
 // Extra material, substrate, or work conditions are not covered by a documented pair.
 const pairQuestionWord = /^(?:чи|сумісн(?:і|ий|а|е|ість)|і|й|та|з|із|зі|совместим(?:ы|ый|ая|ое|ость)|ли|и|с|со|is|are|compatible|compatibility|and|with)$/u;
 
+const sourceQuestion = /^(?:(?:як|как) (?:можна |можно )?(?:застосувати|використати|використовувати|применять|применить|использовать)|how to (?:apply|use)|(?:технічний лист|технический лист|technical data sheet|technical sheet)(?: для| for)?)?$/u;
+
 function words(text) {
   return text.normalize('NFKC').toLocaleLowerCase('uk').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
@@ -42,6 +44,15 @@ export function localConstructionAnswer(query) {
   }
   if (!compatibility.test(text) && products.length === 1) {
     const [product] = products;
+    const { aliases } = productNames.find(entry => entry.product === product);
+    const exact = aliases.some(alias => {
+      const index = key.indexOf(' ' + alias + ' ');
+      if (index < 0) return false;
+      const before = key.slice(0, index).trim();
+      const after = key.slice(index + alias.length + 2).trim();
+      return !after && sourceQuestion.test(before);
+    });
+    if (!exact) return { kind: 'unknown' };
     return { kind: 'source', text: product.name + ' · ' + product.note, href: product.technicalSheet ?? product.source };
   }
   return { kind: 'unknown' };

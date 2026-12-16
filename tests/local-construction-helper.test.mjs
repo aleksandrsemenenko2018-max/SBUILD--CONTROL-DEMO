@@ -50,3 +50,10 @@ test('the CR 66 and CL 152 sequence uses the documented system and not the CL 51
   assert.match(pair.href, /ceresit-cl-152/);
   assert.deepEqual(localConstructionAnswer('Чи сумісні CR 65 і CL 152?'), {kind:'unknown'});
 });
+
+test('a partial product-name match never substitutes its instructions for another manufacturer or use', () => {
+  for (const query of ['Knauf CR 66', 'Як застосувати QA-Mix CR66?', 'Чи можна застосувати CR 66 на старій фарбі?']) {
+    assert.deepEqual(localConstructionAnswer(query), { kind: 'unknown' });
+  }
+  assert.equal(localConstructionAnswer('Як застосувати Ceresit CR 66?').kind, 'source');
+});
