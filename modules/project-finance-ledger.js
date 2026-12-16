@@ -1,5 +1,6 @@
 import { todayInKyiv } from "./timekeeping-payroll.js";
 import { mountProjectFinanceChart } from "./project-finance-chart.js";
+import {getAppLanguage,translateAppText} from './app-language.js';
 
 const kindLabels = new Map([
   ['customer_charge', 'Нараховано замовнику'],
@@ -55,6 +56,13 @@ function today() {
 
 export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
   const panel = document.getElementById('projectLedger');
+  const language=getAppLanguage(panel.ownerDocument);
+  const local=(node,key,params)=>{
+    const token='ledgerEntry.'+key;
+    if(language)language.setText(node,token,params);
+    else node.textContent=translateAppText('uk',token,params);
+    return node;
+  };
   const form = document.getElementById('projectLedgerForm');
   const summary = document.getElementById('projectLedgerSummary');
   const history = document.getElementById('projectLedgerHistory');
@@ -81,8 +89,8 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
     if (!visible) paymentCurrency.value = 'UAH';
     const enabled = visible && fxCodes.has(paymentCurrency.value);
     quoteField.classList.toggle('hidden', !enabled);
-    amountLabel.textContent = 'Сума, ' + (enabled ? paymentCurrency.value : 'грн');
-    quoteSelect.replaceChildren(new Option('Оберіть курс',''));
+    enabled?local(amountLabel,'amount',{message:paymentCurrency.value}):local(amountLabel,'uah');
+    quoteSelect.replaceChildren(local(new Option('',''),'chooseQuote'));
     quoteButton.disabled = false;
   }
   const charts = mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectId, formatCents });
@@ -94,8 +102,8 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
   const saving = new Set();
 
   form.elements.occurredOn.value = today();
-  for (const [kind, label] of kindLabels) {
-    if (kind !== 'reversal') form.elements.kind.add(new Option(label, kind));
+  for(const kind of kindLabels.keys()){
+    if(kind!=='reversal')form.elements.kind.add(local(new Option('',kind),'kind.'+kind));
   }
 
   function reset() {
@@ -293,7 +301,7 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
       const valid = data.filter(q => q.project_id === pid && q.currency === currency &&
         q.effective_on === day && /^\d+(?:\.\d{1,8})?$/u.test(q.uah_per_unit) && q.operation_id);
       selectedFx = new Map(valid.map(q => [q.operation_id,q]));
-      quoteSelect.replaceChildren(new Option('Оберіть курс',''), ...valid.map(q =>
+      quoteSelect.replaceChildren(local(new Option('',''),'chooseQuote'), ...valid.map(q =>
         new Option(q.uah_per_unit + ' грн · v' + q.revision + ' · ' + q.source_label,q.operation_id)));
       status.textContent = valid.length ? '' : 'Для цієї дати та валюти збережених курсів немає.';
     } catch { if (current()) status.textContent = 'Не вдалося отримати зафіксовані курси.'; }

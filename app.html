@@ -706,6 +706,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #pdfEstimateTableRegion td:nth-child(3) input,
 #pdfEstimateTableRegion td:nth-child(5) input,
 #pdfEstimateTableRegion td:nth-child(6) input{text-align:end;font-variant-numeric:tabular-nums}
+#projectLedgerForm fieldset,#projectLedgerForm label{min-width:0;max-width:100%}
+#projectLedgerForm input,#projectLedgerForm select,#projectLedgerForm button{min-width:0;max-width:100%;box-sizing:border-box}
+#projectLedgerForm input[name=amount]{text-align:end;font-variant-numeric:tabular-nums}
 #projectLedgerChart .finance-chart-table{max-width:100%;overflow-x:auto}
 #projectLedgerChart .finance-chart-table:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #projectLedgerChart .finance-chart-table table{min-width:32rem}
@@ -921,7 +924,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p role="status"></p><div data-company-ledger-result role="region" data-i18n-label="companyLedger.title" aria-label="Проведені операції компанії" tabindex="0"></div>
 </details>
 <details id="projectLedger" class="sbuild-department-fold">
-<summary>Розрахунки із замовником і транспорт</summary>
+<summary data-i18n="ledgerEntry.section">Розрахунки із замовником і транспорт</summary>
 <div>
 <p>Заносьте погоджені нарахування та фактичні платежі. Нарахування не додаються автоматично із звітів про роботи. Транспорт у цьому журналі не змінює маржу вище.</p>
 <ul id="projectLedgerSummary"></ul>
@@ -946,24 +949,24 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details>
 <form id="projectLedgerForm">
 <fieldset disabled>
-<legend>Новий запис</legend>
+<legend data-i18n="ledgerEntry.newEntry">Новий запис</legend>
 <div class="grid">
-<label>Операція<select name="kind" required></select></label>
-<label>Дата<input name="occurredOn" type="date" required></label>
-<label><span data-payment-amount-label>Сума, грн</span><input name="amount" inputmode="decimal" required maxlength="17"></label>
-<label>Валюта оплати<select name="paymentCurrency" disabled><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option></select></label>
-<div class="hidden" data-payment-quote-field><button type="button" data-load-payment-quotes>Завантажити курси цієї дати</button>
-<label>Зафіксований курс<select name="paymentQuote"><option value="">Оберіть курс</option></select></label></div>
-<label>Опис<input name="description" required maxlength="240"></label>
+<label><span data-i18n="ledgerEntry.operation">Операція</span><select name="kind" required></select></label>
+<label><span data-i18n="ledgerEntry.date">Дата</span><input name="occurredOn" type="date" required></label>
+<label><span data-payment-amount-label data-i18n="ledgerEntry.uah">Сума, грн</span><input name="amount" inputmode="decimal" required maxlength="17"></label>
+<label><span data-i18n="ledgerEntry.currency">Валюта оплати</span><select name="paymentCurrency" disabled><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option></select></label>
+<div class="hidden" data-payment-quote-field><button type="button" data-load-payment-quotes data-i18n="ledgerEntry.loadQuote">Завантажити курси цієї дати</button>
+<label><span data-i18n="ledgerEntry.quote">Зафіксований курс</span><select name="paymentQuote"><option value="" data-i18n="ledgerEntry.chooseQuote">Оберіть курс</option></select></label></div>
+<label><span data-i18n="ledgerEntry.description">Опис</span><input name="description" required maxlength="240"></label>
 </div>
-<button type="submit">Записати операцію</button>
+<button type="submit" data-i18n="ledgerEntry.record">Записати операцію</button>
 </fieldset>
 </form>
 <p id="projectLedgerStatus" role="status"></p>
-<button id="projectLedgerReload" type="button">Оновити журнал</button>
-<button type="button" data-payment-origins>Показати первинні валюти оплат</button><ul data-payment-origin-rows></ul>
+<button id="projectLedgerReload" type="button" data-i18n="ledgerEntry.reload">Оновити журнал</button>
+<button type="button" data-payment-origins data-i18n="ledgerEntry.origins">Показати первинні валюти оплат</button><ul data-payment-origin-rows></ul>
 <ol id="projectLedgerHistory"></ol>
-<button id="projectLedgerMore" type="button" hidden>Показати ще</button>
+<button id="projectLedgerMore" type="button" hidden data-i18n="ledgerEntry.more">Показати ще</button>
 <details id="brigadeFinance" class="sbuild-department-fold" hidden>
 <summary>Аналітика погоджень бригад</summary>
 <p>Суми розподілу за тижнями. Фактичні виплати ведуться у відомості.</p>
