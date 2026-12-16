@@ -66,6 +66,7 @@ export const materialReference = [
   },
   {
     id: 'cr66', name: 'Ceresit CR 66', type: 'Двокомпонентна еластична гідроізоляція',
+    technicalSheet: 'https://datasheets.tdx.henkel.com/CERESIT-CR-66-uk_UA.pdf',
     source: 'https://www.ceresit.ua/catalog/gidroizolicija/elastycna-cementna-hidroizoljacija/produkti.html/ceresit-cr-66/SAP_0201WJC014C4.html',
     note: 'Підготуйте міцну рівну шорстку мінеральну основу та зволожте її перед нанесенням. Сухий компонент А додають у рідкий компонент B; не замінюйте B водою. Наступні шари наносять мокрим по мокрому. Не переносьте сюди інтервал висихання першого шару CL 51.',
   },
@@ -243,6 +244,22 @@ export function evaluateCl51TilingHandoff({exact=false,inspected=false,condition
   return result('review','Мінімальний строк за українським листом минув. Перед плиткою підтвердьте готовність на місці; це не автоматичне приймання робіт.');
 }
 
+function cr66LayerGuidance({ prepared, component, multilayer, previous }) {
+  if (previous === 'dried')
+    return 'Не наносіть наступний шар за цією схемою: технічний лист не дозволяє переносити метод нанесення по свіжому на висохлий шар. Звірте подальші дії з виробником.';
+  if (!prepared)
+    return 'Підтвердьте підготовлену мінеральну основу: перед першим нанесенням вона має бути вологою, але не мокрою.';
+  if (!component)
+    return 'Підтвердьте приготування суміші саме з компонентом B. Не замінюйте його водою.';
+  if (!multilayer)
+    return 'Спочатку звірте, чи потрібні кілька шарів CR 66 у вашій схемі. Кількість і товщину цей контроль не визначає.';
+  if (previous === 'not-started')
+    return 'Нанесіть перший шар рівномірно, в одному напрямку, без пропусків. Оберігайте його від швидкого висихання.';
+  if (previous === 'wet')
+    return 'Нанесіть наступний шар по свіжому попередньому, перпендикулярно до його напрямку. Це не замінює огляду та приймання.';
+  return 'Не починайте наступний шар, поки не перевірено фактичний стан попереднього. Не використовуйте строки іншої суміші.';
+}
+
 export function findMaterialByBarcode(value) {
   if (typeof value !== 'string' || !/^\d{13}$/.test(value.trim())) return null;
   const code = value.trim();
@@ -354,6 +371,48 @@ export function renderMaterialReference(root) {
     cards.set(product.id, section);
     add(section, 'h3', product.name + ' · ' + product.type);
     add(section, 'p', product.note);
+    if (product.id === 'cr66') {
+      const details = add(section, 'details', '');
+      details.setAttribute('data-reference-cr66-sequence', '');
+      add(details, 'summary', 'Перевірка шарів CR 66');
+      const form = add(details, 'fieldset', '');
+      add(form, 'legend', 'Умови нанесення за технічним листом');
+      const checkbox = text => {
+        const label = add(form, 'label', '');
+        const input = add(label, 'input', '');
+        input.type = 'checkbox';
+        label.append(text);
+        return input;
+      };
+      const prepared = checkbox('Підготовлена мінеральна основа була вологою, але не мокрою');
+      const component = checkbox('Суміш приготовано з компонентом B за технічним листом');
+      const multilayer = checkbox('За проєктом і технічним листом потрібні кілька шарів CR 66');
+      for (const [value, text] of [
+        ['unknown', 'Стан попереднього шару не перевірено'],
+        ['not-started', 'Перший шар ще не розпочато'],
+        ['wet', 'Попередній шар ще свіжий'],
+        ['dried', 'Попередній шар висох'],
+      ]) {
+        const label = add(form, 'label', '');
+        const input = add(label, 'input', '');
+        input.type = 'radio';
+        input.name = 'reference-cr66-layer';
+        input.value = value;
+        input.checked = value === 'unknown';
+        label.append(text);
+      }
+      const advice = add(details, 'p', '');
+      advice.setAttribute('role', 'status');
+      const update = () => {
+        advice.textContent = cr66LayerGuidance({
+          prepared: prepared.checked, component: component.checked, multilayer: multilayer.checked,
+          previous: form.querySelector('input[type="radio"]:checked')?.value,
+        });
+      };
+      form.addEventListener('input', update);
+      link(details, 'Український технічний лист CR 66', product.technicalSheet);
+      update();
+    }
     const sequence = getDryliningWorkflow(product.id);
     if (sequence) {
       const details = add(section, 'details', '');
