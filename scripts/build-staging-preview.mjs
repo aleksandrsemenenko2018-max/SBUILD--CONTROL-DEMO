@@ -47,6 +47,22 @@ export function hasPrivilegedClientCredential(source) {
   return false;
 }
 
+export function publicStagingConfig(config, stagingRef) {
+  const metadata = ['app', 'version', 'modules', 'supabase_project'];
+  const ref = value => typeof value === 'string' && /^[a-z0-9]{20}$/.test(value);
+  if (!config || Array.isArray(config) || typeof config !== 'object' ||
+      Object.keys(config).length !== metadata.length || !metadata.every(key => Object.hasOwn(config, key)) ||
+      !ref(config.supabase_project) || !ref(stagingRef) ||
+      typeof config.app !== 'string' || !/^S-BUILD Control$/i.test(config.app) ||
+      typeof config.version !== 'string' || !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(config.version) ||
+      !Array.isArray(config.modules) || config.modules.some(value =>
+        typeof value !== 'string' || !/^[a-z][a-z0-9-]{1,30}$/.test(value))) {
+    throw Error('Unsupported public staging configuration');
+  }
+  const { app, version, modules } = config;
+  return JSON.stringify({ app, version, modules, supabase_project: stagingRef }, null, 2) + '\n';
+}
+
 const git = promisify(execFile);
 
 // Release CLI manifests are evidence of exact input bytes, not just a user-supplied label.
@@ -86,7 +102,7 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey, s
   const readSource = path => pinned ? pinned.read(path) : readFile(resolve(root, path));
   if (pinned) await readSource('scripts/build-staging-preview.mjs');
   const config = JSON.parse(await readSource('sbuild-config.json'));
-  const productionRef = config.supabase_project;
+  const productionRef = config?.supabase_project;
   const productionKey = (await readSource('index.html')).toString('utf8').match(/sb_publishable_[a-zA-Z0-9_-]+/)?.[0];
   const url = new URL(stagingUrl);
   const match = /^([a-z0-9]{20})\.supabase\.co$/.exec(url.hostname);
@@ -96,7 +112,7 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey, s
       stagingKey === productionKey) {
     throw new Error('Specify a new output directory, a distinct Supabase HTTPS project URL and its publishable key.');
   }
-  const safeConfig = JSON.stringify({ ...config, supabase_project: match[1] }, null, 2) + '\n';
+  const safeConfig = publicStagingConfig(config, match[1]);
   if (hasPrivilegedClientCredential(safeConfig)) throw Error('Unsafe Supabase configuration in sbuild-config.json');
   const output = resolve(destination);
   const pages = ['index.html', 'app.html', 'director.html', 'premium-dashboard.html', 'portfolio.html', 'password-reset.html'];
