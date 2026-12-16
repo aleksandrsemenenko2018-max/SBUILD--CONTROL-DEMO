@@ -143,7 +143,11 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
         reset();
         status.textContent = 'Операцію опубліковано.';
         await refreshReport();
-      } else status.textContent = 'Операцію вже опубліковано. Повторний запис не створено.';
+      } else if (data === false) {
+        status.textContent = 'Операцію вже опубліковано. Повторний запис не створено.';
+      } else {
+        status.textContent = 'Сервер не підтвердив публікацію. Перевірте стан або повторіть спробу.';
+      }
     } catch (error) {
       if (stillCurrent(request, context)) status.textContent = error.message;
     } finally {
