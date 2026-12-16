@@ -10,6 +10,8 @@ test('records an advance once after an interrupted response and reverses it with
   const browser = await launchBrowser();
   const entries = new Map();
   const calls = [];
+  const foreign=[];
+  const quoteId='00000000-0000-4000-8000-0000000000aa';
   function mock({ method, pathname, body, searchParams }) {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
@@ -26,6 +28,23 @@ test('records an advance once after an interrupted response and reverses it with
         });
       }
       return calls.length === 1 ? { abort: 'failed' } : { json: body.p_id };
+    }
+    if (pathname.endsWith('/sbuild_project_fx_quote_history')) {
+      assert.equal(body.p_project_id,project.id);
+      assert.equal(body.p_currency,'USD');
+      assert.equal(body.p_effective_on,'2026-01-05');
+      return {json:[{operation_id:quoteId,project_id:project.id,currency:'USD',
+        effective_on:'2026-01-05',uah_per_unit:'40.12345678',revision:1,source_label:'Synthetic quote'}]};
+    }
+    if (pathname.endsWith('/sbuild_record_foreign_customer_payment')) {
+      foreign.push(body);
+      entries.set(body.p_id,{id:body.p_id,kind:'customer_payment',description:body.p_description,
+        amount_cents:49512,occurred_on:body.p_occurred_on,reversed:false});
+      return {json:body.p_id};
+    }
+    if (pathname.endsWith('/sbuild_project_payment_currency_sources')) {
+      return {json:foreign.map(entry=>({effective_on:entry.p_occurred_on,currency:entry.p_currency,
+        original_minor:entry.p_original_minor,uah_per_unit:'40.12345678',quote_id:entry.p_quote_id}))};
     }
     if (pathname.endsWith('/sbuild_owner_company_ledger_period')) {
       assert.equal(searchParams.get('p_from'), '2026-11-01');
@@ -82,6 +101,26 @@ test('records an advance once after an interrupted response and reverses it with
     await page.locator('#projectLedgerSummary li').filter({ hasText: /Заборгованість замовника · 200,00/ }).waitFor();
     assert.equal(calls[2].p_reverses_entry_id, calls[0].p_id);
     assert.equal(calls[2].p_amount_cents, null);
+    await form.locator('[name="kind"]').selectOption('customer_payment');
+    await form.locator('[name="paymentCurrency"]').selectOption('USD');
+    await form.locator('[name="occurredOn"]').fill('2026-01-05');
+    await form.locator('[name="amount"]').fill('12,34');
+    await form.locator('[name="description"]').fill('Тестова валютна оплата');
+    await submit.click();
+    await page.locator('#projectLedgerStatus').filter({hasText:'Завантажте й виберіть'}).waitFor();
+    assert.deepEqual(foreign,[]);
+    await form.getByRole('button',{name:'Завантажити курси цієї дати'}).click();
+    await form.locator('[name="paymentQuote"]').selectOption(quoteId);
+    page.once('dialog', async dialog=>{assert.match(dialog.message(),/495,12/u);await dialog.accept();});
+    await submit.click();
+    await page.locator('#projectLedgerHistory li').filter({hasText:'Тестова валютна оплата'}).waitFor();
+    assert.equal(foreign.length,1);
+    assert.equal(foreign[0].p_original_minor,1234);
+    assert.equal(foreign[0].p_quote_id,quoteId);
+    assert.equal(foreign[0].p_currency,'USD');
+    assert.equal(foreign[0].p_amount_cents,undefined);
+    await page.locator('#projectLedger').getByRole('button',{name:'Показати первинні валюти оплат'}).click();
+    await page.locator('[data-payment-origin-rows] li').filter({hasText:/12,34 USD/}).waitFor();
     const company = page.locator('#companyRecordedLedger');
     await company.locator('summary').click();
     await company.locator('[name=from]').fill('2026-11-01');
@@ -144,6 +183,13 @@ test('owner can preview finance adjustments and cash forecasts without writing t
       savedDraft = { revision: 1, opening_cents: body.p_opening_cents, movements: body.p_movements };
       return { json: 1 };
     }
+    if (pathname.endsWith('/sbuild_compare_cash_projection_to_actual')) {
+      assert.deepEqual(body,{p_project_id:project.id,p_revision:savedDraft.revision});
+      return {json:savedDraft.movements.map((m,index)=>({
+        line_number:index+1,forecast_date:m.date,direction:m.direction,amount_cents:String(m.amountCents),
+        status:index===0?'single':'unmatched',ledger_id:null
+      }))};
+    }
     if (pathname.endsWith('/sbuild_get_cash_projection_draft')) {
       assert.equal(searchParams.get('p_project_id'), project.id);
       return { json: savedDraft ?? null };
@@ -205,6 +251,11 @@ test('owner can preview finance adjustments and cash forecasts without writing t
     await forecast.getByText('Збережений прогноз відкрито.', { exact: true }).waitFor();
     assert.equal(await forecast.locator('[name=opening]').inputValue(), '1.00');
     await forecast.locator('li').filter({ hasText: /2026-12-31.*залишок 0,30/ }).waitFor();
+    await forecast.getByRole('button',{name:'Порівняти з фактичними рухами'}).click();
+    const compared=forecast.locator('[data-cash-compare-results]');
+    await compared.getByText(/2026-12-08.*Один точний збіг/).waitFor();
+    await compared.getByText(/2026-12-31.*Точного збігу немає/).waitFor();
+    await forecast.getByText(/не змінює фактичний журнал/).waitFor();
 
     const estimateCosts = page.locator('#estimateWorkerCosts');
     await estimateCosts.locator('summary').click();

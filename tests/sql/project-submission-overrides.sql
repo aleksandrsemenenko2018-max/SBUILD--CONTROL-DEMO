@@ -41,7 +41,7 @@ begin
  exception when insufficient_privilege then
    assert sqlerrm like 'Подання цього типу%';
  end;
- insert into public.sbuild_issues(id,project_id,status,reported_by) values(gen_random_uuid(),p,'open',auth.uid());
+ insert into public.sbuild_issues(id,project_id,status,reported_by,title,category,priority) values(gen_random_uuid(),p,'open',auth.uid(),'Synthetic problem','problem','normal');
  begin
    perform public.sbuild_set_project_submission_block(gen_random_uuid(),p,auth.uid(),'material_request',false,'Self');
    raise exception 'Worker granted own submission';
@@ -60,7 +60,7 @@ begin
  insert into public.sbuild_material_requests(id,project_id,zone_id,requested_by,status,work_type,material_name,unit,quantity)
  values(gen_random_uuid(),p,z,auth.uid(),'requested','Demo work','Material','kg',2);
  begin
-   insert into public.sbuild_issues(id,project_id,status,reported_by) values(gen_random_uuid(),p,'open',auth.uid());
+   insert into public.sbuild_issues(id,project_id,status,reported_by,title,category,priority) values(gen_random_uuid(),p,'open',auth.uid(),'Synthetic problem','problem','normal');
    raise exception 'The restricted issue was inserted';
  exception when insufficient_privilege then
    assert sqlerrm like 'Подання цього типу%';
