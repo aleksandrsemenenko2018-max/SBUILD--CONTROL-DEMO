@@ -75,7 +75,7 @@ export function workbookParts(rows, additionalSheets = []) {
 }
 
 export async function spreadsheetBlob(rows, additionalSheets = []) {
-  const { zipSync } = await import('https://esm.sh/fflate@0.8.2');
+  const { zipSync } = await import('./vendor-fflate.js');
   const encoder = new TextEncoder();
   const files = Object.fromEntries(Object.entries(workbookParts(rows, additionalSheets)).map(([path, content]) => [path, encoder.encode(content)]));
   return new Blob([zipSync(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
