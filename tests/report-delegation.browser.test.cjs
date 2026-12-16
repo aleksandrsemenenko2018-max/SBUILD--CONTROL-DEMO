@@ -219,11 +219,78 @@ test('foreman finalizes selected rows within one project and sees partial outcom
     await results.getByText('Готова стіна · Погоджено', { exact: true }).waitFor();
     await results.getByText('Потрібне фото · Не пройдено обов’язкову перевірку', { exact: true }).waitFor();
     assert.deepEqual(writes, [{ p_project_id: project.id, p_report_ids: [accepted.id, blocked.id] }]);
+    await page.waitForFunction(() => !document.querySelector('[data-delegation-project]').disabled);
     assert.equal(await selectReport(accepted.description).count(), 0);
     assert.equal(await selectReport(blocked.description).isDisabled(), false);
     flow.assertClean();
   } finally {
     releaseBatch();
+    await flow.context.close();
+    await browser.close();
+  }
+});
+
+test('confirmed bulk approval stays visible during and after a failed candidate refresh', async () => {
+  const browser = await launchBrowser();
+  const actor = { id: '10000000-0000-4000-8000-000000000251', aud: 'authenticated' };
+  const project = { id: '10000000-0000-4000-8000-000000000252', name: 'Перший об’єкт' };
+  const other = { id: '10000000-0000-4000-8000-000000000253', name: 'Другий об’єкт' };
+  const report = { id: '10000000-0000-4000-8000-000000000254', description: 'Готове приміщення' };
+  const writes = [];
+  let enterRefresh, releaseRefresh;
+  const refreshing = new Promise(resolve => { enterRefresh = resolve; });
+  const response = new Promise(resolve => { releaseRefresh = resolve; });
+  const flow = await openPage(browser, async ({ method, pathname, body, searchParams }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
+      access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, user: actor,
+    } };
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: actor };
+    if (method === 'POST' && pathname.endsWith('/sbuild_can_finalize_work_report')) return { json: true };
+    if (method === 'POST' && pathname.endsWith('/sbuild_finalize_work_reports')) {
+      writes.push(body);
+      return { json: [{ report_id: report.id, outcome: 'approved' }] };
+    }
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'Виконроб QA', role: 'foreman', active: true }] };
+      if (pathname.endsWith('/sbuild_projects')) return { json: [project, other] };
+      if (pathname.endsWith('/sbuild_work_reports') && searchParams.has('or')) {
+        if (searchParams.get('project_id') === 'eq.' + other.id) return { json: [] };
+        if (!writes.length) return { json: [report] };
+        enterRefresh();
+        await response;
+        return { status: 400, json: { code: 'P0001', message: 'Synthetic read failure' } };
+      }
+      return { json: [] };
+    }
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('foreman@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    const panel = page.locator('#reportDelegation');
+    await panel.locator('summary').click();
+    await panel.getByRole('checkbox', { name: 'Вибрати: ' + report.description }).check();
+    page.once('dialog', dialog => dialog.accept());
+    await panel.getByRole('button', { name: 'Погодити вибрані звіти' }).click();
+    await refreshing;
+    const results = panel.getByRole('list', { name: 'Результати групового погодження' });
+    const confirmed = results.getByText(report.description + ' · Погоджено', { exact: true });
+    await confirmed.waitFor({ timeout: 1500 });
+    releaseRefresh();
+    const status = panel.getByRole('status');
+    await status.getByText(/Погоджено звітів: 1 з 1.*Не вдалося оновити список/).waitFor();
+    assert.equal(await confirmed.isVisible(), true);
+    const projectPicker = panel.locator('[data-delegation-project]');
+    await projectPicker.selectOption(other.id);
+    await results.waitFor({ state: 'hidden' });
+    assert.deepEqual(writes, [{ p_project_id: project.id, p_report_ids: [report.id] }]);
+    flow.assertClean();
+  } finally {
+    releaseRefresh();
     await flow.context.close();
     await browser.close();
   }

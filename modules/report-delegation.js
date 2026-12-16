@@ -133,10 +133,18 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
       });
       if (!current()) return;
       if (error) throw new Error('Bulk approval failed');
-      await load();
+      renderBulkResults(selection, data);
+      const candidatesRefreshed = await load({ preserveBulkResults: true });
       if (!current()) return;
-      await refreshReports();
-      if (current()) renderBulkResults(selection, data);
+      let reportsRefreshed = false;
+      try {
+        reportsRefreshed = (await refreshReports()) !== false;
+      } catch {
+        // A failed read cannot invalidate the confirmed write.
+      }
+      if (current() && (!candidatesRefreshed || !reportsRefreshed)) {
+        status.textContent += ' Не вдалося оновити список звітів.';
+      }
     } catch {
       if (current()) status.textContent = 'Не вдалося отримати результат групового погодження. Перевірте стан звітів перед повтором.';
     } finally {
@@ -194,18 +202,18 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
     return update;
   }
 
-  async function load() {
+  async function load({ preserveBulkResults = false } = {}) {
     const { user, profile } = getState();
     if (!panel.open || panel.hidden || !project.value || !user) return;
     const request = busy ? revision : ++revision;
     const pid = project.value;
     const owner = profile.role === 'owner';
-    status.textContent = 'Перевіряємо повноваження…';
+    if (!preserveBulkResults) status.textContent = 'Перевіряємо повноваження…';
     routeForm.hidden = true;
     list.replaceChildren();
     reports.replaceChildren();
     updateReportControls = null;
-    clearBulkResults();
+    if (!preserveBulkResults) clearBulkResults();
     try {
       const candidates = async () => {
         const fetchRows = () => db.from('sbuild_work_reports').select('id,description').eq('project_id', pid);
@@ -240,12 +248,13 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
       }));
       if (request !== revision) return;
       updateReportControls = renderReports(options.filter(Boolean), { revision: request, project: pid, actor: user.id });
-      status.textContent = reports.childElementCount ? '' : 'Немає доступних звітів для остаточного погодження.';
+      if (!preserveBulkResults) status.textContent = reports.childElementCount ? '' : 'Немає доступних звітів для остаточного погодження.';
+      return true;
     } catch {
       if (request === revision) {
         form.hidden = true;
         routeForm.hidden = true;
-        status.textContent = 'Делегування недоступне. Перевірте стан сервера.';
+        if (!preserveBulkResults) status.textContent = 'Делегування недоступне. Перевірте стан сервера.';
       }
     }
   }
