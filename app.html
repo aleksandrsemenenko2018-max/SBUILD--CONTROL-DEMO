@@ -4302,6 +4302,7 @@ clientXlsx.onclick=async()=>{
 clientPrint.onclick=async()=>{
  if(!clientReport||!clientIsOwner())return;
  const version=clientVersion,photoVersion=clientPhotoVersion,receiptSelection=selectedClientReceipts;
+ const paymentsAtOpen=JSON.stringify(clientReport.foreignPayments??[]);
  const preview=window.open("","_blank");
  if(!preview){i18n.setPlainText(clientStatus,"Дозвольте відкрити вікно попереднього перегляду.");return}
  preview.opener=null;
@@ -4323,6 +4324,9 @@ clientPrint.onclick=async()=>{
  }catch{}finally{clearTimeout(attachmentTimer)}
  if(preview.closed)return;
  if(version!==clientVersion||photoVersion!==clientPhotoVersion||!clientIsOwner()||receiptSelection!==selectedClientReceipts){preview.close();return}
+ if(paymentsAtOpen!==JSON.stringify(clientReport.foreignPayments??[])){
+  preview.close();i18n.setText(clientStatus,"clientCharge.printReportChanged");return;
+ }
  if(!ready){preview.close();i18n.setText(clientStatus,"clientCharge.printAttachmentsUnavailable");return}
  preview.focus();preview.print();
 };
