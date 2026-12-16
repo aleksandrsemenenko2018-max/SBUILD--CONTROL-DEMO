@@ -1,11 +1,16 @@
+import { localizedUi } from './app-language.js';
 import { mountDefectGuidance } from './defect-guidance.js';
 
-const states = {
-  opened: 'Відкрито', assigned: 'Призначено', remediated: 'Очікує приймання',
-  returned: 'На доопрацюванні', accepted: 'Прийнято',
-};
+const states = new Set(['opened','assigned','remediated','returned','accepted']);
 
 export function mountQualityDefects(supabase, panel) {
+  const ui = localizedUi(panel.ownerDocument, 'qualityDefects');
+  const option = (key, value = '') => {
+    const node = new Option('', value);
+    ui.text(node, key);
+    return node;
+  };
+  const labelState = (t, state) => states.has(state) ? t('qualityDefects.' + state) : state;
   const resetGuidance=mountDefectGuidance(panel.querySelector('[data-defect-guidance]'));
   const form = panel.querySelector('[data-open-defect]');
   const status = panel.querySelector('[role=status]');
@@ -20,7 +25,7 @@ export function mountQualityDefects(supabase, panel) {
     const current = ++requestId;
     const { project, role } = scope;
     const manager = ['owner', 'foreman'].includes(role);
-    status.textContent = 'Завантажуємо дефекти…';
+    ui.text(status, 'loading');
     try {
       const [defects, zones, reports, roster] = await Promise.all([
         supabase.from('sbuild_quality_defects').select('id,title,description,status,revision,assigned_to,zone_id,report_id,resolution,review_note')
@@ -32,11 +37,11 @@ export function mountQualityDefects(supabase, panel) {
       if (current !== requestId) return;
       if ([defects, zones, reports, roster].some(result => result.error)) throw new Error('Unable to load defects');
       const selectedZone = form.elements.zone.value;
-      form.elements.zone.replaceChildren(new Option('Оберіть зону', ''),
+      form.elements.zone.replaceChildren(option('zonePick'),
         ...zones.data.map(zone => new Option(zone.name, zone.id)));
       form.elements.zone.value = zones.data.some(zone => zone.id === selectedZone) ? selectedZone : '';
       const refreshReports = () => {
-        form.elements.report.replaceChildren(new Option('Без звіту', ''),
+        form.elements.report.replaceChildren(option('noReport'),
           ...reports.data.filter(report => report.zone_id === form.elements.zone.value)
             .map(report => new Option(report.description, report.id)));
       };
@@ -44,9 +49,10 @@ export function mountQualityDefects(supabase, panel) {
       refreshReports();
       form.querySelector('button').disabled = false;
       list.replaceChildren(...defects.data.map(defect => render(defect, manager, roster.data, zones.data, reports.data)));
-      status.textContent = defects.data.length ? '' : 'Дефектів поки немає.';
+      if (defects.data.length) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
-      if (current === requestId) status.textContent = 'Не вдалося завантажити дефекти. Спробуйте ще раз.';
+      if (current === requestId) ui.text(status, 'loadFailed');
     }
   }
 
@@ -54,14 +60,14 @@ export function mountQualityDefects(supabase, panel) {
     if (busy || !scope.actor || !scope.project) return;
     const current = requestId;
     busy = true;
-    status.textContent = 'Зберігаємо…';
+    ui.text(status, 'saving');
     try {
       const { error } = await supabase.rpc(operation, params);
       if (current !== requestId) return;
       if (error) throw error;
       done?.();
     } catch {
-      if (current === requestId) status.textContent = 'Не вдалося зберегти. Оновіть список або повторіть спробу.';
+      if (current === requestId) ui.text(status, 'saveFailed');
       return;
     } finally {
       if (current === requestId) busy = false;
@@ -73,7 +79,7 @@ export function mountQualityDefects(supabase, panel) {
     const item = document.createElement('article');
     item.className = 'item';
     const heading = document.createElement('strong');
-    heading.textContent = defect.title + ' · ' + (states[defect.status] ?? defect.status);
+    ui.text(heading, 'line', t => ({ message: defect.title + ' · ' + labelState(t, defect.status) }));
     item.append(heading);
     for (const text of [defect.description, defect.resolution, defect.review_note].filter(Boolean)) {
       const line = document.createElement('p');
@@ -83,15 +89,16 @@ export function mountQualityDefects(supabase, panel) {
     const context = document.createElement('p');
     const zone = zones.find(entry => entry.id === defect.zone_id);
     const report = reports.find(entry => entry.id === defect.report_id);
-    context.textContent = [
-      zone?.name,
-      defect.report_id && (report?.description ?? 'Прив’язано до робочого звіту'),
-    ].filter(Boolean).join(' · ');
-    if (context.textContent) item.append(context);
+    if (zone?.name || defect.report_id) {
+      ui.text(context, 'line', t => ({ message: [
+        zone?.name, defect.report_id && (report?.description ?? t('qualityDefects.linked')),
+      ].filter(Boolean).join(' · ') }));
+      item.append(context);
+    }
 
     const history = document.createElement('details');
     const summary = document.createElement('summary');
-    summary.textContent = 'Історія порушення';
+    ui.text(summary, 'history');
     const events = document.createElement('ol');
     const feedback = document.createElement('p');
     feedback.setAttribute('role', 'status');
@@ -99,7 +106,7 @@ export function mountQualityDefects(supabase, panel) {
     history.ontoggle = async () => {
       if (!history.open) return;
       const current = requestId;
-      feedback.textContent = 'Завантажуємо історію…';
+      ui.text(feedback, 'historyLoading');
       events.replaceChildren();
       try {
         const { data, error } = await supabase.from('sbuild_quality_defect_events')
@@ -110,12 +117,13 @@ export function mountQualityDefects(supabase, panel) {
         for (const event of data) {
           const row = document.createElement('li');
           const date = new Date(event.created_at).toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' });
-          row.textContent = [date, states[event.new_status], event.note].filter(Boolean).join(' · ');
+          ui.text(row, 'line', t => ({ message: [date, labelState(t, event.new_status), event.note].filter(Boolean).join(' · ') }));
           events.append(row);
         }
-        feedback.textContent = data.length ? '' : 'Записів історії немає.';
+        if (data.length) ui.clear(feedback);
+        else ui.text(feedback, 'historyEmpty');
       } catch {
-        if (current === requestId && history.open) feedback.textContent = 'Не вдалося завантажити історію. Відкрийте її повторно.';
+        if (current === requestId && history.open) ui.text(feedback, 'historyFailed');
       }
     };
     item.append(history);
@@ -123,10 +131,11 @@ export function mountQualityDefects(supabase, panel) {
     function action(label, input, operation, values) {
       const actionForm = document.createElement('form');
       const field = document.createElement('label');
-      field.textContent = label;
-      field.append(input);
+      const caption = document.createElement('span');
+      ui.text(caption, label);
+      field.append(caption, input);
       const submit = document.createElement('button');
-      submit.textContent = label;
+      ui.text(submit, label);
       actionForm.append(field, submit);
       actionForm.onsubmit = event => {
         event.preventDefault();
@@ -143,15 +152,15 @@ export function mountQualityDefects(supabase, panel) {
     if (manager && ['opened', 'assigned', 'returned'].includes(defect.status)) {
       const assignee = document.createElement('select');
       assignee.required = true;
-      assignee.add(new Option('Оберіть виконавця', ''));
-      for (const person of roster) assignee.add(new Option(person.full_name || 'Працівник', person.user_id));
-      action('Призначити виконавця', assignee, 'sbuild_assign_quality_defect', p_assigned_to => ({ p_assigned_to }));
+      assignee.add(option('assigneePick'));
+      for (const person of roster) assignee.add(person.full_name ? new Option(person.full_name, person.user_id) : option('worker', person.user_id));
+      action('assign', assignee, 'sbuild_assign_quality_defect', p_assigned_to => ({ p_assigned_to }));
     }
     if (defect.assigned_to === scope.actor && ['assigned', 'returned'].includes(defect.status)) {
-      action('Подати виправлення', note(), 'sbuild_submit_quality_defect_remediation', p_resolution => ({ p_resolution }));
+      action('remediate', note(), 'sbuild_submit_quality_defect_remediation', p_resolution => ({ p_resolution }));
     }
     if (manager && defect.assigned_to !== scope.actor && defect.status === 'remediated') {
-      for (const [label, p_accept] of [['Прийняти виправлення', true], ['Повернути на доопрацювання', false]]) {
+      for (const [label, p_accept] of [['accept', true], ['return', false]]) {
         action(label, note(), 'sbuild_review_quality_defect', p_review_note => ({ p_review_note, p_accept }));
       }
     }
@@ -191,7 +200,7 @@ export function mountQualityDefects(supabase, panel) {
       form.elements.report.replaceChildren();
       form.querySelector('button').disabled = true;
       list.replaceChildren();
-      status.textContent = '';
+      ui.clear(status);
     },
   };
 }

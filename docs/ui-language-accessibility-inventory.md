@@ -60,3 +60,10 @@ place. A focused mobile browser test keeps the draft, dates and project choices
 intact and confirms that the existing predecessor wait and worker's role still
 block unavailable actions. Project instructions and catalog guidance are not
 rewritten and no assignment is made.
+
+### Defects and reinspection
+
+Localized inspection controls, status history and the guidance source label.
+The existing technical text, review restrictions and source URLs stay intact.
+One focused browser scenario uses read-only fixtures and preserves evidence
+scope and notes through language changes.

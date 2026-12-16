@@ -1,3 +1,5 @@
+import { localizedUi } from './app-language.js';
+
 const guidance = Object.freeze({
   'cl51-uncured': Object.freeze({
     product:'Ceresit CL 51 Express', condition:'Перший шар ще не затвердів',
@@ -23,6 +25,7 @@ export function guidanceForDefect(id) {
 export function mountDefectGuidance(root) {
   if (!root) return () => {};
   const doc=root.ownerDocument, select=root.querySelector('select'), result=root.querySelector('[data-defect-guidance-result]');
+  const ui = localizedUi(doc, 'qualityDefects');
   for (const [id,item] of Object.entries(guidance)) {
     const option=doc.createElement('option');
     option.value=id;option.textContent=item.product+' · '+item.condition;
@@ -35,7 +38,7 @@ export function mountDefectGuidance(root) {
     const text=doc.createElement('p'), link=doc.createElement('a');
     text.textContent=item.action;
     link.href=item.source;link.target='_blank';link.rel='noopener noreferrer';
-    link.textContent='Настанова виробника';
+    ui.text(link, 'manufacturer');
     result.append(text,link);
   }
   select.addEventListener('change',render);
