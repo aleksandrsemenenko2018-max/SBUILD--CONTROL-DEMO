@@ -250,12 +250,14 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
       ui.text(status,'input');
       return;
     }
+    const stillSelected = () => current(expected,chosenRoom,true) && picker.files[0] === file
+      && (room.value || null) === chosenRoom && title.value.trim() === cleanTitle;
     let blob;
     try { blob = await verifiedPdf(file); } catch {
-      if (current(expected,chosenRoom,true)) ui.text(status,'invalid');
+      if (stillSelected()) ui.text(status,'invalid');
       return;
     }
-    if (!current(expected,chosenRoom,true) || attempts.has(key(expected))) return;
+    if (!stillSelected() || attempts.has(key(expected))) return;
     const path = expected.projectId + '/' + (chosenRoom || 'project') + '/' + crypto.randomUUID() + '.pdf';
     const attempt = { roomId:chosenRoom,title:cleanTitle,path,blob,uploaded:false,busy:false };
     attempts.set(key(expected),attempt);

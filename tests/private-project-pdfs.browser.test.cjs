@@ -189,3 +189,38 @@ test('PDF cabinet labels and live empty status translate without resetting the o
     assert.deepEqual(await page.evaluate(()=>window.events.uploads),[]);
   });
 });
+
+test('changing the chosen PDF during validation never uploads the outdated selection', async () => {
+  await withPdfCabinet(async page => {
+    const form=page.getByRole('group',{name:'Додати PDF'});
+    const title=form.getByLabel('Назва документа');
+    const file=form.getByLabel('Файл PDF');
+    const upload=form.getByRole('button',{name:'Завантажити PDF',exact:true});
+    await page.evaluate(()=>{
+      const text=Blob.prototype.text;
+      Blob.prototype.text=function(){
+        if (this.size!==5) return text.call(this);
+        Blob.prototype.text=text;
+        return new Promise(resolve=>{window.revealStalePdfHeader=()=>resolve('%PDF-');});
+      };
+    });
+    await title.fill('Старий вибір QA');
+    await file.setInputFiles({name:'old.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nold')});
+    await upload.click();
+    await page.waitForFunction(()=>typeof window.revealStalePdfHeader==='function');
+    await title.fill('Поточний вибір QA');
+    await file.setInputFiles({name:'current.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\ncurrent')});
+    await page.evaluate(async()=>{
+      window.revealStalePdfHeader();
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    assert.deepEqual(await page.evaluate(()=>window.events.uploads),[]);
+    assert.equal(await title.inputValue(),'Поточний вибір QA');
+    await upload.click();
+    await page.getByText(/Поточний вибір QA/).waitFor();
+    const events=await page.evaluate(()=>window.events);
+    assert.equal(events.uploads.length,1);
+    assert.equal(events.register.length,1);
+    assert.equal(events.register[0].params.p_title,'Поточний вибір QA');
+  });
+});
