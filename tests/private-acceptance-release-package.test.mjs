@@ -51,7 +51,8 @@ test('private preflight verifies the actual built release including its exact pa
         assert.ok(authorizedPaths.has(path));
         const bytes = await readFile(join(release, path));
         if (changeRecovery && path === 'password-reset.html') bytes[0] ^= 1;
-        const type = path.endsWith('.html') ? 'text/html' : path.endsWith('.json') ? 'application/json' : 'application/octet-stream';
+        const type = path.endsWith('.html') ? 'text/html' : path.endsWith('.js') ? 'text/javascript'
+          : path.endsWith('.json') ? 'application/json' : 'application/octet-stream';
         return new Response(bytes, { headers: { 'content-type': type } });
       },
     };

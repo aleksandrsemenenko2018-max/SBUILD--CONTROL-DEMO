@@ -99,12 +99,16 @@ export async function preflightPrivateAcceptance(raw, {
   if(!artifactOnly&&(plan.conflicts.length||plan.unresolved.length||plan.checklist.some(row=>row.state!=='verified')))
     return blocked('SCHEMA_NOT_VERIFIED');
 
-  const recorded=new Map(), declaredFiles=new Set(files.map(file=>file.path));
+  const recorded=new Map(), declaredFiles=new Set(files.map(file=>file.path)), scriptTypes=new Map();
+  let bootstrapModules=[];
   try{
     const manifestUrl=new URL('sbuild-build-manifest.json',preview);
     await getPinned(request,manifestUrl,{bytes:manifestBytes.length,sha256:raw.expectedManifestSha256});
     for(const file of files){
       const url=new URL(file.path,preview),record=await getPinned(request,url,file);
+      if(file.path.endsWith('.js')){
+        scriptTypes.set(file.path,(record.headers.get('content-type')??'').split(';',1)[0].trim().toLowerCase());
+      }
       if(!file.path.endsWith('.png')){
         const content=record.bytes.toString('utf8');
         if(content.includes(productionRef)||hasPrivilegedClientCredential(content))throw Error('production');
@@ -112,13 +116,17 @@ export async function preflightPrivateAcceptance(raw, {
         if(keys.some(([key])=>key!==raw.publishableKey))throw Error('key');
         if(file.path==='app.html'){
           if(!content.includes(auth.origin)||!content.includes(raw.publishableKey))throw Error('auth-binding');
-          const missingFiles=appBootstrapModules(content).filter(path=>!declaredFiles.has(path));
+          bootstrapModules=appBootstrapModules(content);
+          const missingFiles=bootstrapModules.filter(path=>!declaredFiles.has(path));
           if(missingFiles.length)return { ...blocked('APP_BOOTSTRAP_NOT_PINNED'),missingFiles };
         }
       }
       if(file.path==='app.html'||file.path==='sbuild-config.json') recorded.set(url.href,record);
     }
   }catch{return blocked('ARTIFACT_NOT_MATCHED');}
+
+  const invalidMimeFiles=bootstrapModules.filter(path=>!/^(?:text|application)\/(?:java|ecma)script$/u.test(scriptTypes.get(path)??''));
+  if(invalidMimeFiles.length)return { ...blocked('APP_BOOTSTRAP_UNUSABLE_MIME'),invalidMimeFiles };
 
   if(artifactOnly)return { ...blocked('PINNED_ARTIFACT_VERIFIED'),
     artifactVerified:true,gitSha:raw.gitSha,verifiedFiles:files.length };

@@ -47,7 +47,7 @@ test('pinned app cannot be verified when its direct bootstrap modules are missin
         requests.push(file);
         const body=file==='sbuild-build-manifest.json'?manifestBytes:content[file];
         assert.notEqual(body,undefined);
-        return new Response(body);
+        return new Response(body,{headers:file.endsWith('.js')?{'content-type':'text/javascript'}:undefined});
       }
     });
   }
@@ -67,4 +67,49 @@ test('pinned app cannot be verified when its direct bootstrap modules are missin
   assert.equal(complete.ready,false);
   assert.equal(complete.verifiedFiles,6);
   assert.ok(requests.includes('modules/vendor-supabase.js'));
+});
+
+test('the bytes of a boot module are not enough if the HTTPS response will not execute as JavaScript',async()=>{
+  const preview='https://preview-fixture.example.invalid';
+  const authOrigin='https://abcdefghijklmnopqrst.supabase.co';
+  const publishableKey='sb_publishable_synthetic_artifact_pin';
+  const gitSha='1'.repeat(40);
+  const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+  const files={
+    'modules/vendor-supabase.js':'export const createClient=()=>{};',
+    'sbuild-config.json':'{"supabase_project":"abcdefghijklmnopqrst"}',
+    'app.html':`<!doctype html><form id="login"></form><script type="module">
+    import { createClient } from "./modules/vendor-supabase.js";
+    const scope = ${JSON.stringify(authOrigin)}, key = ${JSON.stringify(publishableKey)};
+    </script>`,
+    'service-worker.js':'/* fake worker */',
+    'manifest.webmanifest':'{}',
+  };
+  const manifestBytes=Buffer.from(JSON.stringify({version:1,sourceSha:gitSha,files:
+    Object.entries(files).map(([path,bytes])=>({path,bytes:Buffer.byteLength(bytes),sha256:hash(bytes)}))}));
+  const input={preview:preview+'/app.html',authOrigin,publishableKey,gitSha,syntheticOnly:true,
+    expectedAppSha256:hash(files['app.html']),expectedManifestSha256:hash(manifestBytes)};
+  const reads=[];
+  let type='text/html; charset=utf-8';
+  const options={manifestBytes,artifactOnly:true,async request(url,opts){
+    assert.equal(url.origin,preview);
+    assert.equal(opts.method,'GET');
+    assert.equal(opts.redirect,'error');
+    const path=url.pathname.slice(1);
+    reads.push(path);
+    const body=path==='sbuild-build-manifest.json'?manifestBytes:files[path];
+    assert.notEqual(body,undefined);
+    return new Response(body,{headers:{'content-type':path.endsWith('vendor-supabase.js')?type:'text/html'}});
+  }};
+  const wrong=await preflightPrivateAcceptance(input,options);
+  assert.equal(wrong.code,'APP_BOOTSTRAP_UNUSABLE_MIME');
+  assert.deepEqual(wrong.invalidMimeFiles,['modules/vendor-supabase.js']);
+  assert.equal(wrong.ready,false);
+  assert.equal(wrong.acceptanceGranted,false);
+  assert.equal(reads.filter(path=>path==='modules/vendor-supabase.js').length,1);
+  type='text/javascript; charset=utf-8';
+  const corrected=await preflightPrivateAcceptance(input,options);
+  assert.equal(corrected.code,'PINNED_ARTIFACT_VERIFIED');
+  assert.equal(corrected.verifiedFiles,5);
+  assert.equal(corrected.ready,false);
 });
