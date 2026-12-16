@@ -14,6 +14,7 @@
     ]
   },
   "schema": [
+    {"file": "staged/staff_nicknames.sql", "after": ["staged/project_membership_revocation.sql"]},
     {
       "file": "migrations/20261127230500_scope_project_communications.sql",
       "after": []

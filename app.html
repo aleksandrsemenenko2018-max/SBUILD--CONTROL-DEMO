@@ -704,7 +704,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label>Тема<input name="subject" maxlength="150" required></label>
 <label>Опис<textarea name="body" maxlength="2000" required></textarea></label>
 <button type="submit">Подати заявку</button></form><p role="status"></p><ol></ol></details><div data-customer-reports></div><details data-customer-archive hidden><summary>Архів прихованих робіт</summary><div data-archive-photos></div></details>
-</section><details id="memberTelegramLink" class="sbuild-department-fold" hidden>
+</section><details id="staffNicknameSelf" class="sbuild-department-fold" hidden><summary>Мій нік у S-BUILD</summary><form><label>Нік<input name="nickname" required maxlength="25" placeholder="@nik"></label><button type="submit">Встановити нік</button></form><p role="status"></p></details><details id="memberTelegramLink" class="sbuild-department-fold" hidden>
 <summary>Особисті сповіщення Telegram</summary>
 <button type="button" data-member-telegram-begin hidden>Підключити Telegram</button>
 <button type="button" data-member-telegram-disconnect hidden>Відкликати прив’язку</button>
@@ -1290,7 +1290,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <option value="work-desc" data-i18n="reportList.workDateDescending">Дата робіт від пізньої</option>
 </select></label>
 <p id="reportListEmpty" role="status" data-i18n="reportList.empty" hidden>Завантажених звітів за цими умовами немає.</p>
-</div><div id="reportList"></div></section><section id="invite" class="hidden"><h2>Запросити співробітника</h2><details id="projectStaffTitles" hidden><summary>Назви посад на об’єкті</summary>
+</div><div id="reportList"></div></section><section id="invite" class="hidden"><h2>Запросити співробітника</h2><details id="staffNicknameAdd" hidden><summary>Додати наявного працівника за ніком</summary><form><label>Об’єкт<select name="project" required></select></label><label>Нік<input name="nickname" maxlength="25" required placeholder="@nik"></label><button type="submit">Знайти</button></form><p role="status"></p><button type="button" data-confirm-member hidden>Підтвердити й додати</button></details><details id="projectStaffTitles" hidden><summary>Назви посад на об’єкті</summary>
 <label>Об’єкт<select data-title-project></select></label><p role="status"></p><ul></ul>
 <form hidden><label>Працівник<select name="member" required></select></label>
 <label>Назва посади<input name="title" maxlength="120" placeholder="Без власної назви"></label>
@@ -1493,7 +1493,7 @@ async function refresh(verified){
 const epoch=authEpoch;
 const u=verified?verified.user:(await sb.auth.getUser()).data.user;
 if(epoch!==authEpoch)return;
-if(u?.id!==user?.id){authEpoch++;resetPrivateFinance();sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectList").replaceChildren();$("projectStatusFilter").value="";$("projectSearch").value="";$("projectSort").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();for(const id of ["reportListSearch","reportListStatus","reportListSort"])$(id).value="";$("reportListEmpty").hidden=true;workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null);projectFxHistory.setScope(null,null)}user=u;memberTelegram.sync();void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
+if(u?.id!==user?.id){authEpoch++;resetPrivateFinance();sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectList").replaceChildren();$("projectStatusFilter").value="";$("projectSearch").value="";$("projectSort").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();for(const id of ["reportListSearch","reportListStatus","reportListSort"])$(id).value="";$("reportListEmpty").hidden=true;workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null);projectFxHistory.setScope(null,null)}user=u;memberTelegram.sync();staffNicknames.sync();void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
 const p=verified?{data:verified.profile}:await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();
 if(u.id!==user?.id||currentEpoch!==authEpoch)return;
 if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
@@ -1504,7 +1504,7 @@ if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
  resetPrivateFinance();
 }
 profile=p.data;
-memberTelegram.sync();
+memberTelegram.sync();staffNicknames.sync();
 void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();
 if(profile?.active&&profile.role==="client"){
  $("workspace").classList.add("hidden");
@@ -1690,6 +1690,9 @@ import { mountProjectSupplierDirectory } from "./modules/project-supplier-direct
 import { mountMaterialShipments } from "./modules/material-shipment-ui.js";
 import { mountCustomerRequests } from "./modules/customer-requests.js";
 import { mountAdditionalWorkProposals } from "./modules/additional-work-proposals.js";
+import { mountStaffNicknames } from "./modules/staff-nicknames.js";
+const staffNicknames=mountStaffNicknames(sb,$("staffNicknameSelf"),$("staffNicknameAdd"),()=>user?.id&&profile?.active?{actor:user.id,role:profile.role,projects}:null);
+document.addEventListener("sbuild:projects-loaded",staffNicknames.sync);
 import { mountProjectStaffTitles } from "./modules/project-staff-titles.js";
 import { mountReportCreationPermission } from "./modules/project-report-creation-permission.js";
 import { mountStaffGlobalAccess } from "./modules/staff-global-access.js";
