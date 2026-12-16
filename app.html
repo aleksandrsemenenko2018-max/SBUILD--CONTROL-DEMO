@@ -707,6 +707,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #pdfEstimateTableRegion td:nth-child(5) input,
 #pdfEstimateTableRegion td:nth-child(6) input{text-align:end;font-variant-numeric:tabular-nums}
 #projectLedgerChart .finance-chart-table{max-width:100%;overflow-x:auto}
+#projectLedgerChart .finance-chart-table:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#projectLedgerChart .finance-chart-table table{min-width:32rem}
+#projectLedgerChart .finance-chart-table :is(th,td):not(:first-child){text-align:end;font-variant-numeric:tabular-nums}
 #projectLedgerChart table{border-collapse:collapse;text-align:left}
 #projectLedgerChart th,#projectLedgerChart td{padding:6px 8px;border-bottom:1px solid currentColor}
 [data-company-ledger-result]{overflow-x:auto}
@@ -923,19 +926,19 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p>Заносьте погоджені нарахування та фактичні платежі. Нарахування не додаються автоматично із звітів про роботи. Транспорт у цьому журналі не змінює маржу вище.</p>
 <ul id="projectLedgerSummary"></ul>
 <details id="projectLedgerChart" class="sbuild-department-fold">
-<summary>Графіки за період</summary>
+<summary data-i18n="financeChart.section">Графіки за період</summary>
 <div>
 <form id="financeChartForm">
 <div class="grid">
-<label>Від<input name="from" type="date" required></label>
-<label>До<input name="to" type="date" required></label>
-<label>Показник<select name="mode">
-<option value="customer">Нарахування та надходження</option>
-<option value="cash">Рух коштів замовника</option>
-<option value="transport">Транспортні витрати</option>
+<label><span data-i18n="financeChart.from">Від</span><input name="from" type="date" required></label>
+<label><span data-i18n="financeChart.to">До</span><input name="to" type="date" required></label>
+<label><span data-i18n="financeChart.metric">Показник</span><select name="mode">
+<option value="customer" data-i18n="financeChart.customer">Нарахування та надходження</option>
+<option value="cash" data-i18n="financeChart.cash">Рух коштів замовника</option>
+<option value="transport" data-i18n="financeChart.transport">Транспортні витрати</option>
 </select></label>
 </div>
-<button type="submit">Показати період</button>
+<button type="submit" data-i18n="financeChart.submit">Показати період</button>
 </form>
 <p id="financeChartStatus" role="status"></p>
 <div id="financeChartResult"></div>
