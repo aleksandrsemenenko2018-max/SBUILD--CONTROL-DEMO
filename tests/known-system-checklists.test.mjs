@@ -29,3 +29,19 @@ test('Baumit MPI 25 keeps the specified interior brick and concrete preparations
   assert.match(brick,/не переносити їх на газобетон/);
   assert.throws(()=>composeKnownChecklist('plaster','mpi25-l',standard));
 });
+
+test('CM 9 creates an ordered scoped tile checklist without applying it by default or to another trade',()=>{
+ const base=['Базовий огляд'];
+ const option=knownChecklistSystems('tiling').find(item=>item.value==='cm9-interior-concrete-wall');
+ assert.equal(option.source,'https://datasheets.tdx.henkel.com/CERESIT-CM-9-uk_UA.pdf');
+ const checks=composeKnownChecklist('tiling',option.value,base);
+ assert.equal(checks.length,6);
+ assert.match(checks[0].text,/бетонну стіну.*40 × 40.*від 3%.*за інших умов/);
+ assert.match(checks[2].text,/5 хв.*до 2 год.*після|5 хв.*до 2 год.*нанесеним/);
+ assert.match(checks[3].text,/не змочувати.*10 мм.*від 2 мм/);
+ assert.match(checks[4].text,/20 ± 2 °C.*55 ± 5%.*10 хв.*коротший/);
+ assert.match(checks[5].text,/нормальних умов.*48 год.*умови інші/);
+ assert.ok(checks.every(item=>item.done===false));
+ assert.deepEqual(composeKnownChecklist('tiling','',base),[{text:base[0],done:false}]);
+ assert.throws(()=>composeKnownChecklist('flooring',option.value,base),/не відповідає/);
+});
