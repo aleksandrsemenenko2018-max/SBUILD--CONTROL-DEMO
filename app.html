@@ -675,6 +675,12 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #projectLedgerChart .finance-chart-month{display:grid;grid-template-columns:var(--finance-month-width) minmax(0,1fr);gap:.5rem;align-items:center;margin:10px 0}
 #projectLedgerChart .finance-chart-bars{display:grid;gap:3px;border-left:1px solid currentColor;min-height:10px}
 #projectLedgerChart .finance-chart-bars>div{background:var(--series);height:8px;border-radius:0 3px 3px 0}
+#pdfEstimateTableRegion{max-width:100%;overflow:auto}
+#pdfEstimateTableRegion:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#pdfEstimateTableRegion table{min-width:60rem}
+#pdfEstimateTableRegion td:nth-child(3) input,
+#pdfEstimateTableRegion td:nth-child(5) input,
+#pdfEstimateTableRegion td:nth-child(6) input{text-align:end;font-variant-numeric:tabular-nums}
 #projectLedgerChart .finance-chart-table{max-width:100%;overflow-x:auto}
 #projectLedgerChart table{border-collapse:collapse;text-align:left}
 #projectLedgerChart th,#projectLedgerChart td{padding:6px 8px;border-bottom:1px solid currentColor}
@@ -1385,7 +1391,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p role="status"></p>
 </div>
 <p id="pdfEstimateStatus" role="status"></p>
-<div style="overflow-x:auto"><table><thead><tr><th>Погоджено</th><th>Позиція</th><th>Обсяг</th><th>Одиниця</th><th>Виконавець</th><th>Замовник</th><th>Тип</th><th>Джерело</th><th>Приміщення з PDF</th></tr></thead><tbody id="pdfEstimateRows"></tbody></table></div>
+<div id="pdfEstimateTableRegion" role="region" tabindex="0" aria-label="Таблиця перевірки кошторису" data-i18n-label="estimateReview.tableRegion"><table><thead><tr><th scope="col" data-i18n="estimateReview.columns.approve">Погоджено</th><th scope="col" data-i18n="estimateReview.columns.item">Позиція</th><th scope="col" data-i18n="estimateReview.columns.quantity">Обсяг</th><th scope="col" data-i18n="estimateReview.columns.unit">Одиниця</th><th scope="col" data-i18n="estimateReview.columns.worker">Виконавець</th><th scope="col" data-i18n="estimateReview.columns.customer">Замовник</th><th scope="col" data-i18n="estimateReview.columns.type">Тип</th><th scope="col" data-i18n="estimateReview.columns.source">Джерело</th><th scope="col" data-i18n="estimateReview.columns.room">Приміщення з PDF</th></tr></thead><tbody id="pdfEstimateRows"></tbody></table></div>
 <details>
 <summary>Розрахувати потребу в матеріалі</summary>
 <form id="pdfEstimateMaterialForm">

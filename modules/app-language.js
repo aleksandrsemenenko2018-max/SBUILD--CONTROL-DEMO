@@ -6,6 +6,16 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'estimateReview.columns.approve': ["Погоджено","Согласовано","Approved"],
+  'estimateReview.columns.item': ["Позиція","Позиция","Item"],
+  'estimateReview.columns.quantity': ["Обсяг","Объём","Quantity"],
+  'estimateReview.columns.unit': ["Одиниця","Единица","Unit"],
+  'estimateReview.columns.worker': ["Виконавець","Исполнитель","Worker"],
+  'estimateReview.columns.customer': ["Замовник","Заказчик","Customer"],
+  'estimateReview.columns.type': ["Тип","Тип","Type"],
+  'estimateReview.columns.source': ["Джерело","Источник","Source"],
+  'estimateReview.columns.room': ["Приміщення з PDF","Помещение из PDF","Room from PDF"],
+  'estimateReview.tableRegion': ['Таблиця перевірки кошторису', 'Таблица проверки сметы', 'Estimate review table'],
   'serviceVisitRates.uahGuide': [
     'Стартові орієнтири за виїзд: працівник 250–300 грн, клієнт 400–500 грн. Це не ліміти або автоматичні нарахування; вкажіть власні суми.',
     'Стартовые ориентиры за выезд: работник 250–300 грн, клиент 400–500 грн. Это не лимиты или автоматические начисления; укажите свои суммы.',
