@@ -991,7 +991,8 @@ test('assignment report survives project rename and completes two-stage approval
         }
         Object.assign(submitted, body);
         writes.push(body.status);
-        return { status: 204 };
+        assert.equal(searchParams.get('select'),'id,status');
+        return { json:[{id:submitted.id,status:submitted.status}] };
       }
       if (resource.startsWith('rpc/')) return { json: [] };
     });
