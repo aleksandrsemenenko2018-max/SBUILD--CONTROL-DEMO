@@ -1,0 +1,7 @@
+# Linked procurement ceiling, without changing existing accounts
+
+The approved work/estimate quantity holds already remain in force. The owner can additionally record a fixed purchase ceiling in UAH for the exact approved estimate item, with a reason. This is not the sales rate or profit. With no optional monetary ceiling, the old quantity rule is unchanged. Unlinked material actuals are not capped by this feature.
+
+The check sums only matching inventory receipts for that exact estimate item. When the explicit monetary ceiling is configured, a priced purchase that crosses it must have a sufficient approved one-time overrun. The crossing amount and the quantity excess are both amounts within the same receipt, so the larger is required rather than charging both twice. Missing/zero purchase prices on such a capped path require reconciliation rather than being treated as free. The current audit remains exact on a lost response. Receiving without an estimate, earlier records and issue/return workflows are not rewritten or capped.
+
+The test stage should use a synthetic supplier quote, verify a price overrun below the volume limit, and preserve production records. Summaries across every budget category and discretionary reapproval are still separate requirements.

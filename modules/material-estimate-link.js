@@ -30,6 +30,58 @@ export function mountMaterialEstimateLink(db, row, { project, request, isCurrent
       if (data) {
         status.textContent = message || 'Заявку прив’язано до кошторису.';
         result.append(make('p', 'Рядок кошторису · ' + data.estimate_item_id));
+        const budget=make('fieldset'), budgetLegend=make('legend','Ліміт закупівлі за рядком, грн');
+        const loadBudget=make('button','Перевірити грошовий ліміт'), budgetResult=make('div');
+        loadBudget.type='button';
+        budget.append(budgetLegend,loadBudget,budgetResult);
+        result.append(budget);
+        loadBudget.onclick=async()=>{
+          if(!current()||loadBudget.disabled)return;
+          loadBudget.disabled=true;
+          budgetResult.replaceChildren();
+          try {
+            const scope={p_project_id:project,p_request_id:request};
+            const answer=await db.rpc('sbuild_material_estimate_purchase_budget',scope,{get:true});
+            if(!current())return;
+            if(answer.error)throw Error();
+            if(answer.data!=null){
+              const n=BigInt(answer.data);
+              budgetResult.append(make('p','Погоджений ліміт: '+(n/100n).toLocaleString('uk-UA')+','+String(n%100n).padStart(2,'0')+' грн'));
+              return;
+            }
+            const label=make('label','Погоджена сума закупівлі, грн');
+            const amount=make('input');amount.inputMode='decimal';amount.maxLength=18;label.append(amount);
+            const reasonLabel=make('label','Підстава ліміту');
+            const reason=make('input');reason.maxLength=500;reasonLabel.append(reason);
+            const confirmBudget=make('button','Підтвердити грошовий ліміт');
+            confirmBudget.type='button';
+            const notice=make('p','Якщо ліміт не задано, діє лише наявний контроль обсягу.');
+            budgetResult.append(label,reasonLabel,confirmBudget,notice);
+            let requestKey;
+            confirmBudget.onclick=async()=>{
+              if(!current()||confirmBudget.disabled)return;
+              const match=/^(\d{1,13})(?:[.,](\d{1,2}))?$/.exec(amount.value.trim()), note=reason.value.trim();
+              if(!match||!note){notice.textContent='Вкажіть точну суму й підставу.';return;}
+              const cents=(BigInt(match[1])*100n+BigInt((match[2]||'').padEnd(2,'0'))).toString();
+              const key=JSON.stringify([cents,note]);
+              if(requestKey?.key!==key){
+                if(!window.confirm('Зафіксувати грошовий ліміт для майбутніх закупівель за цим рядком?'))return;
+                requestKey={key,id:crypto.randomUUID()};
+              }
+              confirmBudget.disabled=true;
+              try{
+                const saved=await db.rpc('sbuild_set_material_estimate_purchase_budget',{
+                  ...scope,p_operation_id:requestKey.id,p_ceiling_cents:cents,p_reason:note,
+                });
+                if(!current())return;
+                if(saved.error||saved.data!==requestKey.id)throw Error();
+                budgetResult.replaceChildren(make('p','Ліміт закупівлі зафіксовано.'));
+              }catch{if(current())notice.textContent='Не вдалося підтвердити ліміт. Повторіть той самий запит.';}
+              finally{if(current())confirmBudget.disabled=false;}
+            };
+          }catch{if(current())budgetResult.textContent='Грошовий ліміт недоступний у цій версії.';}
+          finally{if(current())loadBudget.disabled=false;}
+        };
         const history = await db.from('sbuild_material_estimate_movement_history')
           .select('created_at,material_name,kind,quantity,unit')
           .eq('project_id', project).eq('request_id', request).order('created_at', { ascending: false }).limit(30);
