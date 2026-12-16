@@ -675,6 +675,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #projectLedgerChart .finance-chart-month{display:grid;grid-template-columns:var(--finance-month-width) minmax(0,1fr);gap:.5rem;align-items:center;margin:10px 0}
 #projectLedgerChart .finance-chart-bars{display:grid;gap:3px;border-left:1px solid currentColor;min-height:10px}
 #projectLedgerChart .finance-chart-bars>div{background:var(--series);height:8px;border-radius:0 3px 3px 0}
+#sbuildServiceVisits>div>form label,#sbuildServiceVisits [data-service-visits] article{min-width:0;max-width:100%}
+#sbuildServiceVisits>div>form input,#sbuildServiceVisits>div>form select{box-sizing:border-box;max-width:100%;min-width:0}
+#sbuildServiceVisits [data-service-visits] button{white-space:normal;max-width:100%;overflow-wrap:anywhere}
 #zoneHierarchyForm{max-width:100%;min-width:0}
 #zoneHierarchyForm label,#zoneHierarchyList li{min-width:0;max-width:100%}
 #zoneHierarchyForm input,#zoneHierarchyForm select,#zoneHierarchyList button{max-width:100%;min-width:0;box-sizing:border-box}
@@ -1165,16 +1168,16 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <details data-open-jobs hidden></details>
 </details>
 <details id="sbuildServiceVisits" class="sbuild-department-fold">
-<summary>Сервісні об’єкти та виїзди</summary>
+<summary data-i18n="serviceVisits.section">Сервісні об’єкти та виїзди</summary>
 <div style="padding:12px">
-<label>Категорія об’єктів<select name="service_filter"><option value="service">Сервісні</option><option value="all">Усі доступні</option></select></label>
-<label>Сервісний об’єкт<select name="service_project"></select></label>
-<button type="button" data-service-enable class="hidden">Увімкнути сервісне обслуговування</button>
+<label><span data-i18n="serviceVisits.filter">Категорія об’єктів</span><select name="service_filter"><option value="service" data-i18n="serviceVisits.service">Сервісні</option><option value="all" data-i18n="serviceVisits.all">Усі доступні</option></select></label>
+<label><span data-i18n="serviceVisits.project">Сервісний об’єкт</span><select name="service_project"></select></label>
+<button type="button" data-service-enable class="hidden" data-i18n="serviceVisits.enable">Увімкнути сервісне обслуговування</button>
 <form class="hidden">
-<label>Причина виїзду<input name="title" maxlength="150" required></label>
-<label>Спеціаліст<select name="specialist" required></select></label>
-<label>Дата виїзду<input name="date" type="date" required></label>
-<button type="submit">Запланувати виїзд</button>
+<label><span data-i18n="serviceVisits.reason">Причина виїзду</span><input name="title" maxlength="150" required></label>
+<label><span data-i18n="serviceVisits.specialist">Спеціаліст</span><select name="specialist" required></select></label>
+<label><span data-i18n="serviceVisits.date">Дата виїзду</span><input name="date" type="date" required></label>
+<button type="submit" data-i18n="serviceVisits.schedule">Запланувати виїзд</button>
 </form>
 <p data-service-status role="status"></p>
 <div data-service-visits></div>

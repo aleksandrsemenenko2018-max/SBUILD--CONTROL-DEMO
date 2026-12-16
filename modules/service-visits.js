@@ -2,13 +2,18 @@ import { mountUrgentServiceRequest } from './urgent-service-requests.js';
 import { mountServiceNightIntervals } from './service-night-intervals.js';
 import { mountServiceVisitRates } from './service-visit-rates.js';
 
-const visitStatuses = {
-  scheduled: 'Заплановано',
-  completed: 'Виконано',
-  cancelled: 'Скасовано'
-};
+import {getAppLanguage,translateAppText} from './app-language.js';
+
+const visitStatuses=new Set(['scheduled','completed','cancelled']);
 
 export function mountServiceVisits({ sb, panel, getState }) {
+  const language = getAppLanguage(panel.ownerDocument);
+  const label=(node,key,parameters)=>{
+    const token='serviceVisits.'+key;
+    if(language)language.setText(node,token,parameters);else node.textContent=translateAppText('uk',token,parameters);
+    return node;
+  };
+  const clear=node=>language?language.setPlainText(node,''):(node.textContent='');
   const filter = panel.querySelector('[name="service_filter"]');
   const project = panel.querySelector('[name="service_project"]');
   const enable = panel.querySelector('[data-service-enable]');
@@ -40,7 +45,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
     enable.classList.add('hidden');
     form.classList.add('hidden');
     list.replaceChildren();
-    feedback.textContent = '';
+    clear(feedback);
   }
 
   async function load() {
@@ -53,34 +58,33 @@ export function mountServiceVisits({ sb, panel, getState }) {
     }
     const actor = user.id;
     const active = () => request === sequence && getState().user?.id === actor;
-    feedback.textContent = 'Завантаження…';
+    label(feedback,'loading');
     const categories = await sb.from('sbuild_service_projects').select('project_id');
     if (!active()) return;
     if (categories.error) {
       clearSections();
       project.replaceChildren();
-      feedback.textContent = 'Сервісні об’єкти недоступні.';
+      label(feedback,'projectsUnavailable');
       return;
     }
     const enabled = new Set((categories.data ?? []).map(row => row.project_id));
     const all = filter.value === 'all';
     const choices = projects.filter(item => all || enabled.has(item.id));
     const previous = project.value;
-    project.replaceChildren(...choices.map(item =>
-      new Option(item.name + (enabled.has(item.id) ? ' · Сервіс' : ''), item.id)
-    ));
+    project.replaceChildren(...choices.map(item => enabled.has(item.id)
+      ?label(new Option('',item.id),'tag',{name:item.name}):new Option(item.name,item.id)));
     if (choices.some(item => item.id === previous)) project.value = previous;
     const projectId = project.value;
     if (!projectId) {
       clearSections();
-      feedback.textContent = 'Немає доступних сервісних об’єктів.';
+      label(feedback,'none');
       return;
     }
     if (!enabled.has(projectId)) {
       clearSections();
       current = { actor, projectId };
       enable.classList.toggle('hidden', profile.role !== 'owner');
-      feedback.textContent = 'Для цього об’єкта сервісне обслуговування ще не ввімкнено.';
+      label(feedback,'notEnabled');
       return;
     }
     urgent.setScope({ actor, projectId });
@@ -93,26 +97,26 @@ export function mountServiceVisits({ sb, panel, getState }) {
     if (!active()) return;
     if (visits.error || roster.error) {
       clearSections();
-      feedback.textContent = 'Не вдалося завантажити сервісні виїзди.';
+      label(feedback,'loadVisits');
       return;
     }
     const specialists = new Map((roster.data ?? []).map(item => [item.user_id, item.full_name]));
     current = { actor, projectId };
     form.classList.toggle('hidden', !manager);
-    form.elements.specialist.replaceChildren(new Option('Оберіть спеціаліста', ''),
+    form.elements.specialist.replaceChildren(label(new Option('',''),'chooseSpecialist'),
       ...Array.from(specialists, ([id, name]) => new Option(name, id)));
     for (const visit of visits.data ?? []) {
       const card = document.createElement('article');
       card.className = 'item';
       const text = document.createElement('p');
-      text.textContent = [visit.title, visit.scheduled_on, specialists.get(visit.specialist_id),
-        visitStatuses[visit.status]].filter(Boolean).join(' · ');
+      text.textContent = [visit.title, visit.scheduled_on, specialists.get(visit.specialist_id)].filter(Boolean).join(' · ');
+      if(visitStatuses.has(visit.status))text.append(' · ',label(document.createElement('span'),visit.status));
       card.append(text);
       if (manager && visit.status === 'scheduled') {
-        for (const [status, caption] of [['completed', 'Позначити виконаним'], ['cancelled', 'Скасувати виїзд']]) {
+        for (const [status, caption] of [['completed', 'markCompleted'], ['cancelled', 'cancelVisit']]) {
           const button = document.createElement('button');
           button.type = 'button';
-          button.textContent = caption;
+          label(button,caption);
           button.onclick = () => write(button, 'sbuild_close_service_visit', {
             p_visit_id: visit.id, p_status: status
           });
@@ -121,7 +125,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
       }
       list.append(card);
     }
-    feedback.textContent = visits.data?.length ? '' : 'На цьому об’єкті виїздів ще немає.';
+    visits.data?.length?clear(feedback):label(feedback,'empty');
     await Promise.all(sections.map(async ({ panel, controller }) => {
       await controller.setScope({ actor, profile, projectId, enabled: true });
       if (active() && panel.open) await controller.refresh();
@@ -129,7 +133,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
   }
 
   const refresh = () => load().catch(() => {
-    feedback.textContent = 'Не вдалося завантажити сервісні об’єкти.';
+    label(feedback,'loadProjects');
   });
 
   async function write(button, rpc, params, onSuccess) {
@@ -140,13 +144,13 @@ export function mountServiceVisits({ sb, panel, getState }) {
       const { error } = await sb.rpc(rpc, params);
       if (current !== context) return;
       if (error) {
-        feedback.textContent = 'Не вдалося зберегти сервісну операцію. Спробуйте ще раз.';
+        label(feedback,'writeFailure');
         return;
       }
       onSuccess?.();
       await refresh();
     } catch {
-      if (current === context) feedback.textContent = 'Зв’язок перервано. Повторіть операцію.';
+      if (current === context) label(feedback,'interrupted');
     } finally {
       button.disabled = false;
     }
