@@ -1,4 +1,19 @@
+const mpi25='https://baumit.ua/files/ua/pdf_files/pds_mpi_25_bua_uk_14549.pdf';
 const systemOptions=Object.freeze([
+ Object.freeze({value:'mpi25-dense-concrete',specialty:'plaster',title:'Baumit MPI 25, щільний бетон стін усередині',
+  source:mpi25,checks:Object.freeze([
+   'MPI 25: підтвердити стандартну суміш, не MPI 25 L, і міцний очищений бетон',
+   'MPI 25: перевірити адгезійну підготовку щільного бетону за технічним листом; при застосуванні Baumit Spritz витримати щонайменше 24 год',
+   'MPI 25: перед нанесенням звірити умови в приміщенні і шар стіни від 10 до 25 мм за одне нанесення',
+   'MPI 25: зафіксувати підготовку й параметри для приймання, не переносити їх на стелі або іншу основу',
+  ])}),
+ Object.freeze({value:'mpi25-ceramic-brick',specialty:'plaster',title:'Baumit MPI 25, керамічна цегла стін усередині',
+  source:mpi25,checks:Object.freeze([
+   'MPI 25: підтвердити стандартну суміш, не MPI 25 L, і очищену керамічну цеглу',
+   'MPI 25: для цієї цегли не застосовувати ґрунтування з варіанта для бетону; зволожити основу за 15 хв до нанесення',
+   'MPI 25: перед нанесенням звірити умови в приміщенні і шар стіни від 10 до 25 мм за одне нанесення',
+   'MPI 25: зафіксувати підготовку й параметри для приймання, не переносити їх на газобетон',
+  ])}),
  Object.freeze({value:'cl51',specialty:'waterproofing',title:'Ceresit CL 51 / CL 152, внутрішня волога зона',
   source:'https://www.ceresit.ua/catalog/oblicjuvannja/polimerna-hidroizoljacija/produkti.html/ceresit-cl-51/SAP_0201SKC013R0.html',
   checks:Object.freeze([

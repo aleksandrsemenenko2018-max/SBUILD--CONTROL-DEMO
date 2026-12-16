@@ -22,3 +22,9 @@ test('returns only verified static material or documented compatibility sources'
   assert.deepEqual(localConstructionAnswer('Чи сумісні CT 17 і Rotband?'), { kind: 'unknown' });
   assert.deepEqual(localConstructionAnswer('Потрібен розмір невідомого креслення 100 мм'), { kind: 'unknown' });
 });
+
+test('the light Baumit MPI 25 L variant never receives the standard MPI 25 directions', () => {
+  assert.equal(localConstructionAnswer('Як застосувати Baumit MPI 25?').kind,'source');
+  assert.deepEqual(localConstructionAnswer('Як застосувати Baumit MPI 25 L?'),{kind:'unknown'});
+  assert.deepEqual(localConstructionAnswer('Baumit MPI25L для стін'),{kind:'unknown'});
+});

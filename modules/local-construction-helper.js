@@ -17,6 +17,8 @@ export function localConstructionAnswer(query) {
   const text = query.trim().normalize('NFKC');
   if (finance.test(text)) return { kind: 'blocked' };
   const key = ' ' + words(text) + ' ';
+  // This lighter product is not covered by the standard MPI 25 profile.
+  if (/\bmpi ?25 ?[lл](?=\s)/iu.test(key)) return { kind: 'unknown' };
   const products = productNames.filter(({ aliases }) => aliases.some(alias => key.includes(' ' + alias + ' ')))
     .map(({ product }) => product);
   if (compatibility.test(text) && products.length === 2) {
