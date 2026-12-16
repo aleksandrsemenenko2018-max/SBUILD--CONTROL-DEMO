@@ -714,6 +714,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #estimateWorkerCosts [data-estimate-cost-region]:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #estimateWorkerCosts table{min-width:35rem}
 #estimateWorkerCosts [data-estimate-cost-next][hidden]{display:none!important}
+#projectKnowledgeGuidance form :is(input,select,textarea,button){max-width:100%;min-width:0;box-sizing:border-box}
+#projectKnowledgeGuidance :is(h4,p,a){overflow-wrap:anywhere}
+#projectKnowledgeGuidance form[hidden]{display:none!important}
 :is(#workerProductionFinance,#brigadeFinance,#transportForecast) form{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
 :is(#workerProductionFinance,#brigadeFinance,#transportForecast) form :is(label,input,button){max-width:100%;min-width:0;box-sizing:border-box}
 #pdfEstimateTableRegion{max-width:100%;overflow:auto}
@@ -2979,8 +2982,9 @@ pricesSection.after(inventoryHistoryPanel);
 const knowledgeGuidancePanel=document.createElement("details");
 knowledgeGuidancePanel.id="projectKnowledgeGuidance";
 knowledgeGuidancePanel.hidden=true;
-knowledgeGuidancePanel.innerHTML='<summary>Будівельні настанови проєкту</summary><label>Пошук настанов<input type="search" data-guidance-search></label><p role="status"></p><ol></ol><form hidden><label>Спеціальність<select name="specialty" required></select></label><label>Назва настанови<input name="title" maxlength="150" required></label><label>Технологічна настанова<textarea name="guidance" maxlength="4000" required></textarea></label><label>Джерело HTTPS<input type="url" name="source" maxlength="500" required></label><label>Умови, одиниці та межі застосування<textarea name="conditions" maxlength="1000"></textarea></label><button type="submit">Зберегти редакцію</button><button type="button" data-guidance-new>Почати нову настанову</button></form>';
+knowledgeGuidancePanel.innerHTML='<summary data-i18n="projectGuidance.section">Будівельні настанови проєкту</summary><label><span data-i18n="projectGuidance.search">Пошук настанов</span><input type="search" data-guidance-search></label><p role="status"></p><ol></ol><form hidden><label><span data-i18n="projectGuidance.specialty">Спеціальність</span><select name="specialty" required></select></label><label><span data-i18n="projectGuidance.title">Назва настанови</span><input name="title" maxlength="150" required></label><label><span data-i18n="projectGuidance.body">Технологічна настанова</span><textarea name="guidance" maxlength="4000" required></textarea></label><label><span data-i18n="projectGuidance.source">Джерело HTTPS</span><input type="url" name="source" maxlength="500" required></label><label><span data-i18n="projectGuidance.conditions">Умови, одиниці та межі застосування</span><textarea name="conditions" maxlength="1000"></textarea></label><button type="submit" data-i18n="projectGuidance.save">Зберегти редакцію</button><button type="button" data-guidance-new data-i18n="projectGuidance.new">Почати нову настанову</button></form>';
 e("materialReference").after(knowledgeGuidancePanel);
+i18n.render();
 const projectGuidance=mountProjectKnowledgeGuidance(sb,knowledgeGuidancePanel,()=>{
  return user?.id&&profile?.active&&profile.role!=="client"&&displayedProject&&projects.some(project=>project.id===displayedProject)
    ?{actor:user.id,project:displayedProject,owner:profile.role==="owner"}:null;

@@ -1,7 +1,9 @@
+import { localizedUi } from './app-language.js';
 import { httpsUrl } from './upload-safety.js';
 import { listWorkSpecialties } from './work-catalog.js';
 
 export function mountProjectKnowledgeGuidance(db, panel, getScope) {
+  const ui = localizedUi(panel.ownerDocument, 'projectGuidance');
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
   const result = panel.querySelector('ol');
@@ -32,7 +34,7 @@ export function mountProjectKnowledgeGuidance(db, panel, getScope) {
     save.disabled = false;
     search.value = '';
     result.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     panel.open = false;
     panel.hidden = true;
   }
@@ -64,7 +66,7 @@ export function mountProjectKnowledgeGuidance(db, panel, getScope) {
       const title = doc.createElement('h4');
       title.textContent = guide.title;
       const metadata = doc.createElement('p');
-      metadata.textContent = specialty + ' · Редакція ' + guide.version;
+      ui.text(metadata, 'revision', { name: specialty, count: guide.version });
       const body = doc.createElement('p');
       body.textContent = guide.guidance;
       row.append(title, metadata, body);
@@ -77,14 +79,14 @@ export function mountProjectKnowledgeGuidance(db, panel, getScope) {
       if (source) {
         const link = doc.createElement('a');
         link.href = source;
-        link.textContent = 'Джерело';
+        ui.text(link, 'link');
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         row.append(link);
       }
       if (scope.owner) {
         const update = doc.createElement('button');
-        update.textContent = 'Редагувати настанову';
+        ui.text(update, 'edit');
         update.type = 'button';
         update.onclick = () => {
           if (!current(ticket)) return;
@@ -99,7 +101,7 @@ export function mountProjectKnowledgeGuidance(db, panel, getScope) {
         };
         const history = doc.createElement('details');
         const caption = doc.createElement('summary');
-        caption.textContent = 'Історія редакцій';
+        ui.text(caption, 'history');
         const versions = doc.createElement('ol');
         history.append(caption, versions);
         history.ontoggle = async () => {
@@ -121,7 +123,7 @@ export function mountProjectKnowledgeGuidance(db, panel, getScope) {
           } catch {
             if (!history.open || !current(ticket)) return;
             const entry = doc.createElement('li');
-            entry.textContent = 'Не вдалося завантажити редакції.';
+            ui.text(entry, 'historyFailed');
             versions.replaceChildren(entry);
           }
         };
@@ -131,10 +133,10 @@ export function mountProjectKnowledgeGuidance(db, panel, getScope) {
     }
   }
 
-  async function load(message = '') {
+  async function load(message) {
     const ticket = ++revision;
     if (!current(ticket)) return;
-    status.textContent = 'Завантажуємо настанови…';
+    ui.text(status, 'loading');
     result.replaceChildren();
     lines = [];
     try {
@@ -143,9 +145,11 @@ export function mountProjectKnowledgeGuidance(db, panel, getScope) {
       if (error || !Array.isArray(data)) throw new Error();
       lines = data;
       render(ticket);
-      status.textContent = message || (lines.length ? '' : 'Проєктних настанов поки немає.');
+      if (message) ui.text(status, message);
+      else if (lines.length) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
-      if (current(ticket)) status.textContent = 'Не вдалося завантажити настанови.';
+      if (current(ticket)) ui.text(status, 'failed');
     }
   }
 
@@ -160,7 +164,7 @@ export function mountProjectKnowledgeGuidance(db, panel, getScope) {
     const title = form.elements.title.value.trim();
     const guidance = form.elements.guidance.value.trim();
     if (!source || !title || !guidance) {
-      status.textContent = 'Вкажіть назву, настанову й HTTPS-джерело.';
+      ui.text(status, 'invalid');
       return;
     }
     const payload = { p_project_id: scope.project, p_expected_version: edit?.version ?? 0,
@@ -177,14 +181,13 @@ export function mountProjectKnowledgeGuidance(db, panel, getScope) {
       });
       if (!current(ticket)) return;
       if (error || data !== payload.p_expected_version + 1) {
-        status.textContent = error?.code === '40001' ? 'Настанову вже змінено. Відкрийте актуальну редакцію.'
-          : 'Не вдалося підтвердити запис. Повторіть спробу.';
+        ui.text(status, error?.code === '40001' ? 'conflict' : 'unconfirmed');
         return;
       }
       resetForm();
-      await load('Редакцію збережено.');
+      await load('saved');
     } catch {
-      if (current(ticket)) status.textContent = 'Не вдалося підтвердити запис. Повторіть спробу.';
+      if (current(ticket)) ui.text(status, 'unconfirmed');
     } finally {
       if (write === marker) {
         write = undefined;

@@ -32,3 +32,9 @@ refetching when the language changes.
 Crew-weekly approval analytics and transport plan/actual also translate
 without changing the recorded totals or resetting the owner's unsaved notes.
 All four views share one targeted browser check with read-only synthetic inputs.
+
+### Project guidance controls
+
+Search, edit, revision and source labels localize without changing stored
+guidance, the search matching or owner-only editing. One read-only browser
+scenario verifies source links, typed content and the read-only role.
