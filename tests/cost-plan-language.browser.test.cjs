@@ -49,3 +49,38 @@ test('budget copy translates without resetting a draft, changing cents or extend
   assert.deepEqual(await page.evaluate(()=>window.calls),expected);
  }finally{await browser.close();}
 });
+
+test('a late owner budget refresh compares saved cents without overwriting the unsaved amount',async()=>{
+ const root=join(__dirname,'..');
+ const encode=text=>'data:text/javascript;base64,'+Buffer.from(text).toString('base64');
+ const file=name=>readFile(join(root,'modules',name),'utf8');
+ const lang=encode(await file('app-language.js'));
+ const stub=encode("export const parseLedgerAmount=()=>{throw Error('Unexpected write');};");
+ const plan=encode((await file('project-cost-plan.js')).replace('./app-language.js',lang).replace('./project-finance-ledger.js',stub));
+ const browser=await launchBrowser();
+ try {
+  const page=await browser.newPage();
+  await page.setContent('<details><summary>План</summary><form><label>Сума<input name=amount></label><button>Save</button></form><p role=status></p></details>');
+  await page.evaluate(async ({lang,plan})=>{
+    (await import(lang)).mountAppLanguage({storage:null});
+    const panel=document.querySelector('details');
+    window.sends=0;window.project='A';
+    const sb={from(){return {select(){return this},eq(){return this},order(){return this},limit(){return this},
+      maybeSingle(){return new Promise(resolve=>{window.finish=cents=>resolve({data:{planned_cents:cents}});});},
+      insert(){window.sends++;throw Error('Unexpected write');}};}};
+    window.view=(await import(plan)).mountProjectCostPlan(sb,panel,()=>({actor:'owner',project:window.project,owner:true}));
+    panel.open=true;
+  },{lang,plan});
+  await page.waitForFunction(()=>typeof window.finish==='function');
+  await page.getByLabel('Сума').fill('130,04');
+  await page.evaluate(()=>window.finish(12527));
+  await page.getByRole('status').getByText(/125,27/).waitFor();
+  assert.equal(await page.getByLabel('Сума').inputValue(),'130,04');
+  await page.evaluate(()=>{window.finish=null;window.view.update(126.55);});
+  await page.waitForFunction(()=>typeof window.finish==='function');
+  await page.evaluate(()=>window.finish(12527));
+  await page.getByRole('status').getByText(/Перевитрата/).waitFor();
+  assert.equal(await page.getByLabel('Сума').inputValue(),'130,04');
+  assert.equal(await page.evaluate(()=>window.sends),0);
+ } finally {await browser.close();}
+});

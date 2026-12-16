@@ -18,10 +18,13 @@ export function mountProjectCostPlan(sb, panel, getScope) {
   const status = panel.querySelector('[role="status"]');
   let generation = 0;
   let projectActual = null;
+  let draftEdited = false;
+  input.addEventListener('input', () => { draftEdited = true; });
 
   function reset() {
     generation++;
     form.reset();
+    draftEdited = false;
     button.disabled = true;
     ui.clear(status);
     projectActual = null;
@@ -31,12 +34,16 @@ export function mountProjectCostPlan(sb, panel, getScope) {
     const { project, actor, owner } = getScope();
     if (!owner || !project || !actor || !panel.open) return;
     const current = ++generation;
+    const sameScope = () => {
+      const next = getScope();
+      return current === generation && next.owner && next.project === project && next.actor === actor && panel.open;
+    };
     button.disabled = true;
     ui.text(status, 'loading');
     try {
       const { data, error } = await sb.from('sbuild_project_cost_plans').select('planned_cents')
         .eq('project_id', project).order('recorded_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle();
-      if (current !== generation) return;
+      if (!sameScope()) return;
       if (error) throw error;
       button.disabled = false;
       if (!data) {
@@ -46,7 +53,7 @@ export function mountProjectCostPlan(sb, panel, getScope) {
       const cents = Number(data.planned_cents);
       const comparison = compareProjectCosts(cents, projectActual);
       if (!comparison) throw new Error('Некоректний бюджет.');
-      input.value = (cents / 100).toFixed(2);
+      if (!draftEdited) input.value = (cents / 100).toFixed(2);
       const { differenceCents } = comparison;
       ui.text(status, 'line', t => ({
         message: currency.format(cents / 100),
@@ -55,7 +62,7 @@ export function mountProjectCostPlan(sb, panel, getScope) {
             { message: currency.format(Math.abs(differenceCents) / 100) }),
       }));
     } catch {
-      if (current === generation) ui.text(status, 'unavailable');
+      if (sameScope()) ui.text(status, 'unavailable');
     }
   }
 
@@ -73,11 +80,13 @@ export function mountProjectCostPlan(sb, panel, getScope) {
       return;
     }
     const current = ++generation;
+    const submitted = input.value;
     button.disabled = true;
     try {
       const { error } = await sb.from('sbuild_project_cost_plans').insert({ project_id: project, planned_cents: cents });
       if (current !== generation) return;
       if (error) throw error;
+      if (input.value === submitted) draftEdited = false;
       await show();
     } catch {
       if (current === generation) {
