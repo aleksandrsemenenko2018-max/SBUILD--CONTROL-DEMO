@@ -87,6 +87,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
   const stateLabel = (t, state) => t('assignments.' + state);
   let generation = 0;
   let loadedPredecessors = null;
+  let priorityScope;
 
   function predecessorOptions(scope, zone, taskId) {
     return [...scope.tasks.values()].filter(candidate => {
@@ -113,6 +114,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
 
   function reset() {
     generation += 1;
+    priorityScope = undefined;
     panel.open = false;
     form.reset();
     form.classList.add('hidden');
@@ -336,19 +338,25 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     ui.clear(feedback);
     form.classList.add('hidden');
     priority.disabled = true;
-    priority.value = 'normal';
     priority.closest('label').classList.add('hidden');
     list.replaceChildren();
     loadedPredecessors = null;
     if (!user || !profile?.active || !projects.length) {
       ui.text(feedback, 'noProjects');
       project.replaceChildren();
+      priorityScope = undefined;
+      priority.value = 'normal';
       return;
     }
 
     const manager = ['owner', 'foreman'].includes(profile.role);
     fill(project, projects);
     const projectId = project.value;
+    const nextPriorityScope = manager ? JSON.stringify([user.id,profile.role,projectId]) : null;
+    const keepUrgent = nextPriorityScope && priorityScope === nextPriorityScope &&
+      (draftPriority ?? priority.value) === 'urgent';
+    priorityScope = nextPriorityScope;
+    priority.value = keepUrgent ? 'urgent' : 'normal';
     ui.text(feedback, 'loading');
     const loadTasks = async () => {
       const fields = 'id,project_id,zone_id,assigned_to,title,due_on,status,report_id,instruction_text,' +
@@ -387,7 +395,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     form.classList.toggle('hidden', !manager);
     if (manager) {
       priority.disabled = !tasks.hasPriorityField;
-      if (!priority.disabled && draftPriority === 'urgent') priority.value = draftPriority;
+      if (priority.disabled) priority.value = 'normal';
       priority.closest('label').classList.toggle('hidden', priority.disabled);
       fill(form.elements.zone_id, zones, 'chooseZone', ui);
       fill(form.elements.assigned_to, [...roster].map(([id, name]) => ({ id, name })), 'chooseWorker', ui);

@@ -1544,3 +1544,32 @@ test('an unavailable linked report cannot silently turn a checklist draft into a
     assert.equal(written[0].report_id,null);
   },{panelSelector:'#sbuildControlAnalytics'});
 });
+
+test('assignment refresh preserves an urgent draft only in the same project context',async()=>{
+  const otherId='00000000-0000-4000-8000-000000000610';
+  const updates=[];
+  await openRolePanel('foreman',({method,pathname,body})=>{
+    if(method==='GET'&&pathname==='/rest/v1/sbuild_projects')return {json:[
+      {id:projectId,name:'Перший об’єкт'},{id:otherId,name:'Другий об’єкт'},
+    ]};
+    if(method==='GET'&&pathname===assignmentPath)return {json:[]};
+    if(method==='POST'&&pathname===assignmentPath){updates.push(body);return {status:201};}
+    if(method==='POST'&&pathname==='/rest/v1/rpc/sbuild_work_assignment_roster')
+      return {json:[{user_id:workerId,full_name:'QA'}]};
+  },async(panel,page)=>{
+    const form=panel.locator('form');
+    const priority=form.getByLabel('Терміновість');
+    await priority.selectOption('urgent');
+    await form.getByLabel('Назва роботи').fill('Незбережена термінова робота');
+    const read=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname===assignmentPath);
+    await panel.getByRole('button',{name:'Оновити завдання'}).click();
+    await read;
+    await priority.waitFor({state:'visible'});
+    assert.equal(await priority.inputValue(),'urgent');
+    assert.equal(await form.getByLabel('Назва роботи').inputValue(),'Незбережена термінова робота');
+    await panel.locator('#assignmentProject').selectOption(otherId);
+    await priority.waitFor({state:'visible'});
+    assert.equal(await priority.inputValue(),'normal');
+    assert.deepEqual(updates,[]);
+  });
+});
