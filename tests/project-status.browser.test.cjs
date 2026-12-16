@@ -87,3 +87,42 @@ test('filters active and completed project cards without changing the available 
     await browser.close();
   }
 });
+
+test('a confirmed project status survives a failed refresh without offering another write', async () => {
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No real server request expected');});
+  try {
+    const {page}=flow;
+    await page.route(siteOrigin+'/qa-project-status-refresh.html',route=>route.fulfill({
+      contentType:'text/html; charset=utf-8',body:'<!doctype html><article></article>'
+    }));
+    await page.goto(siteOrigin+'/qa-project-status-refresh.html');
+    await page.evaluate(async()=>{
+      const {mountProjectLifecycle}=await import('/modules/project-lifecycle.js');
+      const card=document.querySelector('article');
+      globalThis.calls=[];
+      mountProjectLifecycle(card,{id:'synthetic-project',status:'active'},{
+        isCurrent:()=>true,
+        change:async args=>{calls.push(['write',args]);},
+        refresh:async()=>{
+          calls.push(['read']);
+          if (calls.filter(([kind])=>kind==='read').length===1) throw Error('Temporary read failure');
+          card.replaceChildren('Завершений');
+        }
+      });
+    });
+    const complete=page.getByRole('button',{name:'Позначити завершеним'});
+    page.once('dialog',dialog=>dialog.accept());
+    await complete.click();
+    await page.waitForFunction(()=>globalThis.calls.length===2);
+    await page.waitForFunction(()=>document.querySelector('[role=status]').textContent.length>0);
+    assert.match(await page.getByRole('status').innerText(),/Стан об’єкта змінено/);
+    assert.equal(await complete.isDisabled(),true);
+    await page.getByRole('button',{name:'Оновити список об’єктів'}).click();
+    await page.getByText('Завершений',{exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>globalThis.calls),[
+      ['write',{p_project_id:'synthetic-project',p_expected:'active',p_next:'completed'}],['read'],['read'],
+    ]);
+    flow.assertClean();
+  } finally { await flow.context.close(); await browser.close(); }
+});
