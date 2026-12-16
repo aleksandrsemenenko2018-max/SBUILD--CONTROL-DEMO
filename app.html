@@ -1171,10 +1171,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div class="grid" data-reference-pair><label>Матеріал для підготовки<select><option value="">Оберіть матеріал</option></select></label><label>Другий матеріал<select><option value="">Оберіть матеріал</option></select></label></div>
 <p role="status" data-reference-result></p>
 <details data-reference-primer>
-<summary>Основа та ґрунтівка CT 17</summary>
-<form>
-<label>Тип основи<select name="substrate" required><option value="">Оберіть тип</option><option value="mineral">Мінеральна</option><option value="other">Інша або невідома</option></select></label>
-<label>Вбирання основи<select name="absorption" required><option value="">Вкажіть вбирання</option><option value="absorbent">Вбирає</option><option value="unknown">Не встановлено або не вбирає</option></select></label>
+<summary>Основа та ґрунтівка</summary>
+<form><label>Ґрунтівка<select name="primerProduct"><option value="ct17">CT 17 · просочувальна</option><option value="ct19">CT 19 · контактна</option><option value="ct16">CT 16 · під декоративну штукатурку</option></select></label>
+<label>Наступне покриття<select name="finish"><option value="">Не вказано</option><option value="plaster">Штукатурка</option><option value="decorative">Декоративна штукатурка</option><option value="other">Інше</option></select></label>
+<label>Тип основи<select name="substrate" required><option value="">Оберіть тип</option><option value="mineral">Мінеральна</option><option value="concrete">Щільний бетон</option><option value="other">Інша або невідома</option></select></label>
+<label>Вбирання основи<select name="absorption" required><option value="">Вкажіть вбирання</option><option value="absorbent">Вбирає</option><option value="dense">Щільна, слабо вбирає</option><option value="unknown">Не встановлено</option></select></label>
 <label>Стан основи<select name="condition" required><option value="">Оберіть стан</option><option value="prepared">Підготовлена за технічним листом</option><option value="unchecked">Не перевірено</option></select></label>
 <button type="submit">Звірити умови застосування</button>
 </form>

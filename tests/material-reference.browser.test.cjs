@@ -59,6 +59,13 @@ test('shows a conditional manufacturer rate, compatibility, and a verified packa
     await primer.getByRole('button', { name: 'Звірити умови застосування' }).click();
     await primer.getByText(/підтвердження сумісності в довіднику немає/).waitFor();
 
+    await primer.getByLabel('Ґрунтівка', { exact:true }).selectOption('ct16');
+    await primer.getByLabel('Наступне покриття').selectOption('decorative');
+    await primer.getByLabel('Стан основи').selectOption('prepared');
+    await primer.getByRole('button', { name: 'Звірити умови застосування' }).click();
+    await primer.getByText(/Підготовлена мінеральна основа під декоративну штукатурку/).waitFor();
+    assert.match(await primer.getByRole('link').getAttribute('href'), /ceresit-ct-16/);
+
     const scan = catalog.locator('[data-reference-scan]');
     await scan.locator(':scope > summary').click();
     await scan.locator('[name="code"]').fill('4003982245694');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkMaterialPair, findMaterialByBarcode, materialReference, readMaterialPhoto, searchMaterialDocumentation } from '../modules/material-reference.js';
+import { checkPrimerSubstrate, checkMaterialPair, findMaterialByBarcode, materialReference, readMaterialPhoto, searchMaterialDocumentation } from '../modules/material-reference.js';
 
 test('accepts only a documented manufacturer system and keeps unknown pairs unresolved', () => {
   for (const pair of [['ct17', 'cl51'], ['cl51', 'ct17']]) {
@@ -104,4 +104,14 @@ test('finds distinct finish, plaster, paint and primer cards without assuming ra
  assert.match(materialReference.find(x=>x.id==='acryl-putz-st10').type, /Гіпсова/u);
  assert.equal(checkMaterialPair('ct19','ct54').state,'unknown');
  assert.equal(checkMaterialPair('ct16','ct48').state,'unknown');
+});
+
+test('only compares verified combinations of primer, substrate and intended finish', () => {
+ const base = { condition:'prepared', absorption:'dense', substrate:'concrete', finish:'plaster' };
+ assert.equal(checkPrimerSubstrate({ ...base, product:'ct19' }).state,'documented');
+ assert.equal(checkPrimerSubstrate({ ...base, product:'ct19', condition:'unchecked' }).state,'unknown');
+ assert.equal(checkPrimerSubstrate({ ...base, product:'ct19', absorption:'unknown' }).state,'unknown');
+ assert.equal(checkPrimerSubstrate({ ...base, product:'ct16', finish:'decorative', substrate:'mineral' }).state,'documented');
+ assert.equal(checkPrimerSubstrate({ ...base, product:'ct16', substrate:'mineral' }).state,'unknown');
+ assert.equal(checkPrimerSubstrate({ ...base, product:'unverified' }).state,'unknown');
 });

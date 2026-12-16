@@ -152,6 +152,22 @@ export function checkCt17Substrate({ substrate, absorption, condition }) {
   return { state: 'unknown', source, text: 'Для цих умов підтвердження сумісності в довіднику немає.' };
 }
 
+export function checkPrimerSubstrate({ product, substrate, absorption, condition, finish }) {
+  if (!product || product === 'ct17') return checkCt17Substrate({ substrate, absorption, condition });
+  const primer = productById.get(product);
+  if (!['ct19','ct16'].includes(product)) return { state: 'unknown', text: 'Цієї ґрунтівки немає в матриці.' };
+  const source = primer.technicalSheet || primer.source;
+  if (condition === 'prepared' && product === 'ct19'
+      && substrate === 'concrete' && absorption === 'dense' && finish === 'plaster') {
+    return { state: 'documented', source, text: 'Підготовлений щільний бетон під штукатурку є одним із застосувань CT 19.' };
+  }
+  if (condition === 'prepared' && product === 'ct16'
+      && substrate === 'mineral' && ['dense','absorbent'].includes(absorption) && finish === 'decorative') {
+    return { state: 'documented', source, text: 'Підготовлена мінеральна основа під декоративну штукатурку відповідає застосуванню CT 16.' };
+  }
+  return { state: 'unknown', source, text: 'Для цих умов підтвердження сумісності в довіднику немає.' };
+}
+
 export function findMaterialByBarcode(value) {
   if (typeof value !== 'string' || !/^\d{13}$/.test(value.trim())) return null;
   const code = value.trim();
@@ -279,12 +295,13 @@ export function renderMaterialReference(root) {
     primerForm.addEventListener('change', () => { result.replaceChildren(); });
     primerForm.addEventListener('submit', event => {
       event.preventDefault();
-      const { substrate, absorption, condition } = primerForm.elements;
-      const answer = checkCt17Substrate({
+      const { primerProduct, substrate, absorption, condition, finish } = primerForm.elements;
+      const answer = checkPrimerSubstrate({
+        product: primerProduct?.value, finish: finish?.value,
         substrate: substrate.value, absorption: absorption.value, condition: condition.value,
       });
       result.textContent = answer.text + ' ';
-      link(result, 'Технічний лист CT 17', answer.source);
+      if (answer.source) link(result, 'Технічний лист ' + (primerProduct?.selectedOptions[0]?.textContent || 'CT 17').split(' · ')[0], answer.source);
     });
   }
 }
