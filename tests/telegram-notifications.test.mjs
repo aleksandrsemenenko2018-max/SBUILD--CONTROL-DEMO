@@ -120,6 +120,20 @@ test('the customer report notice sends no project, report or financial informati
   assert.equal(calls.filter(([operation]) => operation === 'sendMessage').length, 1);
 });
 
+test('customer report notice uses only an approved static cabinet link without previews', async () => {
+  const safe='https://customer-preview.example.invalid/app.html';
+  for(const [value,expected] of [[safe,safe],[safe+'?token=private',null],['http://example.invalid/app.html',null]]) {
+    const { fetcher } = simulate(body=>{
+      assert.equal(body.text, 'У вашому кабінеті доступний звіт S-BUILD Control.'+(expected?'\n'+expected:''));
+      assert.deepEqual(body.link_preview_options, expected?{is_disabled:true}:undefined);
+      assert.ok(!JSON.stringify(body).includes('private-report.example.invalid'));
+      return Response.json({ ok:true,result:{message_id:15} });
+    },{entity:'customer_report',payload:{url:'https://private-report.example.invalid',amount:199}});
+    const result=await handleTelegramNotifications(request(),{...config,customerCabinetUrl:value},fetcher);
+    assert.equal((await result.json()).sent,1);
+  }
+});
+
 test('unknown payload versions are skipped without contacting the provider', async () => {
   const { fetcher, calls } = simulate(() => assert.fail('Unexpected provider request'), { version: 2 });
   const response = await handleTelegramNotifications(request(), config, fetcher);

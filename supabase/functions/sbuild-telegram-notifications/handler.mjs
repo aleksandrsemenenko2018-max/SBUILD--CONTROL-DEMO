@@ -21,14 +21,25 @@ async function authorized(expected, supplied) {
   return left.reduce((difference, byte, index) => difference | (byte ^ right[index]), 0) === 0;
 }
 
-async function notify(fetcher, botToken, chatId, message) {
+function signedInCustomerCabinet(raw) {
+  if(typeof raw!=='string' || raw.length>512) return null;
+  try {
+    const url=new URL(raw);
+    if(url.protocol!=='https:' || url.username || url.password || url.port || url.search || url.hash ||
+       url.pathname!=='/app.html') return null;
+    return url.href;
+  } catch { return null; }
+}
+
+async function notify(fetcher, botToken, chatId, message, suppressPreview = false) {
   try {
     const response = await fetcher(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(5000),
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text: message }),
+      body: JSON.stringify({ chat_id: chatId, text: message,
+        ...(suppressPreview ? { link_preview_options: { is_disabled:true } } : {}) }),
     });
     const body = await response.json();
     const messageId = body?.result?.message_id;
@@ -86,11 +97,14 @@ export async function handleTelegramNotifications(request, config, fetcher = fet
     if (message && event.entity_type === 'report' && await rpc('telegram_is_report_return', lease) === true) {
       message = 'Звіт про роботи повернено на доопрацювання. Перегляньте його в застосунку.';
     }
+    const cabinet=message && event.entity_type==='customer_report'
+      ? signedInCustomerCabinet(config.customerCabinetUrl) : null;
+    if (cabinet) message += '\n' + cabinet;
     for (let index = 0; index < 8; index += 1) {
       const [recipient] = await rpc('reserve_telegram_notification_delivery', lease);
       if (!recipient) break;
       const delivery = message && /^[1-9]\d{0,18}$/.test(typeof recipient.chat_id === "string" ? recipient.chat_id : "")
-        ? await notify(fetcher, config.botToken, recipient.chat_id, message)
+        ? await notify(fetcher, config.botToken, recipient.chat_id, message, Boolean(cabinet))
         : { result: 'skipped' };
       if (delivery.retryAfter != null) {
         const deferred = await rpc('defer_telegram_notification', {
