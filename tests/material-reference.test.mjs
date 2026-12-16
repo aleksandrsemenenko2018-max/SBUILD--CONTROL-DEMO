@@ -16,7 +16,7 @@ test('accepts only a documented manufacturer system and keeps unknown pairs unre
 });
 
 test('catalog cites only official sites and leaves unverifiable rates blank', () => {
-  const hosts = new Set(['knauf.com', 'www.ceresit.ua', 'datasheets.tdx.henkel.com']);
+  const hosts = new Set(['knauf.com', 'www.ceresit.ua', 'datasheets.tdx.henkel.com', 'baumit.ua', 'www.sniezka.ua', 'farbex.ua', 'www.caparol.ua']);
   for (const product of materialReference) {
     for (const url of [product.source, product.technicalSheet].filter(Boolean)) {
       const source = new URL(url);
@@ -92,4 +92,16 @@ test('finds indexed manufacturer documentation by brand, model and material type
   assert.deepEqual(searchMaterialDocumentation('армувальна стрічка').map(product => product.id), ['kurt']);
   assert.deepEqual(searchMaterialDocumentation('Ceresit CT-170'), []);
   assert.equal(searchMaterialDocumentation('  ').length, materialReference.length);
+});
+
+test('finds distinct finish, plaster, paint and primer cards without assuming rate or cross-system compatibility', () => {
+ const examples = [["baumit-mpi25","Baumit MPI 25"],["acryl-putz-st10","Śnieżka ACRYL-PUTZ ST10 Start"],["knauf-polymer-finish","Knauf Polymer Finish"],["farbex-acrylic-filler","Farbex фінішна акрилова шпаклівка"],["caparol-latex-satin-20","Caparol Latex Satin 20"],["ct48","Ceresit CT 48 Silicone Self Clean"],["ct54","Ceresit CT 54 Silicate Aero"],["ct19","Ceresit CT 19 Бетонконтакт"],["ct16","Ceresit CT 16 Quartzcontact"]];
+ for (const [id, name] of examples) {
+   const card = searchMaterialDocumentation(name).find(item => item.id === id);
+   assert.ok(card?.note);
+   assert.equal(card.consumption, undefined);
+ }
+ assert.match(materialReference.find(x=>x.id==='acryl-putz-st10').type, /Гіпсова/u);
+ assert.equal(checkMaterialPair('ct19','ct54').state,'unknown');
+ assert.equal(checkMaterialPair('ct16','ct48').state,'unknown');
 });
