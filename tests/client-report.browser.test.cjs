@@ -1257,3 +1257,39 @@ test('a report notice is queued only by explicit action for an allowed customer'
     await browser.close();
   }
 });
+
+test('customer network warning and report empty state follow language without refetching', async () => {
+  const browser = await launchBrowser();
+  const flow = await openPage(browser, request => {
+    const { pathname } = request;
+    if (pathname.endsWith('/sbuild_customer_visible_projects')) return { status: 503, json: { message: 'Unavailable in QA' } };
+    if (pathname.endsWith('/sbuild_customer_hidden_work_projects')) return { json: [{ project_id: projectId, name: 'Об’єкт QA' }] };
+    if (/\/sbuild_customer_(?:request_projects|report_snapshots|hidden_work_archive)$/.test(pathname)) return { json: [] };
+    return mock(request, 'client');
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill(user.email);
+    await page.locator('#password').fill('fake-password');
+    await page.locator('#login button').first().click();
+    const cabinet = page.locator('#sbuildCustomerCabinet');
+    const language = page.locator('[data-app-language]');
+    await cabinet.getByText('Для цього об’єкта немає доступних звітів.', { exact: true }).waitFor();
+    await cabinet.getByText('Не вдалося перевірити частину об’єктів. Спробуйте оновити.', { exact: true }).waitFor();
+    const feedCount = () => flow.seen.filter(row => row.pathname.includes('/sbuild_customer_')).length;
+    const before = feedCount();
+    await language.selectOption('en');
+    assert.equal(await cabinet.getByText('No reports are available for this project.', { exact: true }).count(), 1);
+    assert.equal(await cabinet.getByText('Some projects could not be checked. Try refreshing.', { exact: true }).count(), 1);
+    assert.equal(await cabinet.locator('select option').textContent(), 'Об’єкт QA');
+    await language.selectOption('ru');
+    assert.equal(await cabinet.getByText('Для этого объекта нет доступных отчётов.', { exact: true }).count(), 1);
+    assert.equal(feedCount(), before);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

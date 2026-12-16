@@ -2,6 +2,7 @@ import { mountCustomerRequests } from "./customer-requests.js";
 import { customerHiddenPhotoBlob } from "./customer-hidden-archive.js";
 import { appendCustomerRechecks } from "./customer-volume-recheck.js";
 import { readClientReportSnapshot, renderClientReport } from './client-report.js';
+import { localizedUi } from './app-language.js';
 
 const quantityFormat = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 6 });
 
@@ -30,6 +31,7 @@ function renderPublishedProgress(doc, reports) {
 }
 
 export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs = 12_000 }) {
+  const ui = localizedUi(panel.ownerDocument, 'customer');
   const select = panel.querySelector('select');
   const status = panel.querySelector('[role=status]');
   const result = panel.querySelector('[data-customer-reports]');
@@ -62,9 +64,9 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
     select.replaceChildren();
     requestProjects = new Set();
     customerRequests.sync();
-    status.textContent = '';
+    ui.clear(status);
     membershipNotice.hidden = true;
-    membershipNotice.textContent = '';
+    ui.clear(membershipNotice);
     result.replaceChildren();
   }
 
@@ -75,7 +77,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
     clearArchive();
     const request = ++generation;
     result.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     if (!actor || !project) return;
     const current = () => generation === request && getActor() === actor && select.value === project;
     void (async () => {
@@ -128,11 +130,11 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
         result.append(details);
       }
       result.prepend(renderPublishedProgress(panel.ownerDocument, verifiedReports));
-      if (!data.length) status.textContent = 'Для цього об’єкта немає доступних звітів.';
+      if (!data.length) ui.text(status, 'noReports');
     } catch {
       if (current()) {
         result.replaceChildren();
-        status.textContent = 'Звіти недоступні. Спробуйте оновити.';
+        ui.text(status, 'reportsUnavailable');
       }
     }
   }
@@ -164,7 +166,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
     if (!actor) return;
     const request = generation;
     panel.hidden = false;
-    status.textContent = 'Завантажуємо об’єкти…';
+    ui.text(status, 'loadingProjects');
     try {
       const results = await Promise.allSettled([
         'sbuild_customer_visible_projects',
@@ -179,11 +181,8 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
       if (reportProjects === null && archiveProjects === null && requestMemberships === null) throw new Error();
       const incomplete = [reportProjects, archiveProjects, requestMemberships].some(rows => rows === null);
       if (incomplete) {
-        const locale = panel.ownerDocument.documentElement.lang;
         membershipNotice.hidden = false;
-        membershipNotice.textContent = locale === 'en' ? 'Some projects could not be checked. Try refreshing.'
-          : locale === 'ru' ? 'Не удалось проверить часть объектов. Попробуйте обновить.'
-            : 'Не вдалося перевірити частину об’єктів. Спробуйте оновити.';
+        ui.text(membershipNotice, 'partialMembership');
       }
       const visible = new Map((reportProjects ?? []).map(row => [row.project_id, row]));
       for (const row of archiveProjects ?? []) visible.set(row.project_id, row);
@@ -194,10 +193,10 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
       const data = [...visible.values()];
       select.replaceChildren(...data.map(row => new Option(row.name, row.project_id)));
       if (data.some(row => row.project_id === previous)) select.value = previous;
-      if (!data.length) { status.textContent = incomplete ? '' : 'Немає доступних об’єктів.'; return; }
+      if (!data.length) { if (incomplete) ui.clear(status); else ui.text(status, 'noProjects'); return; }
       await loadReports();
     } catch {
-      if (request === generation && getActor() === actor) status.textContent = 'Об’єкти недоступні. Спробуйте оновити.';
+      if (request === generation && getActor() === actor) ui.text(status, 'projectsUnavailable');
     }
   }
 
