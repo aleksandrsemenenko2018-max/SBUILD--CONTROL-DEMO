@@ -35,6 +35,20 @@ function verifyManifest(bytes, gitSha, expectedHash) {
   return data.files;
 }
 
+// Check direct local script references actually used by the pinned app entry.
+// This is deliberately not a transitive JS dependency scanner.
+function appBootstrapModules(html) {
+  const referenced=new Set();
+  for(const [,attributes,body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/giu)){
+    const source=/(?:^|\s)src\s*=\s*(['"])(?:\.?\/)?(modules\/[\w][\w.-]*[.]js)\1/iu.exec(attributes);
+    if(source)referenced.add(source[2]);
+    if(!/(?:^|\s)type\s*=\s*(['"])module\1(?:\s|$)/iu.test(attributes))continue;
+    for(const match of body.matchAll(/^[\t ]*import[\t ]+(?:[^;\r\n]*?\bfrom[\t ]*)?(['"])(?:\.?\/)?(modules\/[\w][\w.-]*[.]js)\1(?=[\t ]*(?:;|$))/gmu))
+      referenced.add(match[2]);
+  }
+  return [...referenced].sort();
+}
+
 async function getPinned(request,url,file) {
   const response=await request(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000)});
   if (!response?.ok || response.redirected || (response.url && response.url!==url.href)) throw Error('response');
@@ -85,7 +99,7 @@ export async function preflightPrivateAcceptance(raw, {
   if(!artifactOnly&&(plan.conflicts.length||plan.unresolved.length||plan.checklist.some(row=>row.state!=='verified')))
     return blocked('SCHEMA_NOT_VERIFIED');
 
-  const recorded=new Map();
+  const recorded=new Map(), declaredFiles=new Set(files.map(file=>file.path));
   try{
     const manifestUrl=new URL('sbuild-build-manifest.json',preview);
     await getPinned(request,manifestUrl,{bytes:manifestBytes.length,sha256:raw.expectedManifestSha256});
@@ -96,8 +110,11 @@ export async function preflightPrivateAcceptance(raw, {
         if(content.includes(productionRef)||hasPrivilegedClientCredential(content))throw Error('production');
         const keys=[...content.matchAll(/sb_publishable_[A-Za-z0-9_-]+/gu)];
         if(keys.some(([key])=>key!==raw.publishableKey))throw Error('key');
-        if(file.path==='app.html'&&(!content.includes(auth.origin)||!content.includes(raw.publishableKey)))
-          throw Error('auth-binding');
+        if(file.path==='app.html'){
+          if(!content.includes(auth.origin)||!content.includes(raw.publishableKey))throw Error('auth-binding');
+          const missingFiles=appBootstrapModules(content).filter(path=>!declaredFiles.has(path));
+          if(missingFiles.length)return { ...blocked('APP_BOOTSTRAP_NOT_PINNED'),missingFiles };
+        }
       }
       if(file.path==='app.html'||file.path==='sbuild-config.json') recorded.set(url.href,record);
     }
