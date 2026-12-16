@@ -26,7 +26,10 @@ test('the monthly finance table switches language at mobile width without changi
        {kind:'customer_advance',occurred_on:'2026-11-25',amount_cents:'31',reversed:false}
      ];
      window.financeReads=[];
-     const supabase={from(table){
+     const supabase={async rpc(name,params){
+       window.financeReads.push({name,params});
+       return {error:null,data:[{cost_cents:'20',customer_value_cents:'2',margin_cents:'-18',priced_issues:1,unpriced_issues:0}]};
+     },from(table){
        const query=[];
        return {
         select(fields){query.push(['select',fields]);return this},
@@ -61,5 +64,12 @@ test('the monthly finance table switches language at mobile width without changi
    assert.equal(reads.length,1);
    assert.equal(reads[0].table,'sbuild_project_finance_history');
    assert.ok(reads[0].query.some(x=>x.join(':')==='eq:project_id:p'));
+   await page.getByRole('combobox',{name:'Metric'}).selectOption('material-issues');
+   await page.getByText('Estimated margin · -18 test-cents',{exact:true}).waitFor();
+   await page.locator('[data-app-language]').selectOption('uk');
+   assert.equal(await page.getByText('Розрахункова маржа · -18 test-cents',{exact:true}).count(),1);
+   assert.deepEqual((await page.evaluate(()=>window.financeReads)).at(-1),{
+      name:'sbuild_material_issue_margin', params:{p_project_id:'p',p_start:'2026-11-01',p_end:'2026-11-30'}
+   });
  }finally{await browser.close();}
 });

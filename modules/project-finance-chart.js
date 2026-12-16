@@ -71,7 +71,8 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
   const translate=(key,params)=>translateAppText(language?.language,'financeChart.'+key,params);
   const label=(node,key,params)=>{
     if(language)language.setText(node,'financeChart.'+key,params);
-    else node.textContent=translate(key,typeof params==='function'?params():params);
+    else node.textContent=translate(key,typeof params==='function'
+      ?params((token,parameters)=>translateAppText('uk',token,parameters)):params);
     return node;
   };
   mode.add(label(new Option('','material-issues'),'material'));
@@ -214,7 +215,10 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
           ['issueMargin', totals.margin_cents]
         ];
         const summary = make('ul');
-        for(const [key,value] of amounts){const item=make('li');item.append(text('span',key),' · '+formatCents(BigInt(value)));summary.append(item)}
+        for(const [key,value] of amounts){
+          const amount=formatCents(BigInt(value));
+          summary.append(text('li','valueLine',t=>({name:t('financeChart.'+key),message:amount})));
+        }
         const context=make('p');
         context.append(text('span','priceCount',{count:totals.priced_issues}),' ',
           text('span','noPriceCount',{count:totals.unpriced_issues}),' ',text('span','estimate'));

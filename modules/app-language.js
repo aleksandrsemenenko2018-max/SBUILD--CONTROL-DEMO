@@ -6,6 +6,7 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'financeChart.valueLine': ['{name} · {message}', '{name} · {message}', '{name} · {message}'],
   'financeChart.section': ["Графіки за період","Графики за период","Period charts"],
   'financeChart.from': ["Від","С","From"],
   'financeChart.to': ["До","По","To"],
