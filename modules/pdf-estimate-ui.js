@@ -1,5 +1,5 @@
 import { mountEstimateImportPanel } from './estimate-import-panel.js';
-import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
+import { buildReviewedEstimate, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
 import { maxEstimateCsvBytes, readEstimateCsv } from './estimate-csv-import.js';
 import { readEstimateXlsx } from './estimate-xlsx-import.js';
@@ -22,6 +22,7 @@ let selection = 0;
 let csvVersion = 0;
 let sourceReferences = [];
 let storedPdf = null;
+let activePdfRead = null;
 
 function field(type, value, label, update) {
   const input = document.createElement('input');
@@ -139,6 +140,10 @@ export function setStoredPdf(file) {
 pdfInput.addEventListener('change', () => {
   storedPdf = null;
   selection++;
+  const previous = activePdfRead;
+  activePdfRead = null;
+  if (previous) void disposePdfRead(previous);
+  analyse.disabled = false;
   rows.length = 0;
   sourceReferences = [];
   materialForm.reset();
@@ -190,6 +195,12 @@ csvImport.addEventListener('click', async () => {
   }
 });
 
+function disposePdfRead(read) {
+  if (!read.loading) return Promise.resolve();
+  if (!read.disposal) read.disposal = Promise.resolve().then(() => read.loading.destroy()).catch(() => {});
+  return read.disposal;
+}
+
 analyse.addEventListener('click', async () => {
   const file = getSelectedPdf();
   if (!file || file.size > 20 * 1024 * 1024) {
@@ -199,14 +210,18 @@ analyse.addEventListener('click', async () => {
   const current = ++selection;
   analyse.disabled = true;
   status.textContent = 'Читаємо текст PDF…';
-  let loading;
+  const read = {loading:null,disposal:null};
+  activePdfRead = read;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
+    if (current !== selection) return;
     if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new Error('Невірний формат PDF.');
     const pdfjs = await import(endpoint + 'pdf.mjs');
+    if (current !== selection) return;
     pdfjs.GlobalWorkerOptions.workerSrc = endpoint + 'pdf.worker.mjs';
-    loading = pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true, useSystemFonts: false });
-    const document = await loading.promise;
+    read.loading = pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true, useSystemFonts: false });
+    const document = await read.loading.promise;
+    if (current !== selection) return;
     if (document.numPages > 60) throw new Error('Для аналізу оберіть PDF до 60 сторінок.');
     const pages = [];
     let extractedItems = 0;
@@ -222,7 +237,7 @@ analyse.addEventListener('click', async () => {
     drawRows();
     sourceReferences = result.references;
     pdfInput.dispatchEvent(new Event('sbuild:pdf-read'));
-    references.textContent = result.references.map(row => 'С. ' + row.page + ' · ' + row.source).join('\n');
+    references.textContent = result.references.map(describeEstimateReference).join('\n');
     status.textContent = rows.length
       ? 'Знайдено позицій: ' + rows.length + '. Перевірте джерела та позначте погоджені рядки.'
       : pages.some(page => page.rows.length)
@@ -231,9 +246,9 @@ analyse.addEventListener('click', async () => {
   } catch (error) {
     if (current === selection) status.textContent = 'Не вдалося прочитати PDF. ' + error.message;
   } finally {
-    try {
-      await loading?.destroy().catch(() => {});
-    } finally {
+    await disposePdfRead(read);
+    if (activePdfRead === read) {
+      activePdfRead = null;
       analyse.disabled = false;
     }
   }

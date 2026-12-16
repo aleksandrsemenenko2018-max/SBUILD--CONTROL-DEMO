@@ -168,7 +168,7 @@ export function estimateCandidates(pages) {
     for (const row of rows ?? lines.map(source => ({ source }))) {
       const { source } = row;
       if (row.orientationReference) {
-        references.push({page,source});
+        references.push({page,source,reason:'orientation'});
         continue;
       }
       const line = source.trim().replace(/\s+/g, ' ');
@@ -207,7 +207,7 @@ export function estimateCandidates(pages) {
           const { operands, ...result } = value;
           const basis = sourceBasis(result.label, result.quantity, result.unit, 'Розрахунок за розмірами PDF: ' + operands);
           candidates.push({ page, source: evidence, kind: 'work', ...result, basis, ...room });
-        } else references.push({ page, source: evidence });
+        } else references.push({ page, source: evidence, reason:value ? 'total' : 'geometry' });
         continue;
       }
 
@@ -237,12 +237,24 @@ export function estimateCandidates(pages) {
         candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, basis, ...room,
           kind: /^(матеріал|material)\s*:/iu.test(label) ? 'material' : 'work' });
       } else if (coordinates || ambiguousNumber || (label && aggregateLabel.test(label)) || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
-        references.push({ page, source: evidence });
+        const reason = ambiguousNumber ? 'number' : label && aggregateLabel.test(label) ? 'total' : null;
+        references.push({ page, source: evidence, ...(reason ? {reason} : {}) });
       }
       if (coordinates) coordinates.y = row.y;
     }
   }
   return { candidates, references };
+}
+
+const referenceReason=Object.freeze({
+  orientation:'Позначка повернута відносно таблиці',
+  total:'Підсумок, а не окрема робота',
+  geometry:'Не підтверджено потрібні розміри чи одиниці',
+  number:'Запис обсягу неоднозначний',
+});
+
+export function describeEstimateReference({page,source,reason}) {
+  return 'С. ' + page + ' · ' + (Object.hasOwn(referenceReason,reason) ? referenceReason[reason] + ' · ' : '') + source;
 }
 
 export function buildReviewedEstimate(candidates, audience) {

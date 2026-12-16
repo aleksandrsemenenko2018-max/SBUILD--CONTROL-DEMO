@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { workbookParts } from '../modules/spreadsheet.js';
-import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedLines, positionedRows } from '../modules/pdf-estimate.js';
+import { buildReviewedEstimate, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedLines, positionedRows } from '../modules/pdf-estimate.js';
 
 test('groups PDF text into positional table rows', () => {
   const at = (str, x, y, width) => ({ str, transform: [1, 0, 0, 1, x, y], width });
@@ -218,4 +218,12 @@ test('rotated drawing annotations remain reference-only and cannot fill a horizo
  assert.deepEqual(candidates.map(({label,quantity})=>[label,quantity]),[['Verified panel',1.6]]);
  assert.ok(references.some(row=>row.page===12&&row.source==='800'));
  assert.ok(references.some(row=>row.page===12&&row.source==='Rotated label 99 м²'));
+});
+
+test('PDF review explains why evidence does not become a measured item',()=>{
+  const {references}=estimateCandidates([{page:6,lines:['Разом 15 м²','Фарбування 1 200 м²']}]);
+  assert.deepEqual(references.map(describeEstimateReference),[
+   'С. 6 · Підсумок, а не окрема робота · Разом 15 м²',
+   'С. 6 · Запис обсягу неоднозначний · Фарбування 1 200 м²',
+  ]);
 });

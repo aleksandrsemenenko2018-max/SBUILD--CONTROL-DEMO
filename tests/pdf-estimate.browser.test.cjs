@@ -658,3 +658,56 @@ test('opens a private project PDF in the page viewer and removes it when the pro
     await browser.close();
   }
 });
+
+test('replacing a stalled PDF cancels that read and leaves the next file usable', async () => {
+  const browser = await launchBrowser();
+  const flow=await openPage(browser,()=>undefined);
+  try {
+    const {page}=flow;
+    await page.route('https://esm.sh/pdfjs-dist@4.10.38/legacy/build/pdf.mjs',route=>route.fulfill({
+      contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},
+      body:`export const GlobalWorkerOptions={};
+      window.qaPdfReads=[];
+      export function getDocument(){
+        const n=window.qaPdfReads.length;
+        const next={destroyed:0};
+        window.qaPdfReads.push(next);
+        const promise=new Promise(resolve=>{ next.release=()=>resolve({numPages:1,
+          async getPage(){return {async getTextContent(){return {items:[{str:n?'New work 22 m2':'Old work 90 m2',width:100,transform:[1,0,0,1,20,80]}]};}};}});});
+        return {promise,async destroy(){next.destroyed++;}};
+      }`,
+    }));
+
+    const url=siteOrigin+'/pdf-cancellation-test.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`
+      <!doctype html><input id="pdf" type="file"><input id="estimateCsvFile" type="file">
+      <div id="pdfEstimateRows"></div><p id="pdfEstimateStatus"></p><pre id="pdfEstimateReferences"></pre>
+      <form id="pdfEstimateMaterialForm"><select name="work"></select></form>
+      <select id="pdfEstimateProcurement"></select>
+      ${['analysePdf','readEstimateCsv','pdfEstimateProcurementDraft','addPdfEstimateRow',
+        'exportPdfWorkerEstimate','exportPdfCustomerEstimate','exportPdfWorkerXlsx','exportPdfCustomerXlsx',
+        'printPdfWorkerEstimate','printPdfCustomerEstimate'].map(id=>'<button id="'+id+'">Run</button>').join('')}
+      <script type="module" src="/modules/pdf-estimate-ui.js"></script>`}));
+    await page.goto(url);
+
+    const input=page.locator('#pdf'), analyse=page.locator('#analysePdf'), data=fixture();
+    await input.setInputFiles({name:'old.pdf',mimeType:'application/pdf',buffer:data});
+    await analyse.click();
+    await page.waitForFunction(()=>window.qaPdfReads?.length===1);
+    await input.setInputFiles({name:'new.pdf',mimeType:'application/pdf',buffer:data});
+    await page.waitForFunction(()=>window.qaPdfReads[0].destroyed===1);
+    await analyse.click();
+    await page.waitForFunction(()=>window.qaPdfReads.length===2);
+    await page.evaluate(async()=>{window.qaPdfReads[0].release();await new Promise(requestAnimationFrame);});
+    assert.equal(await analyse.isDisabled(),true);
+    await page.evaluate(()=>window.qaPdfReads[1].release());
+    await page.getByLabel('Назва · 1').waitFor();
+    assert.equal(await page.getByLabel('Назва · 1').inputValue(),'New work');
+    assert.equal(await page.getByLabel('Обсяг · 1').inputValue(),'22');
+    assert.equal(await page.evaluate(()=>window.qaPdfReads[0].destroyed),1);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
