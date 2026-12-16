@@ -372,9 +372,11 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
   const approvals = [];
   const workLinks = [];
   const draftWork = [];
+  const promotedWork = [];
+  const draftItem = '00000000-0000-4000-8000-000000000088';
+  const confirmedCatalogue = '00000000-0000-4000-8000-000000000089';
   let catalogueItemAvailable = false;
   const issueZone = '00000000-0000-4000-8000-000000000079';
-  const estimateItem = '00000000-0000-4000-8000-000000000080';
   const capsWrites = [];
   const mock = ({ method, pathname, body }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
@@ -418,11 +420,18 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
         return { json: { ...metadata(latest), is_latest: true, approved_at: null, rows: [
           { row_number: 1, label: 'Суміш суха', kind: 'material', unit: 'кг', quantity: 12.75, candidates: [] },
           { row_number: 2, label: 'Монтаж панелі', kind: 'work', unit: 'м²', quantity: 6.25,
-            candidates: catalogueItemAvailable ? [{ id: estimateItem, description: 'Панель чинна', zone_name:'Кімната Б' }] : [] },
+            candidates: catalogueItemAvailable ? [{ id: draftItem, description: 'Панель чинна', zone_name:'Кімната Б' }] : [] },
         ] } };
       case '/rest/v1/rpc/sbuild_draft_approved_import_work':
         draftWork.push(body);
-        return { json: '00000000-0000-4000-8000-000000000088' };
+        return { json: draftItem };
+      case '/rest/v1/rpc/sbuild_read_import_work_draft':
+        assert.equal(body.p_row_number, 2);
+        return { json: { id: draftItem, status:'draft', candidates:[{id:confirmedCatalogue,title:'Погоджений вид робіт'}] } };
+      case '/rest/v1/rpc/sbuild_promote_import_work_draft':
+        promotedWork.push(body);
+        catalogueItemAvailable = true;
+        return { json: draftItem };
       case '/rest/v1/rpc/sbuild_link_approved_import_work':
         workLinks.push(body);
         return { json: metadata(latest) };
@@ -555,15 +564,22 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
     await restored.getByText(/Чернетку створено/).waitFor();
     assert.deepEqual(draftWork,[{ p_project_id: project.id, p_import_id: importId, p_version: 3, p_row_number: 2, p_zone_id: issueZone }]);
     assert.deepEqual(workLinks, []);
-    // A different, already-approved catalogue row becomes visible through a separate workflow.
-    catalogueItemAvailable = true;
+    await mapped.getByRole('button',{name:'Підготувати погодження чернетки'}).click();
+    await mapped.getByLabel('Каталог для чернетки: Монтаж панелі').selectOption(confirmedCatalogue);
+    await mapped.getByLabel('Підстава погодження: Монтаж панелі').fill('Планові обсяги звірено');
+    fresh.page.once('dialog', dialog => dialog.accept());
+    await mapped.getByRole('button',{name:'Погодити позицію без ставок'}).click();
+    await restored.getByText(/Позицію погоджено без ставок/).waitFor();
+    assert.deepEqual(promotedWork,[{p_project_id:project.id,p_import_id:importId,p_version:3,p_row_number:2,
+      p_catalogue_id:confirmedCatalogue,p_reason:'Планові обсяги звірено'}]);
+    assert.deepEqual(workLinks, []);
     await reviewLink.click();
-    await mapped.getByLabel(/Монтаж панелі/).selectOption(estimateItem);
+    await mapped.getByLabel(/Монтаж панелі/).selectOption(draftItem);
     assert.deepEqual(workLinks, []);
     fresh.page.once('dialog', dialog => dialog.accept());
     await mapped.getByRole('button', { name: 'Зберегти зіставлення' }).click();
     await restored.getByText(/Відповідність збережено/).waitFor();
-    assert.deepEqual(workLinks, [{ p_project_id: project.id, p_import_id: importId, p_version: 3, p_mapping: { 2: estimateItem } }]);
+    assert.deepEqual(workLinks, [{ p_project_id: project.id, p_import_id: importId, p_version: 3, p_mapping: { 2: draftItem } }]);
     assert.equal(saves.length, 4);
     assert.equal(await fresh.page.getByLabel('Розцінка виконавця · 1').inputValue(), '');
     assert.ok(!(await fresh.page.getByLabel('Погодити позицію · 1').isChecked()));
