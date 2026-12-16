@@ -1,3 +1,9 @@
+const isCount = value => (
+  (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) &&
+  Number.isSafeInteger(Number(value)) && Number(value) >= 0
+);
+const isCap = (value, max) => Number.isInteger(value) && value >= 0 && value <= max;
+
 export function mountPlanAnalysisCaps(db, panel, getActor) {
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
@@ -35,9 +41,10 @@ export function mountPlanAnalysisCaps(db, panel, getActor) {
         ? await db.rpc('sbuild_set_plan_analysis_caps', settings)
         : await db.rpc('sbuild_get_plan_analysis_caps', {}, { get: true });
       if (!current()) return;
-      const row = data?.[0];
-      const fields = ['deployment_cap', 'actor_cap', 'deployment_reserved', 'actor_reserved'];
-      if (error || !row || fields.some(key => !Number.isSafeInteger(Number(row[key])) || Number(row[key]) < 0)) {
+      const row = Array.isArray(data) && data.length === 1 ? data[0] : null;
+      if (error || !row || !isCap(row.deployment_cap, 30) || !isCap(row.actor_cap, 3) ||
+          !isCount(row.deployment_reserved) || !isCount(row.actor_reserved) ||
+          (settings && (row.deployment_cap !== settings.p_deployment_cap || row.actor_cap !== settings.p_actor_cap))) {
         throw error || new Error();
       }
       form.elements.deployment.value = String(row.deployment_cap);
