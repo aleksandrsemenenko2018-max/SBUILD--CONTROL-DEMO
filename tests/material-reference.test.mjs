@@ -16,7 +16,7 @@ test('accepts only a documented manufacturer system and keeps unknown pairs unre
 });
 
 test('catalog cites only official sites and leaves unverifiable rates blank', () => {
-  const hosts = new Set(['knauf.com', 'www.ceresit.ua', 'datasheets.tdx.henkel.com', 'baumit.ua', 'www.sniezka.ua', 'farbex.ua', 'www.caparol.ua']);
+  const hosts = new Set(['knauf.com', 'www.ceresit.ua', 'datasheets.tdx.henkel.com', 'baumit.ua', 'www.sniezka.ua', 'farbex.ua', 'www.caparol.ua', 'eshop.juta.cz', 'pim.knaufinsulation.com', 'cdnmedia.mapei.com', 'ukr.sika.com']);
   for (const product of materialReference) {
     for (const url of [product.source, product.technicalSheet].filter(Boolean)) {
       const source = new URL(url);
@@ -129,4 +129,19 @@ test('CL 51 sequence rejects an unchecked substrate and a premature second coat'
  assert.equal(evaluateCl51Sequence({ ...base, junctions:'required-pending', secondStarted:true }).state,'hold');
  assert.match(evaluateCl51Sequence(base).text,/перехресними/);
  assert.equal(evaluateCl51Sequence({ ...base, secondStarted:true }).state,'review');
+});
+
+test('separates cited board assemblies and roof-layer roles without implying generic approval', () => {
+ const expected=[["knauf-w111","Knauf W111.ua"],["knauf-w112","Knauf W112.ua"],["knauf-d112","Knauf D112.ua"],["jutadach-135","JUTA JUTADACH 135"],["jutafol-d140","JUTA JUTAFOL D 140 SPECIÁL"],["homeseal-lds-100","Knauf Insulation HOMESEAL LDS 100"],["unifit-035","Knauf Insulation UNIFIT 035"]];
+ for(const [id,name] of expected) assert.ok(searchMaterialDocumentation(name).find(x=>x.id===id)?.note);
+ assert.equal(checkMaterialPair('jutadach-135','homeseal-lds-100').state,'unknown');
+ assert.equal(checkMaterialPair('knauf-w111','knauf-w112').state,'unknown');
+});
+
+test('compacted screed and shrinkage fibre are separate technical guidance, not blanket structural substitution', () => {
+ const screed=searchMaterialDocumentation('Mapei Topcem Pronto')[0];
+ const fibre=searchMaterialDocumentation('SikaFiber PPM-12')[0];
+ assert.equal(screed.id,'mapei-topcem-pronto');
+ assert.match(fibre.note,/Не вважайте/u);
+ assert.equal(checkMaterialPair(screed.id,fibre.id).state,'unknown');
 });

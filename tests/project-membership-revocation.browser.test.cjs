@@ -15,6 +15,7 @@ test('owner revokes one membership while the same worker remains in a second pro
   const titles = new Map();
   let active = true;
   const statusChanges = [];
+  const filingBlocks = new Map();
   const flow = await openPage(browser, ({ method, pathname, body, searchParams }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock', refresh_token: 'mock', expires_in: 3600, user: actor } };
@@ -22,6 +23,16 @@ test('owner revokes one membership while the same worker remains in a second pro
     if (pathname === '/auth/v1/user') return { json: actor };
     if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'Власник', role: 'owner', active: true }] };
     if (pathname.endsWith('/sbuild_projects')) return { json: [first, second] };
+    if (pathname.endsWith('/sbuild_project_submission_candidates')) {
+      const key=body.p_project_id+':'+body.p_capability;
+      return {json:[{...worker,blocked:filingBlocks.get(key)??false}]};
+    }
+    if (pathname.endsWith('/sbuild_set_project_submission_block')) {
+      assert.equal(body.p_member_id,worker.member_id);
+      assert.equal(body.p_reason,'Навчання на об’єкті');
+      filingBlocks.set(body.p_project_id+':'+body.p_capability,body.p_blocked);
+      return {json:body.p_operation_id};
+    }
     if (pathname.endsWith('/sbuild_work_report_creation_candidates')) {
       return { json: [{ ...worker, blocked: overrides.get(body.p_project_id) ?? false }] };
     }
@@ -94,6 +105,20 @@ test('owner revokes one membership while the same worker remains in a second pro
     await permission.getByLabel('Працівник').selectOption(worker.member_id);
     await permission.getByRole('button', { name: 'Обмежити подання' }).waitFor();
     assert.deepEqual([...overrides], [[first.id, true]]);
+    const submissions = page.locator('#projectMaterialRequestPermission');
+    await submissions.locator('summary').click();
+    await submissions.locator('[name=project]').selectOption(first.id);
+    await submissions.locator('[name=person]').selectOption(worker.member_id);
+    await submissions.getByLabel('Підстава зміни').fill('Навчання на об’єкті');
+    await submissions.getByRole('button',{name:'Обмежити подання'}).click();
+    await submissions.getByText('Обмеження оновлено.').waitFor();
+    await submissions.getByRole('button',{name:'Зняти обмеження'}).waitFor();
+    const issues=page.locator('#projectIssuePermission');
+    await issues.locator('summary').click();
+    await issues.locator('[name=project]').selectOption(first.id);
+    await issues.locator('[name=person]').selectOption(worker.member_id);
+    await issues.getByRole('button',{name:'Обмежити подання'}).waitFor();
+    assert.deepEqual([...filingBlocks],[[first.id+':material_request',true]]);
     const globalAccess = page.locator('#staffGlobalAccess');
     await globalAccess.locator('summary').click();
     await globalAccess.locator('select[name=project]').selectOption(first.id);
