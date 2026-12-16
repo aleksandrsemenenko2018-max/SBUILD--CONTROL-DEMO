@@ -60,18 +60,28 @@ export function mountCustomerHiddenPhotoShare({ db, panel, getScope, download })
     url = copy = undefined;
   }
 
+  function fetchCandidates(photoId) {
+    return db.rpc('sbuild_customer_hidden_work_candidates', { p_photo_id: photoId }, { get: true });
+  }
+
+  function renderCandidates(rows, selected) {
+    picker.replaceChildren(...rows.map(row => new Option(
+      row.name + (row.share_state === 'shared' ? ' · доступ відкрито'
+        : row.share_state === 'revoked' ? ' · доступ відкликано' : ''), row.customer_id)));
+    if (selected !== undefined) picker.value = selected;
+    form.hidden = !picker.length;
+  }
+
   panel.addEventListener('toggle', async () => {
     clear();
     const scope = getScope();
     const request = revision;
     if (!scope || !panel.open) return;
     try {
-      const { data, error } = await db.rpc('sbuild_customer_hidden_work_candidates',
-        { p_photo_id: scope.photoId }, { get: true });
+      const { data, error } = await fetchCandidates(scope.photoId);
       if (!current(scope, request)) return;
       if (error || !Array.isArray(data)) throw new Error();
-      for (const row of data) picker.add(new Option(row.name + (row.share_state === 'shared' ? ' · доступ відкрито' : ''), row.customer_id));
-      form.hidden = !picker.length;
+      renderCandidates(data);
       if (!picker.length) status.textContent = 'На об’єкті немає активних замовників.';
     } catch {
       if (current(scope, request)) status.textContent = 'Параметри доступу недоступні.';
@@ -103,14 +113,14 @@ export function mountCustomerHiddenPhotoShare({ db, panel, getScope, download })
     const scope = getScope();
     const request = revision;
     const button = event.submitter;
-    if (!scope || !current(scope, request) || !picker.value || !button || button.disabled) return;
+    if (!scope || !current(scope, request) || !picker.value || picker.disabled || !button || button.disabled) return;
     const grant = button.value === 'grant';
     if (grant && (!copy || !form.elements.confirm.checked)) {
       status.textContent = 'Підготуйте й погодьте копію фото.';
       return;
     }
     const customer = picker.value;
-    button.disabled = true;
+    picker.disabled = button.disabled = true;
     try {
       const args = { p_photo_id: scope.photoId, p_customer_id: customer };
       if (grant) args.p_image_base64 = await encodePng(copy);
@@ -119,10 +129,16 @@ export function mountCustomerHiddenPhotoShare({ db, panel, getScope, download })
       if (!current(scope, request)) return;
       if (error) throw new Error();
       form.elements.confirm.checked = false;
+      const verification = await fetchCandidates(scope.photoId);
+      if (!current(scope, request)) return;
+      if (verification.error || !Array.isArray(verification.data)) throw new Error();
+      renderCandidates(verification.data, customer);
+      const state = verification.data.find(row => row.customer_id === customer)?.share_state;
+      if (state !== (grant ? 'shared' : 'revoked')) throw new Error();
       status.textContent = grant ? 'Доступ до копії надано.' : 'Доступ відкликано.';
     } catch {
       if (current(scope, request)) status.textContent = 'Зміну доступу не підтверджено.';
-    } finally { button.disabled = false; }
+    } finally { picker.disabled = button.disabled = false; }
   };
 
   return {
