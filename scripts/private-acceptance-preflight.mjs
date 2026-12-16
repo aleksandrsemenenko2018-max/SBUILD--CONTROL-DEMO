@@ -12,7 +12,7 @@ import { planStagingGates } from './staging-gate-plan.mjs';
 const sha40=/^[a-f0-9]{40}$/u, sha64=/^[a-f0-9]{64}$/u;
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const maxFile=10*1024*1024, maxTotal=30*1024*1024, maxManifest=512*1024;
-const eligiblePath=/^(?:app[.]html|index[.]html|director[.]html|premium-dashboard[.]html|portfolio[.]html|manifest[.]webmanifest|service-worker[.]js|sbuild-config[.]json|modules\/[\w][\w.-]*[.]js|icons\/sbuild-(?:192|512)[.]png)$/u;
+const eligiblePath=/^(?:app[.]html|index[.]html|director[.]html|premium-dashboard[.]html|portfolio[.]html|password-reset[.]html|manifest[.]webmanifest|service-worker[.]js|sbuild-config[.]json|modules\/[\w][\w.-]*[.]js|icons\/sbuild-(?:192|512)[.]png)$/u;
 const stageHost=/^([a-z0-9]{20})[.]supabase[.]co$/u;
 const baselineFiles=['app.html','sbuild-config.json','service-worker.js','manifest.webmanifest'];
 const mainGates=['signIn','workReport','customerReport','procurement','estimateReview'];
