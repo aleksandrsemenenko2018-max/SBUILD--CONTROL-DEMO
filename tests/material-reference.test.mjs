@@ -185,3 +185,15 @@ test('Topcem Pronto above pipes never transfers the mesh rule to an unverified p
   assert.equal(topcemPipeMeshCheck({...verified,layout:'bonded',coverMm:40}).state,'hold');
   assert.equal(topcemPipeMeshCheck({...verified,meshConfirmed:false,coverMm:40}).state,'hold');
 });
+
+test('CL 51 does not suggest applying primer or embedding missing tape over a hardened first coat', () => {
+  const cured = {scope:'interior-tiled-wet-room', substrate:'prepared-mineral', primed:true,
+    junctions:'required-pending', firstCured:true, secondStarted:false};
+  const tape = evaluateCl51Sequence(cured);
+  assert.equal(tape.state, 'hold');
+  assert.match(tape.text, /шар уже затвердів.*огляд/);
+  const preparation = evaluateCl51Sequence({...cured, primed:false, junctions:'not-required'});
+  assert.equal(preparation.state, 'hold');
+  assert.match(preparation.text, /підготовки.*огляд/);
+  assert.match(tape.source, /datasheets\.tdx\.henkel\.com\/CERESIT-CL-51/);
+});

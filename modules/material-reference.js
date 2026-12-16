@@ -211,12 +211,16 @@ export function evaluateCl51Sequence(input) {
     return result('hold', 'Спочатку підтвердьте суху, міцну, очищену мінеральну основу. За іншої основи звірте технічний лист окремо.');
   if (!input.primed && input.secondStarted)
     return result('hold', 'Другий шар уже розпочато без підтвердженої підготовки. Не закривайте дефект ґрунтовкою або плиткою, потрібен огляд.');
+  if (!input.primed && input.firstCured)
+    return result('hold', 'Перший шар уже затвердів без підтвердженої підготовки. Не ґрунтуйте поверх нього: спочатку потрібен огляд.');
   if (!input.primed)
     return result('next', 'Проґрунтуйте підготовлену основу CT 17 за технічним листом; не наносіть гідроізоляцію на непідготовлену основу.');
   if (input.secondStarted && (!input.firstCured || input.junctions === 'required-pending' || input.junctions === 'unverified'))
     return result('hold', 'Не продовжуйте: другий шар розпочато без перевірки твердіння першого або примикань. Не закривайте роботу до огляду.', tape);
   if (!['required-pending','taped','not-required'].includes(input.junctions))
     return result('hold', 'Перед нанесенням перевірте кути, шви та проходи комунікацій і зафіксуйте, де потрібна стрічка.', tape);
+  if (input.junctions === 'required-pending' && input.firstCured)
+    return result('hold', 'Перший шар уже затвердів, а потрібну стрічку не закладено. Не закривайте примикання другим шаром до огляду.');
   if (input.junctions === 'required-pending')
     return result('next', 'Укладіть CL 152 у перший шар у потрібних стиках і примиканнях. Стрічку має покривати другий шар.', tape);
   if (!input.firstCured)
