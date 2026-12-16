@@ -161,3 +161,53 @@ test('reopening the service board restores only a specialist still confirmed in 
     flow.assertClean();
   } finally {await flow.context.close();await browser.close();}
 });
+
+test('scheduling keeps the visit draft and operation id until the exact UUID is confirmed', async () => {
+  const browser=await launchBrowser();
+  const attempts=[];
+  let saved;
+  const flow=await openPage(browser,({method,pathname,body})=>{
+    const endpoint=pathname.split('/').at(-1);
+    const user={id:ownerId,aud:'authenticated',email:'service@example.invalid'};
+    if(endpoint==='token')return {json:{user,access_token:'qa-access',refresh_token:'qa-refresh',expires_in:3600}};
+    if(endpoint==='user')return {json:user};
+    if(endpoint==='sbuild_profiles')return {json:[{user_id:ownerId,role:'owner',active:true}]};
+    if(endpoint==='sbuild_projects')return {json:[completed]};
+    if(endpoint==='sbuild_service_projects')return {json:[{project_id:completed.id}]};
+    if(endpoint==='sbuild_work_assignment_roster')return {json:[{user_id:workerId,full_name:'Тестовий майстер'}]};
+    if(endpoint==='sbuild_service_visits')return {json:saved?[saved]:[]};
+    if(endpoint==='sbuild_schedule_service_visit'){
+      attempts.push(body);
+      if(attempts.length===1)return {json:null};
+      saved={id:body.p_visit_id,title:body.p_title,scheduled_on:body.p_scheduled_on,specialist_id:body.p_specialist_id,status:'scheduled'};
+      return {json:body.p_visit_id};
+    }
+    if(method==='GET'&&pathname.startsWith('/rest/v1/'))return {json:[]};
+  });
+  try {
+    const {page}=flow;
+    await page.goto(siteOrigin+'/app.html');
+    await page.waitForFunction(()=>typeof document.querySelector('#login').onsubmit==='function');
+    await page.locator('#email').fill('service@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    const panel=page.locator('#sbuildServiceVisits');
+    await panel.locator(':scope > summary').click();
+    await panel.getByLabel('Спеціаліст').selectOption(workerId);
+    const reason=panel.getByLabel('Причина виїзду');
+    await reason.fill('Огляд після ремонту');
+    await panel.getByLabel('Дата виїзду').fill('2026-12-22');
+    const submit=panel.getByRole('button',{name:'Запланувати виїзд'});
+    await submit.click();
+    await panel.getByText('Не вдалося зберегти сервісну операцію.',{exact:false}).waitFor({timeout:2500});
+    assert.equal(await reason.inputValue(),'Огляд після ремонту');
+    assert.equal(saved,undefined);
+    await submit.click();
+    await panel.getByText(/Огляд після ремонту.*Заплановано/).waitFor();
+    assert.equal(attempts.length,2);
+    assert.deepEqual(attempts[0],attempts[1]);
+    assert.equal(await reason.inputValue(),'');
+    flow.assertClean();
+  } finally { await flow.context.close(); await browser.close(); }
+});

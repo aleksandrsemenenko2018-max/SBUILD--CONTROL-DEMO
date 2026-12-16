@@ -47,7 +47,7 @@ test('service visit labels and states localize without changing the visit inputs
         if(name==='sbuild_work_assignment_roster')return Promise.resolve(result([{user_id:'s',full_name:'Майстер QA'}]));
         window.syntheticCalls.push({name,params});
         visits.push({id:params.p_visit_id,title:params.p_title,specialist_id:params.p_specialist_id,scheduled_on:params.p_scheduled_on,status:'scheduled'});
-        return Promise.resolve(result(null));
+        return Promise.resolve(result(params.p_visit_id));
       }};
       const panel=document.querySelector('#sbuildServiceVisits');
       mountServiceVisits({sb,panel,getState:()=>({user:{id:'owner'},profile:{active:true,role:'owner'},projects:[{id:'p',name:'Об’єкт QA'}]})});

@@ -147,9 +147,10 @@ export function mountServiceVisits({ sb, panel, getState }) {
     if (!context || context.projectId !== project.value || context.actor !== getState().user?.id) return;
     button.disabled = true;
     try {
-      const { error } = await sb.rpc(rpc, params);
+      const expected = params.p_visit_id ?? params.p_project_id;
+      const { data, error } = await sb.rpc(rpc, params);
       if (current !== context) return;
-      if (error) {
+      if (error || !expected || data !== expected) {
         label(feedback,'writeFailure');
         return;
       }
