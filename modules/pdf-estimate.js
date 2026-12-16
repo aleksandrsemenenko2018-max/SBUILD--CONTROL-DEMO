@@ -111,7 +111,7 @@ function tableQuantity(columns, layout) {
   return exactQuantity.test(rawQuantity) && exactUnit.test(rawUnit) ? [null, label, rawQuantity, rawUnit] : null;
 }
 
-const aggregateLabel = /^(?:total|subtotal|grand total|sum|разом|усього|всього|підсумок|проміжний підсумок)(?:\s*[:–—]\s*.*|\s+(?:за|по|for)\s+.+)?$/iu;
+const aggregateLabel = /^(?:total|subtotal|grand total|sum|разом|усього|всього|підсумок|проміжний підсумок|всего|итого)(?:\s+(?:робіт|матеріалів|работ|материалов|work|materials))?(?:\s*[:–—]\s*.*|\s+(?:за|по|for)\s+.+)?$/iu;
 const labelledQuantity = new RegExp('^(.+?)\\s*[|;]\\s*(' + number + ')\\s*(' + unit + ')$', 'iu');
 const trailingNumericToken = /(?:^|\s)\d[\d.,]*$/u;
 const qualifiedQuantity = new RegExp(

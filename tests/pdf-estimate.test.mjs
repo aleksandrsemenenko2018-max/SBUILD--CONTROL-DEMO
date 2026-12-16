@@ -280,3 +280,18 @@ test('a contradictory drawing header cannot inherit a previous quantity column',
  assert.ok(references.some(({page,source,reason})=>page===11&&source===ambiguous&&reason==='geometry'));
  assert.ok(references.some(({page,source,reason})=>page===11&&source===rejected&&reason==='geometry'));
 });
+
+test('explicit PDF totals for materials or work stay as evidence, not additional estimate lines',()=>{
+ const lines=[
+  'Фарбування | 20 м²','Всього робіт | 20 м²',
+  'Ґрунтовка | 8 л','Усього матеріалів | 8 л',
+  'Всего материалов | 8 л','Total materials | 8 л',
+  'Total Station setup | 1 шт',
+ ];
+ const {candidates,references}=estimateCandidates([{page:12,lines}]);
+ assert.deepEqual(candidates.map(({label,quantity})=>[label,quantity]),[
+   ['Фарбування',20],['Ґрунтовка',8],['Total Station setup',1],
+ ]);
+ assert.deepEqual(references.map(({page,source,reason})=>[page,source,reason]),
+   [lines[1],lines[3],lines[4],lines[5]].map(source=>[12,source,'total']));
+});
