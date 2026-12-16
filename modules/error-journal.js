@@ -2,12 +2,17 @@ export function mountErrorJournal({ db, panel, getAdmin }) {
   const list = panel.querySelector('ul');
   const status = panel.querySelector('[role=status]');
   let revision = 0;
+  let syncedActor;
   function sync() {
+    const actor = getAdmin();
+    const sameOwner = actor && actor === syncedActor;
+    syncedActor = actor;
+    panel.hidden = !actor;
+    if (sameOwner && panel.open) return;
     revision++;
     list.replaceChildren();
     status.textContent = '';
-    panel.hidden = !getAdmin();
-    if (panel.hidden) panel.open = false;
+    if (!sameOwner) panel.open = false;
   }
   panel.addEventListener('toggle', async () => {
     const actor = getAdmin();
