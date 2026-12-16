@@ -1,0 +1,5 @@
+# №338: prepare a missing work position from an approved import
+
+If an approved current spreadsheet/PDF version does not have a matching approved work item, the owner may select a project zone and create a draft of that work row. The draft stores the exact label, quantity and unit, and a private reference to the approved import version and row. Material rows are excluded. The server checks the zone against the selected project and repeats only the same draft for the same version and row. It does not infer a zone from room text, pick a catalogue entry, copy rates, post any transaction or approve the new work item.
+
+Report mapping remains restricted to an independently approved work item with the required catalogue, volume and unit. A draft does not affect workers' reports, existing limits or amounts until explicitly approved in a separate authorized workflow. Validate permissions, candidate draft, catalogue assignment and the approval path against the privately pinned release artifact before marking №338 accepted.

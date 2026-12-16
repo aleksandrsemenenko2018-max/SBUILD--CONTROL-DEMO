@@ -608,6 +608,7 @@
     {"file": "staged/estimate_operation_identity.sql", "after": ["staged/work_report_estimate_limits.sql"]},
     {"file": "staged/staff_nicknames.sql", "after": ["staged/project_membership_revocation.sql"]},
     {"file": "staged/approved_import_work_link.sql", "after": ["staged/estimate_import_version_approval.sql", "staged/work_report_estimate_limits.sql"]},
+    {"file": "staged/approved_import_work_drafts.sql", "after": ["staged/approved_import_work_link.sql"]},
     {"file": "staged/project_payment_currency_source.sql", "after": ["staged/project_historical_fx_quotes.sql", "staged/project_finance_ledger.sql"]},
     {"file": "staged/project_cash_projection_compare.sql", "after": ["staged/project_cash_projection_drafts.sql", "staged/project_finance_ledger_scope.sql"]},
     {"file": "staged/project_submission_overrides.sql", "after": ["staged/material_request_integrity.sql", "staged/project_issue_assignment.sql"]}

@@ -280,6 +280,14 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
         linkWorkStatus.textContent = 'Не вдалося прочитати склад погодженої версії.';
         return;
       }
+      let draftZones = [];
+      if (!data.approved_at && data.is_latest && data.rows.some(item =>
+          item.kind === 'work' && Array.isArray(item.candidates) && item.candidates.length === 0)) {
+        const { data: zones, error: zoneError } = await db.from('sbuild_zones').select('id,name')
+          .eq('project_id',pid).order('name').limit(500);
+        if (!current() || active !== selected) return;
+        if (!zoneError && Array.isArray(zones)) draftZones = zones;
+      }
       const choices = new Map();
       linkWorkStatus.textContent = 'Збережена версія ' + selected.version + '. Зіставлення не створює нових лімітів і не переносить ставки.';
       for (const item of data.rows) {
@@ -299,6 +307,39 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
           new Option(c.description + (c.zone_name ? ' · ' + c.zone_name : '') + ' · ' + c.id.slice(-8), c.id)));
         label.append(input);
         choices.set(item.row_number,input);
+        if (data.is_latest && !item.candidates.length && draftZones.length) {
+          const draftFields = document.createElement('div');
+          const zone = document.createElement('select');
+          zone.setAttribute('aria-label','Зона нової чернетки: '+item.label);
+          zone.replaceChildren(new Option('Оберіть зону',''),...draftZones.map(z=>new Option(z.name,z.id)));
+          const makeDraft = document.createElement('button');
+          makeDraft.type = 'button';
+          makeDraft.textContent = 'Створити чернетку позиції';
+          draftFields.append(zone,makeDraft);
+          linkWorkRows.append(draftFields);
+          makeDraft.onclick = () => {
+            if (linkWork.disabled || active !== selected || linkWorkVersion !== selected) return;
+            const zoneId = zone.value;
+            if (!draftZones.some(z=>z.id===zoneId)) {
+              linkWorkStatus.textContent = 'Спочатку виберіть зону цієї роботи.';
+              return;
+            }
+            if (!window.confirm('Створити лише чернетку без ставок і затвердження?')) return;
+            void run(async (activePid,stillCurrent) => {
+              if (activePid !== pid) return;
+              const { data: id, error: failed } = await db.rpc('sbuild_draft_approved_import_work', {
+                ...args,p_row_number:item.row_number,p_zone_id:zoneId,
+              });
+              if (!stillCurrent() || active !== selected) return;
+              if (failed || typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) {
+                linkWorkStatus.textContent = 'Не вдалося підтвердити створення чернетки.';
+                return;
+              }
+              zone.disabled = makeDraft.disabled = true;
+              linkWorkStatus.textContent = 'Чернетку створено. Вона не діє у звітах без окремого погодження та прив’язки до каталогу.';
+            });
+          };
+        }
       }
       if (data.approved_at) return;
       if (!data.is_latest || data.rows.some(row=>!['work','material'].includes(row.kind))) {
