@@ -1293,3 +1293,38 @@ test('customer network warning and report empty state follow language without re
     await browser.close();
   }
 });
+
+test('the weekly report includes every approved charge when PostgREST caps the page',async()=>{
+ const browser=await launchBrowser();
+ const charges=[125,235,340].map((amount_cents,index)=>({
+   id:'10000000-0000-4000-8000-'+String(920+index).padStart(12,'0'),
+   charge_date:'2026-11-2'+(3+index),kind:'material',description:'Синтетична доплата '+(index+1),amount_cents,
+ }));
+ const offsets=[];
+ const flow=await openPage(browser,request=>{
+   if(request.method==='GET'&&request.pathname.endsWith('/sbuild_client_report_charges')){
+     const start=Number(request.searchParams.get('offset')??0),data=charges.slice(start,start+2);
+     offsets.push(start);
+     return {json:data,headers:{'access-control-expose-headers':'content-range','content-range':start+'-'+(start+data.length-1)+'/'+charges.length}};
+   }
+   if(request.method==='GET'&&request.pathname.endsWith('/sbuild_owner_work_report_rates')&&request.searchParams.has('p_start')){
+     return {json:[]};
+   }
+   return mock(request);
+ });
+ try{
+   const {page}=flow;
+   await signIn(page);
+   await page.locator('[data-tab=reports]').click();
+   await page.locator('#sbuildPhotos > summary').click();
+   await page.locator('#photoProject option').filter({hasText:'Тестовий об’єкт'}).waitFor({state:'attached'});
+   await page.locator('#clientWeek').fill('2026-11-23');
+   await page.locator('#clientReportBuild').click();
+   const report=page.locator('#clientReportResult');
+   await report.getByText('Синтетична доплата 3').waitFor({timeout:3000});
+   for(const item of charges)assert.equal(await report.getByText(item.description).count(),1);
+   assert.match(await report.innerText(),/7,00/);
+   assert.deepEqual(offsets,[0,2]);
+   flow.assertClean();
+ }finally{await flow.context.close();await browser.close();}
+});

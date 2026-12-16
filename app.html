@@ -3966,9 +3966,33 @@ function addClientPhoto(photo,work,caption,version){
 async function readClientCharges(pid,period){
  try{
   const fields="id,charge_date,kind,description,amount_cents";
-  const read=columns=>readProjectRows(()=>sb.from("sbuild_client_report_charges")
-   .select(columns).eq("project_id",pid).is("revoked_at",null)
-   .gte("charge_date",period.start).lte("charge_date",period.end).order("charge_date").order("id"));
+  const read=async columns=>{
+   const rows=[], seen=new Set(), size=200;
+   let expected=null;
+   for(;;){
+    const first=rows.length===0;
+    const {data,error,count}=await sb.from("sbuild_client_report_charges")
+     .select(columns,first?{count:"exact"}:{}).eq("project_id",pid).is("revoked_at",null)
+     .gte("charge_date",period.start).lte("charge_date",period.end).order("charge_date").order("id")
+     .range(rows.length,rows.length+size-1);
+    if(error)throw error;
+    const incomplete=()=>new Error("Не вдалося підтвердити всі доплати клієнтського звіту.");
+    if(!Array.isArray(data)||data.length>size)throw incomplete();
+    if(first&&count!=null){
+     if(!Number.isSafeInteger(count)||count<0)throw incomplete();
+     expected=count;
+    }
+    if(expected!==null){
+     for(const item of data){
+      if(typeof item?.id!=="string"||!item.id||seen.has(item.id))throw incomplete();
+      seen.add(item.id);
+     }
+    }
+    rows.push(...data);
+    if(expected===null&&data.length<size||rows.length===expected)return rows;
+    if(expected!==null&&(rows.length>expected||!data.length))throw incomplete();
+   }
+  };
   try{
    return await read(fields+",unit,quantity,unit_price_cents");
   }catch(error){
