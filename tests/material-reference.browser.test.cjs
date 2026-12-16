@@ -137,3 +137,59 @@ test('CR 66 checks its own wet-layer sequence without transferring the CL 51 rul
     await browser.close();
   }
 });
+
+test('CN 69 handoff separates foot traffic from finishing and refuses unsupported layer conditions', async () => {
+  const browser = await launchBrowser();
+  const user = { id: '00000000-0000-4000-8000-000000000152', aud: 'authenticated' };
+  const flow = await openPage(browser, ({ method, pathname }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      return { json: pathname.endsWith('/sbuild_profiles') ? [{ full_name: 'QA', role: 'worker', active: true }] : [] };
+    }
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('flooring@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab="reports"]').click();
+    const catalog = page.locator('#materialReference');
+    await catalog.locator(':scope > summary').click();
+    await catalog.getByLabel('Документація виробника').fill('CN-69');
+    const handoff = catalog.locator('[data-reference-cn69-handoff]');
+    await handoff.locator('summary').click({ timeout: 1500 });
+    const status = handoff.getByRole('status');
+    const thickness = handoff.getByLabel('Фактична товщина шару, мм');
+    const hours = handoff.getByLabel('Повні години після укладання');
+    const moisture = handoff.getByLabel('Виміряна вологість, % CM');
+    await handoff.getByLabel('Умови відповідали технічному листу: 20 ± 2 °C та 55 ± 5%').check();
+    await thickness.fill('10');
+    await hours.fill('8');
+    await handoff.getByRole('radio', { name: 'Технологічне пересування' }).check();
+    await status.getByText(/Строк для пересування минув.*не є дозволом на покриття/).waitFor();
+    await handoff.getByRole('radio', { name: 'Керамічна плитка' }).check();
+    await status.getByText(/Ще не минуло 48 годин/).waitFor();
+    await hours.fill('48');
+    await status.getByText(/Строк для обраного покриття минув.*огляд/).waitFor();
+    await handoff.getByRole('radio', { name: 'Покриття на водно-дисперсійному клеї' }).check();
+    await hours.fill('72');
+    await moisture.fill('2.01');
+    await status.getByText(/не підтверджено допустиму вологість/).waitFor();
+    await moisture.fill('2');
+    await status.getByText(/Строк для обраного покриття минув/).waitFor();
+    await thickness.fill('10.1');
+    await status.getByText(/понад 2 і до 10 мм.*не екстраполюйте/).waitFor();
+    assert.equal(await handoff.getByRole('link', { name: 'Український технічний лист CN 69' }).getAttribute('href'),
+      'https://datasheets.tdx.henkel.com/CERESIT-CN-69-uk_UA.pdf');
+    assert.equal(flow.seen.some(request => request.pathname.startsWith('/functions/')), false);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

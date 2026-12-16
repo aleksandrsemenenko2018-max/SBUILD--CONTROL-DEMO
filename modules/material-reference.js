@@ -1,6 +1,6 @@
 import { renderManufacturerDirectory } from './manufacturer-documentation-directory.js';
 import { renderCableReference } from './cable-reference-table.js';
-import { cn69 } from './cn69-specification.js';
+import { checkCn69Handoff, cn69 } from './cn69-specification.js';
 
 export const materialReference = [
   {"id":"mapei-topcem-pronto","name":"Mapei Topcem Pronto","type":"Напівсуха цементна стяжка","source":"https://cdnmedia.mapei.com/docs/librariesprovider57/products-documents/1_00209_topcem-pronto_en_0c928899609e4e63973313cc67fa9476.pdf?sfvrsn=e2828a21_0","note":"Суміш для влаштування стяжки з ущільненням. Спершу оберіть проєктну схему: зчеплена чи на розділювальному шарі. Воду беріть за листом упаковки, не додавайте до суміші, що почала тужавіти, а перед покриттям перевірте залишкову вологість."},
@@ -411,6 +411,54 @@ export function renderMaterialReference(root) {
       };
       form.addEventListener('input', update);
       link(details, 'Український технічний лист CR 66', product.technicalSheet);
+      update();
+    }
+    if (product.id === 'cn69') {
+      const details = add(section, 'details', '');
+      details.setAttribute('data-reference-cn69-handoff', '');
+      add(details, 'summary', 'CN 69: коли переходити до наступного етапу');
+      const fields = add(details, 'fieldset', '');
+      add(fields, 'legend', 'Стан шару CN 69 Nivel Super');
+      const conditionsLabel = add(fields, 'label', '');
+      const conditions = add(conditionsLabel, 'input', '');
+      conditions.type = 'checkbox';
+      conditionsLabel.append('Умови відповідали технічному листу: 20 ± 2 °C та 55 ± 5%');
+      const numberInput = (labelText,step) => {
+        const label = add(fields, 'label', labelText + ' ');
+        const input = add(label, 'input', '');
+        input.type = 'number';
+        input.min = '0';
+        input.step = step;
+        return input;
+      };
+      const thickness = numberInput('Фактична товщина шару, мм','any');
+      const hours = numberInput('Повні години після укладання','1');
+      const moisture = numberInput('Виміряна вологість, % CM','any');
+      const nextStep = add(fields, 'fieldset', '');
+      add(nextStep, 'legend', 'Наступний етап');
+      for (const [value,text] of [
+        ['walking','Технологічне пересування'],
+        ['ceramic','Керамічна плитка'],
+        ['dispersion','Покриття на водно-дисперсійному клеї'],
+        ['solvent','Покриття на клеї з органічним розчинником'],
+      ]) {
+        const label = add(nextStep,'label','');
+        const radio = add(label,'input','');
+        radio.type = 'radio';
+        radio.name = 'reference-cn69-next';
+        radio.value = value;
+        label.append(text);
+      }
+      const advice=add(details,'p','');
+      advice.setAttribute('role','status');
+      const update = () => {
+        advice.textContent = checkCn69Handoff({
+          conditions: conditions.checked, thickness: thickness.valueAsNumber, hours: hours.valueAsNumber,
+          moisture: moisture.valueAsNumber, next: nextStep.querySelector('input:checked')?.value,
+        });
+      };
+      fields.addEventListener('input',update);
+      link(details, 'Український технічний лист CN 69',cn69.technicalSheet);
       update();
     }
     const sequence = getDryliningWorkflow(product.id);
