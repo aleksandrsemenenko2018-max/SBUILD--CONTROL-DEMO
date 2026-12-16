@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,13 +47,47 @@ export function hasPrivilegedClientCredential(source) {
   return false;
 }
 
-export async function buildStagingPreview(destination, stagingUrl, stagingKey, sourceSha) {
+const git = promisify(execFile);
+
+// Release CLI manifests are evidence of exact input bytes, not just a user-supplied label.
+export async function readPinnedGitSources(checkout, sha) {
+  if (!/^[a-f0-9]{40}$/.test(sha ?? '')) throw Error('Supply the exact commit SHA (40 lower-case hex characters).');
+  let entries;
+  try {
+    const { stdout: type } = await git('git', ['cat-file', '-t', sha], { cwd: checkout });
+    if (type.trim() !== 'commit') throw Error('Not a commit');
+    const { stdout } = await git('git', ['ls-tree', '-rz', sha], { cwd: checkout, maxBuffer: 8 * 1024 * 1024 });
+    entries = new Map(stdout.split('\0').filter(Boolean).map(line => {
+      const [meta, path] = line.split('	');
+      const [mode, kind, hash] = meta.split(' ');
+      return [path, kind === 'blob' && ['100644','100755'].includes(mode) ? hash : null];
+    }));
+  } catch {
+    throw Error('Git source commit could not be verified.');
+  }
+  return {
+    files: [...entries.keys()],
+    async read(path) {
+      const expected = entries.get(path);
+      const bytes = await readFile(resolve(checkout, path)).catch(() => null);
+      if (!expected || !bytes || createHash('sha1').update('blob ' + bytes.length + '\0').update(bytes).digest('hex') !== expected) {
+        throw Error('Staging source does not match the pinned Git tree: ' + path);
+      }
+      return bytes;
+    },
+  };
+}
+
+export async function buildStagingPreview(destination, stagingUrl, stagingKey, sourceSha, { verifyGit = false } = {}) {
   if (sourceSha != null && (typeof sourceSha !== 'string' || !/^[a-f0-9]{40}$/.test(sourceSha))) {
     throw Error('Supply the exact commit SHA (40 lower-case hex characters).');
   }
-  const config = JSON.parse(await readFile(resolve(root, 'sbuild-config.json'), 'utf8'));
+  const pinned = verifyGit ? await readPinnedGitSources(root, sourceSha) : null;
+  const readSource = path => pinned ? pinned.read(path) : readFile(resolve(root, path));
+  if (pinned) await readSource('scripts/build-staging-preview.mjs');
+  const config = JSON.parse(await readSource('sbuild-config.json'));
   const productionRef = config.supabase_project;
-  const productionKey = (await readFile(resolve(root, 'index.html'), 'utf8')).match(/sb_publishable_[a-zA-Z0-9_-]+/)?.[0];
+  const productionKey = (await readSource('index.html')).toString('utf8').match(/sb_publishable_[a-zA-Z0-9_-]+/)?.[0];
   const url = new URL(stagingUrl);
   const match = /^([a-z0-9]{20})\.supabase\.co$/.exec(url.hostname);
   if (!destination || !productionKey || !match || url.href !== `https://${url.hostname}/` ||
@@ -66,11 +102,12 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey, s
   const pages = ['index.html', 'app.html', 'director.html', 'premium-dashboard.html', 'portfolio.html', 'password-reset.html'];
   const pwaFiles = ['manifest.webmanifest', 'service-worker.js'];
   const icons = ['icons/sbuild-192.png', 'icons/sbuild-512.png'];
-  const modules = (await readdir(resolve(root, 'modules'))).filter(name => /^[\w.-]+\.js$/.test(name));
+  const modules = (pinned ? pinned.files.filter(path => path.startsWith('modules/')).map(path => path.slice(8))
+    : await readdir(resolve(root, 'modules'))).filter(name => /^[\w.-]+\.js$/.test(name));
   const inputs = [...pages, ...pwaFiles, ...modules.map(name => `modules/${name}`)];
   const files = await Promise.all(inputs.map(async path => {
     const recovery = path === 'password-reset.html';
-    const source = await readFile(resolve(root, recovery ? 'scripts/private-preview/password-reset.html' : path), 'utf8');
+    const source = (await readSource(recovery ? 'scripts/private-preview/password-reset.html' : path)).toString('utf8');
     const staged = (recovery ? source
       .replace('__SBUILD_STAGING_BACKEND__', url.origin)
       .replace('__SBUILD_STAGING_KEY__', stagingKey) : source)
@@ -83,12 +120,13 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey, s
     }
     return [path, pages.includes(path) ? addStagingScriptPolicy(staged, url) : staged];
   }));
+  const iconBytes = await Promise.all(icons.map(async path => [path, await readSource(path)]));
   await mkdir(output);
   await mkdir(resolve(output, 'modules'));
   await mkdir(resolve(output, 'icons'));
   const artifacts = [
     ...files,
-    ...await Promise.all(icons.map(async path => [path, await readFile(resolve(root, path))])),
+    ...iconBytes,
     ['sbuild-config.json', safeConfig],
   ].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   await Promise.all(artifacts.map(([path, data]) => writeFile(resolve(output, path), data)));
@@ -104,7 +142,8 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey, s
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const output = await buildStagingPreview(...process.argv.slice(2));
+    const [destination, stagingUrl, stagingKey, sourceSha] = process.argv.slice(2);
+    const output = await buildStagingPreview(destination, stagingUrl, stagingKey, sourceSha, { verifyGit: sourceSha != null });
     console.log('Staging preview built in ' + output);
   } catch (error) {
     console.error(error.message);
