@@ -357,8 +357,20 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
       });
       const columns = ['worker','approved','earned','paid','state'];
       if(owner)columns.push('action');
-      if(rows.length){output.append(table(columns,rows,local));output.tabIndex=0;plain(message,'')}
-      else local(message,'noRows');
+      if(rows.length){
+        const summary=table(columns,rows,local);
+        for (const [index,row] of [...summary.tBodies[0].rows].entries()) {
+          const action=row.querySelector('button');
+          if (!action) continue;
+          const [workerCell,,earnedCell]=row.cells;
+          workerCell.id=`${output.id}-worker-${index}`;
+          earnedCell.id=`${output.id}-earned-${index}`;
+          action.setAttribute('aria-describedby',workerCell.id+' '+earnedCell.id);
+        }
+        output.append(summary);
+        output.tabIndex=0;
+        plain(message,'');
+      } else local(message,'noRows');
     } catch {
       if (selected()) local(message,'loadError');
     }

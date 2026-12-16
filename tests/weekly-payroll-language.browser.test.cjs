@@ -58,3 +58,49 @@ test('weekly earnings are readable with keyboard and language changes do not alt
  }finally{await browser.close();}
 });
 function panelDate(page){return page.locator('#weeklyFinanceDate').inputValue();}
+
+test('keyboard-focused payout controls expose the worker and exact earned amount without posting',async()=>{
+ const root=join(__dirname,'..'),app=await readFile(join(root,'app.html'),'utf8');
+ const encode=value=>'data:text/javascript;base64,'+Buffer.from(value).toString('base64');
+ const dictionary=encode(await readFile(join(root,'modules/app-language.js'),'utf8'));
+ const review=encode('export const mountPayrollReview=()=>({reset(){},refreshIfOpen(){}});');
+ const source=(await readFile(join(root,'modules/timekeeping-payroll.js'),'utf8'))
+   .replace('./app-language.js',dictionary).replace('./payroll-review-ui.js',review);
+ const panel=app.match(/<details id="sbuildWeeklyFinance"[^>]*>[\s\S]*?(?=<details id="weeklyPayrollReview")/)?.[0];
+ assert.ok(panel);
+ const browser=await launchBrowser();
+ try {
+   const page=await browser.newPage({viewport:{width:1100,height:850}});
+   await page.setContent('<!doctype html><html lang="uk"><body>'+panel+
+     '<details id="weeklyPayrollReview"></details></div></details></body></html>');
+   await page.evaluate(async module=>{
+     const {mountWeeklyPayroll}=await import(module);
+     const p=document.querySelector('#sbuildWeeklyFinance');
+     window.payoutWrites=0;
+     const sb={async rpc(name){
+       if(name!=='sbuild_weekly_payout_summary'){window.payoutWrites++;throw Error('No writes');}
+       return {data:[
+         {worker_id:'qa-one',full_name:'Перший майстер',report_count:3,earned_amount:'125.55',paid_amount:null,missing_rate_count:0},
+         {worker_id:'qa-two',full_name:'Другий майстер',report_count:6,earned_amount:'240.01',paid_amount:null,missing_rate_count:0},
+       ]};
+     }};
+     mountWeeklyPayroll({sb,panel:p,getState:()=>({user:{id:'owner'},profile:{active:true,role:'owner'},projects:[{id:'p',name:'QA'}]})});
+     p.querySelector('#weeklyFinanceDate').value='2026-11-23';
+     p.open=true;
+   },encode(source));
+   const region=page.locator('#weeklyFinanceTable');
+   const rows=region.locator('tbody tr');
+   const read=async row=>{
+     const button=row.getByRole('button');
+     await button.focus();
+     assert.equal(await button.evaluate(el=>el===document.activeElement),true);
+     return button.getAttribute('aria-describedby');
+   };
+   const first=await read(rows.nth(0)), second=await read(rows.nth(1));
+   assert.ok(first&&second&&first!==second);
+   const described=async ids=>page.evaluate(value=>value.split(' ').map(id=>document.getElementById(id)?.innerText).join(' '),ids);
+   assert.match(await described(first),/Перший майстер.*125,55/s);
+   assert.match(await described(second),/Другий майстер.*240,01/s);
+   assert.equal(await page.evaluate(()=>window.payoutWrites),0);
+ }finally{await browser.close();}
+});
