@@ -719,6 +719,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #projectKnowledgeGuidance form[hidden]{display:none!important}
 #materialMovementHistory form :is(input,select,button){max-width:100%;min-width:0;box-sizing:border-box}
 #materialMovementHistory [data-movement-next][hidden],#warehousePriceHistory button[hidden]{display:none!important}
+#sbuildAssignments :is(input,select,textarea,button){max-width:100%;min-width:0;box-sizing:border-box}
+#sbuildAssignments :is(p,pre,strong){overflow-wrap:anywhere}
+#sbuildAssignments [hidden]{display:none!important}
 :is(#workerProductionFinance,#brigadeFinance,#transportForecast) form{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
 :is(#workerProductionFinance,#brigadeFinance,#transportForecast) form :is(label,input,button){max-width:100%;min-width:0;box-sizing:border-box}
 #pdfEstimateTableRegion{max-width:100%;overflow:auto}
@@ -1185,21 +1188,21 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </div>
 </details>
 </section></div></details><details id="sbuildAssignments" class="sbuild-department-fold">
-<summary>Призначення та виконання робіт</summary>
+<summary data-i18n="assignments.section">Призначення та виконання робіт</summary>
 <div style="padding:12px">
-<label>Об’єкт<select id="assignmentProject"></select></label>
-<button id="assignmentReload" type="button">Оновити завдання</button>
+<label><span data-i18n="assignments.project">Об’єкт</span><select id="assignmentProject"></select></label>
+<button id="assignmentReload" type="button" data-i18n="assignments.refresh">Оновити завдання</button>
 <form id="assignmentForm" class="hidden">
-<label>Назва роботи<input name="title" required maxlength="150"></label>
-<label>Технологія виконання роботи<textarea name="instruction_text" required maxlength="4000"></textarea></label>
-<label>Пам’ятка за видом роботи<select data-assignment-catalog><option value="">Оберіть вид роботи</option></select></label>
+<label><span data-i18n="assignments.title">Назва роботи</span><input name="title" required maxlength="150"></label>
+<label><span data-i18n="assignments.instructions">Технологія виконання роботи</span><textarea name="instruction_text" required maxlength="4000"></textarea></label>
+<label><span data-i18n="assignments.catalog">Пам’ятка за видом роботи</span><select data-assignment-catalog><option value="" data-i18n="assignments.chooseWork">Оберіть вид роботи</option></select></label>
 <pre data-assignment-memory hidden style="white-space:pre-wrap"></pre>
-<button type="button" data-assignment-memory-add hidden>Додати пам’ятку до інструкції</button>
-<label>Зона<select name="zone_id" required></select></label>
-<label>Виконавець<select name="assigned_to" required></select></label>
-<label>Строк виконання<input name="due_on" type="date"></label>
-<label class="hidden">Терміновість<select name="priority" disabled><option value="normal">Звичайне</option><option value="urgent">Термінове</option></select></label>
-<button type="submit">Призначити роботу</button>
+<button type="button" data-assignment-memory-add hidden data-i18n="assignments.addGuide">Додати пам’ятку до інструкції</button>
+<label><span data-i18n="assignments.zone">Зона</span><select name="zone_id" required></select></label>
+<label><span data-i18n="assignments.worker">Виконавець</span><select name="assigned_to" required></select></label>
+<label><span data-i18n="assignments.due">Строк виконання</span><input name="due_on" type="date"></label>
+<label class="hidden"><span data-i18n="assignments.priority">Терміновість</span><select name="priority" disabled><option value="normal" data-i18n="assignments.normal">Звичайне</option><option value="urgent" data-i18n="assignments.urgent">Термінове</option></select></label>
+<button type="submit" data-i18n="assignments.submit">Призначити роботу</button>
 </form>
 <p id="assignmentStatus" role="status"></p>
 <div id="assignmentList"></div>

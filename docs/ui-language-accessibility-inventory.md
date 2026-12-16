@@ -52,3 +52,11 @@ The manual charge form and its revoke confirmation, plus weekly archive
 validation/loading/result messages, now translate. Tests reuse the actual
 handlers with synthetic reads, cancel revocation and start no writes. Charge
 amounts, archive contents and the underlying access checks are unchanged.
+
+### Work assignment editor
+
+Labels, status history, predecessor controls and progress actions translate in
+place. A focused mobile browser test keeps the draft, dates and project choices
+intact and confirms that the existing predecessor wait and worker's role still
+block unavailable actions. Project instructions and catalog guidance are not
+rewritten and no assignment is made.
