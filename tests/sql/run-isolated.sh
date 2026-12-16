@@ -257,8 +257,10 @@ bash tests/sql/run-scheduler-activation.sh
 
 bash tests/sql/run-concurrency.sh
 
-run_suite sbuild_estimate_import_rooms_test tests/sql/estimate-import-room-baseline-fixture.sql \
-  supabase/staged/estimate_import_room_provenance.sql tests/sql/estimate-import-room-provenance.sql
+run_suite sbuild_estimate_import_rooms_test tests/sql/work-assignments-fixture.sql tests/sql/estimate-import-room-baseline-fixture.sql \
+  tests/sql/estimate-import-jsonb-contract-baseline.sql supabase/staged/estimate_import_version_approval.sql \
+  supabase/staged/estimate_import_room_provenance.sql tests/sql/estimate-import-room-provenance.sql \
+  tests/sql/estimate-import-room-contract.sql
 
 run_suite sbuild_staff_nickname_test tests/sql/work-assignments-fixture.sql tests/sql/staff-nickname-fixture.sql \
   supabase/staged/project_membership_revocation.sql supabase/staged/staff_nicknames.sql tests/sql/staff-nickname.sql

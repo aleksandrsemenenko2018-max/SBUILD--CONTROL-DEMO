@@ -1,10 +1,6 @@
--- The disposable room test needs only the two baseline private routines.
-create schema sbuild_private;
-create function sbuild_private.valid_estimate_import_quantity(v jsonb)
-returns boolean language sql immutable as $$
-  select case when jsonb_typeof(v) = 'number' then (v#>>'{}')::numeric > 0 else false end
+create function sbuild_private.is_owner() returns boolean language sql stable security definer as $$
+ select exists(select 1 from public.sbuild_profiles where user_id=auth.uid() and active and role='owner')
 $$;
-create function sbuild_private.validate_estimate_import_rows(p_rows jsonb)
-returns void language plpgsql immutable as $$ begin
-  raise exception 'Expected replacement by the staged migration';
-end $$;
+insert into public.sbuild_projects(id) values('00000000-0000-4000-8000-000000020001');
+insert into public.sbuild_profiles(user_id,full_name,role,active) values
+ ('00000000-0000-4000-8000-000000020010','Owner','owner',true);
