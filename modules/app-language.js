@@ -155,6 +155,7 @@ const translations = Object.freeze({
   'assignments.start': ["Почати роботу","Начать работу","Start work"],
   'assignments.reportCreate': ["Створити звіт","Создать отчёт","Create report"],
   'assignments.report': ["Поданий звіт","Отправленный отчёт","Submitted report"],
+  'assignments.chooseReport': ["Оберіть звіт","Выберите отчёт","Choose a report"],
   'assignments.reportAttach': ["Додати звіт до завдання","Добавить отчёт к заданию","Attach report to assignment"],
   'assignments.cancel': ["Скасувати завдання","Отменить задание","Cancel assignment"],
   'assignments.noProjects': ["Немає доступних об’єктів.","Нет доступных объектов.","No accessible sites."],

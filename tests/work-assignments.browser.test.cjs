@@ -1480,3 +1480,32 @@ test('weekly payout waits for authoritative state after a missing recording ackn
     assert.deepEqual(writes, [{ p_project_id: projectId, p_worker_id: workerId, p_week_start: closedWeek }]);
   }, payrollPanel);
 });
+
+test('worker must choose the intended report when multiple submitted reports share the assignment zone', async () => {
+  const nextId = '00000000-0000-4000-8000-000000000502';
+  let task = {...assignment,status:'in_progress'};
+  const writes = [];
+  await openRolePanel('worker',({method,pathname,body,searchParams})=>{
+    if (method==='GET' && pathname==='/rest/v1/sbuild_work_reports' && searchParams.has('worker_id')) {
+      return {json:[report,{...report,id:nextId,description:'Пізніший звіт для цього завдання'}]};
+    }
+    if (pathname!==assignmentPath) return;
+    if (method==='GET') return {json:[task]};
+    if (method==='PATCH') {
+      writes.push(body);
+      task={...task,...body};
+      return {json:[{id:assignmentId}]};
+    }
+  },async panel=>{
+    const attach=panel.getByRole('button',{name:'Додати звіт до завдання'});
+    await attach.waitFor();
+    assert.equal(await attach.isDisabled(),true);
+    assert.deepEqual(writes,[]);
+    const choice=panel.getByLabel('Поданий звіт');
+    assert.equal(await choice.inputValue(),'');
+    await choice.selectOption(nextId);
+    await attach.click();
+    await panel.getByText(/Звіт подано/).waitFor();
+    assert.deepEqual(writes,[{status:'submitted',report_id:nextId}]);
+  });
+});

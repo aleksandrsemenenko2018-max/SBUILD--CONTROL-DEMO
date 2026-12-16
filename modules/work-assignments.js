@@ -308,10 +308,18 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
           fill(select, candidates.map(report => ({
             id: report.id,
             name: report.work_date + ' · ' + report.description,
-          })));
+          })), candidates.length > 1 ? 'chooseReport' : '', ui);
           label.append(select);
           row.append(label);
-          action(row, 'reportAttach', () => changeStatus(task, 'submitted', select.value));
+          const attach = action(row, 'reportAttach', async () => {
+            const chosen = select.value;
+            if (!candidates.some(report => report.id === chosen)) return;
+            select.disabled = true;
+            try { await changeStatus(task, 'submitted', chosen); }
+            finally { select.disabled = false; }
+          });
+          attach.disabled = !select.value;
+          select.onchange = () => { attach.disabled = !select.value; };
         }
       }
     }
