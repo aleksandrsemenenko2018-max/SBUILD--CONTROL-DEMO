@@ -24,3 +24,19 @@ test('reads only the narrow owner expense RPC and does not fall back after denia
   };
   assert.deepEqual(await ownerExpenseSummary(client, 'project-a'), result);
 });
+
+test('a non-confirming expense reply is not zero actual cost for a budget comparison', async () => {
+  const responses = [null, {total_amount:null,items:[]}, {total_amount:0,items:[]}];
+  const client={
+    async rpc() {return {data:responses.shift(),error:null};},
+    from() {assert.fail('An incomplete current RPC response does not permit a legacy lookup');},
+  };
+  for (let index=0;index<2;index++) {
+    const result=await ownerExpenseSummary(client,'synthetic-budget',false);
+    assert.ok(result.error);
+    assert.equal(result.data,null);
+  }
+  const result=await ownerExpenseSummary(client,'synthetic-budget',false);
+  assert.equal(result.error,null);
+  assert.equal(result.data.total_amount,0);
+});

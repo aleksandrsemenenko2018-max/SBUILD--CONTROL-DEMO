@@ -14,7 +14,13 @@ export async function ownerExpenseSummary(supabase, projectId, includeItems = tr
   const { data, error } = await supabase.rpc(
     'sbuild_owner_expense_summary', { p_project_id: projectId, p_include_items: includeItems }, { get: true },
   );
-  if (error?.code !== 'PGRST202') return { data, error };
+  if (error?.code !== 'PGRST202') {
+    if (error) return { data, error };
+    const total = data?.total_amount;
+    const valid = (typeof total === 'number' || (typeof total === 'string' && /^-?\d+(?:\.\d+)?$/.test(total))) &&
+      Number.isFinite(Number(total));
+    return valid ? { data, error } : { data: null, error: new Error('Фактичні витрати не підтверджено.') };
+  }
 
   const [expenses, total] = await Promise.all([
     includeItems ? supabase.from('sbuild_expenses').select('description,amount,incurred_on,receipt_path')
