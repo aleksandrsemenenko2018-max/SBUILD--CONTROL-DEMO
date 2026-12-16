@@ -163,7 +163,7 @@ export function mountZoneHierarchy({ sb, panel, getState }) {
         .select('id,name,parent_id,kind').eq('project_id', project.value).order('name');
       if (request !== generation) return;
       if (error) {
-        label(feedback,'loadError',{reason:error.message});
+        label(feedback,'loadError',{message:error.message});
         return;
       }
       zones = data || [];

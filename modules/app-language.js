@@ -53,7 +53,7 @@ const translations = Object.freeze({
   'zoneHierarchy.legacy': ["Існуючі зони без типу","Существующие зоны без типа","Existing zones without a type"],
   'zoneHierarchy.noProjects': ["Немає доступних об’єктів.","Нет доступных объектов.","No accessible projects."],
   'zoneHierarchy.loading': ["Завантаження…","Загрузка…","Loading…"],
-  'zoneHierarchy.loadError': ["Структура об’єкта недоступна: {reason}","Структура объекта недоступна: {reason}","Project structure is unavailable: {reason}"],
+  'zoneHierarchy.loadError': ["Структура об’єкта недоступна: {message}","Структура объекта недоступна: {message}","Project structure is unavailable: {message}"],
   'zoneHierarchy.noZones': ["Об’єкт не має зон.","У объекта нет зон.","This project has no zones."],
   'zoneHierarchy.unavailable': ["Не вдалося завантажити структуру об’єкта.","Не удалось загрузить структуру объекта.","Could not load the project structure."],
   'zoneHierarchy.enterName': ["Введіть назву зони.","Введите название зоны.","Enter a zone name."],
