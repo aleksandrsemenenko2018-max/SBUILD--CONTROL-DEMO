@@ -57,3 +57,13 @@ test('a partial product-name match never substitutes its instructions for anothe
   }
   assert.equal(localConstructionAnswer('Як застосувати Ceresit CR 66?').kind, 'source');
 });
+
+test('a manufacturer case study does not certify that two materials are compatible on another site',async()=>{
+ const {checkMaterialPair}=await import('../modules/material-reference.js');
+ const example=checkMaterialPair('ct190','ct325');
+ assert.equal(example.state,'example');
+ assert.deepEqual(checkMaterialPair('ct325','ct190'),example);
+ assert.match(example.text,/не підтверджує сумісність/u);
+ assert.match(example.source,/\/objects\/tserkvi-kovcheg\.html$/u);
+ assert.deepEqual(localConstructionAnswer('Чи сумісні CT 190 і CT 325?'),{kind:'unknown'});
+});

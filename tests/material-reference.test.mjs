@@ -74,7 +74,6 @@ test('returns specific documented compatibility for both selection orders only',
   for (const [first, second, condition, source] of [
     ['uniflott', 'kurt', /AK, SFK/, /c58091b3/],
     ['ct17', 'cn69', /підготовки тріщин.*CC 83/, /CN-69-uk_UA/],
-    ['ct190', 'ct325', /виконаному фасадному утепленні/, /objects\/tserkvi-kovcheg/]
   ]) {
     const result = checkMaterialPair(first, second);
     assert.equal(result.state, 'documented');

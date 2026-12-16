@@ -141,7 +141,8 @@ const documentedPairs = [
   },
   {
     products: ['ct190', 'ct325'],
-    text: 'Ceresit наводить CT 190 MW Flex і CT 325 в одному виконаному фасадному утепленні з мінеральною ватою. Для нового об’єкта звірте склад системи та армування з проєктом.',
+    state: 'example',
+    text: 'Ceresit наводить CT 190 MW Flex і CT 325 в одному виконаному фасадному утепленні з мінеральною ватою. Цей приклад не підтверджує сумісність або послідовність шарів для іншого об’єкта. Звірте склад системи та армування з проєктом.',
     source: 'https://www.ceresit.ua/objects/tserkvi-kovcheg.html'
   }
 ];
@@ -150,7 +151,7 @@ export function checkMaterialPair(first, second) {
   if (!first || !second || first === second) return { state: 'incomplete', text: 'Оберіть два різні матеріали.' };
   const match = documentedPairs.find(({ products }) => products.includes(first) && products.includes(second));
   return match
-    ? { state: 'documented', text: match.text, source: match.source }
+    ? { state: match.state ?? 'documented', text: match.text, source: match.source }
     : { state: 'unknown', text: 'Для цієї пари підтвердження в довіднику немає. Перевірте технічні листи обох виробників.' };
 }
 
@@ -576,7 +577,7 @@ export function renderMaterialReference(root) {
       result.textContent = answer.text;
       if (answer.source) {
         result.append(' ');
-        link(result, 'Застосування за даними виробника', answer.source);
+        link(result, answer.state === 'example' ? 'Приклад виконаного об’єкта' : 'Застосування за даними виробника', answer.source);
       }
     });
   }
