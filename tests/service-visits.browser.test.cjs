@@ -89,7 +89,16 @@ test('owner marks a completed site for service and retries a one-off visit witho
       await rates.locator('summary').click();
       await rates.getByLabel('Виїзд для кошторису').selectOption({ label: '2026-12-22 · Перевірка опалення' });
       await rates.getByText('Для цього виїзду кошторисів ще немає.').waitFor();
-      assert.equal(await rates.getByLabel('Валюта тарифу').inputValue(), 'PLN');
+      const currency = rates.getByLabel('Валюта тарифу');
+      assert.equal(await currency.inputValue(), 'PLN');
+      const guide = rates.locator('[data-service-uah-guide]');
+      assert.equal(await guide.isVisible(), false);
+      await currency.selectOption('UAH');
+      await rates.getByText(/250–300 грн.*400–500 грн/).waitFor();
+      assert.equal(await rates.getByLabel('Сума працівнику', {exact:true}).inputValue(), '');
+      assert.equal(await rates.getByLabel('Сума клієнту', {exact:true}).inputValue(), '');
+      await currency.selectOption('PLN');
+      await guide.waitFor({ state: 'hidden' });
       const night = panel.locator('[data-service-night-intervals]');
       await night.locator('summary').click();
       await night.getByLabel('Виїзд для нічних робіт').selectOption({ label: '2026-12-22 · Перевірка опалення' });

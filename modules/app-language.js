@@ -6,6 +6,11 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'serviceVisitRates.uahGuide': [
+    'Стартові орієнтири за виїзд: працівник 250–300 грн, клієнт 400–500 грн. Це не ліміти або автоматичні нарахування; вкажіть власні суми.',
+    'Стартовые ориентиры за выезд: работник 250–300 грн, клиент 400–500 грн. Это не лимиты или автоматические начисления; укажите свои суммы.',
+    'Reference prices per visit: worker UAH 250–300, customer UAH 400–500. These are not limits or automatic charges; enter your own amounts.',
+  ],
   'approvalControl.title': ["Делегування остаточного погодження звітів","Делегирование окончательного согласования отчётов","Delegate final report approval"],
   'approvalControl.project': ["Об’єкт","Объект","Project"],
   'approvalControl.route': ["Маршрут погодження нових звітів","Маршрут согласования новых отчётов","Approval route for new reports"],

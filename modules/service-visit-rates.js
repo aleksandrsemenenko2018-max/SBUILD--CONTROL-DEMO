@@ -1,4 +1,5 @@
 import { parseMoney } from './multicurrency.js';
+import { getAppLanguage } from './app-language.js';
 
 const currencies = ['UAH', 'USD', 'EUR', 'PLN'];
 const maxMinor = 100000000000000n;
@@ -30,6 +31,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
         <label>Валюта тарифу <select name="currency" required></select></label>
         <label>Сума працівнику <input name="worker" inputmode="decimal" maxlength="20" required></label>
         <label>Сума клієнту <input name="client" inputmode="decimal" maxlength="20" required></label>
+        <p data-service-uah-guide hidden>Стартові орієнтири за виїзд: працівник 250–300 грн, клієнт 400–500 грн. Це не ліміти або автоматичні нарахування; вкажіть власні суми.</p>
         <button type="submit">Зберегти версію тарифу</button>
       </fieldset>
     </form>
@@ -48,6 +50,10 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
     <div data-service-recognition></div>
     <p role="status"></p>`;
   const rateForm = panel.querySelector('[data-service-rate-form]');
+  const guide = panel.querySelector('[data-service-uah-guide]');
+  getAppLanguage(panel.ownerDocument)?.setText(guide, 'serviceVisitRates.uahGuide');
+  const updateGuide = () => { guide.hidden = rateForm.elements.currency.value !== 'UAH'; };
+  rateForm.elements.currency.addEventListener('change', updateGuide);
   const quoteForm = panel.querySelector('[data-service-quote-form]');
   const visitSelect = panel.querySelector('[name="visit"]');
   const history = panel.querySelector('[data-service-quotes]');
@@ -78,6 +84,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
     visitSelect.replaceChildren();
     quoteForm.elements.rate.replaceChildren();
     rateForm.querySelector('fieldset').disabled = true;
+    updateGuide();
     status.textContent = '';
   }
 
@@ -174,6 +181,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       if (!rateForm.elements.currency.value && currencies.includes(preferredCurrency)) {
         rateForm.elements.currency.value = preferredCurrency;
       }
+      updateGuide();
       if (rateResult.error || visitResult.error) throw Error('Service rates unavailable');
       for (const rate of rateResult.data ?? []) rates.set(rate.id, rate);
       for (const visit of visitResult.data ?? []) visits.set(visit.id, visit);
