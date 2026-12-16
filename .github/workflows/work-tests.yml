@@ -37,6 +37,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      - name: Avoid unrelated package feed on disposable runner
+        run: bash scripts/avoid-unused-ci-package-feed.sh
       - run: npx playwright install --with-deps chromium webkit
       - name: Install PDF inspection tools
         run: sudo apt-get install -y poppler-utils
@@ -97,6 +99,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Avoid unrelated package feed on disposable runner
+        run: bash scripts/avoid-unused-ci-package-feed.sh
       - name: Install local OCR runtimes
         run: |
           sudo apt-get update
@@ -109,7 +113,7 @@ jobs:
   synthetic-load:
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/work') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/work' && inputs.warehouse_load != 'off') ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["refs/heads/work","refs/heads/codex/release-integration"]'), github.ref) && inputs.warehouse_load != 'off') ||
       (github.event_name == 'pull_request' && contains(fromJSON('["codex/load-acceptance","codex/issue21-load-controls"]'), github.head_ref) &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
