@@ -84,3 +84,40 @@ test('keyboard focus identifies which worker issue a note or resolution action b
     flow.assertClean();
   } finally { await flow.context.close(); await browser.close(); }
 });
+
+test('refresh preserves a worker resolution note only within its confirmed issue and project', async () => {
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>undefined);
+  try {
+    const {page}=flow;
+    await page.route(siteOrigin+'/qa-worker-resolution-draft.html',route=>route.fulfill({contentType:'text/html; charset=utf-8',
+      body:'<!doctype html><details open><summary>QA</summary><p role="status"></p><div data-worker-report-issues></div></details>'}));
+    await page.goto(siteOrigin+'/qa-worker-resolution-draft.html');
+    await page.evaluate(async()=>{
+      const {mountWorkerReportIssues}=await import('/modules/worker-report-issues.js');
+      let projectId='A', fail=false;
+      window.writes=0;
+      const db={async rpc(name){
+        if (name!=='sbuild_worker_report_issues') { window.writes++; throw Error('No write expected'); }
+        return fail ? {error:new Error('synthetic read outage')} : {data:[{id:'same-id',title:'Повторний огляд'}]};
+      }};
+      const controller=mountWorkerReportIssues({panel:document.querySelector('details'),db,getScope:()=>({actor:'worker',projectId})});
+      window.refresh=async (nextProject,shouldFail=false)=>{
+        projectId=nextProject; fail=shouldFail; await controller.sync();
+      };
+      await window.refresh('A');
+    });
+    const note=page.getByLabel('Як вирішили питання');
+    await note.fill('Стик сухий після повторного огляду');
+    await page.evaluate(()=>window.refresh('A',true));
+    assert.equal(await note.count(),0);
+    await page.evaluate(()=>window.refresh('A'));
+    assert.equal(await note.inputValue(),'Стик сухий після повторного огляду');
+    await page.evaluate(()=>window.refresh('B'));
+    assert.equal(await note.inputValue(),'');
+    await page.evaluate(()=>window.refresh('A'));
+    assert.equal(await note.inputValue(),'');
+    assert.equal(await page.evaluate(()=>window.writes),0);
+    flow.assertClean();
+  } finally { await flow.context.close(); await browser.close(); }
+});

@@ -5,14 +5,24 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
   const element=(tag,text) => { const node=panel.ownerDocument.createElement(tag); if (text) node.textContent=text; return node; };
   let epoch=0;
   const headingPrefix='sbuild-worker-issue-'+ ++panelCount +'-';
-  function reset() {
+  const drafts = new Map();
+  let draftScope;
+  function clearView(scope) {
     epoch++;
     list.replaceChildren(); status.textContent='';
-    panel.hidden=!getScope();
+    panel.hidden=!scope;
+  }
+  function reset() {
+    drafts.clear();
+    draftScope=undefined;
+    clearView(getScope());
   }
   async function sync() {
-    reset();
-    const scope=getScope(), snapshot=epoch;
+    const scope=getScope();
+    if (!scope?.projectId || scope.actor!==draftScope?.actor || scope.projectId!==draftScope?.projectId) drafts.clear();
+    draftScope=scope ? { actor:scope.actor, projectId:scope.projectId } : undefined;
+    clearView(scope);
+    const snapshot=epoch;
     if (!panel.open || !scope?.projectId) return;
     const current=()=>panel.open && epoch===snapshot && getScope()?.projectId===scope.projectId && getScope()?.actor===scope.actor;
     status.textContent='Завантажуємо питання…';
@@ -28,6 +38,12 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
         note.setAttribute('aria-describedby',title.id);
         resolve.setAttribute('aria-describedby',title.id);
         resolve.type='button'; note.maxLength=1000;
+        note.value=drafts.get(issue.id) || '';
+        note.oninput=()=>{
+          if (!current()) return;
+          if (note.value) drafts.set(issue.id,note.value);
+          else drafts.delete(issue.id);
+        };
         label.append(note); row.append(title,label,resolve); list.append(row);
         resolve.onclick=async()=>{
           const resolution=note.value.trim();
@@ -39,6 +55,7 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
             });
             if (!current()) return;
             if (result.error || result.data!==issue.id) throw Error();
+            drafts.delete(issue.id);
             row.remove();
             status.textContent='Питання позначено вирішеним.';
           } catch { if (current()) status.textContent='Не вдалося підтвердити вирішення питання.'; }
