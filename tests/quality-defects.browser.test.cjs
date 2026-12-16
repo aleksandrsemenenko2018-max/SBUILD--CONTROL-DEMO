@@ -151,3 +151,72 @@ test('flooring and facade drafts store distinct inspections linked to the select
     await browser.close();
   }
 });
+
+test('a late checklist save cannot unlock a duplicate or clear a new draft after switching projects', async () => {
+  const browser = await launchBrowser();
+  const actor = {id:'10000000-0000-4000-8000-000000000081',aud:'authenticated'};
+  const first = {id:'10000000-0000-4000-8000-000000000082',name:'Об’єкт А',status:'active'};
+  const second = {id:'10000000-0000-4000-8000-000000000083',name:'Об’єкт Б',status:'active'};
+  let release, posted;
+  const pending = new Promise(resolve => { release = resolve; });
+  const sent = new Promise(resolve => { posted = resolve; });
+  const writes = [];
+  const flow = await openPage(browser, async ({method,pathname,searchParams,body}) => {
+    if (method === 'POST' && pathname === '/auth/v1/token')
+      return {json:{access_token:'qa',refresh_token:'qa',expires_in:3600,user:actor}};
+    if (method === 'GET' && pathname === '/auth/v1/user') return {json:actor};
+    if (method === 'POST' && pathname.endsWith('/sbuild_quality_checklists')) {
+      writes.push(body); posted(); await pending; return {status:201,json:[]};
+    }
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      if (pathname.endsWith('/sbuild_profiles')) return {json:[{full_name:'QA',role:'foreman',active:true}]};
+      if (pathname.endsWith('/sbuild_projects')) return {json:[first,second]};
+      if (pathname.endsWith('/sbuild_zones')) {
+        const isSecond=searchParams.get('project_id')==='eq.'+second.id;
+        return {json:[{id:isSecond?'zone-b':'zone-a',name:isSecond?'Кімната Б':'Кімната А'}]};
+      }
+      return {json:[]};
+    }
+  });
+  try {
+    const {page}=flow;
+    await page.goto(siteOrigin+'/app.html');
+    await page.waitForFunction(()=>typeof document.querySelector('#login').onsubmit==='function');
+    await page.locator('#email').fill('foreman@example.invalid');
+    await page.locator('#password').fill('synthetic');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    const analytics=page.locator('#sbuildControlAnalytics');
+    await analytics.locator('summary').first().click();
+    const project=analytics.locator('#controlProject'), form=analytics.locator('#controlQualityForm');
+    const title=form.locator('[name=title]'), button=form.getByRole('button',{name:'Створити чекліст'});
+    const zones=form.locator('#qualityZone option');
+    await project.selectOption(first.id);
+    await zones.filter({hasText:'Кімната А'}).waitFor({state:'attached'});
+    await title.fill('Перший огляд');
+    await button.click();
+    await sent;
+    await project.selectOption(second.id);
+    await zones.filter({hasText:'Кімната Б'}).waitFor({state:'attached'});
+    const secondCanCreate=await button.isEnabled();
+    await project.selectOption(first.id);
+    await zones.filter({hasText:'Кімната А'}).waitFor({state:'attached'});
+    const firstStillBusy=await button.isDisabled();
+    await title.fill('Новий незбережений огляд');
+    const response=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/sbuild_quality_checklists'));
+    const refreshed=page.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname.endsWith('/sbuild_quality_checklists'));
+    release();
+    await (await response).finished();
+    await (await refreshed).finished();
+    await page.waitForFunction(()=>!document.querySelector('#controlQualityForm button').disabled);
+    assert.equal(await title.inputValue(),'Новий незбережений огляд');
+    assert.equal(secondCanCreate,true);
+    assert.equal(firstStillBusy,true);
+    assert.deepEqual(writes.map(({project_id,title})=>[project_id,title]),[[first.id,'Перший огляд']]);
+    flow.assertClean();
+  } finally {
+    release();
+    await flow.context.close();
+    await browser.close();
+  }
+});

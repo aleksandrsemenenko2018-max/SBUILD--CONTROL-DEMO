@@ -4329,6 +4329,13 @@ const templates={
  general:["Матеріали відповідають проєкту","Розміри й геометрія перевірені","Приховані роботи зафіксовані","Робоче місце прибране"]
 };
 let availableQualityReports=new Map();
+const pendingChecklistCreates=new Set();
+let readyChecklistScope=null, checklistDraftRevision=0;
+const checklistScope=(actor,pid)=>actor&&pid?actor+":"+pid:null;
+function syncChecklistCreate(){
+ const scope=checklistScope(user?.id,e("controlProject").value);
+ e("controlQualityForm").querySelector("button").disabled=!scope||scope!==readyChecklistScope||pendingChecklistCreates.has(scope);
+}
 function selectQualityReport(){
  const report=availableQualityReports.get(e("qualityReport").value);
  const zone=e("qualityZone");
@@ -4339,7 +4346,8 @@ async function load(){
  const version=++analyticsVersion;
  e("controlWork").replaceChildren();
  const actor=user?.id;
- const form=e("controlQualityForm");
+ readyChecklistScope=null;
+ syncChecklistCreate();
  const owner=Boolean(user&&profile?.active&&profile.role==="owner");
  financeSection.hidden=!owner;
  i18n.setPlainText(finance,"");
@@ -4356,7 +4364,6 @@ async function load(){
  if(e("projectLedger").open)void ledger.load();
  void transportTrips.refresh();
  availableQualityReports.clear();
- form.querySelector("button").disabled=true;
  const financialData=owner?Promise.all([
   readOwnerWorkReportRates(sb,()=>actor===user?.id&&version===analyticsVersion&&hasPrivateExpenseAccess(),{projectId:pid}).catch(()=>null),
   ownerExpenseSummary(sb,pid,false),
@@ -4398,7 +4405,8 @@ async function load(){
  })),"Загальна перевірка");
  i18n.setText(e("qualityReport").options[0],"checklistUi.generalReport");
  selectQualityReport();
- form.querySelector("button").disabled=false;
+ readyChecklistScope=checklistScope(actor,pid);
+ syncChecklistCreate();
  renderWorkProgress(e("controlWork"),w.data||[]);
  const materials=e("controlMaterial");materials.replaceChildren();
  for(const x of m.data||[]){const p=document.createElement("p");const diff=Number(x.consumed_quantity)-Number(x.planned_quantity);p.textContent=x.material_name+" · "+x.consumed_quantity+"/"+x.planned_quantity+" "+x.unit+(diff>0?" · ПЕРЕВИТРАТА +"+diff:"");if(diff>0)p.style.color="#ff9d8c";materials.append(p)}
@@ -4466,7 +4474,7 @@ async function load(){
  if(!q.data?.length)i18n.setText(list,"checklistUi.empty");
 
 }
-e("controlProject").onchange=()=>load().catch(x=>message.textContent=x.message);
+e("controlProject").onchange=()=>{checklistDraftRevision++;load().catch(x=>message.textContent=x.message)};
 e("controlReload").onclick=()=>load().catch(x=>message.textContent=x.message);
 const refreshAnalytics=()=>{if(e("sbuildControlAnalytics").open)load().catch(error=>message.textContent=error.message)};
 e("sbuildControlAnalytics").addEventListener("toggle",refreshAnalytics);
@@ -4475,17 +4483,19 @@ e("controlMaterialForm").onsubmit=async ev=>{ev.preventDefault();const f=ev.curr
 const x=await sb.from("sbuild_material_estimate_limits").insert(row);message.textContent=x.error?.message||"Ліміт створено";if(!x.error){f.reset();load()}};
 e("qualityReport").onchange=selectQualityReport;
 mountChecklistSystemSelection(e("controlQualityForm"));
+e("controlQualityForm").addEventListener("input",()=>{checklistDraftRevision++});
 e("controlQualityForm").onsubmit=async ev=>{
  ev.preventDefault();
- const actor=user?.id,pid=e("controlProject").value;
- if(!actor||!pid)return;
+ const actor=user?.id,pid=e("controlProject").value,scope=checklistScope(actor,pid);
+ if(!scope||scope!==readyChecklistScope||pendingChecklistCreates.has(scope))return;
+ const revision=checklistDraftRevision;
  const form=ev.currentTarget,data=new FormData(form),specialty=data.get("specialty");
  const report=availableQualityReports.get(e("qualityReport").value);
  const title=String(data.get("title")).trim();
  if(!title){message.textContent="Введіть назву перевірки";return}
  if(e("qualityReport").value&&!report){message.textContent="Оберіть доступний звіт";return}
- const button=form.querySelector("button");
- button.disabled=true;
+ pendingChecklistCreates.add(scope);
+ syncChecklistCreate();
  try{
   const {error}=await sb.from("sbuild_quality_checklists").insert({
    project_id:pid,zone_id:report?report.zone_id:e("qualityZone").value||null,report_id:report?.id||null,
@@ -4495,9 +4505,9 @@ e("controlQualityForm").onsubmit=async ev=>{
   });
   if(actor!==user?.id||pid!==e("controlProject").value)return;
   message.textContent=error?.message||"Чекліст створено";
-  if(!error){form.reset();await load()}
- }catch{if(actor===user?.id)message.textContent="Не вдалося створити чекліст"}
- finally{if(actor===user?.id&&pid===e("controlProject").value)button.disabled=false}
+  if(!error){if(revision===checklistDraftRevision)form.reset();await load()}
+ }catch{if(actor===user?.id&&pid===e("controlProject").value)message.textContent="Не вдалося створити чекліст"}
+ finally{pendingChecklistCreates.delete(scope);syncChecklistCreate()}
 };
 })();
 
