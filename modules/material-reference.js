@@ -1,3 +1,4 @@
+import { renderCableReference } from './cable-reference-table.js';
 import { cn69 } from './cn69-specification.js';
 
 export const materialReference = [
@@ -291,6 +292,7 @@ export function renderMaterialReference(root) {
     node.rel = 'noopener noreferrer';
   };
   const list = root.querySelector('[data-reference-products]');
+  renderCableReference(root.querySelector('[data-cable-reference]'));
   const query = root.querySelector('[data-reference-search]');
   const emptySearch = root.querySelector('[data-reference-empty]');
   const cards = new Map();
