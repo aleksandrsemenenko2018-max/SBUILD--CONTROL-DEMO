@@ -124,3 +124,57 @@ test('authorized customer can read valid weekly reports when one separate snapsh
     await browser.close();
   }
 });
+
+test('refresh never replaces the chosen report project without explicit customer selection',async()=>{
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No backend request expected');});
+  try {
+    const {page}=flow;
+    const url=siteOrigin+'/qa-customer-project-choice.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><main>
+      <select aria-label="Об’єкт"></select><button data-customer-refresh>Оновити</button><p role="status"></p>
+      <div data-customer-reports></div><details data-customer-archive><div data-archive-photos></div></details>
+      <details data-customer-requests hidden><form><input name="subject"><textarea name="body"></textarea>
+      <button type="submit">Подати</button></form><p role="status"></p><ol></ol></details></main>`}));
+    await page.goto(url);
+    await page.evaluate(async()=>{
+      const {mountCustomerCabinet}=await import('/modules/customer-cabinet.js');
+      const names={a:'Об’єкт А',b:'Об’єкт Б'};
+      const start='2026-11-23',end='2026-11-29';
+      globalThis.reportReads=[];
+      globalThis.available=['a','b'];
+      const db={rpc:async(name,args)=>{
+        if(name==='sbuild_customer_visible_projects') return {data:globalThis.available.map(id=>({project_id:id,name:names[id]}))};
+        if(name==='sbuild_customer_report_snapshots'){
+          const id=args.p_project_id;
+          globalThis.reportReads.push(id);
+          return {data:[{week_start:start,report:{project:names[id],period:{start,end},groups:[
+            ['Кімната',[{date:start,description:'Дані '+names[id],quantity:'5',unit:'м²',subtotal:2500}]]
+          ]}}]};
+        }
+        return {data:[]};
+      }};
+      await mountCustomerCabinet({db,panel:document.querySelector('main'),getActor:()=> 'synthetic-client'}).open();
+    });
+    const select=page.getByRole('combobox',{name:'Об’єкт'}), result=page.locator('[data-customer-reports]');
+    await result.locator('details > summary').filter({hasText:'2026-11-23 — 2026-11-29'}).waitFor();
+    assert.equal(await select.inputValue(),'a');
+    await page.evaluate(()=>{globalThis.available=['b'];});
+    const refresh=page.getByRole('button',{name:'Оновити'});
+    await refresh.click();
+    await select.locator('option[value=b]').waitFor({state:'attached'});
+    assert.equal(await select.inputValue(),'');
+    assert.equal(await result.locator('details').count(),0);
+    assert.deepEqual(await page.evaluate(()=>globalThis.reportReads),['a']);
+    await page.getByText('Попередній об’єкт не підтверджено. Оберіть доступний об’єкт.',{exact:true}).waitFor();
+    await refresh.click();
+    await select.locator('option[value=b]').waitFor({state:'attached'});
+    assert.equal(await select.inputValue(),'');
+    assert.deepEqual(await page.evaluate(()=>globalThis.reportReads),['a']);
+    await select.selectOption('b');
+    await result.locator('details > summary').filter({hasText:'2026-11-23 — 2026-11-29'}).click();
+    await result.getByText('Дані Об’єкт Б',{exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>globalThis.reportReads),['a','b']);
+    flow.assertClean();
+  } finally {await flow.context.close();await browser.close();}
+});

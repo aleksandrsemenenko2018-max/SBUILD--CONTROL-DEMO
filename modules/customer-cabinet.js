@@ -53,6 +53,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
   });
   let urls = [];
   let generation = 0;
+  let selectionIntent = null;
 
   function clearArchive() {
     archive.hidden = true;
@@ -66,6 +67,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
 
   function reset() {
     generation++;
+    selectionIntent = null;
     panel.hidden = true;
     clearArchive();
     select.replaceChildren();
@@ -185,9 +187,10 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
 
   async function open() {
     const actor = getActor();
-    const previous = select.value;
+    const intent = selectionIntent?.actor === actor ? selectionIntent : { actor, project: '', explicit: false };
     reset();
     if (!actor) return;
+    selectionIntent = intent;
     const request = generation;
     panel.hidden = false;
     ui.text(status, 'loadingProjects');
@@ -219,15 +222,34 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
       }
       const data = [...visible.values()];
       select.replaceChildren(...data.map(row => new Option(row.name, row.project_id)));
-      if (data.some(row => row.project_id === previous)) select.value = previous;
+      if (intent.project) {
+        if (visible.has(intent.project)) select.value = intent.project;
+        else { intent.project = ''; intent.explicit = true; }
+      }
       if (!data.length) { if (incomplete) ui.clear(status); else ui.text(status, 'noProjects'); return; }
+      if (intent.explicit) {
+        const placeholder = new Option('', '');
+        placeholder.disabled = true;
+        ui.text(placeholder, 'chooseProject');
+        select.prepend(placeholder);
+        select.value = '';
+        ui.text(status, 'selectionUnavailable');
+        return;
+      }
+      intent.project = select.value;
       await loadReports();
     } catch {
       if (request === generation && getActor() === actor) ui.text(status, 'projectsUnavailable');
     }
   }
 
-  select.addEventListener('change', loadReports);
+  select.addEventListener('change', () => {
+    if (selectionIntent && selectionIntent.actor === getActor() && select.value) {
+      selectionIntent.project = select.value;
+      selectionIntent.explicit = false;
+    }
+    void loadReports();
+  });
   panel.querySelector('[data-customer-refresh]').addEventListener('click', open);
   return { open, reset };
 }

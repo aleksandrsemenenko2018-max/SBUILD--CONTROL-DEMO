@@ -829,6 +829,8 @@ const translations = Object.freeze({
   'customer.submit': ["Подати заявку","Подать заявку","Submit request"],
   'customer.loadingProjects': ["Завантажуємо об’єкти…","Загружаем объекты…","Loading projects…"],
   'customer.partialMembership': ["Не вдалося перевірити частину об’єктів. Спробуйте оновити.","Не удалось проверить часть объектов. Попробуйте обновить.","Some projects could not be checked. Try refreshing."],
+  'customer.chooseProject': ["Оберіть об’єкт","Выберите объект","Choose a project"],
+  'customer.selectionUnavailable': ["Попередній об’єкт не підтверджено. Оберіть доступний об’єкт.","Предыдущий объект не подтверждён. Выберите доступный объект.","The previous project could not be verified. Choose an available project."],
   'customer.noProjects': ["Немає доступних об’єктів.","Нет доступных объектов.","No projects are available."],
   'customer.projectsUnavailable': ["Об’єкти недоступні. Спробуйте оновити.","Объекты недоступны. Попробуйте обновить.","Projects are unavailable. Try refreshing."],
   'customer.noReports': ["Для цього об’єкта немає доступних звітів.","Для этого объекта нет доступных отчётов.","No reports are available for this project."],
