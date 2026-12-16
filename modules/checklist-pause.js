@@ -1,23 +1,31 @@
-const kinds = { drying: 'Висихання', technology: 'Технологічна пауза' };
+import { localizedUi } from './app-language.js';
+
+const kinds = ['drying', 'technology'];
 const calendar = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'medium', timeZone: 'Europe/Kyiv' });
 
 export function mountChecklistPause(db, container, { checklist, items, canEdit, canManage, isCurrent }) {
   if (!items.length) return;
+  const ui = localizedUi(container.ownerDocument, 'checklistPause');
+  function text(tag, key, parameters) {
+    const node = element(tag);
+    ui.text(node, key, parameters);
+    return node;
+  }
   function element(tag, text = '') {
     const node = container.ownerDocument.createElement(tag);
     node.textContent = text;
     return node;
   }
   function labeled(parent, caption, input) {
-    const label = element('label', caption);
-    label.append(input);
+    const label = element('label');
+    label.append(text('span', caption), input);
     parent.append(label);
   }
   const panel = element('details');
   const step = element('select');
   for (const [index, item] of items.entries()) step.add(new Option(item.text, String(index + 1)));
-  panel.append(element('summary', 'Висихання й технологічні паузи'));
-  labeled(panel, 'Крок із паузою', step);
+  panel.append(text('summary', 'title'));
+  labeled(panel, 'step', step);
   const status = element('p');
   status.setAttribute('role', 'status');
   const content = element('div');
@@ -34,7 +42,7 @@ export function mountChecklistPause(db, container, { checklist, items, canEdit, 
     const writable = canEdit && !items[stepNumber - 1].done;
     const keys = { p_checklist_id: checklist.id, p_step_number: stepNumber };
     const atStep = query => query.eq('checklist_id', checklist.id).eq('step_number', stepNumber);
-    status.textContent = 'Завантажуємо паузу…';
+    ui.text(status, 'loading');
     content.replaceChildren();
     try {
       const rule = await atStep(db.from('sbuild_quality_pause_rules')
@@ -47,39 +55,44 @@ export function mountChecklistPause(db, container, { checklist, items, canEdit, 
       if (rule.data) {
         const { duration_seconds, pause_kind, project_reference } = rule.data;
         const duration = Number(duration_seconds);
-        content.append(element('p', `${kinds[pause_kind]} · ${duration} с · ${project_reference}`));
+        content.append(text('p', 'details', translate => ({
+          kind: kinds.includes(pause_kind) ? translate('checklistPause.' + pause_kind) : '—',
+          duration, reference: project_reference,
+        })));
         const start = await atStep(db.from('sbuild_quality_pause_starts').select('started_at')).maybeSingle();
         if (!valid()) return;
         if (start.error) throw start.error;
         if (start.data) {
           const timestamp = Date.parse(start.data.started_at);
           if (!Number.isFinite(timestamp)) throw new Error();
-          content.append(element('p', 'Початок: ' + calendar.format(timestamp)));
-          content.append(element('p', 'Найраніше завершення: ' + calendar.format(timestamp + duration * 1000)));
+          content.append(text('p', 'started', { time: calendar.format(timestamp) }));
+          content.append(text('p', 'earliest', { time: calendar.format(timestamp + duration * 1000) }));
         } else if (writable) {
-          label = 'Зафіксувати початок';
+          label = 'start';
           write = () => db.rpc('sbuild_start_checklist_pause', keys);
         }
       } else {
-        content.append(element('p', 'Для цього кроку паузу ще не налаштовано.'));
+        content.append(text('p', 'notConfigured'));
         if (writable && canManage && checklist.status === 'draft') {
           const kind = element('select');
-          kind.append(...Object.entries(kinds).map(([value, caption]) => new Option(caption, value)));
+          kind.append(...kinds.map(value => {
+            const option = new Option('', value); ui.text(option, value); return option;
+          }));
           const duration = element('input');
           Object.assign(duration, { type: 'number', min: '1', step: '1', required: true });
           const reference = element('input');
           Object.assign(reference, { required: true, maxLength: 500 });
-          labeled(form, 'Тип паузи', kind);
-          labeled(form, 'Тривалість, секунд', duration);
-          labeled(form, 'Джерело тривалості', reference);
-          label = 'Задати паузу';
+          labeled(form, 'type', kind);
+          labeled(form, 'duration', duration);
+          labeled(form, 'source', reference);
+          label = 'configure';
           write = () => db.rpc('sbuild_configure_checklist_pause', { ...keys, p_pause_kind: kind.value,
             p_duration_seconds: duration.valueAsNumber, p_project_reference: reference.value.trim() });
         }
       }
-      status.textContent = message;
+      if (message) ui.text(status, message); else ui.clear(status);
       if (!write) return;
-      const submit = element('button', label);
+      const submit = text('button', label);
       form.append(submit);
       content.append(form);
       form.onsubmit = async event => {
@@ -91,16 +104,16 @@ export function mountChecklistPause(db, container, { checklist, items, canEdit, 
           const result = await write();
           if (!valid()) return;
           if (result.error || !result.data) throw result.error || new Error();
-          await load('Збережено.');
+          await load('saved');
         } catch {
-          if (valid()) status.textContent = 'Не вдалося зберегти паузу.';
+          if (valid()) ui.text(status, 'writeFailed');
         } finally {
           writing = false;
           submit.disabled = false;
         }
       };
     } catch {
-      if (valid()) status.textContent = 'Не вдалося завантажити паузу.';
+      if (valid()) ui.text(status, 'readFailed');
     }
   }
 

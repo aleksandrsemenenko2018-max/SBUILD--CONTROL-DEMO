@@ -58,3 +58,44 @@ test('checklists and deviations translate without changing the ordered controls 
   assert.deepEqual(requests,['sbuild_quality_deviation_history']);
  }finally{await browser.close();}
 });
+
+test('technology pause instructions translate without changing the step, draft or confirmed deadline',async()=>{
+ const root=join(__dirname,'..'), encode=text=>'data:text/javascript;base64,'+Buffer.from(text).toString('base64');
+ const lang=encode(await readFile(join(root,'modules','app-language.js'),'utf8'));
+ const pause=encode((await readFile(join(root,'modules','checklist-pause.js'),'utf8')).replace('./app-language.js',lang));
+ const browser=await launchBrowser();
+ try {
+  const page=await browser.newPage();
+  await page.setContent('<select data-app-language><option value="uk">UA</option><option value="en">EN</option><option value="ru">RU</option></select><main></main>');
+  await page.evaluate(async({lang,pause})=>{
+    const {mountAppLanguage}=await import(lang);
+    const {mountChecklistPause}=await import(pause);
+    mountAppLanguage({storage:null});
+    window.pauseReads=0;
+    const db={from(table){let step; return {
+      select(){return this;},eq(key,value){if(key==='step_number')step=value;return this;},
+      async maybeSingle(){window.pauseReads++;return {data:step!==2?null:table.endsWith('_rules')?
+        {duration_seconds:3600,pause_kind:'drying',project_reference:'QA source'}:{started_at:'2026-12-16T08:00:00Z'}};}
+    };},rpc(){throw Error('No writes expected');}};
+    mountChecklistPause(db,document.querySelector('main'),{checklist:{id:'check',status:'draft'},
+      items:[{text:'Крок А'},{text:'Крок Б'}],canEdit:true,canManage:true,isCurrent:()=>true});
+    document.querySelector('details').open=true;
+  },{lang,pause});
+  await page.getByLabel('Тривалість, секунд').fill('165');
+  await page.getByLabel('Джерело тривалості').fill('Проєкт QA');
+  await page.locator('[data-app-language]').selectOption('en');
+  await page.getByText('Drying and technology pauses',{exact:true}).waitFor({timeout:1500});
+  assert.equal(await page.getByLabel('Duration, seconds').inputValue(),'165');
+  assert.equal(await page.getByLabel('Duration source').inputValue(),'Проєкт QA');
+  assert.equal(await page.getByLabel('Step with a pause').inputValue(),'1');
+  assert.equal(await page.evaluate(()=>window.pauseReads),1);
+  await page.getByLabel('Step with a pause').selectOption('2');
+  const en=page.getByText(/Earliest completion:/);
+  assert.match(await en.textContent(),/11:00:00/);
+  await page.locator('[data-app-language]').selectOption('ru');
+  assert.equal(await page.getByLabel('Шаг с паузой').inputValue(),'2');
+  assert.match(await page.getByText(/Самое раннее завершение:/).textContent(),/11:00:00/);
+  assert.match(await page.getByText(/QA source/).textContent(),/3600/);
+  assert.equal(await page.evaluate(()=>window.pauseReads),3);
+ } finally { await browser.close(); }
+});
