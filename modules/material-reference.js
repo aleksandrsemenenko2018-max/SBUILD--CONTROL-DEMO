@@ -65,6 +65,11 @@ export const materialReference = [
     ]
   },
   {
+    id: 'cr66', name: 'Ceresit CR 66', type: 'Двокомпонентна еластична гідроізоляція',
+    source: 'https://www.ceresit.ua/catalog/gidroizolicija/elastycna-cementna-hidroizoljacija/produkti.html/ceresit-cr-66/SAP_0201WJC014C4.html',
+    note: 'Підготуйте міцну рівну шорстку мінеральну основу та зволожте її перед нанесенням. Сухий компонент А додають у рідкий компонент B; не замінюйте B водою. Наступні шари наносять мокрим по мокрому. Не переносьте сюди інтервал висихання першого шару CL 51.',
+  },
+  {
     id: 'kurt', name: 'Knauf Kurt', type: 'Паперова армувальна стрічка',
     source: 'https://knauf.com/uk-UA/p/produkt/strichka-kurt-10435_0150',
     packageCodes: { '4003982200822': '25 м', '4003982200846': '75 м' },
@@ -114,6 +119,11 @@ const documentedPairs = [
     source: productById.get('cl51').source
   },
   {
+    products: ['cl152', 'cr66'],
+    text: 'У системі CR 66 виробник допускає CL 152 на примиканнях, кутах, швах та біля проходів. Закладіть стрічку в перший шар і накрийте другим; умови нанесення перевірте за технічним описом CR 66.',
+    source: productById.get('cl152').source
+  },
+  {
     products: ['cl152', 'cl51'],
     text: 'Виробник вказує стрічку CL 152 для кутів, швів і проходів комунікацій у системі CL 51.',
     source: productById.get('cl152').source
@@ -143,8 +153,19 @@ export function checkMaterialPair(first, second) {
     : { state: 'unknown', text: 'Для цієї пари підтвердження в довіднику немає. Перевірте технічні листи обох виробників.' };
 }
 
+const materialBrandAliases = Object.freeze({
+  'церезіт':'ceresit', 'церезит':'ceresit', 'кнауф':'knauf', 'сіка':'sika', 'сика':'sika', 'мапей':'mapei', 'бауміт':'baumit', 'баумит':'baumit',
+});
+
 function materialSearchTerms(value) {
-  return String(value).normalize('NFKC').toLocaleLowerCase('uk').match(/[\p{L}\p{N}]+/gu) ?? [];
+  const normalized = String(value).normalize('NFKC').toLocaleLowerCase('uk')
+    .normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
+  // Mix-ups between Cyrillic and Latin letters on known labelled product codes
+  // are common. Restrict normalization to known prefixes adjacent to a number.
+  const codes = normalized.replace(/(^|[^\p{L}\p{N}])([cс][trlmnтлмн])[\s-]*(\d+)(?![\p{L}\p{N}])/gu,
+    (_, boundary, prefix, number) => boundary + prefix.replace(/[стлмн]/g,
+      letter => ({'с':'c','т':'t','л':'l','м':'m','н':'n'})[letter]) + ' ' + number);
+  return (codes.match(/[\p{L}\p{N}]+/gu) ?? []).map(term => Object.hasOwn(materialBrandAliases, term) ? materialBrandAliases[term] : term);
 }
 
 export function searchMaterialDocumentation(query) {

@@ -38,3 +38,15 @@ test('documented pair never answers for an unverified third product or substrate
   assert.equal(answer.kind, 'source');
   assert.match(answer.href, /^https:\/\//);
 });
+
+test('the CR 66 and CL 152 sequence uses the documented system and not the CL 51 wait', () => {
+  const product = localConstructionAnswer('CR 66');
+  assert.equal(product.kind, 'source');
+  assert.match(product.text, /мокрим по мокрому/);
+  assert.match(product.text, /не замінюйте B водою/);
+  const pair = localConstructionAnswer('Чи сумісні CR 66 і CL 152?');
+  assert.equal(pair.kind, 'source');
+  assert.match(pair.text, /перший шар і накрийте другим/);
+  assert.match(pair.href, /ceresit-cl-152/);
+  assert.deepEqual(localConstructionAnswer('Чи сумісні CR 65 і CL 152?'), {kind:'unknown'});
+});

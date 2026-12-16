@@ -168,3 +168,9 @@ test('compacted screed workflows distinguish construction variants and do not tr
   assert.match(getScreedWorkflow('sikafiber-ppm12').reinforcement,/не замінюйте/u);
   assert.equal(getScreedWorkflow('arbitrary-fibre'),null);
 });
+
+test('explicit manufacturer and copied mixed-alphabet code lead to the verified product, never a nearby code', () => {
+  assert.deepEqual(searchMaterialDocumentation('Церезіт СТ-17').map(item=>item.id),['ct17']);
+  assert.deepEqual(searchMaterialDocumentation('Церезит СR66').map(item=>item.id),['cr66']);
+  assert.deepEqual(searchMaterialDocumentation('Церезіт СR61'),[]);
+});
