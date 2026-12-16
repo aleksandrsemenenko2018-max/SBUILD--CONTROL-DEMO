@@ -85,10 +85,10 @@ test('keeps problem lists and their mutations scoped to the selected project', a
     await form.locator('button').click();
     const newIssue = list.locator('.item').filter({ hasText: 'Нове питання Б' });
     await newIssue.waitFor();
-    await newIssue.locator('select').first().selectOption(member.user_id);
-    await newIssue.locator('select').last().selectOption('assigned');
+    await newIssue.getByRole('combobox',{name:'Відповідальний'}).selectOption(member.user_id);
+    await newIssue.getByRole('combobox',{name:'Стан'}).selectOption('assigned');
     await newIssue.getByRole('button', { name: 'Оновити' }).click();
-    await newIssue.getByText(/assigned · Учасник Б/).waitFor();
+    await newIssue.getByText(/Призначено · Учасник Б/).waitFor();
     assert.equal(await list.getByText('Питання А', { exact: false }).count(), 0);
     assert.deepEqual(mutations, [
       { method: 'POST', body: { project_id: projects[1].id, title: 'Нове питання Б',

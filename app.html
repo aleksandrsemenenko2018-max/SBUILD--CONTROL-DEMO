@@ -1214,6 +1214,16 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label><input type="checkbox" name="firstCured">Перший шар затвердів</label>
 <label><input type="checkbox" name="secondStarted">Другий шар уже розпочато</label>
 <button type="submit">Перевірити наступний крок</button></form><p role="status"></p></details>
+<details data-reference-cl51-tiling>
+<summary>CL 51 Express: готовність до облицювання за українським технічним листом</summary>
+<form>
+<label><input name="exact" type="checkbox"> Підтверджено саме CL 51 Express і українську редакцію технічного листа</label>
+<label><input name="inspected" type="checkbox"> Другий шар завершено та оглянуто покриття і примикання</label>
+<label><input name="conditions" type="checkbox"> Умови висихання звірено з листом виробника</label>
+<label>Скільки повних годин минуло після другого шару<input name="elapsed" type="number" min="0" max="9999" step="1" required></label>
+<button type="submit">Звірити готовність до плитки</button>
+</form><p role="status"></p>
+</details>
 <details data-reference-scan>
 <summary>Знайти матеріал за штрихкодом</summary>
 <label>Фото штрихкоду<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>

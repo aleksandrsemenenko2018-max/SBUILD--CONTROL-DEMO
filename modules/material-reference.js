@@ -205,6 +205,19 @@ export function evaluateCl51Sequence(input) {
   return result('review', 'Перед облицюванням перевірте суцільність, примикання та готовність покриття за технічним листом. Позначки не замінюють огляд.');
 }
 
+// This is a separate handoff after the second coat, not a new approval route.
+// The Ukrainian Express data sheet is authoritative for this named variant.
+export function evaluateCl51TilingHandoff({exact=false,inspected=false,conditions=false,elapsed=null}={}) {
+  const source = productById.get('cl51').technicalSheet;
+  const result = (state,text) => ({state,text,source});
+  if (exact!==true) return result('hold','Потрібні точна назва CL 51 Express і український технічний лист. Для іншої редакції цей строк не використовуйте.');
+  if (inspected!==true) return result('hold','Підтвердьте завершення другого шару та огляньте покриття і примикання.');
+  if (conditions!==true) return result('hold','За невідомих або відмінних умов не робіть висновок лише за часом. Звірте готовність за листом виробника й на місці.');
+  if (!Number.isInteger(elapsed)||elapsed<0||elapsed>9999) return result('hold','Вкажіть повні години після фактичного завершення другого шару.');
+  if (elapsed<16) return result('hold','Ще не минуло 16 годин після нанесення другого шару. Не починайте облицювання.');
+  return result('review','Мінімальний строк за українським листом минув. Перед плиткою підтвердьте готовність на місці; це не автоматичне приймання робіт.');
+}
+
 export function findMaterialByBarcode(value) {
   if (typeof value !== 'string' || !/^\d{13}$/.test(value.trim())) return null;
   const code = value.trim();
@@ -413,6 +426,21 @@ export function renderMaterialReference(root) {
         primed:primed.checked, junctions:junctions.value, firstCured:firstCured.checked, secondStarted:secondStarted.checked });
       status.textContent = answer.text + ' ';
       link(status, 'Джерело виробника', answer.source);
+    });
+  }
+  const tiling = root.querySelector('[data-reference-cl51-tiling]');
+  if (tiling) {
+    const form=tiling.querySelector('form');
+    const status=tiling.querySelector('[role=status]');
+    form.addEventListener('input',()=>status.replaceChildren());
+    form.addEventListener('submit',event=>{
+      event.preventDefault();
+      const {exact,inspected,conditions,elapsed}=form.elements;
+      const answer=evaluateCl51TilingHandoff({
+        exact:exact.checked,inspected:inspected.checked,conditions:conditions.checked,elapsed:elapsed.valueAsNumber,
+      });
+      status.textContent=answer.text+' ';
+      link(status,'Український технічний лист CL 51 Express',answer.source);
     });
   }
 }
