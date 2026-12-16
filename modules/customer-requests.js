@@ -6,6 +6,8 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
   let generation = 0;
   let writeToken;
   let retry;
+  let draftRevision = 0;
+  if (form && !managing) form.addEventListener('input', () => { draftRevision++; });
   const active = () => {
     const fresh = getScope();
     return scope && fresh?.actor === scope.actor && fresh.project === scope.project;
@@ -92,7 +94,8 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
 
   if (form && !managing) form.onsubmit = event => {
     event.preventDefault();
-    if (!active()) return;
+    if (writeToken || !panel.open || !active()) return;
+    const revision = draftRevision;
     const values = { p_project_id: scope.project, p_subject: form.elements.subject.value.trim(),
       p_body: form.elements.body.value.trim() };
     if (!values.p_subject || !values.p_body) return;
@@ -100,7 +103,7 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
     if (retry?.key !== key) retry = { key, id: crypto.randomUUID() };
     void write('sbuild_submit_customer_request', { ...values, p_id: retry.id }, () => {
       retry = undefined;
-      form.reset();
+      if (revision === draftRevision) form.reset();
     });
   };
   panel.ontoggle = () => { if (panel.open) void load(); else generation++; };
