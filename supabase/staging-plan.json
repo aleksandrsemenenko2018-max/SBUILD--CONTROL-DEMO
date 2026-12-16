@@ -590,6 +590,7 @@
     {"file": "staged/customer_project_requests.sql", "after": []},
     {"file": "staged/customer_snapshot_access.sql", "after": ["staged/client_report_snapshots.sql"]},
     {"file": "staged/material_estimate_consumption_warning.sql", "after": ["staged/material_request_estimate_links.sql", "staged/material_worker_custody.sql"]},
+    {"file": "staged/material_purchase_overrun_hold.sql", "after": ["staged/material_request_estimate_links.sql", "staged/material_overrun_approval.sql", "migrations/20261128003000_warehouse_operations.sql"]},
     {"file": "staged/customer_report_notifications.sql", "after": ["staged/customer_snapshot_access.sql", "staged/material_request_notifications.sql", "staged/member_telegram_link.sql"]},
     {"file": "staged/customer_volume_rechecks.sql", "after": ["staged/customer_snapshot_access.sql"]},
     {"file": "staged/client_report_payment_attribution.sql", "after": ["staged/client_operation_headings.sql", "staged/project_finance_ledger.sql"]},
