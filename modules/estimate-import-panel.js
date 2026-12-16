@@ -30,6 +30,8 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
 
   function controls() {
     const available = Boolean(actor && project.value);
+    const exactVersion = active && imports.value === active.id &&
+      (!version.value || Number(version.value) === active.version);
     for (const item of [imports, version, title, create, open, save]) item.disabled = busy || !available;
     open.disabled ||= !imports.value;
     save.disabled ||= conflict || Boolean(imports.value && imports.value !== active?.id);
@@ -43,8 +45,6 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       }
     }
     if (approve && checkApproval) {
-      const exactVersion = active && imports.value === active.id &&
-        (!version.value || Number(version.value) === active.version);
       checkApproval.disabled = busy || !available || !exactVersion;
       approve.disabled = checkApproval.disabled || !active?.signature || active.approved === true;
       approve.textContent = exactVersion ? 'Погодити збережену версію ' + active.version : 'Погодити збережену версію';
