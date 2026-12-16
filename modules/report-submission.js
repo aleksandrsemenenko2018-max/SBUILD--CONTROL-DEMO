@@ -1,8 +1,16 @@
+import { translateAppText } from './app-language.js';
+
 const prefix = 'sbuild:report-submission:v1:';
 const versionRpc = 'sbuild_work_report_submission_version';
 const submitRpc = 'sbuild_submit_work_reports_once';
 const issueRpc = 'sbuild_submit_work_report_with_issue';
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+const notice = (state, detail = '') => {
+  const messageKey = 'reportSubmit.' + state;
+  const messageParameters = { message: detail };
+  return { messageKey, messageParameters, message: translateAppText('uk', messageKey, messageParameters) };
+};
+
 
 export function createReportSubmission({ sb, storage, getScope, onAcknowledged, onState, isOnline = () => navigator.onLine }) {
   let capability;
@@ -35,9 +43,9 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
     try {
       const pending = read(getScope());
       onState({ pending: Boolean(pending), busy: Boolean(pending && inFlight.has(pending.itemKey)),
-        message: message ?? (pending ? 'Є звіт, підтвердження якого ще не отримано.' : '') });
-    } catch (error) {
-      onState({ pending: true, busy: false, message: error.message });
+        ...(message ?? (pending ? notice('pending') : { message: '' })) });
+    } catch {
+      onState({ pending: true, busy: false, ...notice('damaged') });
     }
   }
 
@@ -81,11 +89,11 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
   async function send(scope, item, ticket, firstAttempt = false) {
     if (inFlight.has(item.itemKey) || !current(scope)) return;
     if (!isOnline()) {
-      sync('Звіт збережено в цій вкладці. Надсилання продовжиться після відновлення зв’язку.');
+      sync(notice('offline'));
       return;
     }
     inFlight.set(item.itemKey, item.args.p_submission_id);
-    sync('Підтверджуємо надсилання звіту…');
+    sync(notice('checking'));
     let acknowledged = false;
     let message;
     try {
@@ -93,7 +101,7 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
       if (firstAttempt && (/^(22|23|42)[0-9A-Z]{3}$/.test(error?.code ?? '') || item.args.p_issue && error?.code==='PGRST202')) {
         if (storage.getItem(item.itemKey) === item.raw) storage.removeItem(item.itemKey);
         tickets.delete(item.itemKey);
-        message = 'Звіт відхилено. Перевірте дані перед поданням. ' + (error.message ?? '');
+        message = notice('rejected', error.message ?? '');
         return;
       }
       const count = item.args.p_measures.length;
@@ -106,11 +114,10 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
       tickets.delete(item.itemKey);
       if (getScope()?.actor === scope.actor) await onAcknowledged({ ...scope, count, draftSaved: item.draftSaved, ticket });
     } catch (error) {
-      message = acknowledged ? 'Звіт подано. Оновіть список, щоб побачити його.'
-        : 'Підтвердження не отримано. Повтор надішле той самий звіт. ' + (error?.message ?? '');
+      message = acknowledged ? notice('refresh') : notice('retry', error?.message ?? '');
     } finally {
       inFlight.delete(item.itemKey);
-      if (current(scope)) sync(message ?? 'Звіт підтверджено сервером.');
+      if (current(scope)) sync(message ?? notice('confirmed'));
     }
   }
 
@@ -126,7 +133,7 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
       if (!scope?.actor || rows[0]?.project_id !== scope.projectId || rows[0]?.worker_id !== scope.actor) return;
       const existing = read(scope);
       if (existing) {
-        sync('Спочатку повторіть надсилання звіту, який очікує підтвердження.');
+        sync(notice('retryFirst'));
         return;
       }
       // Queue an explicitly submitted report before the network is available.
@@ -147,7 +154,7 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
         sync();
         return;
       }
-      if (!staged && issue) {sync('Звіт із проблемою потребує оновлення серверного подання. Чернетку не надіслано.'); return;}
+      if (!staged && issue) {sync(notice('issueUnavailable')); return;}
       if (!staged) return { legacy: true };
       const item = queue(scope, rows, ticket.saved, issue);
       tickets.set(item.itemKey, ticket);

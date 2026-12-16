@@ -2146,12 +2146,13 @@ async function acknowledgeReportSubmission({actor,projectId,count,draftSaved,tic
 }
 const reportSubmission=createReportSubmission({
   sb,storage:sessionStorage,getScope:getReportSubmissionScope,onAcknowledged:acknowledgeReportSubmission,
-  onState({pending,busy,message}){
+  onState({pending,busy,message,messageKey,messageParameters}){
     reportSubmissionPending=pending;
     updateReportSubmitButton();
     $("reportRetry").classList.toggle("hidden",!pending);
     $("reportRetry").disabled=busy;
-    $("reportSubmissionStatus").textContent=message;
+    if(messageKey)i18n.setText($("reportSubmissionStatus"),messageKey,messageParameters);
+    else i18n.setPlainText($("reportSubmissionStatus"),message);
   }
 });
 const reportMeasureLinks=new WeakMap();
