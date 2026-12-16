@@ -1766,6 +1766,7 @@ const additionalWorkProposals=mountAdditionalWorkProposals(sb,$("additionalWorkP
  user?.id&&profile?.active&&["owner","worker","brigadier"].includes(profile.role)?{actor:user.id,projects,role:profile.role}:null);
 document.addEventListener("sbuild:projects-loaded",additionalWorkProposals.sync);
 import { mountReportDescriptionCorrections, mountReportQuantityCorrections } from "./modules/work-report-description-corrections.js";
+import { mountIndividualRate } from "./modules/individual-report-rate.js";
 import { mountWorkerReportIssues } from "./modules/worker-report-issues.js";
 import { mountReportEvidencePreflight } from "./modules/report-evidence-preflight.js";
 import { mountWorkReportSupplement } from "./modules/work-report-supplements.js";
@@ -1801,6 +1802,10 @@ if(profile?.active&&projects.some(project=>project.id===r.project_id)&&(r.worker
  mountReportEvidencePreflight(sb,d,r,canReadEvidence);
 if(canSubmitSupplement())mountWorkReportSupplement(d,r,{sb,canSubmit:canSubmitSupplement,
  units:[...$("reportForm").querySelector('[name="unit"]').options].map(option=>option.value).filter(Boolean),refresh:loadReports});
+if(owner&&r.worker_id!==actor&&["submitted","foreman_approved"].includes(r.status))mountIndividualRate({
+ db:sb,container:d,report:r,isCurrent:()=>d.isConnected&&actor===user?.id&&ownerAccess()&&projects.some(item=>item.id===r.project_id),
+ reload:loadReports
+});
 if(r.status==="owner_approved"&&(ownerAccess()||canSubmitSupplement())){
  const correctionPermissions={
   actor,owner:ownerAccess(),author:canSubmitSupplement(),
