@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkPrimerSubstrate, checkMaterialPair, findMaterialByBarcode, materialReference, readMaterialPhoto, searchMaterialDocumentation } from '../modules/material-reference.js';
+import { evaluateCl51Sequence, checkPrimerSubstrate, checkMaterialPair, findMaterialByBarcode, materialReference, readMaterialPhoto, searchMaterialDocumentation } from '../modules/material-reference.js';
 
 test('accepts only a documented manufacturer system and keeps unknown pairs unresolved', () => {
   for (const pair of [['ct17', 'cl51'], ['cl51', 'ct17']]) {
@@ -114,4 +114,19 @@ test('only compares verified combinations of primer, substrate and intended fini
  assert.equal(checkPrimerSubstrate({ ...base, product:'ct16', finish:'decorative', substrate:'mineral' }).state,'documented');
  assert.equal(checkPrimerSubstrate({ ...base, product:'ct16', substrate:'mineral' }).state,'unknown');
  assert.equal(checkPrimerSubstrate({ ...base, product:'unverified' }).state,'unknown');
+});
+
+test('CL 51 sequence rejects an unchecked substrate and a premature second coat', () => {
+ const base = { scope:'interior-tiled-wet-room', substrate:'prepared-mineral',
+   primed:true, junctions:'taped', firstCured:true, secondStarted:false };
+ assert.match(evaluateCl51Sequence({ ...base, scope:'pool' }).text,/занурення/);
+ assert.equal(evaluateCl51Sequence({ ...base, substrate:'unknown' }).state,'hold');
+ assert.match(evaluateCl51Sequence({ ...base, primed:false }).text,/CT 17/);
+ assert.equal(evaluateCl51Sequence({ ...base, primed:false, secondStarted:true }).state,'hold');
+ assert.equal(evaluateCl51Sequence({ ...base, junctions:'required-pending' }).source,
+   materialReference.find(x=>x.id==='cl152').source);
+ assert.equal(evaluateCl51Sequence({ ...base, firstCured:false, secondStarted:true }).state,'hold');
+ assert.equal(evaluateCl51Sequence({ ...base, junctions:'required-pending', secondStarted:true }).state,'hold');
+ assert.match(evaluateCl51Sequence(base).text,/перехресними/);
+ assert.equal(evaluateCl51Sequence({ ...base, secondStarted:true }).state,'review');
 });

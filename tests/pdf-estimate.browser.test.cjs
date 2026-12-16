@@ -370,6 +370,8 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
   const saves = [];
   const reads = [];
   const approvals = [];
+  const workLinks = [];
+  const estimateItem = '00000000-0000-4000-8000-000000000080';
   const capsWrites = [];
   const mock = ({ method, pathname, body }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
@@ -407,6 +409,16 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
       case '/rest/v1/rpc/sbuild_approve_estimate_import_version':
         approvals.push(body);
         return { json: body.p_operation_id };
+      case '/rest/v1/rpc/sbuild_review_approved_import_work_link':
+        assert.equal(approvals.at(-1)?.p_version, body.p_version);
+        return { json: { ...metadata(latest), is_latest: true, approved_at: null, rows: [
+          { row_number: 1, label: 'Суміш суха', kind: 'material', unit: 'кг', quantity: 12.75, candidates: [] },
+          { row_number: 2, label: 'Монтаж панелі', kind: 'work', unit: 'м²', quantity: 6.25,
+            candidates: [{ id: estimateItem, description: 'Панель чинна', zone_name:'Кімната Б' }] },
+        ] } };
+      case '/rest/v1/rpc/sbuild_link_approved_import_work':
+        workLinks.push(body);
+        return { json: metadata(latest) };
       case '/rest/v1/rpc/sbuild_save_estimate_import': {
         saves.push(body);
         if (saves.length === 2) return { json: metadata(latest) };
@@ -508,6 +520,8 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
     assert.equal(await restored.locator('[data-estimate-title]').inputValue(), 'Оновлено після повторного відкриття');
     const approve = restored.locator('[data-estimate-approve]');
     const approvalStatus = restored.locator('[data-estimate-approval-status]');
+    const reviewLink = restored.locator('[data-estimate-review-work-link]');
+    assert.ok(await reviewLink.isDisabled());
     await restored.locator('[data-estimate-check-approval]').click();
     await approvalStatus.filter({ hasText: 'Версія 3 ще не погоджена.' }).waitFor();
     await restored.locator('[data-estimate-title]').fill('Незбережена зміна');
@@ -522,6 +536,14 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
     assert.equal(approvals[0].p_project_id, project.id);
     assert.equal(approvals[0].p_import_id, importId);
     assert.equal(approvals[0].p_version, 3);
+    await reviewLink.click();
+    const mapped = restored.locator('[data-estimate-work-link-rows]');
+    await mapped.getByLabel(/Монтаж панелі/).selectOption(estimateItem);
+    assert.deepEqual(workLinks, []);
+    fresh.page.once('dialog', dialog => dialog.accept());
+    await mapped.getByRole('button', { name: 'Зберегти зіставлення' }).click();
+    await restored.getByText(/Відповідність збережено/).waitFor();
+    assert.deepEqual(workLinks, [{ p_project_id: project.id, p_import_id: importId, p_version: 3, p_mapping: { 2: estimateItem } }]);
     assert.equal(saves.length, 4);
     assert.equal(await fresh.page.getByLabel('Розцінка виконавця · 1').inputValue(), '');
     assert.ok(!(await fresh.page.getByLabel('Погодити позицію · 1').isChecked()));

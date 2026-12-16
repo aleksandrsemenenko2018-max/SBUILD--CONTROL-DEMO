@@ -168,6 +168,32 @@ export function checkPrimerSubstrate({ product, substrate, absorption, condition
   return { state: 'unknown', source, text: 'Для цих умов підтвердження сумісності в довіднику немає.' };
 }
 
+
+export function evaluateCl51Sequence(input) {
+  const sheet = productById.get('cl51').technicalSheet;
+  const tape = productById.get('cl152').source;
+  const result = (state, text, source = sheet) => ({ state, text, source });
+  if (input.scope !== 'interior-tiled-wet-room')
+    return result('hold', 'Цей сценарій лише для вологого приміщення під плитку, без постійного занурення.');
+  if (input.substrate !== 'prepared-mineral')
+    return result('hold', 'Спочатку підтвердьте суху, міцну, очищену мінеральну основу. За іншої основи звірте технічний лист окремо.');
+  if (!input.primed && input.secondStarted)
+    return result('hold', 'Другий шар уже розпочато без підтвердженої підготовки. Не закривайте дефект ґрунтовкою або плиткою, потрібен огляд.');
+  if (!input.primed)
+    return result('next', 'Проґрунтуйте підготовлену основу CT 17 за технічним листом; не наносіть гідроізоляцію на непідготовлену основу.');
+  if (input.secondStarted && (!input.firstCured || input.junctions === 'required-pending' || input.junctions === 'unverified'))
+    return result('hold', 'Не продовжуйте: другий шар розпочато без перевірки твердіння першого або примикань. Не закривайте роботу до огляду.', tape);
+  if (!['required-pending','taped','not-required'].includes(input.junctions))
+    return result('hold', 'Перед нанесенням перевірте кути, шви та проходи комунікацій і зафіксуйте, де потрібна стрічка.', tape);
+  if (input.junctions === 'required-pending')
+    return result('next', 'Укладіть CL 152 у перший шар у потрібних стиках і примиканнях. Стрічку має покривати другий шар.', tape);
+  if (!input.firstCured)
+    return result('next', 'Нанесіть перший шар рівномірно. Не починайте другий, доки перший не затвердіє.');
+  if (!input.secondStarted)
+    return result('next', 'Нанесіть другий шар перехресними рухами, перевірте загальну товщину й відсутність пропусків.');
+  return result('review', 'Перед облицюванням перевірте суцільність, примикання та готовність покриття за технічним листом. Позначки не замінюють огляд.');
+}
+
 export function findMaterialByBarcode(value) {
   if (typeof value !== 'string' || !/^\d{13}$/.test(value.trim())) return null;
   const code = value.trim();
@@ -302,6 +328,20 @@ export function renderMaterialReference(root) {
       });
       result.textContent = answer.text + ' ';
       if (answer.source) link(result, 'Технічний лист ' + (primerProduct?.selectedOptions[0]?.textContent || 'CT 17').split(' · ')[0], answer.source);
+    });
+  }
+  const sequence = root.querySelector('[data-reference-cl51-sequence]');
+  if (sequence) {
+    const form = sequence.querySelector('form');
+    const status = sequence.querySelector('[role=status]');
+    form.addEventListener('change', () => status.replaceChildren());
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const { scope, substrate, primed, junctions, firstCured, secondStarted } = form.elements;
+      const answer = evaluateCl51Sequence({ scope:scope.value, substrate:substrate.value,
+        primed:primed.checked, junctions:junctions.value, firstCured:firstCured.checked, secondStarted:secondStarted.checked });
+      status.textContent = answer.text + ' ';
+      link(status, 'Джерело виробника', answer.source);
     });
   }
 }

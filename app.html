@@ -1181,6 +1181,14 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </form>
 <p role="status"></p>
 </details>
+<details data-reference-cl51-sequence><summary>Послідовність гідроізоляції CL 51</summary><form>
+<label>Умови<select name="scope"><option value="">Не перевірено</option><option value="interior-tiled-wet-room">Вологе приміщення під плитку, без занурення</option><option value="other">Інші умови</option></select></label>
+<label>Основа<select name="substrate"><option value="">Не перевірено</option><option value="prepared-mineral">Суха, міцна, очищена мінеральна основа</option><option value="other">Інша або непідготовлена</option></select></label>
+<label><input type="checkbox" name="primed">Основа проґрунтована CT 17</label>
+<label>Кути та проходи<select name="junctions"><option value="unverified">Ще не оглянуто</option><option value="required-pending">Стрічка потрібна, ще не вкладена</option><option value="taped">Потрібні примикання армовано стрічкою</option><option value="not-required">Оглянуто, не потрібна для цієї ділянки</option></select></label>
+<label><input type="checkbox" name="firstCured">Перший шар затвердів</label>
+<label><input type="checkbox" name="secondStarted">Другий шар уже розпочато</label>
+<button type="submit">Перевірити наступний крок</button></form><p role="status"></p></details>
 <details data-reference-scan>
 <summary>Знайти матеріал за штрихкодом</summary>
 <label>Фото штрихкоду<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
