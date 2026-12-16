@@ -743,7 +743,7 @@ test('owner records approved payout without trusting a client amount and sees la
       assert.deepEqual(body, { p_project_id: projectId, p_worker_id: workerId, p_week_start: closedWeek });
       saves += 1;
       paid = true;
-      return { json: 'test-payout-id' };
+      return { json: '00000000-0000-4000-8000-000000000775' };
     }
   }, async panel => {
     await panel.locator('#weeklyFinanceDate').fill(closedWeek);
@@ -1448,4 +1448,35 @@ test('late assignment save preserves a new title and instruction typed by the fo
   } finally {
     release();
   }
+});
+
+test('weekly payout waits for authoritative state after a missing recording acknowledgement', async () => {
+  const writes = [];
+  let published = false;
+  await openRolePanel('owner', ({ method, pathname, body }) => {
+    if (method === 'POST' && pathname.endsWith('/sbuild_weekly_payout_summary')) {
+      if (body.p_week_start !== closedWeek) return { json: [] };
+      return { json: [{
+        worker_id: workerId, full_name: 'Тестовий виконавець', report_count: 2, missing_rate_count: 0,
+        earned_amount: 300, paid_amount: published ? 300 : null, paid_on: published ? '2025-06-18' : null,
+      }] };
+    }
+    if (method === 'POST' && pathname.endsWith('/sbuild_record_weekly_payout')) {
+      writes.push(body);
+      return { json: null };
+    }
+  }, async panel => {
+    await panel.locator('#weeklyFinanceDate').fill(closedWeek);
+    const pay = panel.getByRole('button', { name: 'Позначити фактичну виплату' });
+    await pay.click();
+    await panel.getByText('Результат запису не підтверджено. Оновіть відомість перед повтором.', { exact: true })
+      .waitFor({ timeout: 1500 });
+    assert.equal(await panel.getByText('Виплату зафіксовано.', { exact: true }).count(), 0);
+    assert.equal(await pay.isDisabled(), true);
+    published = true;
+    await panel.locator('#weeklyFinanceRefresh').click();
+    await panel.getByText('Виплачено 2025-06-18', { exact: true }).waitFor();
+    assert.equal(await pay.count(), 0);
+    assert.deepEqual(writes, [{ p_project_id: projectId, p_worker_id: workerId, p_week_start: closedWeek }]);
+  }, payrollPanel);
 });

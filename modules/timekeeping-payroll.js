@@ -5,6 +5,7 @@ const kyivDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 const money = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
+const payoutId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu;
 
 export function todayInKyiv() {
   const parts = Object.fromEntries(kyivDate.formatToParts().map(part => [part.type, part.value]));
@@ -324,9 +325,15 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
         button.type = 'button';
         local(button,'record');
         button.addEventListener('click', async () => {
+          if (button.disabled || !selected()) return;
           button.disabled = true;
+          let refreshRequired = false;
+          const uncertain = () => {
+            refreshRequired = true;
+            if (selected()) local(message,'saveUnconfirmed');
+          };
           try {
-            const { error: saveError } = await sb.rpc('sbuild_record_weekly_payout', {
+            const { data, error: saveError } = await sb.rpc('sbuild_record_weekly_payout', {
               p_project_id: projectId, p_worker_id: worker.worker_id, p_week_start: start,
             });
             if (!selected()) return;
@@ -334,12 +341,16 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
               plain(message,saveError.message);
               return;
             }
+            if (typeof data !== 'string' || !payoutId.test(data)) {
+              uncertain();
+              return;
+            }
             await load();
             if (!message.textContent) local(message,'stored');
           } catch {
-            if (selected()) local(message,'saveError');
+            uncertain();
           } finally {
-            button.disabled = false;
+            if (!refreshRequired) button.disabled = false;
           }
         });
         return [...values, button];

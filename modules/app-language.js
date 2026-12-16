@@ -617,6 +617,7 @@ const translations = Object.freeze({
   'weeklyPayroll.missingRate': ["Є роботи без погодженої розцінки","Есть работы без согласованной расценки","Some work has no approved rate"],
   'weeklyPayroll.record': ["Позначити фактичну виплату","Отметить фактическую выплату","Record actual payment"],
   'weeklyPayroll.stored': ["Виплату зафіксовано.","Выплата зафиксирована.","Payment recorded."],
+  'weeklyPayroll.saveUnconfirmed': ["Результат запису не підтверджено. Оновіть відомість перед повтором.","Запись не подтверждена. Обновите ведомость перед повтором.","The record was not confirmed. Refresh the sheet before trying again."],
   'weeklyPayroll.saveError': ["Не вдалося зафіксувати виплату.","Не удалось зафиксировать выплату.","Could not record the payment."],
   'weeklyPayroll.noRows': ["За цей тиждень нарахувань немає.","За эту неделю начислений нет.","No earnings for this week."],
   'weeklyPayroll.loadError': ["Не вдалося завантажити нарахування.","Не удалось загрузить начисления.","Could not load the earnings."],
