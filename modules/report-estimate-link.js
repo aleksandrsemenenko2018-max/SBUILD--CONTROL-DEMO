@@ -10,6 +10,11 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
   const operationSelect = panel.querySelector('[data-estimate-operation-options]');
   const operationSave = panel.querySelector('[data-save-estimate-operation]');
   const operationStatus = panel.querySelector('[data-estimate-operation-status]');
+  function showOperationControl(node, visible) {
+    if (!node) return;
+    node.hidden = !visible;
+    node.classList.toggle('hidden', !visible);
+  }
   let operationRevision = 0;
   let operationRequest = null;
   let revision = 0;
@@ -24,15 +29,15 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
   function clearOperation() {
     ++operationRevision;
     operationRequest = null;
-    if (operation) operation.hidden = true;
-    if (operationSelect) operationSelect.hidden = true;
-    if (operationSave) operationSave.hidden = true;
+    showOperationControl(operation, false);
+    showOperationControl(operationSelect, false);
+    showOperationControl(operationSave, false);
     if (operationStatus) operationStatus.textContent = '';
   }
 
   function selectionChanged() {
     clearOperation();
-    if (operationOpen) operationOpen.hidden = !select.value;
+    showOperationControl(operationOpen, Boolean(select.value));
   }
   select.addEventListener('change', selectionChanged);
 
@@ -41,7 +46,7 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
     const item = items.get(select.value), scope = getScope(), ticket = operationRevision;
     if (!item || !matches(loaded)) return;
     const current = () => operationRevision === ticket && select.value === item.id && matches(scope);
-    operation.hidden = false;
+    showOperationControl(operation, true);
     operationStatus.textContent = 'Читаємо операцію…';
     try {
       const { data, error } = await db.rpc('sbuild_list_estimate_operations', {
@@ -57,8 +62,8 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
       if (!choices.length) return;
       operationSelect.replaceChildren(new Option('Оберіть операцію',''),
         ...choices.map(choice => new Option(choice.label,choice.key)));
-      operationSelect.hidden = false;
-      operationSave.hidden = false;
+      showOperationControl(operationSelect, true);
+      showOperationControl(operationSave, true);
       operationRequest = { item, scope, current };
     } catch {
       if (current()) operationStatus.textContent = 'Не вдалося отримати операцію кошторису.';
@@ -76,8 +81,8 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
       if (!sent.current()) return;
       if (error || data !== sent.item.id) throw Error();
       operationStatus.textContent = 'Прив’язано: ' + listMeasureOperationChoices(sent.item.unit).find(x => x.key === key).label;
-      operationSelect.hidden = true;
-      operationSave.hidden = true;
+      showOperationControl(operationSelect, false);
+      showOperationControl(operationSave, false);
       operationRequest = null;
     } catch {
       if (sent.current()) operationStatus.textContent = 'Не вдалося прив’язати. Перевірте чинний кошторис.';
@@ -86,7 +91,7 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
 
   function reset() {
     clearOperation();
-    if (operationOpen) operationOpen.hidden = true;
+    showOperationControl(operationOpen, false);
     revision++;
     fixedRate.reset();
     loaded = null;
@@ -159,5 +164,6 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
     return { estimate_item_id: item.id, catalog_id: item.catalog_id };
   }
 
+  selectionChanged();
   return { reset, dataFor, previewOptions, dataForChoice };
 }

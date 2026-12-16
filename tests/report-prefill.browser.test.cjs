@@ -42,6 +42,11 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
         assert.deepEqual(body, { p_project_id: first.id, p_zone_id: zone.id });
         return { json: items };
       }
+      if (method === 'POST' && rpc === 'sbuild_list_estimate_operations') {
+        assert.deepEqual(body, { p_project_id: first.id, p_zone_id: zone.id });
+        return { json: [{ estimate_item_id: items[0].id,
+          operation_key: 'plaster.coat', operation_label: 'Нанесення штукатурного шару' }] };
+      }
       if (method === 'GET' && rpc === 'sbuild_get_estimate_fixed_worker_rate') {
         assert.equal(searchParams.get('p_project_id'), first.id);
         assert.equal(searchParams.get('p_estimate_item_id'), items[0].id);
@@ -123,6 +128,9 @@ test('copies an own report and keeps explicitly reviewed catalog links with a di
       await form.getByLabel('Позиція кошторису для одного обсягу').locator('option').filter({ hasText: 'Штукатурка' })
         .waitFor({ state: 'attached' });
       await form.locator('[data-estimate-item]').selectOption(items[0].id);
+      await form.getByRole('button', { name: 'Операція позиції кошторису' }).click();
+      await form.getByText('Нанесення штукатурного шару', { exact:true }).waitFor();
+      assert.equal(await form.getByRole('button', { name: 'Прив’язати операцію' }).isVisible(), false);
       await form.getByText('Фіксована розцінка працівнику', { exact: true }).click();
       await form.getByRole('button', { name: 'Використати розцінку у звіті' }).click();
       assert.equal(await form.locator('[name="worker_rate"]').inputValue(), '125.45');
