@@ -6,6 +6,21 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'costPlanUi.section': ["Бюджет об’єкта та фактичні витрати","Бюджет объекта и фактические расходы","Site budget and actual costs"],
+  'costPlanUi.intro': ["Факт включає погоджені нарахування працівникам і зареєстровані витрати за весь період об’єкта.","Факт включает согласованные начисления работникам и зарегистрированные расходы за весь период проекта.","Actual costs include approved worker earnings and recorded costs over the site's lifetime."],
+  'costPlanUi.amount': ["Планова собівартість, грн","Плановая себестоимость, грн","Planned cost, UAH"],
+  'costPlanUi.save': ["Записати бюджет","Записать бюджет","Record budget"],
+  'costPlanUi.loading': ["Завантаження бюджету…","Загрузка бюджета…","Loading budget…"],
+  'costPlanUi.empty': ["Бюджет об’єкта ще не встановлено.","Бюджет объекта ещё не задан.","No budget has been recorded for this site."],
+  'costPlanUi.line': ["План: {message} · {name}","План: {message} · {name}","Planned: {message} · {name}"],
+  'costPlanUi.noActual': ["Фактична собівартість недоступна.","Фактическая себестоимость недоступна.","Actual costs unavailable."],
+  'costPlanUi.over': ["Перевитрата: {message}","Перерасход: {message}","Over budget: {message}"],
+  'costPlanUi.remaining': ["Залишок: {message}","Остаток: {message}","Remaining: {message}"],
+  'costPlanUi.unavailable': ["Бюджет об’єкта недоступний.","Бюджет объекта недоступен.","Site budget unavailable."],
+  'costPlanUi.failed': ["Не вдалося записати бюджет.","Не удалось записать бюджет.","Could not record the budget."],
+  'costPlanUi.summary': ["Зведені фінанси об'єкта","Сводка финансов объекта","Site finance summary"],
+  'costPlanUi.summaryNote': ["Попередня маржа враховує затверджені роботи, нарахування працівникам і зареєстровані витрати.","Предварительная маржа учитывает утверждённые работы, начисления работникам и зарегистрированные расходы.","Estimated margin uses approved work, worker earnings and recorded costs."],
+  'costPlanUi.noSites': ["Немає об’єктів.","Нет объектов.","No sites."],
   'checklistUi.specialty': ["Спеціальність","Специальность","Trade"],
   'checklistUi.system': ["Відома технологічна система","Известная технологическая система","Known technical system"],
   'checklistUi.title': ["Назва перевірки","Название проверки","Inspection title"],

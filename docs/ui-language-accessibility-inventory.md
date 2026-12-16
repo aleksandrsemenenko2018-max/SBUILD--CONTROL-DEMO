@@ -74,3 +74,9 @@ The checklist selector, ordered-step controls and linked deviation panel
 localize without rewriting the technical steps. One focused component scenario
 preserves selected trades, partial checks and review notes; it confirms
 unfinished ordered inspections still cannot be submitted and sends no writes.
+
+### Owner's site cost budget
+
+Translated budget controls and status sums in place. One synthetic read-only
+browser scenario confirms preserved draft input and an exact budget/actual
+difference, without widening access or changing calculations.

@@ -1,3 +1,4 @@
+import { localizedUi, financeAdjustmentErrorKey } from './app-language.js';
 import { parseLedgerAmount } from './project-finance-ledger.js';
 
 const currency = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
@@ -9,6 +10,8 @@ export function compareProjectCosts(plannedCents, actual) {
 }
 
 export function mountProjectCostPlan(sb, panel, getScope) {
+  const ui = localizedUi(panel.ownerDocument, 'costPlanUi');
+  const amountUi = localizedUi(panel.ownerDocument, 'financeAdjustment');
   const form = panel.querySelector('form');
   const input = form.elements.amount;
   const button = form.querySelector('button');
@@ -20,7 +23,7 @@ export function mountProjectCostPlan(sb, panel, getScope) {
     generation++;
     form.reset();
     button.disabled = true;
-    status.textContent = '';
+    ui.clear(status);
     projectActual = null;
   }
 
@@ -29,7 +32,7 @@ export function mountProjectCostPlan(sb, panel, getScope) {
     if (!owner || !project || !actor || !panel.open) return;
     const current = ++generation;
     button.disabled = true;
-    status.textContent = 'Завантаження бюджету…';
+    ui.text(status, 'loading');
     try {
       const { data, error } = await sb.from('sbuild_project_cost_plans').select('planned_cents')
         .eq('project_id', project).order('recorded_at', { ascending: false }).order('id', { ascending: false }).limit(1).maybeSingle();
@@ -37,7 +40,7 @@ export function mountProjectCostPlan(sb, panel, getScope) {
       if (error) throw error;
       button.disabled = false;
       if (!data) {
-        status.textContent = 'Бюджет об’єкта ще не встановлено.';
+        ui.text(status, 'empty');
         return;
       }
       const cents = Number(data.planned_cents);
@@ -45,11 +48,14 @@ export function mountProjectCostPlan(sb, panel, getScope) {
       if (!comparison) throw new Error('Некоректний бюджет.');
       input.value = (cents / 100).toFixed(2);
       const { differenceCents } = comparison;
-      status.textContent = 'План: ' + currency.format(cents / 100) + ' · ' +
-        (differenceCents === null ? 'Фактична собівартість недоступна.' :
-          (differenceCents < 0 ? 'Перевитрата: ' : 'Залишок: ') + currency.format(Math.abs(differenceCents) / 100));
+      ui.text(status, 'line', t => ({
+        message: currency.format(cents / 100),
+        name: differenceCents === null ? t('costPlanUi.noActual') :
+          t(differenceCents < 0 ? 'costPlanUi.over' : 'costPlanUi.remaining',
+            { message: currency.format(Math.abs(differenceCents) / 100) }),
+      }));
     } catch {
-      if (current === generation) status.textContent = 'Бюджет об’єкта недоступний.';
+      if (current === generation) ui.text(status, 'unavailable');
     }
   }
 
@@ -63,7 +69,7 @@ export function mountProjectCostPlan(sb, panel, getScope) {
       const value = input.value.trim();
       cents = /^0(?:[.,]0{1,2})?$/.test(value) ? 0 : parseLedgerAmount(value);
     } catch (error) {
-      status.textContent = error.message;
+      amountUi.text(status, financeAdjustmentErrorKey(error));
       return;
     }
     const current = ++generation;
@@ -75,7 +81,7 @@ export function mountProjectCostPlan(sb, panel, getScope) {
       await show();
     } catch {
       if (current === generation) {
-        status.textContent = 'Не вдалося записати бюджет.';
+        ui.text(status, 'failed');
         button.disabled = false;
       }
     }

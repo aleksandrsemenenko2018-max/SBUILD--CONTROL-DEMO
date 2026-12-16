@@ -884,10 +884,10 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="button" data-defect-refresh data-i18n="qualityDefects.refresh">Оновити дефекти</button>
 <p role="status"></p>
 <div data-defect-list></div>
-</details><section id="controlFinanceSection" hidden><h3>Зведені фінанси об'єкта</h3><div id="controlFinance" style="white-space:pre-line"></div><p>Попередня маржа враховує затверджені роботи, нарахування працівникам і зареєстровані витрати.</p><details id="projectCostPlan" class="sbuild-department-fold">
-<summary>Бюджет об’єкта та фактичні витрати</summary>
-<p>Факт включає погоджені нарахування працівникам і зареєстровані витрати за весь період об’єкта.</p>
-<form><label>Планова собівартість, грн<input name="amount" inputmode="decimal" required maxlength="17"></label><button type="submit" disabled>Записати бюджет</button></form>
+</details><section id="controlFinanceSection" hidden><h3 data-i18n="costPlanUi.summary">Зведені фінанси об'єкта</h3><div id="controlFinance" style="white-space:pre-line"></div><p data-i18n="costPlanUi.summaryNote">Попередня маржа враховує затверджені роботи, нарахування працівникам і зареєстровані витрати.</p><details id="projectCostPlan" class="sbuild-department-fold">
+<summary data-i18n="costPlanUi.section">Бюджет об’єкта та фактичні витрати</summary>
+<p data-i18n="costPlanUi.intro">Факт включає погоджені нарахування працівникам і зареєстровані витрати за весь період об’єкта.</p>
+<form><label><span data-i18n="costPlanUi.amount">Планова собівартість, грн</span><input name="amount" inputmode="decimal" required maxlength="17"></label><button type="submit" disabled data-i18n="costPlanUi.save">Записати бюджет</button></form>
 <p role="status"></p>
 </details>
 <details id="financeAdjustmentPreview" class="sbuild-department-fold" hidden>
@@ -4304,7 +4304,7 @@ resetPrivateFinance=()=>{
  estimateWorkerCosts.setScope(null,null);
  defects.setScope(null,null,null);
  costPlan.reset();
- finance.textContent="";
+ i18n.setPlainText(finance,"");
  financeSection.hidden=true;
 };
 e("logout").addEventListener("click",resetPrivateFinance);
@@ -4329,9 +4329,9 @@ async function load(){
  const form=e("controlQualityForm");
  const owner=Boolean(user&&profile?.active&&profile.role==="owner");
  financeSection.hidden=!owner;
- finance.textContent="";
- if(!user||!projects.length){workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);estimateWorkerCosts.setScope(null,null);defects.setScope(null,null,null);if(owner)finance.textContent="Немає об’єктів.";return}
- if(owner)finance.textContent="Завантаження…";
+ i18n.setPlainText(finance,"");
+ if(!user||!projects.length){workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);estimateWorkerCosts.setScope(null,null);defects.setScope(null,null,null);if(owner)i18n.setText(finance,"costPlanUi.noSites");return}
+ if(owner)i18n.setText(finance,"assignments.loading");
  fill("controlProject",projects);const pid=e("controlProject").value;
  workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();
  adjustment.setScope(owner?actor:null,pid);
@@ -4362,7 +4362,7 @@ async function load(){
   const [reports,expenses,payouts]=totals;
   const amounts=summarizeProjectFinance(reports,expenses.error?null:(expenses.data?expenses.data.total_amount:0),payouts);
   costPlan.update(amounts.totalCost);
-  finance.textContent=[
+  i18n.setPlainText(finance,[
    "Затверджені роботи замовнику: "+money(amounts.revenue),
    "Нараховано працівникам: "+money(amounts.laborCost),
    "Заплановані виплати: "+money(amounts.planned),
@@ -4372,7 +4372,7 @@ async function load(){
    "Попередня маржа: "+money(amounts.margin),
    "Маржинальність: "+percent(amounts.marginRate),
    "Рентабельність витрат: "+percent(amounts.costReturn)
-  ].join("\n");
+  ].join("\n"));
  }
  const error=[z,w,m,q,qualityReports].find(x=>x.error);if(error){message.textContent=error.error.message;if(w.error)e("controlWork").textContent="Прогрес робіт недоступний.";return}
  fill("controlZone",z.data||[],"Загалом по об'єкту");fill("qualityZone",z.data||[],"Загалом по об'єкту");
