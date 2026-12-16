@@ -209,6 +209,7 @@ export function mountWorkerReportPeriods({ db, panel, getState }) {
     }
     const region=document.createElement('div');
     region.setAttribute('role','region');
+    region.dataset.workerPeriodTable='';
     region.setAttribute('data-i18n-label','workerReports.tableTitle');
     region.tabIndex=0;
     region.style.overflowX='auto';
