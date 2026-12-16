@@ -157,7 +157,7 @@ export function mountPayrollReview(supabase, panel, getScope) {
     if (!getScope().active || !getScope().project || !getScope().week) { reset(); return; }
     load();
   }
-  panel.ontoggle = () => { if (panel.open) load(); };
+  panel.ontoggle = refreshIfOpen;
   panel.querySelector('[data-payroll-review-refresh]').onclick = load;
   return { reset, refreshIfOpen };
 }
