@@ -65,3 +65,5 @@
 №225 та №304 перенесено до стендового приймання за вже зеленими браузерними проходами [№225](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49286955862/job/151644046669) та [№304](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49289850315/job/151654129676). Ізольований доказ не замінює реальний Auth або доставку через Telegram.
 
 №27: [ізольоване підтвердження](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49712221173) трьох серверних дій і браузерного маршруту. №356: [процедура пробного перенесення та перевірки відкату](staging-reference-transfer.md).
+
+№348–349: [інвентар приватних даних і критерії приймання](staging-data-inventory.md), без доступу до особистих записів і значень секретів.
