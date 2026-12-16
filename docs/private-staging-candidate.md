@@ -6,3 +6,35 @@
 4. Host the isolated artifact as owner-only. Verify bytes on the candidate path rather than treating an old private preview as current. Use the [private role smoke](private-https-role-smoke.md) with existing synthetic roles and one combined acceptance route through report, private photo/receipt, approved project access, procurement, and estimate draft. Distinguish role smoke, app workflows, backup/restore, HTTPS load and manual-device checks. Use the [single four-bucket recovery rehearsal](private-backup-evidence.md) for backup acceptance. Do not report a private pass for any skipped stage. Keep confirmation, banking and worker contact data out of evidence.
 
 5. Record the release gates in local metadata bound to the exact Git SHA and artifact hash. Run `node scripts/review-private-release-evidence.mjs <local metadata.json>` to flag missing proof, wrong candidates, and mock/isolated results entered as private evidence. This only validates recorded metadata, not the content of the referenced evidence. It never grants production approval or updates the requirements register.
+
+### Explicit preflight before private role smoke (№355/344/359)
+
+A separately authorized operator can run the reproducible read-only command:
+
+```sh
+SBUILD_ENABLE_PRIVATE_PREFLIGHT=yes   node scripts/private-acceptance-preflight.mjs /local/pinned/sbuild-build-manifest.json
+```
+
+Use protected environment variable `SBUILD_PRIVATE_PREFLIGHT_CONFIG` with
+the existing three-role smoke configuration, plus `gitSha` (exact CI-confirmed
+revision), `expectedManifestSha256` (independently recorded manifest digest),
+`publishableKey` (public browser key for the synthetic Auth project) and
+`observations` (the verified schema fingerprint statuses for the five gates).
+Use the separately recorded `expectedAppSha256`, not a digest computed from
+the running site. A gated preview may use the authorized Playwright storage
+state under `SBUILD_PREVIEW_STORAGE_STATE`. Never commit or chat the config.
+
+The command requires all gate dependencies verified, pins the HTTPS manifest
+and every declared file, rejects production references and privileged keys,
+and reuses the existing availability and role smoke checks. By default it
+stops at `SYNTHETIC_ROLES_NOT_RUN`. Only add `SBUILD_ENABLE_PRIVATE_SMOKE=yes`
+with permission for one sign-in per synthetic role, sequentially. Any role
+failure stops the pass. HTTP redirects are not followed, unrelated origins,
+notification functions, websocket connections and non-sign-in writes are
+blocked. The only expected write-shaped HTTP call is synthetic password
+sign-in at the pinned Auth origin.
+
+Even `PREFLIGHT_READY` grants no acceptance or production approval. The
+[disposable browser rehearsal](../tests/private-acceptance-preflight.browser.test.cjs)
+uses one loopback TLS listener with synthetic fixture routes. It does not
+authenticate to private Supabase, run any HTTPS load or deploy the candidate.

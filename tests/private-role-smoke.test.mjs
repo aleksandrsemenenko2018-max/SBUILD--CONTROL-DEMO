@@ -22,7 +22,7 @@ test('wrong preview stops before any Auth form is entered', async ()=>{
  let cleaned=false;
  const browser={async newContext(){
    return {
-     async route(){},async addInitScript(){},async close(){cleaned=true;},
+     async route(){},async routeWebSocket(){},async addInitScript(){},async close(){cleaned=true;},
      async newPage(){return {setDefaultTimeout(){},async goto(){return {ok:()=>true,body:()=>Buffer.from('untrusted')}},
        url:()=>conf.preview,locator(){ throw Error('must not enter credentials'); },
      };},

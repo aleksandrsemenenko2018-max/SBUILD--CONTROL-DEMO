@@ -4,6 +4,9 @@
 // send external messages, generate traffic load, or modify application records.
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { readFile } from 'node:fs/promises';
+
+const productionRef=JSON.parse(await readFile(new URL('../sbuild-config.json',import.meta.url),'utf8')).supabase_project;
 
 const roleSelectors = Object.freeze({
   owner: '#ownerDashboardContents',
@@ -21,6 +24,7 @@ export function validateSmokeConfig(input) {
   const preview=safeUrl(input.preview), auth=safeUrl(input.authOrigin);
   if(preview.pathname!=='/app.html' || auth.pathname!=='/' || preview.origin===auth.origin
       || !/^[0-9a-f]{64}$/.test(input.expectedAppSha256)
+      || auth.hostname===productionRef+'.supabase.co' || preview.hostname===productionRef+'.supabase.co'
       || input.syntheticOnly!==true) throw Error('Pin the preview and stage Auth origins and supply the known app checksum');
   const fixtures=input.fixtures;
   if(!Array.isArray(fixtures)||fixtures.length!==3) throw Error('Supply three distinct synthetic role accounts');
@@ -51,21 +55,35 @@ export async function runRoleSmoke(browser, raw, storageState) {
     const context=await browser.newContext({ ...(storageState ? {storageState} : {}), serviceWorkers:'block' });
     let activeRoleVerified=false, tokenAttempts=0, allowToken=false;
     try {
+      await context.routeWebSocket('**/*',socket=>socket.close());
       await context.route('**/*', async route=>{
         const request=route.request(), url=new URL(request.url());
         const write=!['GET','HEAD','OPTIONS'].includes(request.method());
         if (write) {
           if(allowToken && request.method()==='POST' && url.origin===config.authOrigin &&
              url.pathname==='/auth/v1/token' && url.searchParams.get('grant_type')==='password' && tokenAttempts===0) {
-            tokenAttempts++; return route.continue();
+            tokenAttempts++;
+            try {
+              const response=await route.fetch({maxRedirects:0,timeout:10000});
+              if(response.status()>=300&&response.status()<400)
+                return route.fulfill({status:502,contentType:'application/json',body:'{}'});
+              return route.fulfill({response});
+            }catch{return route.abort();}
           }
           return route.abort();
         }
-        const dataPath=/^\/(?:rest|auth|storage|functions)\/v1\//u.test(url.pathname);
+        const readOrigin=[new URL(config.preview).origin,config.authOrigin,'https://esm.sh','https://images.unsplash.com'];
+        if(!readOrigin.includes(url.origin)||/^\/functions\/v1(?:\/|$)/u.test(url.pathname))return route.abort();
+        if(url.origin==='https://images.unsplash.com'&&request.resourceType()!=='image')return route.abort();
+        const dataPath=/^\/(?:rest|auth|storage)\/v1(?:\/|$)/u.test(url.pathname);
         const protectedRead=dataPath && !['/auth/v1/health','/auth/v1/settings'].includes(url.pathname);
         if(dataPath && url.origin!==config.authOrigin) return route.abort();
         if(protectedRead && (tokenAttempts!==1 || !fixtureHeader(request,fixture))) return route.abort();
-        return route.continue();
+        try {
+          const response=await route.fetch({maxRedirects:0,timeout:10000});
+          if(response.status()>=300&&response.status()<400)return route.abort();
+          return route.fulfill({response});
+        }catch{return route.abort();}
       });
       await context.addInitScript(({ origin }) => {
         if(location.origin!==origin) return;
@@ -93,7 +111,7 @@ export async function runRoleSmoke(browser, raw, storageState) {
       allowToken=false;
       if(!auth.ok() || (await auth.json())?.user?.id!==fixture.userId || tokenAttempts!==1) {
         report.push({role:fixture.role,ok:false,reason:'synthetic identity not confirmed'});
-        continue;
+        break;
       }
       await page.locator(roleSelectors[fixture.role]).waitFor({state:'visible'});
       if(fixture.role==='client') {
@@ -106,8 +124,10 @@ export async function runRoleSmoke(browser, raw, storageState) {
           (fixture.role==='owner'||!(await page.locator('#ownerDashboardContents').isVisible()));
       }
       report.push({role:fixture.role,ok:activeRoleVerified,...(!activeRoleVerified?{reason:'wrong role view'}:{})});
+      if(!activeRoleVerified)break;
     } catch {
       report.push({role:fixture.role,ok:false,reason:'role did not finish within smoke limits'});
+      break;
     } finally {
       allowToken=false;
       await context.close();
