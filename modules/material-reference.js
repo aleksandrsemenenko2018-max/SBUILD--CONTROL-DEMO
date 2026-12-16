@@ -164,7 +164,7 @@ function materialSearchTerms(value) {
     .normalize('NFD').replace(/\u0301/gu, '').normalize('NFC');
   // Mix-ups between Cyrillic and Latin letters on known labelled product codes
   // are common. Restrict normalization to known prefixes adjacent to a number.
-  const codes = normalized.replace(/(^|[^\p{L}\p{N}])([cс][trlmnтлмн])[\s-]*(\d+)(?![\p{L}\p{N}])/gu,
+  const codes = normalized.replace(/(^|[^\p{L}\p{N}])([cс][trlmnтлмн])[\s\u2010\u2011-]*(\d+)(?![\p{L}\p{N}])/gu,
     (_, boundary, prefix, number) => boundary + prefix.replace(/[стлмн]/g,
       letter => ({'с':'c','т':'t','л':'l','м':'m','н':'n'})[letter]) + ' ' + number);
   return (codes.match(/[\p{L}\p{N}]+/gu) ?? []).map(term => Object.hasOwn(materialBrandAliases, term) ? materialBrandAliases[term] : term);

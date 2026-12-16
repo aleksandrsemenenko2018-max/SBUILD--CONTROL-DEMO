@@ -196,3 +196,12 @@ test('CL 51 does not suggest applying primer or embedding missing tape over a ha
   assert.match(preparation.text, /підготовки.*огляд/);
   assert.match(tape.source, /datasheets\.tdx\.henkel\.com\/CERESIT-CL-51/);
 });
+
+test('manufacturer codes copied with typographic hyphens match only the exact documented model',()=>{
+  for(const separator of ['‐','‑']){
+    const cards=searchMaterialDocumentation('Церезіт СТ'+separator+'17');
+    assert.deepEqual(cards.map(({id})=>id),['ct17']);
+    assert.match(cards[0].technicalSheet,/CERESIT-CT-17-uk_UA\.pdf$/);
+    assert.deepEqual(searchMaterialDocumentation('Церезіт СТ'+separator+'170'),[]);
+  }
+});
