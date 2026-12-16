@@ -2285,10 +2285,28 @@ const foregroundAccess=mountForegroundAccess({
   if(result.status==="session-changed")return refresh();
  }
 });
-window.addEventListener("online",async()=>{
- const actor=user?.id,epoch=authEpoch;
+let deferredReportReconnect;
+async function retryReportOnReconnect({actor,epoch}){
+ if(actor!==user?.id||epoch!==authEpoch)return;
  const result=await foregroundAccess.refresh().catch(()=>null);
- if(result?.status==="active"&&actor===user?.id&&epoch===authEpoch)void retryReportSubmission();
+ if(result?.status!=="active"||actor!==user?.id||epoch!==authEpoch)return;
+ const scope=getReportSubmissionScope();
+ if(scope&&result.projects.some(project=>project.id===scope.projectId))void retryReportSubmission();
+}
+window.addEventListener("online",()=>{
+ const context={actor:user?.id,epoch:authEpoch};
+ if(document.visibilityState==="hidden"){
+  deferredReportReconnect=context;
+  return;
+ }
+ deferredReportReconnect=undefined;
+ void retryReportOnReconnect(context);
+});
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="hidden"||!deferredReportReconnect)return;
+ const context=deferredReportReconnect;
+ deferredReportReconnect=undefined;
+ void retryReportOnReconnect(context);
 });
 $("reportProject").addEventListener("change",()=>reportSubmission.sync());
 document.addEventListener("sbuild:projects-loaded",()=>reportSubmission.sync());

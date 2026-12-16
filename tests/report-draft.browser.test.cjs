@@ -474,3 +474,62 @@ test('replays the same report after a lost acknowledgement and reload only in th
     await browser.close();
   }
 });
+
+test('reconnect in a hidden tab repeats the pending report on return after access verification', async () => {
+  const browser = await launchBrowser();
+  const actor = { id: '10000000-0000-4000-8000-000000000701', aud: 'authenticated' };
+  const project = { id: '10000000-0000-4000-8000-000000000702', name: 'Об’єкт для відновлення' };
+  const reportId = '10000000-0000-4000-8000-000000000703';
+  const requests = [];
+  let verified = false;
+  const flow = await openPage(browser, ({ method, pathname, body, searchParams }) => {
+    if (pathname === '/auth/v1/token' && method === 'POST') return { json: {
+      access_token: 'synthetic', refresh_token: 'synthetic', expires_in: 3600, user: actor,
+    } };
+    if (pathname === '/auth/v1/user' && method === 'GET') return { json: actor };
+    if (pathname.endsWith('/sbuild_submit_work_reports_once') && method === 'POST') {
+      requests.push({ body, verified });
+      return { json: [reportId] };
+    }
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      if (pathname.endsWith('/sbuild_profiles')) return { json: [{ full_name: 'QA', role: 'worker', active: true }] };
+      if (pathname.endsWith('/sbuild_projects')) {
+        if (searchParams.get('id')?.startsWith('gt.')) { verified = true; return { json: [] }; }
+        return { json: [project] };
+      }
+      return { json: [] };
+    }
+  });
+  try {
+    const { page, context } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('qa@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    await page.getByText('＋ Новий звіт', { exact: true }).click();
+    await page.locator('#reportProject').selectOption(project.id);
+    await page.locator('#reportForm [name=description]').fill('Синтетичний звіт після повернення');
+    await page.locator('#reportForm [name=quantity]').fill('3');
+    await context.setOffline(true);
+    await page.locator('#reportSubmit').click();
+    await page.locator('#reportSubmissionStatus').filter({ hasText: 'Звіт збережено в цій вкладці.' }).waitFor();
+    const submission = await page.evaluate(() => JSON.parse(sessionStorage.getItem(
+      Object.keys(sessionStorage).find(key => key.startsWith('sbuild:report-submission:v1:')))).args);
+    verified = false;
+    await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }));
+    await context.setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    assert.equal(requests.length, 0);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.locator('#reportSubmissionStatus').filter({ hasText: 'Звіт підтверджено сервером.' }).waitFor({timeout:5000});
+    assert.deepEqual(requests, [{body:submission,verified:true}]);
+    flow.assertClean();
+  } finally {
+    await browser.close();
+  }
+});
