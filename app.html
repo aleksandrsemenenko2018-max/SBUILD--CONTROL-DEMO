@@ -866,10 +866,12 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="button" data-clear>Очистити прогноз</button>
 <button type="button" data-cash-load>Відкрити збережений прогноз</button>
 <button type="button" data-cash-save>Зберегти прогноз</button>
+<button type="button" data-cash-compare>Порівняти з фактичними рухами</button>
 </form>
 <label>Групувати за<select data-cash-period><option value="day">Днями</option><option value="month">Місяцями</option><option value="year">Роками</option></select></label>
 <p role="status"></p>
 <ol></ol>
+<ul data-cash-compare-results aria-label="Порівняння прогнозу і факту"></ul>
 <section data-cash-movements hidden aria-label="Рухи в чернетці прогнозу"><h4>Рухи в чернетці прогнозу</h4><ul></ul></section>
 </details>
 <details id="companyRecordedLedger" hidden>

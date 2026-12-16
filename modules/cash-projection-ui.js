@@ -23,6 +23,8 @@ export function mountCashProjection(panel, db) {
   const period = panel.querySelector('[data-cash-period]');
   const load = panel.querySelector('[data-cash-load]');
   const save = panel.querySelector('[data-cash-save]');
+  const compare = panel.querySelector('[data-cash-compare]');
+  const compared = panel.querySelector('[data-cash-compare-results]');
   let actor;
   let project;
   let revision = 0;
@@ -39,6 +41,7 @@ export function mountCashProjection(panel, db) {
     period.value = 'day';
     list.replaceChildren();
     movementList.replaceChildren();
+    compared?.replaceChildren();
     movementPanel.hidden = true;
     status.textContent = '';
     dirty = false;
@@ -71,6 +74,7 @@ export function mountCashProjection(panel, db) {
         movements.splice(index, 1);
         dirty = true;
         edits++;
+        compared?.replaceChildren();
         form.elements.opening.readOnly = movements.length > 0;
         render(projectCashFlow(openingBalance(form.elements.opening.value), movements));
         renderMovements();
@@ -101,6 +105,7 @@ export function mountCashProjection(panel, db) {
       movements.push(movement);
       dirty = true;
       edits++;
+      compared?.replaceChildren();
       form.elements.opening.readOnly = true;
       form.elements.amount.value = '';
       render(rows);
@@ -110,7 +115,7 @@ export function mountCashProjection(panel, db) {
       status.textContent = error instanceof RangeError ? 'Перевірте дату й суму.' : error.message;
     }
   });
-  form.elements.opening.addEventListener('input', () => { dirty = true; edits++; });
+  form.elements.opening.addEventListener('input', () => { dirty = true; edits++; compared?.replaceChildren(); });
   panel.querySelector('[data-clear]').addEventListener('click', () => {
     reset();
     dirty = true;
@@ -176,6 +181,39 @@ export function mountCashProjection(panel, db) {
       }
     }
   }
+  if (compare) compare.onclick = async () => {
+    if (!actor || !project || !revision || dirty || busy) {
+      status.textContent='Спочатку відкрийте або збережіть прогноз без незбережених змін.';
+      return;
+    }
+    const ticket=scope, latest=revision, edit=edits;
+    const current=()=>ticket===scope && latest===revision && edit===edits;
+    compare.disabled=true;
+    compared.replaceChildren();
+    try {
+      const {data,error}=await db.rpc('sbuild_compare_cash_projection_to_actual',{
+        p_project_id:project,p_revision:revision,
+      });
+      if (!current()) return;
+      if (error?.code==='40001') {
+        status.textContent='Версія прогнозу змінилася, відкрийте її повторно.';
+        return;
+      }
+      if (error || !Array.isArray(data)) throw Error();
+      for (const result of data) {
+        const row=movements[result.line_number-1];
+        if (!row || result.forecast_date!==row.date || result.direction!==row.direction ||
+           result.amount_cents!==String(row.amountCents) || !['single','unmatched','ambiguous'].includes(result.status))
+          throw Error();
+        const item=document.createElement('li');
+        const summary=result.status==='single'?'Один точний збіг':result.status==='ambiguous'?'Кілька можливих збігів':'Точного збігу немає';
+        item.textContent=result.forecast_date+' · '+format(BigInt(result.amount_cents))+' · '+summary;
+        compared.append(item);
+      }
+      status.textContent='Порівняння за датою, сумою і напрямом не змінює фактичний журнал.';
+    } catch { if (current()) { compared.replaceChildren(); status.textContent='Не вдалося порівняти прогноз із журналом.'; } }
+    finally { compare.disabled=false; }
+  };
   load.onclick = () => void storeDraft(false);
   save.onclick = () => void storeDraft(true);
   return {

@@ -1,12 +1,8 @@
 begin;
-insert into public.sbuild_projects(id) values('00000000-0000-4000-8000-000000040011'),('00000000-0000-4000-8000-000000040012');
-insert into public.sbuild_profiles(user_id,full_name,role,active) values
- ('00000000-0000-4000-8000-000000040001','Owner','owner',true),
- ('00000000-0000-4000-8000-000000040002','Worker','worker',true);
 set local role authenticated;
-select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000040001',true);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000911',true);
 do $verify$ declare
- project constant uuid := '00000000-0000-4000-8000-000000040011';
+ project constant uuid := '00000000-0000-4000-8000-000000000901';
  entry constant uuid := '00000000-0000-4000-8000-000000040021';
  first_quote constant uuid := '00000000-0000-4000-8000-000000040031';
  second_quote constant uuid := '00000000-0000-4000-8000-000000040032';
@@ -31,11 +27,11 @@ begin
  assert not exists(select 1 from public.sbuild_project_finance_balances where project_id=project);
  assert exists(select 1 from public.sbuild_project_payment_currency_sources where ledger_id=entry);
 end $verify$;
-select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000040002',true);
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000912',true);
 do $verify$ begin
  assert not exists(select 1 from public.sbuild_project_payment_currency_sources);
  begin
-   perform public.sbuild_record_foreign_customer_payment(gen_random_uuid(),'00000000-0000-4000-8000-000000040011',
+   perform public.sbuild_record_foreign_customer_payment(gen_random_uuid(),'00000000-0000-4000-8000-000000000901',
     '2026-01-01','Denied','USD',100,'00000000-0000-4000-8000-000000040031');
    raise exception 'Worker recorded a customer payment';
  exception when insufficient_privilege then null; end;
