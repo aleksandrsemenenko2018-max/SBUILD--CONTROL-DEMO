@@ -398,6 +398,50 @@ test('cancels a pending print when a reviewed work photo is deselected', async (
   }
 });
 
+test('refuses to print a report with a stalled selected attachment', async () => {
+  const browser = await launchBrowser();
+  const flow = await openPage(browser, mock);
+  try {
+    const { page } = flow;
+    await page.addInitScript(() => {
+      const open = window.open;
+      const setTimeout = window.setTimeout;
+      window.setTimeout = (fn, delay, ...args) => setTimeout(fn, delay === 10000 ? 30 : delay, ...args);
+      window.open = (...args) => {
+        const preview = open(...args);
+        if (!preview) return preview;
+        preview.HTMLImageElement.prototype.decode = () => new Promise(resolve => {
+          window.resumeReportPrint = resolve;
+        });
+        preview.print = () => { window.reportWasPrinted = true; };
+        return preview;
+      };
+    });
+    await signIn(page);
+    await page.locator('[data-tab="reports"]').click();
+    await page.locator('#sbuildPhotos > summary').click();
+    await page.locator('#photoProject option').filter({ hasText: 'Тестовий об’єкт' }).waitFor({ state: 'attached' });
+    await page.locator('#clientWeek').fill('2026-11-23');
+    await page.locator('#clientReportBuild').click();
+    await page.locator('#clientReportPhotos button').filter({ hasText: 'До початку' }).click();
+    const approvedPhoto = page.getByRole('checkbox', { name: /Додати фото до звіту.*До початку/ });
+    await approvedPhoto.check();
+
+    const opened = page.waitForEvent('popup');
+    await page.locator('#clientReportPrint').click();
+    const preview = await opened;
+    await page.waitForFunction(() => typeof window.resumeReportPrint === 'function');
+    await page.getByText('Не вдалося завантажити всі вибрані вкладення. Звіт не надруковано. Спробуйте ще раз.', { exact: true }).waitFor({ timeout: 4000 });
+    assert.equal(preview.isClosed(), true);
+    assert.equal(await approvedPhoto.isChecked(), true);
+    assert.equal(await page.evaluate(() => window.reportWasPrinted), undefined);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
+
 test('keeps two measured parts of one wall and their selected photos on their own report rows', async () => {
   const browser = await launchBrowser();
   const east = {

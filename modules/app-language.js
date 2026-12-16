@@ -196,6 +196,7 @@ const translations = Object.freeze({
   'clientCharge.archiveLoading': ["Завантаження збереженого звіту…","Загрузка сохранённого отчёта…","Loading saved report…"],
   'clientCharge.archiveUnavailable': ["Сховище щотижневих звітів недоступне.","Хранилище еженедельных отчётов недоступно.","Weekly report storage is unavailable."],
   'clientCharge.archiveMissing': ["Звіт за цей тиждень ще не збережено.","Отчёт за эту неделю ещё не сохранён.","No saved report for this week."],
+  'clientCharge.printAttachmentsUnavailable': ["Не вдалося завантажити всі вибрані вкладення. Звіт не надруковано. Спробуйте ще раз.","Не удалось загрузить все выбранные вложения. Отчёт не напечатан. Попробуйте ещё раз.","Some selected attachments could not be loaded. The report was not printed. Try again."],
   'clientCharge.archiveOpened': ["Збережений звіт · без вкладень.","Сохранённый отчёт · без вложений.","Saved report · no attachments."],
   'stockHistory.section': ["Історія руху матеріалів","История движения материалов","Material movement history"],
   'stockHistory.prices': ["Ціни складських рухів","Цены складских движений","Stock movement prices"],
