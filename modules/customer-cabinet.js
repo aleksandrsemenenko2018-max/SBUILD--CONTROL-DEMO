@@ -41,7 +41,12 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
   status.after(membershipNotice);
   const archive = panel.querySelector('[data-customer-archive]');
   const archiveList = archive.querySelector('[data-archive-photos]');
+  const archiveNotice = panel.ownerDocument.createElement('p');
+  archiveNotice.setAttribute('role', 'status');
+  archiveNotice.hidden = true;
+  archive.before(archiveNotice);
   let requestProjects = new Set();
+  let confirmedArchiveProjects = new Set();
   const customerRequests = mountCustomerRequests(db, panel.querySelector('[data-customer-requests]'), () => {
     const actor = getActor();
     return actor && requestProjects.has(select.value) ? { actor, project: select.value } : null;
@@ -53,6 +58,8 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
     archive.hidden = true;
     archive.open = false;
     archiveList.replaceChildren();
+    archiveNotice.hidden = true;
+    ui.clear(archiveNotice);
     for (const url of urls) URL.revokeObjectURL(url);
     urls = [];
   }
@@ -63,6 +70,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
     clearArchive();
     select.replaceChildren();
     requestProjects = new Set();
+    confirmedArchiveProjects = new Set();
     customerRequests.sync();
     ui.clear(status);
     membershipNotice.hidden = true;
@@ -83,7 +91,9 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
     void (async () => {
       try {
         const { data, error } = await db.rpc('sbuild_customer_hidden_work_archive', { p_project_id: project }, { get: true });
-        if (!current() || error || !Array.isArray(data) || !data.length) return;
+        if (!current()) return;
+        if (error || !Array.isArray(data)) throw new Error();
+        if (!data.length) return;
         const images = data.map(row => ({ blob: customerHiddenPhotoBlob(row.image_base64), time: row.granted_at }));
         for (const { blob, time } of images) {
           const item = panel.ownerDocument.createElement('figure');
@@ -101,7 +111,12 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
         }
         archive.hidden = false;
       } catch {
-        if (current()) clearArchive();
+        if (!current()) return;
+        clearArchive();
+        if (confirmedArchiveProjects.has(project)) {
+          archiveNotice.hidden = false;
+          ui.text(archiveNotice, 'archiveUnavailable');
+        }
       }
     })();
     try {
@@ -185,7 +200,10 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
         ui.text(membershipNotice, 'partialMembership');
       }
       const visible = new Map((reportProjects ?? []).map(row => [row.project_id, row]));
-      for (const row of archiveProjects ?? []) visible.set(row.project_id, row);
+      for (const row of archiveProjects ?? []) {
+        visible.set(row.project_id, row);
+        confirmedArchiveProjects.add(row.project_id);
+      }
       for (const row of requestMemberships ?? []) {
         visible.set(row.project_id, row);
         requestProjects.add(row.project_id);

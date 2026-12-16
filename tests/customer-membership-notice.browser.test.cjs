@@ -43,3 +43,44 @@ test('a stalled customer project feed can be refreshed without claiming the cabi
     await browser.close();
   }
 });
+
+test('authorized customer sees a hidden-photo read failure separately from reports', async () => {
+  const browser = await launchBrowser();
+  const flow = await openPage(browser, () => undefined);
+  try {
+    const { page } = flow;
+    const url = siteOrigin + '/customer-archive-test.html';
+    await page.route(url, route => route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html lang="uk"><section>
+        <select aria-label="Об’єкт"></select><button data-customer-refresh>Оновити</button><p role="status"></p>
+        <div data-customer-reports></div><details data-customer-archive><div data-archive-photos></div></details>
+        <details data-customer-requests hidden><form><input name="subject"><textarea name="body"></textarea>
+        <button type="submit">Подати</button></form><p role="status"></p><ol></ol></details>
+        </section><script type="module">
+        import {mountCustomerCabinet} from '/modules/customer-cabinet.js';
+        const a={project_id:'a',name:'Клієнтський об’єкт'}, b={project_id:'b',name:'Лише звіти'};
+        const db={rpc: async (name, fields) => {
+          if(name==='sbuild_customer_visible_projects') return {data:[a,b]};
+          if(name==='sbuild_customer_hidden_work_projects') return {data:[a]};
+          if(name==='sbuild_customer_hidden_work_archive') return {error:{message:'synthetic read failure'}};
+          return {data:[]};
+        }};
+        await mountCustomerCabinet({db,panel:document.querySelector('section'),getActor:()=> 'synthetic-client'}).open();
+        </script>`,
+    }));
+    await page.goto(url);
+    const warning = page.getByText('Архів прихованих робіт не вдалося завантажити. Спробуйте оновити.', { exact: true });
+    await warning.waitFor({ timeout: 1500 });
+    await page.getByText('Для цього об’єкта немає доступних звітів.', { exact: true }).waitFor();
+    assert.equal(await page.locator('[data-customer-archive]').isVisible(), false);
+    await page.getByLabel('Об’єкт').selectOption('b');
+    await warning.waitFor({ state: 'hidden' });
+    await page.getByText('Для цього об’єкта немає доступних звітів.', { exact: true }).waitFor();
+    assert.equal(await warning.count(), 0);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
