@@ -182,3 +182,22 @@ test('real PDF drawing coordinates preserve sparse optional dimensions without t
  assert.match(csv,/2500 mm × 80 cm/);
  assert.doesNotMatch(csv,/91342|91343|91344/);
 });
+
+test('printed totals and ambiguous split numbers stay as evidence rather than duplicate or shortened quantities', () => {
+ const inputs=[
+   'Фарбування 25 м²',
+   'Усього за кімнатою: 25 м²',
+   'Підсумок 25 м²',
+   'Плитка 1 200 м²',
+   'Захисне покриття | 1 250 м²',
+   'Ґрунтовка CT 17 | 20 л',
+ ];
+ const {candidates,references}=estimateCandidates([{page:4,lines:inputs}]);
+ assert.deepEqual(candidates.map(({label,quantity})=>[label,quantity]),
+   [['Фарбування',25],['Ґрунтовка CT 17',20]]);
+ assert.deepEqual(references.map(({page,source})=>[page,source]),inputs.slice(1,5).map(line=>[4,line]));
+ const header='Назва | Вимір | Довжина, м | Ширина, м';
+ const total=estimateCandidates([{page:5,lines:[header,'Разом | Площа прямокутника | 2 | 4']}]);
+ assert.deepEqual(total.candidates,[]);
+ assert.equal(total.references[0].page,5);
+});

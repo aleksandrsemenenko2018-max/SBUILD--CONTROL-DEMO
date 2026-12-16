@@ -100,7 +100,9 @@ function tableQuantity(columns, layout) {
   return exactQuantity.test(rawQuantity) && exactUnit.test(rawUnit) ? [null, label, rawQuantity, rawUnit] : null;
 }
 
-const aggregateLabel = /^(?:total|subtotal|grand total|sum|разом|усього|всього|підсумок|проміжний підсумок)\s*:?$/iu;
+const aggregateLabel = /^(?:total|subtotal|grand total|sum|разом|усього|всього|підсумок|проміжний підсумок)(?:\s*[:–—]\s*.*|\s+(?:за|по|for)\s+.+)?$/iu;
+const labelledQuantity = new RegExp('^(.+?)\\s*[|;]\\s*(' + number + ')\\s*(' + unit + ')$', 'iu');
+const trailingNumericToken = /(?:^|\s)\d[\d.,]*$/u;
 
 function positionedTableCells(row, layout) {
   const cells = Array.from({ length: layout.spatialColumnCount }, () => []);
@@ -187,7 +189,7 @@ export function estimateCandidates(pages) {
           ? cells?.map(parts => parts.map(part => part.text).join(' ')) : columns;
         const evidence = drawing.header + ' · ' + source;
         const value = drawingColumns && readDrawingScheduleRow(drawingColumns, drawing);
-        if (value) {
+        if (value && !aggregateLabel.test(value.label)) {
           const { operands, ...result } = value;
           const basis = sourceBasis(result.label, result.quantity, result.unit, 'Розрахунок за розмірами PDF: ' + operands);
           candidates.push({ page, source: evidence, kind: 'work', ...result, basis, ...room });
@@ -196,8 +198,14 @@ export function estimateCandidates(pages) {
       }
 
       const tableMatch = coordinates ? spatialQuantity(row, coordinates) : tableQuantity(columns, layout);
-      const match = tableMatch ??
-        (coordinates || (layout && columns.length === layout.count) ? null : quantityRow.exec(line.replace(/\s*\|\s*/g, ' ')));
+      const freeMatch = coordinates || (layout && columns.length === layout.count)
+        ? null : labelledQuantity.exec(line) ?? quantityRow.exec(line.replace(/\s*\|\s*/g, ' '));
+      // A naked amount like "1 200 м²" must not silently become 200 м².
+      // A real product ID may end in digits, but then a delimiter or declared
+      // quantity column is needed to keep its amount unambiguous.
+      const ambiguousNumber = !!freeMatch && trailingNumericToken.test(freeMatch[1].trim()) &&
+        !labelledQuantity.test(line);
+      const match = tableMatch ?? (ambiguousNumber ? null : freeMatch);
       const rect = coordinates ? null : rectangleRow.exec(line);
       const rectangle = rect && /^(площа|area)(?=\s|:)/iu.test(rect[1]);
       const label = (rectangle ? rect[1] : match?.[1])?.trim();
@@ -206,7 +214,7 @@ export function estimateCandidates(pages) {
         : match ? decimal(match[2]) : null;
       const evidence = coordinates ? coordinates.source + ' · ' + source : source;
       if (label && finitePositive(quantity) && /\p{L}/u.test(label) &&
-          (!tableMatch || !aggregateLabel.test(label)) && (rectangle || !dimension.test(label))) {
+          !aggregateLabel.test(label) && (rectangle || !dimension.test(label))) {
         const candidateUnit = rectangle ? 'м²' : canonicalEstimateUnit(match[3]);
         const description = rectangle
           ? 'Розрахунок площі за розмірами PDF: ' + rect[2] + ' ' + rect[3] + ' × ' + rect[4] + ' ' + rect[5]
@@ -214,7 +222,7 @@ export function estimateCandidates(pages) {
         const basis = sourceBasis(label, quantity, candidateUnit, description);
         candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, basis, ...room,
           kind: /^(матеріал|material)\s*:/iu.test(label) ? 'material' : 'work' });
-      } else if (coordinates || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
+      } else if (coordinates || ambiguousNumber || (label && aggregateLabel.test(label)) || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
         references.push({ page, source: evidence });
       }
       if (coordinates) coordinates.y = row.y;
