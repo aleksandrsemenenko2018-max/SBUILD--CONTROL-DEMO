@@ -39,9 +39,10 @@ test('every semantic UI key has Ukrainian, Russian and English text', () => {
       const message = translateAppText(language, key, {
         name: '<b>', role: 'QA', count: 0, message: 'test', start: '01.02.2026', end: '02.02.2026',
         date: '02.02.2026', quantity: '7.5', unit: 'м²',
+        page: 1, pages: 2, priority: 'Urgent', state: 'Planned', skipped: '',
       });
       assert.match(message, /\S/);
-      assert.doesNotMatch(message, /\{[a-z]+\}/i);
+      assert.doesNotMatch(message, /\{[a-z]+\}/i, key+' ('+language+')');
     }
   }
   assert.equal(translateAppText('zz', 'nav.home'), 'Головна');
