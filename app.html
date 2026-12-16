@@ -1651,35 +1651,36 @@ function mountProjectEdit(card,project,actor){
   const edit=document.createElement("button");
   edit.type="button";
   edit.className="sbuild-project-edit";
-  edit.textContent="Редагувати об’єкт";
+  i18n.setText(edit,"projectList.edit");
   const form=document.createElement("form");
   form.hidden=true;
   form.style.gridColumn="1 / -1";
   const input=(key,title,max,required)=>{
     const label=document.createElement("label");
-    label.textContent=title;
+    const labelText=document.createElement("span");
+    i18n.setText(labelText,title);
     const field=document.createElement("input");
     field.name=key;
     field.maxLength=max;
     field.required=required;
-    label.append(field);
+    label.append(labelText,field);
     form.append(label);
     return field;
   };
-  const name=input("name","Назва об’єкта",120,true);
-  const address=input("address","Адреса об’єкта",180,false);
+  const name=input("name","projectList.editName",120,true);
+  const address=input("address","projectList.editAddress",180,false);
   const save=document.createElement("button");
-  save.textContent="Зберегти зміни";
+  i18n.setText(save,"projectList.editSave");
   const cancel=document.createElement("button");
   cancel.type="button";
-  cancel.textContent="Скасувати";
+  i18n.setText(cancel,"projectList.editCancel");
   const feedback=document.createElement("p");
   feedback.setAttribute("role","status");
   form.append(save,cancel,feedback);
   edit.onclick=()=>{
     name.value=project.name;
     address.value=project.address||"";
-    feedback.textContent="";
+    i18n.setPlainText(feedback,"");
     edit.hidden=true;
     form.hidden=false;
     name.focus();
@@ -1694,7 +1695,7 @@ function mountProjectEdit(card,project,actor){
     if(save.disabled||actor!==user?.id||!profile?.active||profile.role!=="owner")return;
     const changes={name:name.value.trim(),address:address.value.trim()};
     if(!changes.name||changes.name.length>120||changes.address.length>180){
-      feedback.textContent="Перевірте назву та адресу";
+      i18n.setText(feedback,"projectList.editInvalid");
       return;
     }
     save.disabled=cancel.disabled=true;
@@ -1702,13 +1703,13 @@ function mountProjectEdit(card,project,actor){
       const {data,error}=await sb.from("sbuild_projects").update(changes).eq("id",project.id).select("id").maybeSingle();
       if(actor!==user?.id||!form.isConnected)return;
       if(error||data?.id!==project.id){
-        feedback.textContent="Не вдалося оновити об’єкт";
+        i18n.setText(feedback,"projectList.editFailed");
         return;
       }
-      status("Об’єкт оновлено");
+      i18n.setText($("status"),"projectList.editSaved");
       await loadProjects();
     }catch{
-      if(actor===user?.id&&form.isConnected)feedback.textContent="Не вдалося оновити об’єкт";
+      if(actor===user?.id&&form.isConnected)i18n.setText(feedback,"projectList.editFailed");
     }finally{
       save.disabled=cancel.disabled=false;
     }

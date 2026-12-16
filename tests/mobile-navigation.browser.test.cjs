@@ -584,3 +584,30 @@ test('drafts route by exact contact across design, management and building trade
     await browser.close();
   }
 });
+
+test('project editor changes language in place without losing the unsaved object details', async () => {
+  const browser = await launchBrowser();
+  const flow = await openPage(browser, mockSupabase);
+  try {
+    const {page} = flow;
+    await openProjects(page);
+    const card = page.locator('#projectList article').first();
+    await card.getByRole('button', { name: 'Редагувати об’єкт' }).click();
+    await card.getByLabel('Назва об’єкта').fill('Чернетка назви');
+    await card.getByLabel('Адреса об’єкта').fill('Чернетка адреси');
+    const language = page.locator('[data-app-language]');
+    await language.selectOption('en');
+    assert.equal(await card.getByLabel('Project name', { exact: true }).count(), 1);
+    assert.equal(await card.getByLabel('Project name', { exact: true }).inputValue(), 'Чернетка назви');
+    assert.equal(await card.getByLabel('Project address', { exact: true }).inputValue(), 'Чернетка адреси');
+    assert.equal(await card.getByRole('button', {name:'Save changes'}).isVisible(), true);
+    await language.selectOption('ru');
+    await card.getByRole('button', {name:'Отменить'}).click();
+    assert.equal(await card.getByRole('button', {name:'Редактировать объект'}).isVisible(), true);
+    assert.equal(flow.seen.some(({method,pathname}) => method === 'PATCH' && pathname.endsWith('/sbuild_projects')), false);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
