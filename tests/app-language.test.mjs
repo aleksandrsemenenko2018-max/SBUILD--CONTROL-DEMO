@@ -40,6 +40,7 @@ test('every semantic UI key has Ukrainian, Russian and English text', () => {
         name: '<b>', role: 'QA', count: 0, message: 'test', start: '01.02.2026', end: '02.02.2026',
         date: '02.02.2026', quantity: '7.5', unit: 'м²',
         page: 1, pages: 2, priority: 'Urgent', state: 'Planned', skipped: '',
+        kind: 'Drying', duration: 600, reference: 'QA source', time: '11:00:00',
       });
       assert.match(message, /\S/);
       assert.doesNotMatch(message, /\{[a-z]+\}/i, key+' ('+language+')');
