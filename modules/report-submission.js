@@ -1,6 +1,7 @@
 const prefix = 'sbuild:report-submission:v1:';
 const versionRpc = 'sbuild_work_report_submission_version';
 const submitRpc = 'sbuild_submit_work_reports_once';
+const issueRpc = 'sbuild_submit_work_report_with_issue';
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
 export function createReportSubmission({ sb, storage, getScope, onAcknowledged, onState, isOnline = () => navigator.onLine }) {
@@ -50,13 +51,14 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
     return value;
   }
 
-  function queue(scope, rows, draftSaved) {
+  function queue(scope, rows, draftSaved, issue) {
     const first = rows[0];
     const args = {
       p_project_id: scope.projectId,
       p_submission_id: crypto.randomUUID(),
       p_zone_id: first.zone_id,
       p_work_date: first.work_date,
+      ...(issue ? { p_issue: issue } : {}),
       p_measures: rows.map(row => ({
         description: row.description,
         unit: row.unit,
@@ -87,8 +89,8 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
     let acknowledged = false;
     let message;
     try {
-      const { data, error } = await sb.rpc(submitRpc, item.args);
-      if (firstAttempt && /^(22|23|42)[0-9A-Z]{3}$/.test(error?.code ?? '')) {
+      const { data, error } = await sb.rpc(item.args.p_issue ? issueRpc : submitRpc, item.args);
+      if (firstAttempt && (/^(22|23|42)[0-9A-Z]{3}$/.test(error?.code ?? '') || item.args.p_issue && error?.code==='PGRST202')) {
         if (storage.getItem(item.itemKey) === item.raw) storage.removeItem(item.itemKey);
         tickets.delete(item.itemKey);
         message = 'Звіт відхилено. Перевірте дані перед поданням. ' + (error.message ?? '');
@@ -119,7 +121,7 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
       tickets.clear();
       sync();
     },
-    async submit(rows, ticket) {
+    async submit(rows, ticket, issue) {
       const scope = getScope();
       if (!scope?.actor || rows[0]?.project_id !== scope.projectId || rows[0]?.worker_id !== scope.actor) return;
       const existing = read(scope);
@@ -135,8 +137,9 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
         sync();
         return;
       }
+      if (!staged && issue) {sync('Звіт із проблемою потребує оновлення серверного подання. Чернетку не надіслано.'); return;}
       if (!staged) return { legacy: true };
-      const item = queue(scope, rows, ticket.saved);
+      const item = queue(scope, rows, ticket.saved, issue);
       tickets.set(item.itemKey, ticket);
       await send(scope, item, ticket, true);
     },

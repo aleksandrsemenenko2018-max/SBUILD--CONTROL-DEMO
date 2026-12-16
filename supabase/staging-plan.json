@@ -614,7 +614,8 @@
     {"file": "staged/project_payment_currency_source.sql", "after": ["staged/project_historical_fx_quotes.sql", "staged/project_finance_ledger.sql"]},
     {"file": "staged/project_cash_projection_compare.sql", "after": ["staged/project_cash_projection_drafts.sql", "staged/project_finance_ledger_scope.sql"]},
     {"file": "staged/project_submission_overrides.sql", "after": ["staged/material_request_integrity.sql", "staged/project_issue_assignment.sql"]},
-    {"file": "staged/worker_report_issues.sql", "after": ["staged/project_issue_assignment.sql"]}
+    {"file": "staged/worker_report_issues.sql", "after": ["staged/project_issue_assignment.sql"]},
+    {"file": "staged/submitted_report_issue.sql", "after": ["staged/work_report_submit_once.sql", "staged/project_submission_overrides.sql"]}
   ],
   "activation": [
     {

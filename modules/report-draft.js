@@ -34,6 +34,8 @@ export function mountReportDraft({
       const data = JSON.parse(sessionStorage.getItem(id));
       if (data && typeof data.description === 'string' && data.description.length <= 150 &&
           typeof data.zone === 'string' && Array.isArray(data.measures) &&
+          (!data.issue || typeof data.issue.title==='string' && data.issue.title.length<=120 &&
+            typeof data.issue.description==='string' && data.issue.description.length<=2000) &&
           data.measures.length > 0 && data.measures.length <= maxReportMeasures && data.measures.every(validMeasure)) {
         return data;
       }
@@ -112,6 +114,9 @@ export function mountReportDraft({
     const id = key();
     if (!id) return;
     const data = new FormData(form);
+    const title = data.get('report_issue_title');
+    const detail = data.get('report_issue_body');
+    const issue = title || detail ? { title: String(title || ''), description: String(detail || '') } : undefined;
     const quantities = data.getAll('quantity');
     const descriptions = data.getAll('measureDescription');
     const measures = data.getAll('unit').map((unit, index) => ({
@@ -123,7 +128,7 @@ export function mountReportDraft({
       return;
     }
     try {
-      sessionStorage.setItem(id, JSON.stringify({ description: description.value, zone: unconfirmedZone?.value ?? zone.value, measures }));
+      sessionStorage.setItem(id, JSON.stringify({ description: description.value, zone: unconfirmedZone?.value ?? zone.value, measures, issue }));
       revision++;
       sync('Чернетку збережено в цій вкладці без розцінок і файлів.');
     } catch {
@@ -141,6 +146,8 @@ export function mountReportDraft({
     const pending = available ? null : { value: draft.zone };
     unconfirmedZone = pending;
     description.value = draft.description;
+    if (form.elements.report_issue_title) form.elements.report_issue_title.value = form.elements.report_issue_title.matches?.(':disabled') ? '' : draft.issue?.title || '';
+    if (form.elements.report_issue_body) form.elements.report_issue_body.value = form.elements.report_issue_body.matches?.(':disabled') ? '' : draft.issue?.description || '';
     form.elements.worker_rate.value = '';
     form.elements.client_rate.value = '';
     zone.value = available ? draft.zone : '';

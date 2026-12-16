@@ -1,0 +1,5 @@
+# Issue published with a worker report
+
+The worker may draft an optional issue title and details next to the report. The draft remains local to the current browser tab/session until the worker deliberately submits it. When the issue is present, the app sends it with the exact report retry key, through a separate transaction wrapper. The issue is visible through the existing project issue list only after the report succeeds. An invalid issue aborts the whole transaction; a lost or retried response does not create duplicate issues. A different user cannot attach an issue to somebody else's report receipt.
+
+An ordinary report still uses the existing route. A legacy server is not allowed to submit a report and silently drop the issue. This route does not contact a provider directly; ordinary issue/notification rules already configured for the project still apply. No extra roles, prices or approval changes are introduced.
