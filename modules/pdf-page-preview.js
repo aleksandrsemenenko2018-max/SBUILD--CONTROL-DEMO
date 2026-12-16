@@ -1,3 +1,4 @@
+import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
 import { pdfPreviewBlob } from './upload-safety.js';
 
 import { loadPdfJs } from './local-pdfjs.js';
@@ -19,6 +20,7 @@ export function bindPdfPagePreview({
   input, number, button, output, status, getFile = () => input.files[0],
   onPageRendered = () => {}, onClear = () => {}
 }) {
+  const ui = localizedUi(status.ownerDocument, 'pdfPreview');
   let selection = 0;
   let activeRender;
   const clear = () => {
@@ -26,7 +28,7 @@ export function bindPdfPagePreview({
     activeRender?.cancel();
     output.replaceChildren();
     onClear();
-    status.textContent = '';
+    ui.clear(status);
     button.disabled = false;
   };
   input.addEventListener('change', clear);
@@ -37,11 +39,11 @@ export function bindPdfPagePreview({
     const current = selection;
     const pageNumber = number.valueAsNumber;
     if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) {
-      status.textContent = 'Вкажіть цілий номер сторінки від 1.';
+      ui.text(status, 'invalid');
       return;
     }
     button.disabled = true;
-    status.textContent = 'Відкриваємо сторінку…';
+    ui.text(status, 'loading');
     const file = getFile();
     let loading;
     let render;
@@ -49,7 +51,7 @@ export function bindPdfPagePreview({
       ({ loading } = await loadLocalPdf(file));
       const pdf = await loading.promise;
       if (current !== selection) return;
-      if (pageNumber > pdf.numPages) throw new Error('У PDF сторінок: ' + pdf.numPages + '.');
+      if (pageNumber > pdf.numPages) { ui.text(status, 'range', {pages:pdf.numPages}); return; }
       const page = await pdf.getPage(pageNumber);
       if (current !== selection) return;
       const size = page.getViewport({ scale: 1 });
@@ -60,7 +62,8 @@ export function bindPdfPagePreview({
       canvas.style.maxWidth = '100%';
       canvas.style.height = 'auto';
       canvas.style.display = 'block';
-      canvas.setAttribute('aria-label', 'Сторінка ' + pageNumber + ' з ' + pdf.numPages);
+      const pageLabel = {page:pageNumber,pages:pdf.numPages};
+      canvas.setAttribute('aria-label', translateAppText(getAppLanguage(status.ownerDocument)?.language ?? 'uk', 'pdfPreview.page', pageLabel));
       render = page.render({ canvasContext: canvas.getContext('2d'), viewport });
       activeRender = render;
       await render.promise;
@@ -71,10 +74,10 @@ export function bindPdfPagePreview({
       frame.style.maxWidth = '100%';
       frame.append(canvas);
       output.replaceChildren(frame);
-      status.textContent = canvas.getAttribute('aria-label');
+      ui.text(status, 'page', pageLabel);
       onPageRendered({ file, frame, page: pageNumber, pageCount: pdf.numPages });
     } catch (error) {
-      if (current === selection) status.textContent = error.message;
+      if (current === selection) ui.plain(status, error.message);
     } finally {
       if (render === activeRender) activeRender = undefined;
       if (current === selection) button.disabled = false;

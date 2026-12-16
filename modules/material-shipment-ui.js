@@ -1,8 +1,12 @@
+import { localizedUi } from './app-language.js';
+
 const labels = { planned: 'Заплановано', in_transit: 'У дорозі', delivered: 'Доставлено' };
 const nextStatus = { planned: 'in_transit', in_transit: 'delivered' };
 
 export function mountMaterialShipments(db, row, { project, request, canManage, isCurrent, onChange }) {
   const doc = row.ownerDocument;
+  const ui = localizedUi(doc, 'shipmentUi');
+  const translated = (tag,key) => { const node = doc.createElement(tag); ui.text(node,key); return node; };
   function element(tag, text = '') {
     const node = doc.createElement(tag);
     node.textContent = text;
@@ -18,7 +22,7 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
   const status = element('p');
   status.setAttribute('role', 'status');
   const list = element('div');
-  panel.append(element('summary', 'Доставка матеріалів'), status, list);
+  panel.append(translated('summary','title'), status, list);
   row.append(panel);
   let revision = 0;
   let sending = false;
@@ -44,7 +48,7 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
     const ticket = ++revision;
     const live = () => ticket === revision && panel.open && isCurrent();
     list.replaceChildren();
-    status.textContent = 'Завантажуємо доставки…';
+    ui.text(status,'loading');
     try {
       const { data, error } = await db.from('sbuild_material_shipments')
         .select('id,supplier_name,delivery_on,priority,status,revision')
@@ -52,7 +56,8 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
       if (!live()) return;
       if (error || !Array.isArray(data)) throw error || new Error();
       list.append(...data.map(renderPlan));
-      status.textContent = message || (data.length ? '' : 'Доставок поки немає.');
+      if (message || data.length) ui.plain(status,message);
+      else ui.text(status,'empty');
       if (!canManage) return;
       const form = element('form');
       const supplier = element('input');
@@ -77,7 +82,7 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
       form.append(directoryLabel, supplierLabel);
       labeled(form, 'Планова дата доставки', delivery);
       labeled(form, 'Терміновість', priority);
-      form.append(element('button', 'Запланувати доставку'));
+      form.append(translated('button','create'));
       form.onsubmit = event => {
         event.preventDefault();
         if (!live() || (!directory.value && !supplier.value.trim()) || !delivery.value) return;
@@ -103,7 +108,7 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
         // The existing manual supplier field remains available.
       }
     } catch {
-      if (live()) status.textContent = 'Не вдалося завантажити доставки.';
+      if (live()) ui.text(status,'failed');
     }
   }
 

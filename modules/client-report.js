@@ -1,3 +1,4 @@
+import { getAppLanguage, translateAppText } from './app-language.js';
 import { appendClientPurchasePlanRows, renderClientPurchasePlan } from "./client-purchase-plan.js";
 import { chargeLines, clientChargeLabels } from './client-report-charges.js';
 import { spreadsheetSum } from './spreadsheet.js';
@@ -182,15 +183,24 @@ function sectionSubtotal(rows, label) {
   };
 }
 
-export function renderClientReport(doc, report, selectedPhotos = new Map(), selectedReceipts = []) {
+export function renderClientReport(doc, report, selectedPhotos = new Map(), selectedReceipts = [], locale = 'uk') {
   const make = (tag, text) => {
     const node = doc.createElement(tag);
     if (text !== undefined) node.textContent = text;
     return node;
   };
+  const language = getAppLanguage(doc);
+  const token = key => 'clientPrint.' + key;
+  const translated = key => translateAppText(language?.language ?? locale, token(key));
+  const ui = (tag, key) => {
+    const node = make(tag);
+    if (language) language.setText(node, token(key));
+    else node.textContent = translated(key);
+    return node;
+  };
   const fragment = doc.createDocumentFragment();
   fragment.append(
-    make('h1', report.customPeriod ? 'Звіт замовнику за період' : 'Тижневий звіт замовнику'),
+    ui('h1', report.customPeriod ? 'period' : 'week'),
     make('p', report.project),
     make('p', report.period.start + ' — ' + report.period.end)
   );
@@ -199,20 +209,19 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
   function renderCharges(title, subtotal, rows) {
     if (!rows.length) return;
     const section = make('section');
-    section.append(make('h2', title));
+    section.append(ui('h2', title));
     for (const row of rows) {
       section.append(make('p', [row.date, clientChargeLabels.get(row.kind),
         row.description, ...(row.unit ? [row.quantity + ' ' + row.unit, amount.format(row.unitPriceCents / 100) + ' / ' + row.unit] : []),
         amount.format(row.subtotal / 100)].join(' · ')));
     }
-    section.append(make('strong', subtotal + ' · ' +
+    section.append(make('strong', translated(subtotal) + ' · ' +
       amount.format(rows.reduce((sum, row) => sum + row.subtotal, 0) / 100)));
     fragment.append(section);
   }
-  renderCharges('Матеріали', 'Разом матеріали', materials);
-  if (report.groups.length) fragment.append(make('h2', 'Роботи'));
-  if (!report.groups.length) fragment.append(make('p', report.customPeriod
-    ? 'За цей період опублікованих робіт немає.' : 'За цей тиждень затверджених робіт немає.'));
+  renderCharges('materials', 'materialSubtotal', materials);
+  if (report.groups.length) fragment.append(ui('h2', 'work'));
+  if (!report.groups.length) fragment.append(ui('p', report.customPeriod ? 'noPeriod' : 'noWeek'));
   for (const [zone, rows] of report.groups) {
     const section = make('section');
     section.append(make('h2', zone));
@@ -221,7 +230,7 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
       work.append(
         make('h3', row.description),
         make('p', [row.date, row.quantity + ' ' + row.unit,
-          row.subtotal === null ? 'Ціну не вказано' : amount.format(row.subtotal / 100)].join(' · '))
+          row.subtotal === null ? translated('noPrice') : amount.format(row.subtotal / 100)].join(' · '))
       );
       for (const { src, caption } of selectedPhotos.get(row.id) ?? []) {
         const figure = make('figure');
@@ -233,7 +242,7 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
       }
       section.append(work);
     }
-    const subtotal = sectionSubtotal(rows, 'Підсумок зони');
+    const subtotal = sectionSubtotal(rows, translated('zoneSubtotal'));
     section.append(make('strong', subtotal.label + ' · ' + amount.format(subtotal.cents / 100)));
     fragment.append(section);
   }
@@ -247,11 +256,11 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
   } else if (report.locationTotals) {
     const { floors, rooms, missingFloors, missingRooms } = report.locationTotals;
     for (const [title, entries, missing] of [
-      ['Роботи за поверхами', floors, missingFloors],
-      ['Роботи за приміщеннями', rooms, missingRooms]
+      ['byFloor', floors, missingFloors],
+      ['byRoom', rooms, missingRooms]
     ]) {
       const section = make('section');
-      section.append(make('h2', title));
+      section.append(ui('h2', title));
       for (const entry of entries) section.append(make('p', entry.label + ' · ' + amount.format(entry.cents / 100)));
       if (missing) section.append(make('p', 'Місце не зафіксовано на час публікації для ' + missing + ' операцій.'));
       fragment.append(section);
@@ -259,7 +268,7 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
   }
   if (report.workTypeTotals) {
     const section = make('section');
-    section.append(make('h2', 'Роботи за видами'));
+    section.append(ui('h2', 'byType'));
     for (const entry of report.workTypeTotals.entries) {
       section.append(make('p', entry.label + ' · ' + amount.format(entry.cents / 100)));
     }
@@ -268,7 +277,7 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
     }
     fragment.append(section);
   }
-  renderCharges('Погоджені додаткові позиції', 'Разом додаткові позиції', expenses);
+  renderCharges('extras', 'extraSubtotal', expenses);
   if (report.publishedTotal !== undefined && report.charges?.length) {
     fragment.append(make('strong', 'Разом до оплати · ' + amount.format(report.publishedTotal / 100)));
   }
@@ -291,7 +300,7 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
   fragment.append(renderClientPurchasePlan(doc, report.purchasePlan ?? []));
   if (selectedReceipts.length) {
     const section = make('section');
-    section.append(make('h2', 'Погоджені зображення чеків'));
+    section.append(ui('h2', 'receipts'));
     for (const { src, caption } of selectedReceipts) {
       if (typeof src !== 'string' || !src.startsWith('blob:')) continue;
       const image = make('img');
