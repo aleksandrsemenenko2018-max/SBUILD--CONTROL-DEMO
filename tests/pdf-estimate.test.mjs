@@ -201,3 +201,21 @@ test('printed totals and ambiguous split numbers stay as evidence rather than du
  assert.deepEqual(total.candidates,[]);
  assert.equal(total.references[0].page,5);
 });
+
+test('rotated drawing annotations remain reference-only and cannot fill a horizontal missing dimension', () => {
+ const at=(str,x,y,width)=>({str,width,transform:[1,0,0,1,x,y]});
+ const rotated=(str,x,y)=>({str,width:25,transform:[0,1,-1,0,x,y]});
+ const rows=positionedRows([
+   at('Description',10,150,50),at('Calculation',80,150,45),
+   at('Length (mm)',160,150,60),at('Width (mm)',260,150,65),
+   at('Unmeasured panel',10,130,56),at('Rectangle area',80,130,65),
+   at('2000',176,130,25),rotated('800',280,130),
+   at('Verified panel',10,110,56),at('Rectangle area',80,110,65),
+   at('2000',176,110,25),at('800',280,110,25),
+   rotated('Rotated label 99 м²',20,90),
+ ]);
+ const {candidates,references}=estimateCandidates([{page:12,rows}]);
+ assert.deepEqual(candidates.map(({label,quantity})=>[label,quantity]),[['Verified panel',1.6]]);
+ assert.ok(references.some(row=>row.page===12&&row.source==='800'));
+ assert.ok(references.some(row=>row.page===12&&row.source==='Rotated label 99 м²'));
+});

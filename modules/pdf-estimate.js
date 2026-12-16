@@ -35,11 +35,20 @@ function reviewedBasis(row, label, quantity, unit) {
 
 export function positionedRows(items) {
   const blocks = [];
+  const orientationReferences = [];
   for (const item of items) {
     const text = item.str?.trim();
     if (!text || !item.transform) continue;
-    const [, , , , x, y] = item.transform;
+    const [a, b, c, d, x, y] = item.transform;
     if (Number.isFinite(x) && Number.isFinite(y)) {
+      const upright = [a,b,c,d].every(Number.isFinite) && a > 0 && d > 0
+        && Math.abs(b) <= a * 0.02 && Math.abs(c) <= d * 0.02 && item.dir !== 'ttb';
+      // A vertical or rotated drawing dimension belongs to its own axis.
+      // Do not drop the evidence, but do not put it into a horizontal table cell.
+      if (!upright) {
+        orientationReferences.push({ y, source:text, orientationReference:true });
+        continue;
+      }
       const width = Number.isFinite(item.width) && item.width > 0 ? item.width : 0;
       blocks.push({ x, y, text, end: x + width });
     }
@@ -54,7 +63,7 @@ export function positionedRows(items) {
     }
     row.blocks.push(block);
   }
-  return rows.map(({ y, blocks }) => {
+  const positioned = rows.map(({ y, blocks }) => {
     blocks.sort((left, right) => left.x - right.x);
     const cells = [];
     let cell;
@@ -69,6 +78,7 @@ export function positionedRows(items) {
     }
     return { y, blocks, cells, source: cells.map(cell => cell.text).join(' | ') };
   });
+  return [...positioned,...orientationReferences].sort((left,right)=>right.y-left.y);
 }
 
 export function positionedLines(items) {
@@ -157,6 +167,10 @@ export function estimateCandidates(pages) {
     let room;
     for (const row of rows ?? lines.map(source => ({ source }))) {
       const { source } = row;
+      if (row.orientationReference) {
+        references.push({page,source});
+        continue;
+      }
       const line = source.trim().replace(/\s+/g, ' ');
       const roomLabel = explicitRoomHeading(line);
       if (roomLabel) {
