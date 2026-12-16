@@ -1,3 +1,5 @@
+const reportId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
 export function mountWorkReportSupplement(row, report, { sb, canSubmit, units, refresh }) {
   const panel = document.createElement('details');
   const summary = document.createElement('summary');
@@ -39,7 +41,7 @@ export function mountWorkReportSupplement(row, report, { sb, canSubmit, units, r
     submit.disabled = true;
     feedback.textContent = 'Подаємо звіт…';
     try {
-      const { error } = await sb.rpc('sbuild_submit_work_report_supplement', { ...details, p_operation_id: operation.id });
+      const { data, error } = await sb.rpc('sbuild_submit_work_report_supplement', { ...details, p_operation_id: operation.id });
       if (!canSubmit()) return;
       if (error) {
         feedback.textContent = error.code === 'PGRST202'
@@ -47,9 +49,17 @@ export function mountWorkReportSupplement(row, report, { sb, canSubmit, units, r
           : 'Не вдалося подати роботу. Повторіть спробу.';
         return;
       }
+      if (typeof data !== 'string' || !reportId.test(data)) {
+        feedback.textContent = 'Не вдалося підтвердити подання. Повторіть спробу.';
+        return;
+      }
       feedback.textContent = 'Окремий звіт подано на погодження.';
       form.reset();
-      await refresh();
+      try {
+        await refresh();
+      } catch {
+        if (canSubmit()) feedback.textContent += ' Оновіть список, щоб побачити його.';
+      }
     } catch {
       if (canSubmit()) feedback.textContent = 'Не вдалося підтвердити подання. Повторіть спробу.';
     } finally {
