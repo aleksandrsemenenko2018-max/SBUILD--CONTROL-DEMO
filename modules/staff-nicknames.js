@@ -6,7 +6,7 @@ export function mountStaffNicknames(db, own, add, scope) {
   const addNote = add.querySelector('[role=status]');
   const exact = value => value.trim().replace(/^@/, '').toLowerCase();
   let actor = null, candidate = null, search = 0;
-  const clear = () => { ++search; candidate = null; confirm.hidden = true; addNote.textContent = ''; };
+  const clear = () => { ++search; candidate = null; confirm.hidden = true; confirm.classList.add('hidden'); addNote.textContent = ''; };
   function sync() {
     const state = scope();
     if (actor !== state?.actor) { clear(); claim.reset(); find.reset(); ownNote.textContent = ''; }
@@ -33,6 +33,7 @@ export function mountStaffNicknames(db, own, add, scope) {
     } catch { if (scope()?.actor === from.actor && scope()?.role === 'worker') ownNote.textContent = 'Не вдалося встановити нік. Він може бути зайнятий або вже встановлений у вас.'; }
   };
   find.addEventListener('input', clear);
+  find.addEventListener('change', clear);
   find.onsubmit = async event => {
     event.preventDefault();
     const from = scope();
@@ -50,11 +51,13 @@ export function mountStaffNicknames(db, own, add, scope) {
       candidate = { id: row.member_id, project, nick };
       addNote.textContent = (row.full_name || 'Працівник') + ' · @' + nick;
       confirm.hidden = false;
+      confirm.classList.remove('hidden');
     } catch { if (same()) addNote.textContent = 'Не вдалося перевірити нік'; }
   };
   confirm.onclick = async () => {
     const from = scope(), row = candidate, current = search;
-    if (from?.role !== 'owner' || !row || !from.projects.some(p => p.id === row.project) || confirm.disabled) return;
+    if (from?.role !== 'owner' || !row || !from.projects.some(p => p.id === row.project) || confirm.disabled
+      || row.project !== find.elements.project.value || row.nick !== exact(find.elements.nickname.value)) return;
     const same = () => search === current && scope()?.actor === from.actor && scope()?.role === 'owner';
     confirm.disabled = true;
     try {
