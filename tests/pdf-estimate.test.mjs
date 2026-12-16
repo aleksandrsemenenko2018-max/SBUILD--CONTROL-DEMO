@@ -227,3 +227,10 @@ test('PDF review explains why evidence does not become a measured item',()=>{
    'С. 6 · Запис обсягу неоднозначний · Фарбування 1 200 м²',
   ]);
 });
+
+test('negative deductions, approximate measurements, and ranges never become positive estimate items',()=>{
+ const lines=['Віднімання − 2 м²','Покриття ~3 м²','Оцінка до 200 м²','Плитка 1–2 м²','Точний обсяг | 25 м²'];
+ const {candidates,references}=estimateCandidates([{page:9,lines}]);
+ assert.deepEqual(candidates.map(({label,quantity})=>[label,quantity]),[['Точний обсяг',25]]);
+ assert.deepEqual(references.map(({source,reason})=>[source,reason]),lines.slice(0,4).map(source=>[source,'number']));
+});

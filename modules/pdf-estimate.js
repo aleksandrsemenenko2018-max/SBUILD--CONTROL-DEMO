@@ -113,6 +113,9 @@ function tableQuantity(columns, layout) {
 const aggregateLabel = /^(?:total|subtotal|grand total|sum|разом|усього|всього|підсумок|проміжний підсумок)(?:\s*[:–—]\s*.*|\s+(?:за|по|for)\s+.+)?$/iu;
 const labelledQuantity = new RegExp('^(.+?)\\s*[|;]\\s*(' + number + ')\\s*(' + unit + ')$', 'iu');
 const trailingNumericToken = /(?:^|\s)\d[\d.,]*$/u;
+const qualifiedQuantity = new RegExp(
+  '(?:^|[\\s|;])(?:[+−–—±≈~\\-]\\s*|(?:приблизно|близько|до|від|не більше|about|approx\\.?|up to)\\s+|' +
+  number + '\\s*[−–—-]\\s*)' + number + '\\s*' + unit + '$','iu');
 
 function positionedTableCells(row, layout) {
   const cells = Array.from({ length: layout.spatialColumnCount }, () => []);
@@ -219,7 +222,8 @@ export function estimateCandidates(pages) {
       // quantity column is needed to keep its amount unambiguous.
       const ambiguousNumber = !!freeMatch && trailingNumericToken.test(freeMatch[1].trim()) &&
         !labelledQuantity.test(line);
-      const match = tableMatch ?? (ambiguousNumber ? null : freeMatch);
+      const qualified = !tableMatch && qualifiedQuantity.test(line);
+      const match = tableMatch ?? (ambiguousNumber || qualified ? null : freeMatch);
       const rect = coordinates ? null : rectangleRow.exec(line);
       const rectangle = rect && /^(площа|area)(?=\s|:)/iu.test(rect[1]);
       const label = (rectangle ? rect[1] : match?.[1])?.trim();
@@ -236,8 +240,8 @@ export function estimateCandidates(pages) {
         const basis = sourceBasis(label, quantity, candidateUnit, description);
         candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, basis, ...room,
           kind: /^(матеріал|material)\s*:/iu.test(label) ? 'material' : 'work' });
-      } else if (coordinates || ambiguousNumber || (label && aggregateLabel.test(label)) || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
-        const reason = ambiguousNumber ? 'number' : label && aggregateLabel.test(label) ? 'total' : null;
+      } else if (coordinates || ambiguousNumber || qualified || (label && aggregateLabel.test(label)) || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
+        const reason = ambiguousNumber || qualified ? 'number' : label && aggregateLabel.test(label) ? 'total' : null;
         references.push({ page, source: evidence, ...(reason ? {reason} : {}) });
       }
       if (coordinates) coordinates.y = row.y;
