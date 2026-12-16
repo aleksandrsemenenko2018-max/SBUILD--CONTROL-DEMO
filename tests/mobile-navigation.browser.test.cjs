@@ -611,3 +611,58 @@ test('project editor changes language in place without losing the unsaved object
     await browser.close();
   }
 });
+
+test('a pending project edit does not report success or reload after sign-out starts', async()=>{
+  const browser=await launchBrowser();
+  let finishSave,finishLogout,saveStarted,logoutStarted,closing=false;
+  const saveRequest=new Promise(resolve=>{saveStarted=resolve;});
+  const logoutRequest=new Promise(resolve=>{logoutStarted=resolve;});
+  const saveResult=new Promise(resolve=>{finishSave=resolve;});
+  const logoutResult=new Promise(resolve=>{finishLogout=resolve;});
+  let authenticated=true, lateListReads=0;
+  const flow=await openPage(browser,async request=>{
+    const {method,pathname}=request;
+    if(method==='PATCH'&&pathname==='/rest/v1/sbuild_projects'){
+      saveStarted();
+      await saveResult;
+      return {json:{id:projects[0].id}};
+    }
+    if(method==='POST'&&pathname==='/auth/v1/logout'){
+      closing=true;
+      logoutStarted();
+      await logoutResult;
+      authenticated=false;
+      return {status:204};
+    }
+    if(method==='GET'&&pathname==='/auth/v1/user'&&!authenticated)return {json:null};
+    if(method==='GET'&&pathname==='/rest/v1/sbuild_projects'&&closing)lateListReads++;
+    return mockSupabase(request);
+  });
+  try {
+    const {page}=flow;
+    await openProjects(page);
+    const card=page.locator('#projectList article').first();
+    await card.getByRole('button',{name:'Редагувати об’єкт'}).click();
+    await card.getByLabel('Назва об’єкта').fill('Назва QA в очікуванні');
+    const save=card.locator('form button').first();
+    await save.click();
+    await saveRequest;
+    await page.locator('#navMenu').click();
+    await page.locator('#navExit').click();
+    await logoutRequest;
+    const ack=page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url().includes('/sbuild_projects'));
+    finishSave();
+    await ack;
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Об’єкт оновлено')||
+      document.querySelector('#projectList form button:not([type])')?.disabled===false);
+    assert.doesNotMatch(await page.locator('#status').textContent(),/Об’єкт оновлено/);
+    assert.equal(lateListReads,0);
+    finishLogout();
+    await page.locator('#login').waitFor({state:'visible'});
+    flow.assertClean();
+  } finally {
+    finishSave(); finishLogout();
+    await flow.context.close();
+    await browser.close();
+  }
+});

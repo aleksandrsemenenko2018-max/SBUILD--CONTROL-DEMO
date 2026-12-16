@@ -1647,7 +1647,8 @@ if(profile?.active&&profile.role==="client"){
 customerCabinet.reset();
 $("workspace").classList.remove("hidden");
 errorJournal.sync();projectEstimateImports.sync();if(!hasPrivateExpenseAccess())resetPrivateReceiptRows();ownerDailySummary.setAccess(hasPrivateExpenseAccess());if(profile?.active){const currentProfile=profile;i18n.setText($("identity"),"account.identity",t=>({name:currentProfile.full_name||t("account.user"),role:t("account.role."+currentProfile.role)||currentProfile.role}))}else i18n.setText($("identity"),"account.pending");$("projectForm").classList.add("hidden");status("Підключено до Supabase");await loadProjects(verified?.projects);if(u.id===user?.id)reportDraft.setActor(profile?.active?u.id:null);if(u.id===user?.id)updatePlanClassification(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)?projects:[]);await loadReports();updateDashboard();if(inviteToken&&!profile?.active){document.querySelector('[data-tab="invite"]').click();$("redeemForm").querySelector('input[name="code"]').value=inviteToken;status("Запрошення отримано. Введіть ім’я та натисніть «Надіслати заявку»")}}
-function mountProjectEdit(card,project,actor){
+function mountProjectEdit(card,project,actor,epoch){
+  const current=()=>actor===user?.id&&epoch===authEpoch&&profile?.active&&profile.role==="owner"&&card.isConnected;
   const edit=document.createElement("button");
   edit.type="button";
   edit.className="sbuild-project-edit";
@@ -1678,6 +1679,7 @@ function mountProjectEdit(card,project,actor){
   feedback.setAttribute("role","status");
   form.append(save,cancel,feedback);
   edit.onclick=()=>{
+    if(!current())return;
     name.value=project.name;
     address.value=project.address||"";
     i18n.setPlainText(feedback,"");
@@ -1692,7 +1694,7 @@ function mountProjectEdit(card,project,actor){
   };
   form.onsubmit=async event=>{
     event.preventDefault();
-    if(save.disabled||actor!==user?.id||!profile?.active||profile.role!=="owner")return;
+    if(save.disabled||!current())return;
     const changes={name:name.value.trim(),address:address.value.trim()};
     if(!changes.name||changes.name.length>120||changes.address.length>180){
       i18n.setText(feedback,"projectList.editInvalid");
@@ -1701,7 +1703,7 @@ function mountProjectEdit(card,project,actor){
     save.disabled=cancel.disabled=true;
     try{
       const {data,error}=await sb.from("sbuild_projects").update(changes).eq("id",project.id).select("id").maybeSingle();
-      if(actor!==user?.id||!form.isConnected)return;
+      if(!current())return;
       if(error||data?.id!==project.id){
         i18n.setText(feedback,"projectList.editFailed");
         return;
@@ -1709,7 +1711,7 @@ function mountProjectEdit(card,project,actor){
       i18n.setText($("status"),"projectList.editSaved");
       await loadProjects();
     }catch{
-      if(actor===user?.id&&form.isConnected)i18n.setText(feedback,"projectList.editFailed");
+      if(current())i18n.setText(feedback,"projectList.editFailed");
     }finally{
       save.disabled=cancel.disabled=false;
     }
@@ -1756,7 +1758,7 @@ if(error){
  return err(error);
 }
 projects=data||[];updateDashboard();document.dispatchEvent(new Event("sbuild:projects-loaded"));const list=$("projectList");list.replaceChildren();for(const [order,p] of projects.entries()){const card=document.createElement("article");card.className="sbuild-project-row";card.dataset.projectStatus=p.status||"";card.dataset.projectName=p.name||"";card.dataset.searchText=normalizedSearchText((p.name||"")+" "+(p.address||""));card.dataset.projectOrder=String(order);const copy=document.createElement("div");copy.className="sbuild-project-copy";const title=document.createElement("strong");title.className="sbuild-project-title";title.textContent=p.name;const address=document.createElement("div");address.className="sbuild-project-address";if(p.address)address.textContent=p.address;else i18n.setText(address,"projectList.noAddress");copy.append(title,address);const state=document.createElement("div");state.className="sbuild-project-status";if(["active","completed"].includes(p.status))i18n.setText(state,"projectList."+p.status);else if(p.status)state.textContent=p.status;else i18n.setText(state,"projectList.unknown");card.append(copy,state);if(profile?.active&&profile.role==="owner"){
- mountProjectEdit(card,p,actor);
+ mountProjectEdit(card,p,actor,epoch);
  mountProjectLifecycle(card,p,{
   change:async payload=>{
    const {data,error}=await sb.rpc("sbuild_change_project_status",payload);
