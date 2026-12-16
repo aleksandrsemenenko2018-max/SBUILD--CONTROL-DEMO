@@ -51,29 +51,38 @@ export function mountCompanyRecordedLedger(db, panel, getActor) {
   let owner;
   let revision = 0;
 
+  function clearPeriod() {
+    revision++;
+    result.replaceChildren();
+    clearStatus();
+    submit.disabled = false;
+  }
+
   function sync() {
     const actor = getActor();
     panel.hidden = !actor;
     if (actor === owner) return;
     owner = actor;
-    revision++;
     panel.open = false;
-    result.replaceChildren();
-    clearStatus();
-    submit.disabled = false;
+    clearPeriod();
   }
+
+  form.elements.from.addEventListener('input', clearPeriod);
+  form.elements.to.addEventListener('input', clearPeriod);
 
   form.onsubmit = async event => {
     event.preventDefault();
     if (!getActor() || getActor() !== owner || submit.disabled) return;
     const actor = owner;
     const ticket = ++revision;
-    const current = () => ticket === revision && getActor() === actor && panel.open;
+    const selectedFrom = form.elements.from.value, selectedTo = form.elements.to.value;
+    const current = () => ticket === revision && getActor() === actor && panel.open &&
+      form.elements.from.value === selectedFrom && form.elements.to.value === selectedTo;
     result.replaceChildren();
     submit.disabled = true;
     text(status, 'companyLedger.loading');
     try {
-      const { from, to } = reportMonthRange(form.elements.from.value, form.elements.to.value);
+      const { from, to } = reportMonthRange(selectedFrom, selectedTo);
       const { data, error } = await db.rpc('sbuild_owner_company_ledger_period', { p_from: from, p_to: to }, { get: true });
       if (!current()) return;
       if (error || !Array.isArray(data)) throw new Error();
@@ -119,12 +128,7 @@ export function mountCompanyRecordedLedger(db, panel, getActor) {
     }
   };
   panel.ontoggle = () => {
-    if (!panel.open) {
-      revision++;
-      submit.disabled = false;
-      result.replaceChildren();
-      clearStatus();
-    }
+    if (!panel.open) clearPeriod();
   };
   return { sync };
 }
