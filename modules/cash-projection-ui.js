@@ -1,3 +1,4 @@
+import {getAppLanguage,translateAppText} from './app-language.js';
 import { projectCashFlow, summarizeCashFlow } from './estimate-finance.js';
 import { parseLedgerAmount } from './project-finance-ledger.js';
 
@@ -15,6 +16,17 @@ function format(cents) {
 }
 
 export function mountCashProjection(panel, db) {
+  const language=getAppLanguage(panel.ownerDocument);
+  const defaultText=(key,params)=>translateAppText('uk',key,params);
+  function label(node,key,params){
+    const token='cashProjection.'+key;
+    if(language)language.setText(node,token,params);
+    else node.textContent=defaultText(token,typeof params==='function'?params(defaultText):params);
+    return node;
+  }
+  const clear=node=>language?language.setPlainText(node,''):(node.textContent='');
+  const plain=(node,value)=>language?language.setPlainText(node,value):(node.textContent=value);
+  const translate=key=>translateAppText(language?.language,'cashProjection.'+key);
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
   const list = panel.querySelector('ol');
@@ -43,7 +55,7 @@ export function mountCashProjection(panel, db) {
     movementList.replaceChildren();
     compared?.replaceChildren();
     movementPanel.hidden = true;
-    status.textContent = '';
+    clear(status);
     dirty = false;
     edits++;
   }
@@ -52,8 +64,10 @@ export function mountCashProjection(panel, db) {
     const summary = summarizeCashFlow(openingBalance(form.elements.opening.value), rows, period.value);
     list.replaceChildren(...summary.map(({ date, inflow, outflow, balance, minimumClosing }) => {
       const row = document.createElement('li');
-      const shortage = minimumClosing < 0n ? ` · мінімальний залишок ${format(minimumClosing)}` : '';
-      row.textContent = `${date} · +${format(inflow)} · −${format(outflow)} · залишок ${format(balance)}${shortage}`;
+      label(row,'graphRow',t=>({
+        date,name:format(inflow),message:format(outflow),role:format(balance),
+        count:minimumClosing<0n?t('cashProjection.minimum',{message:format(minimumClosing)}):''
+      }));
       return row;
     }));
   }
@@ -63,12 +77,16 @@ export function mountCashProjection(panel, db) {
     movementPanel.hidden = movements.length === 0;
     movementList.replaceChildren(...movements.map((movement, index) => {
       const row = document.createElement('li');
-      const direction = movement.direction === 'inflow' ? 'Надходження' : 'Витрата';
-      const description = [movement.date, direction, format(BigInt(movement.amountCents))].join(' · ');
+      const description=t=>({date:movement.date,name:t('cashProjection.'+movement.direction),message:format(BigInt(movement.amountCents))});
       const remove = document.createElement('button');
       remove.type = 'button';
-      remove.textContent = 'Вилучити';
-      remove.setAttribute('aria-label', 'Вилучити з прогнозу: ' + description + ' · ' + (index + 1));
+      const caption=label(document.createElement('span'),'remove');
+      caption.setAttribute('aria-hidden','true');
+      const accessible=label(document.createElement('span'),'removeDetail',t=>({
+        message:t('cashProjection.moveRow',description(t)), count:index+1
+      }));
+      accessible.className='cashProjectionSrOnly';
+      remove.append(caption,accessible);
       remove.onclick = () => {
         if (scope !== ticket || !actor || !project || !row.isConnected || movements[index] !== movement) return;
         movements.splice(index, 1);
@@ -80,9 +98,9 @@ export function mountCashProjection(panel, db) {
         renderMovements();
         const remaining = movementList.querySelectorAll('button');
         (remaining[Math.min(index, remaining.length - 1)] ?? form.elements.date).focus();
-        status.textContent = 'Рух вилучено з чернетки. Збережіть прогноз.';
+        label(status,'removed');
       };
-      row.append(description + ' ', remove);
+      row.append(label(document.createElement('span'),'moveRow',description),' ',remove);
       return row;
     }));
   }
@@ -110,9 +128,11 @@ export function mountCashProjection(panel, db) {
       form.elements.amount.value = '';
       render(rows);
       renderMovements();
-      status.textContent = 'Локальна чернетка.';
+      label(status,'draft');
     } catch (error) {
-      status.textContent = error instanceof RangeError ? 'Перевірте дату й суму.' : error.message;
+      if(error instanceof RangeError)label(status,'rangeError');
+      else if(error.message==='У чернетці можна додати до 100 рухів.')label(status,'max');
+      else plain(status,error.message);
     }
   });
   form.elements.opening.addEventListener('input', () => { dirty = true; edits++; compared?.replaceChildren(); });
@@ -123,14 +143,14 @@ export function mountCashProjection(panel, db) {
 
   async function storeDraft(saving) {
     if (!actor || !project || busy) return;
-    if (!saving && dirty && !window.confirm('Замінити незбережені зміни збереженим прогнозом?')) return;
+    if (!saving && dirty && !window.confirm(translate('replace'))) return;
     const ticket = scope;
     const edit = edits;
     const current = () => scope === ticket;
     busy = true;
     load.disabled = save.disabled = true;
     try {
-      status.textContent = saving ? 'Зберігаємо прогноз…' : 'Відкриваємо прогноз…';
+      label(status,saving?'saving':'loading');
       const { data, error } = saving
         ? await db.rpc('sbuild_save_cash_projection_draft', {
           p_project_id: project,
@@ -141,7 +161,7 @@ export function mountCashProjection(panel, db) {
         : await db.rpc('sbuild_get_cash_projection_draft', { p_project_id: project }, { get: true });
       if (!current()) return;
       if (error?.code === '40001') {
-        status.textContent = 'Є новіша версія прогнозу. Відкрийте її перед збереженням.';
+        label(status,'stale');
         return;
       }
       if (error) throw new Error();
@@ -149,15 +169,15 @@ export function mountCashProjection(panel, db) {
         if (!Number.isSafeInteger(data) || data < 1) throw new Error();
         revision = data;
         if (edit === edits) dirty = false;
-        status.textContent = dirty ? 'Попередню версію збережено. У чернетці є нові зміни.' : 'Прогноз збережено.';
+        label(status,dirty?'savedDirty':'saved');
         return;
       }
       if (edit !== edits) {
-        status.textContent = 'Чернетка змінилася під час завантаження. Поточні зміни збережені у формі.';
+        label(status,'editedDuringLoad');
         return;
       }
       if (data === null) {
-        status.textContent = 'Для цього об’єкта ще немає збереженого прогнозу.';
+        label(status,'noSaved');
         return;
       }
       if (!Number.isSafeInteger(data.revision) || data.revision < 1 || !Number.isSafeInteger(data.opening_cents)
@@ -170,10 +190,9 @@ export function mountCashProjection(panel, db) {
       movements.push(...data.movements);
       render(rows);
       renderMovements();
-      status.textContent = 'Збережений прогноз відкрито.';
+      label(status,'opened');
     } catch {
-      if (current()) status.textContent = saving ? 'Не вдалося зберегти прогноз. Перевірте початковий залишок або повторіть.' :
-        'Не вдалося відкрити збережений прогноз.';
+      if (current()) label(status,saving?'saveError':'openError');
     } finally {
       if (current()) {
         busy = false;
@@ -183,7 +202,7 @@ export function mountCashProjection(panel, db) {
   }
   if (compare) compare.onclick = async () => {
     if (!actor || !project || !revision || dirty || busy) {
-      status.textContent='Спочатку відкрийте або збережіть прогноз без незбережених змін.';
+      label(status,'needsSaved');
       return;
     }
     const ticket=scope, latest=revision, edit=edits;
@@ -196,7 +215,7 @@ export function mountCashProjection(panel, db) {
       });
       if (!current()) return;
       if (error?.code==='40001') {
-        status.textContent='Версія прогнозу змінилася, відкрийте її повторно.';
+        label(status,'compareStale');
         return;
       }
       if (error || !Array.isArray(data)) throw Error();
@@ -206,12 +225,12 @@ export function mountCashProjection(panel, db) {
            result.amount_cents!==String(row.amountCents) || !['single','unmatched','ambiguous'].includes(result.status))
           throw Error();
         const item=document.createElement('li');
-        const summary=result.status==='single'?'Один точний збіг':result.status==='ambiguous'?'Кілька можливих збігів':'Точного збігу немає';
-        item.textContent=result.forecast_date+' · '+format(BigInt(result.amount_cents))+' · '+summary;
+        label(item,'moveRow',t=>({date:result.forecast_date,name:format(BigInt(result.amount_cents)),
+          message:t('cashProjection.'+result.status)}));
         compared.append(item);
       }
-      status.textContent='Порівняння за датою, сумою і напрямом не змінює фактичний журнал.';
-    } catch { if (current()) { compared.replaceChildren(); status.textContent='Не вдалося порівняти прогноз із журналом.'; } }
+      label(status,'compareSafe');
+    } catch { if (current()) { compared.replaceChildren(); label(status,'compareError'); } }
     finally { compare.disabled=false; }
   };
   load.onclick = () => void storeDraft(false);

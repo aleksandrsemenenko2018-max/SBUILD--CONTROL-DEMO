@@ -717,6 +717,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #projectLedgerHistory>li{max-width:100%;overflow-wrap:anywhere}
 #projectLedgerHistory button{white-space:normal;max-width:100%;overflow-wrap:anywhere;text-align:start}
 #projectLedgerMore[hidden]{display:none!important}
+#financeCashProjection [data-cash-movements][hidden]{display:none!important}
+#financeCashProjection form button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#financeCashProjection input,#financeCashProjection select{max-width:100%;min-width:0;box-sizing:border-box}
+#financeCashProjection li{overflow-wrap:anywhere}
+.cashProjectionSrOnly{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 #projectLedgerForm fieldset,#projectLedgerForm label{min-width:0;max-width:100%}
 #projectLedgerForm input,#projectLedgerForm select,#projectLedgerForm button{min-width:0;max-width:100%;box-sizing:border-box}
 #projectLedgerForm input[name=amount]{text-align:end;font-variant-numeric:tabular-nums}
@@ -909,23 +914,23 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="button" data-estimate-cost-next hidden>Наступні позиції</button>
 </details>
 <details id="financeCashProjection" class="sbuild-department-fold" hidden>
-<summary>Чернетка руху коштів</summary>
+<summary data-i18n="cashProjection.section">Чернетка руху коштів</summary>
 <form>
-<label>Початковий залишок, грн<input name="opening" required inputmode="decimal" maxlength="17"></label>
-<label>Дата руху<input name="date" type="date" required></label>
-<label>Напрям<select name="direction"><option value="inflow">Надходження</option><option value="outflow">Витрата</option></select></label>
-<label>Сума, грн<input name="amount" required inputmode="decimal" maxlength="17"></label>
-<button type="submit">Додати в прогноз</button>
-<button type="button" data-clear>Очистити прогноз</button>
-<button type="button" data-cash-load>Відкрити збережений прогноз</button>
-<button type="button" data-cash-save>Зберегти прогноз</button>
-<button type="button" data-cash-compare>Порівняти з фактичними рухами</button>
+<label><span data-i18n="cashProjection.opening">Початковий залишок, грн</span><input name="opening" required inputmode="decimal" maxlength="17"></label>
+<label><span data-i18n="cashProjection.date">Дата руху</span><input name="date" type="date" required></label>
+<label><span data-i18n="cashProjection.direction">Напрям</span><select name="direction"><option value="inflow" data-i18n="cashProjection.inflow">Надходження</option><option value="outflow" data-i18n="cashProjection.outflow">Витрата</option></select></label>
+<label><span data-i18n="cashProjection.amount">Сума, грн</span><input name="amount" required inputmode="decimal" maxlength="17"></label>
+<button type="submit" data-i18n="cashProjection.add">Додати в прогноз</button>
+<button type="button" data-clear data-i18n="cashProjection.clear">Очистити прогноз</button>
+<button type="button" data-cash-load data-i18n="cashProjection.load">Відкрити збережений прогноз</button>
+<button type="button" data-cash-save data-i18n="cashProjection.save">Зберегти прогноз</button>
+<button type="button" data-cash-compare data-i18n="cashProjection.compare">Порівняти з фактичними рухами</button>
 </form>
-<label>Групувати за<select data-cash-period><option value="day">Днями</option><option value="month">Місяцями</option><option value="year">Роками</option></select></label>
+<label><span data-i18n="cashProjection.group">Групувати за</span><select data-cash-period><option value="day" data-i18n="cashProjection.day">Днями</option><option value="month" data-i18n="cashProjection.month">Місяцями</option><option value="year" data-i18n="cashProjection.year">Роками</option></select></label>
 <p role="status"></p>
 <ol></ol>
-<ul data-cash-compare-results aria-label="Порівняння прогнозу і факту"></ul>
-<section data-cash-movements hidden aria-label="Рухи в чернетці прогнозу"><h4>Рухи в чернетці прогнозу</h4><ul></ul></section>
+<ul data-cash-compare-results aria-label="Порівняння прогнозу і факту" data-i18n-label="cashProjection.compareRegion"></ul>
+<section data-cash-movements hidden aria-label="Рухи в чернетці прогнозу" data-i18n-label="cashProjection.movementRegion"><h4 data-i18n="cashProjection.movementRegion">Рухи в чернетці прогнозу</h4><ul></ul></section>
 </details>
 <details id="companyRecordedLedger" hidden>
 <summary data-i18n="companyLedger.title">Проведені операції компанії</summary>
