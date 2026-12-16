@@ -54,7 +54,25 @@ function table(columns, rows, setHeading=(node,value)=>{node.textContent=value;}
   return output;
 }
 
+function enableTableKeys(output) {
+  output.addEventListener('keydown',event=>{
+    if(event.target!==output||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||output.scrollWidth<=output.clientWidth)return;
+    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+    event.preventDefault();
+    output.scrollLeft+=(event.key==='ArrowRight'?1:-1)*Math.max(40,Math.round(output.clientWidth*.15));
+  });
+}
+
 export function mountAttendance({ sb, panel, getState }) {
+  const language=getAppLanguage(panel.ownerDocument);
+  function local(node,key){
+    const token=(key.startsWith('weeklyPayroll.')?'':'attendanceUi.')+key;
+    if(language)language.setText(node,token);
+    else node.textContent=translateAppText('uk',token);
+    return node;
+  }
+  const plain=(node,value)=>language?language.setPlainText(node,value):(node.textContent=value);
+  const inline=key=>local(document.createElement('span'),key);
   const project = panel.querySelector('#attendanceProject');
   const week = panel.querySelector('#attendanceWeek');
   const form = panel.querySelector('#sbuildAttendanceForm');
@@ -62,9 +80,10 @@ export function mountAttendance({ sb, panel, getState }) {
   const worker = form.querySelector('#attendanceWorker');
   const message = panel.querySelector('#attendanceFeedback');
   const output = panel.querySelector('#attendanceSummary');
+  enableTableKeys(output);
   const save = form.querySelector('button[type="submit"]');
   const dayStatus = form.querySelector('#attendancePresent');
-  const dayOff = new Option('Вихідний', 'day_off');
+  const dayOff = local(new Option('', 'day_off'),'dayOff');
   dayStatus.add(dayOff);
   let generation = 0;
   let classifiedAttendance = false;
@@ -86,7 +105,8 @@ export function mountAttendance({ sb, panel, getState }) {
     project.replaceChildren();
     worker.replaceChildren();
     output.replaceChildren();
-    message.textContent = '';
+    output.tabIndex=-1;
+    plain(message,'');
     date.max = todayInKyiv();
     date.value = date.max;
     week.value = mondayOf(date.max);
@@ -97,8 +117,9 @@ export function mountAttendance({ sb, panel, getState }) {
     const { user, profile, projects } = getState();
     form.classList.add('hidden');
     output.replaceChildren();
+    output.tabIndex=-1;
     if (!user || !profile?.active || !projects.length) {
-      message.textContent = 'Немає доступних об’єктів.';
+      local(message,'weeklyPayroll.noProjects');
       return;
     }
     fill(project, projects);
@@ -107,10 +128,10 @@ export function mountAttendance({ sb, panel, getState }) {
     const projectId = project.value;
     const start = week.value;
     if (!isMonday(start)) {
-      message.textContent = 'Оберіть понеділок як початок тижня.';
+      local(message,'weeklyPayroll.monday');
       return;
     }
-    message.textContent = 'Завантаження…';
+    local(message,'weeklyPayroll.loading');
     try {
       const columns = 'worker_id,work_date,present,notes';
       const read = fields => sb.from('sbuild_attendance_daily').select(fields)
@@ -125,15 +146,22 @@ export function mountAttendance({ sb, panel, getState }) {
       if (request !== generation || user.id !== getState().user?.id) return;
       const error = attendance.error || roster.error;
       if (error) {
-        message.textContent = error.message;
+        plain(message,error.message);
         return;
       }
       setDayOffAvailable(!legacy);
-      const people = new Map((roster.data || []).map(person => [person.user_id, person.full_name || 'Працівник']));
-      people.set(user.id, profile.full_name || 'Я');
-      if (manager) fill(worker, (roster.data || []).map(person => ({
-        id: person.user_id, name: people.get(person.user_id),
-      })), 'Оберіть працівника');
+      const people = new Map((roster.data || []).map(person => [person.user_id,person.full_name]));
+      people.set(user.id,profile.full_name);
+      const fallback=id=>id===user.id?'self':'worker';
+      const nameFor=id=>people.get(id)||inline(fallback(id));
+      if(manager){
+        const previous=worker.value;
+        worker.replaceChildren(local(new Option('',''),'chooseWorker'),
+          ...(roster.data||[]).map(person=>people.get(person.user_id)
+            ?new Option(people.get(person.user_id),person.user_id)
+            :local(new Option('',person.user_id),fallback(person.user_id))));
+        if([...worker.options].some(option=>option.value===previous))worker.value=previous;
+      }
       form.classList.toggle('hidden', !manager);
       const totals = new Map();
       const days = [];
@@ -142,22 +170,25 @@ export function mountAttendance({ sb, panel, getState }) {
         const state = row.day_off ? 'dayOff' : row.present ? 'present' : 'absent';
         counts[state] += 1;
         totals.set(row.worker_id, counts);
-        days.push([row.work_date, people.get(row.worker_id) || 'Працівник',
-          { present: 'Присутній', absent: 'Відсутній', dayOff: 'Вихідний' }[state], row.notes || '']);
+        days.push([row.work_date,nameFor(row.worker_id),inline(state),row.notes||'']);
       }
       if (days.length) {
-        const headers = ['Працівник', 'Людино-дні', 'Дні відсутності'];
-        if (classifiedAttendance) headers.push('Вихідні');
-        output.append(table(headers, [...totals].map(([id, counts]) => {
-          const values = [people.get(id) || 'Працівник', counts.present, counts.absent];
-          if (classifiedAttendance) values.push(counts.dayOff);
+        const headers=['worker','personDays','daysAbsent'];
+        if(classifiedAttendance)headers.push('daysOff');
+        const totalsTable=table(headers,[...totals].map(([id,counts])=>{
+          const values=[nameFor(id),counts.present,counts.absent];
+          if(classifiedAttendance)values.push(counts.dayOff);
           return values;
-        })));
-        output.append(table(['Дата', 'Працівник', 'Присутність', 'Примітка'], days));
+        }),local);
+        const dailyTable=table(['date','worker','presence','note'],days,local);
+        local(totalsTable.createCaption(),'totals');
+        local(dailyTable.createCaption(),'daily');
+        output.append(totalsTable,dailyTable);
+        output.tabIndex=0;
       }
-      message.textContent = days.length ? '' : 'За цей тиждень записів немає.';
+      days.length?plain(message,''):local(message,'empty');
     } catch {
-      if (request === generation) message.textContent = 'Не вдалося завантажити відвідуваність.';
+      if (request === generation) local(message,'loadError');
     }
   }
 
@@ -168,7 +199,7 @@ export function mountAttendance({ sb, panel, getState }) {
     const workDate = date.value;
     if (!user || !profile?.active || !['owner', 'foreman'].includes(profile.role) || !worker.value) return;
     if (!workDate || workDate > todayInKyiv()) {
-      message.textContent = 'Оберіть сьогоднішню або минулу дату.';
+      local(message,'dateError');
       return;
     }
     save.disabled = true;
@@ -185,14 +216,14 @@ export function mountAttendance({ sb, panel, getState }) {
         : await sb.rpc('sbuild_record_daily_attendance', { ...params, p_present: meansPresent });
       if (user.id !== getState().user?.id || projectId !== project.value) return;
       if (error) {
-        message.textContent = error.message;
+        plain(message,error.message);
         return;
       }
       week.value = mondayOf(workDate);
       await load();
-      if (!message.textContent) message.textContent = 'День збережено.';
+      if (!message.textContent) local(message,'saved');
     } catch {
-      if (user.id === getState().user?.id) message.textContent = 'Не вдалося зберегти відвідуваність.';
+      if (user.id === getState().user?.id) local(message,'saveError');
     } finally {
       save.disabled = false;
     }
@@ -225,12 +256,7 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
   const week = panel.querySelector('#weeklyFinanceDate');
   const message = panel.querySelector('#weeklyFinanceMessage');
   const output = panel.querySelector('#weeklyFinanceTable');
-  output.addEventListener('keydown',event=>{
-    if(event.target!==output||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||output.scrollWidth<=output.clientWidth)return;
-    if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
-    event.preventDefault();
-    output.scrollLeft+=(event.key==='ArrowRight'?1:-1)*Math.max(40,Math.round(output.clientWidth*.15));
-  });
+  enableTableKeys(output);
   const review = mountPayrollReview(sb, panel.querySelector('#weeklyPayrollReview'), () => ({
     actor: getState().user?.id, project: project.value, week: week.value,
     active: getState().profile?.active,
