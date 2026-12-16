@@ -129,6 +129,16 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
   const custody = createMaterialCustody(sb, getContext);
   const doc = root.ownerDocument;
   let revision = 0;
+  let draftScope;
+  const settlements = new Map();
+  const settlementKey = (issue, kind) => JSON.stringify([issue,kind]);
+  function clearWhenConfirmed(issue, kind, submitted) {
+    const key = settlementKey(issue,kind);
+    const prior = settlements.get(key);
+    return () => {
+      if (prior && settlements.get(key) === prior && Number(prior.value) === Number(submitted)) settlements.delete(key);
+    };
+  }
   const make = (tag, text) => {
     const node = doc.createElement(tag);
     if (text) node.textContent = text;
@@ -172,7 +182,8 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
         : (p_kind === 'return' ? 'повернення' : 'витрату') + ' · ' + p_issue_id;
       const button = make('button', 'Повторити ' + label + ' · ' + p_quantity);
       button.type = 'button';
-      button.onclick = () => invoke(() => custody.retry(scope, pending));
+      button.onclick = () => invoke(() => custody.retry(scope, pending),
+        p_issue_id ? clearWhenConfirmed(p_issue_id,p_kind,p_quantity) : undefined);
       retryList.append(button);
     }
   }
@@ -180,9 +191,12 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
   async function refresh(message = '') {
     const ticket = ++revision;
     const scope = custody.capture();
+    const next = JSON.stringify([scope.actor,scope.role,scope.project]);
+    if (next !== draftScope) settlements.clear();
+    draftScope = next;
     const valid = () => revision === ticket && custody.current(scope);
     let busy = false;
-    const invoke = async save => {
+    const invoke = async (save, onConfirmed) => {
       if (busy || !valid()) return;
       busy = true;
       actions.inert = true;
@@ -190,6 +204,7 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
       status.textContent = 'Збереження…';
       try {
         await save();
+        onConfirmed?.();
       } catch (error) {
         if (valid()) {
           status.textContent = error?.message || 'Не вдалося зберегти матеріали.';
@@ -265,11 +280,21 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
         if (scope.manager) kinds.push(['return', 'Повернути на склад']);
         for (const [kind, label] of kinds) {
           const form = make('form');
-          quantity(form).max = remainder.toFixed(3);
+          const input = quantity(form);
+          const key = settlementKey(row.movement_id,kind);
+          input.max = remainder.toFixed(3);
+          input.value = settlements.get(key)?.value ?? '';
+          input.addEventListener('input', () => {
+            if (!valid()) return;
+            if (input.value) settlements.set(key,{value:input.value});
+            else settlements.delete(key);
+          });
           form.append(make('button', label));
           form.onsubmit = event => {
             event.preventDefault();
-            void invoke(() => custody.settle(view, row.movement_id, kind, new FormData(form).get('quantity')));
+            const submitted = input.value;
+            void invoke(() => custody.settle(view, row.movement_id, kind, submitted),
+              clearWhenConfirmed(row.movement_id,kind,submitted));
           };
           line.append(form);
         }
@@ -281,6 +306,8 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
   }
 
   function reset() {
+    settlements.clear();
+    draftScope = undefined;
     custody.reset();
     revision++;
     actions.replaceChildren();

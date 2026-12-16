@@ -118,3 +118,40 @@ test('issues to a named worker, records usage and returns stock against an appro
     await browser.close();
   }
 });
+
+test('refreshing custody keeps a worker’s unsent usage only for the same project and issue',async()=>{
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No backend request expected');});
+  try {
+    const {page}=flow;
+    const url=siteOrigin+'/qa-custody-draft.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><main></main>'}));
+    await page.goto(url);
+    await page.evaluate(async()=>{
+      const {mountMaterialCustody}=await import('/modules/material-custody-ui.js');
+      let project='A';
+      const rows={A:{movement_id:'a',material_name:'Матеріал А',quantity:5,settled_quantity:1,worker_id:'worker',unit:'кг'},
+        B:{movement_id:'b',material_name:'Матеріал Б',quantity:5,settled_quantity:0,worker_id:'worker',unit:'кг'}};
+      const db={from(){
+        let selected;
+        return {select(){return this;},eq(field,value){if(field==='project_id')selected=value;return this;},
+          order(){return this;},then(resolve){return Promise.resolve({data:[rows[selected]]}).then(resolve);}};
+      },async rpc(){throw Error('No issuance, expense or return expected');}};
+      const controller=mountMaterialCustody(db,document.querySelector('main'),()=>({actor:'worker',project,role:'worker'}));
+      globalThis.updateBalance=async()=>{rows.A.settled_quantity=4;await controller.refresh();};
+      globalThis.selectProject=async value=>{project=value;await controller.refresh();};
+      await controller.refresh();
+    });
+    const qty=page.getByRole('spinbutton',{name:'Кількість'});
+    await qty.fill('2.5');
+    assert.equal(await qty.getAttribute('max'),'4.000');
+    await page.evaluate(()=>globalThis.updateBalance());
+    assert.equal(await qty.inputValue(),'2.5');
+    assert.equal(await qty.getAttribute('max'),'1.000');
+    assert.equal(await qty.evaluate(node=>node.validity.rangeOverflow),true);
+    await page.evaluate(()=>globalThis.selectProject('B'));
+    assert.equal(await qty.inputValue(),'');
+    assert.match(await page.locator('main').innerText(),/Матеріал Б/);
+    flow.assertClean();
+  } finally {await flow.context.close();await browser.close();}
+});
