@@ -33,10 +33,16 @@ export function readDrawingScheduleHeader(columns) {
   return { label, measure, count, sizes, header: columns.join(' | '), totalColumns: columns.length };
 }
 
+const normalizeMeasure = value => typeof value === 'string' ? value.trim().toLowerCase().replace(/['ʼ]/g, '’') : '';
+
+export function isDrawingScheduleMeasure(value) {
+  return Object.hasOwn(measurements, normalizeMeasure(value));
+}
+
 export function readDrawingScheduleRow(columns, layout) {
   if (columns.length !== layout.totalColumns) return null;
   const label = columns[layout.label];
-  const name = columns[layout.measure]?.toLowerCase().replace(/['ʼ]/g, '’');
+  const name = normalizeMeasure(columns[layout.measure]);
   if (!Object.hasOwn(measurements, name) || !/\p{L}/u.test(label)) return null;
   const measure = measurements[name];
   const countText = layout.count < 0 ? '1' : columns[layout.count];

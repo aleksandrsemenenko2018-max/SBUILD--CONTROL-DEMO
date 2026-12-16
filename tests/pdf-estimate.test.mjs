@@ -234,3 +234,33 @@ test('negative deductions, approximate measurements, and ranges never become pos
  assert.deepEqual(candidates.map(({label,quantity})=>[label,quantity]),[['Точний обсяг',25]]);
  assert.deepEqual(references.map(({source,reason})=>[source,reason]),lines.slice(0,4).map(source=>[source,'number']));
 });
+
+test('a separate drawing block cannot inherit dimensions from a distant table header', () => {
+  const at = (str, x, y, width) => ({ str, width, transform: [1, 0, 0, 1, x, y] });
+  const header = y => [
+    at('Description', 10, y, 60), at('Calculation', 100, y, 55),
+    at('Length (m)', 190, y, 60), at('Width (m)', 280, y, 57),
+  ];
+  const measurement = (label, y, length, width) => [
+    at(label, 10, y, 55), at('Rectangle area', 100, y, 68),
+    at(length, 203, y, 11), at(width, 295, y, 11),
+  ];
+  const { candidates, references } = estimateCandidates([{ page: 7, rows: positionedRows([
+    ...header(220),
+    ...measurement('Confirmed A', 200, '2', '4'),
+    ...measurement('Confirmed B', 178, '3', '4'),
+    at('Drawing notes', 10, 146, 60),
+    ...measurement('Unbound A', 106, '4', '5'),
+    ...measurement('Unbound B', 88, '1', '7'),
+    ...header(60),
+    ...measurement('Confirmed C', 44, '2', '5'),
+  ]) }]);
+  assert.deepEqual(candidates.map(({label, quantity}) => [label, quantity]), [
+    ['Confirmed A', 8], ['Confirmed B', 12], ['Confirmed C', 10],
+  ]);
+  assert.deepEqual(references.filter(({source}) => source.startsWith('Unbound '))
+    .map(({page, source, reason}) => [page, source, reason]), [
+    [7, 'Unbound A | Rectangle area | 4 | 5', 'geometry'],
+    [7, 'Unbound B | Rectangle area | 1 | 7', 'geometry'],
+  ]);
+});

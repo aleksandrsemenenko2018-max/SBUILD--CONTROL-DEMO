@@ -1,4 +1,4 @@
-import { readDrawingScheduleHeader, readDrawingScheduleRow } from './drawing-schedule.js';
+import { isDrawingScheduleMeasure, readDrawingScheduleHeader, readDrawingScheduleRow } from './drawing-schedule.js';
 
 const number = '[0-9]+(?:[.,][0-9]+)?';
 const unit = '(?:м²|м³|м2|м3|м|m²|m³|m2|m3|m|шт\\.?|pcs|кг|kg|т|t|л|l)';
@@ -9,6 +9,7 @@ const dimension = new RegExp('(?:^|\\s)' + number + '\\s*(?:мм|mm|см|cm|м|m
 const decimal = value => Number(value.replace(',', '.'));
 const meters = (value, unit) => decimal(value) / ({ мм: 1000, mm: 1000, см: 100, cm: 100 }[unit.toLowerCase()] ?? 1);
 const finitePositive = value => Number.isFinite(value) && value > 0;
+const maxPositionedRowGap = 48;
 
 const canonicalUnits = new Map([
   ['m', 'м'], ['m²', 'м²'], ['m2', 'м²'], ['м2', 'м²'],
@@ -197,13 +198,17 @@ export function estimateCandidates(pages) {
         drawing = null;
         continue;
       }
-      if (coordinates && coordinates.y - row.y > 48) coordinates = null;
+      if (coordinates && coordinates.y - row.y > maxPositionedRowGap) coordinates = null;
+      if (drawing?.boundaries && drawing.y - row.y > maxPositionedRowGap) drawing = null;
       if (drawing) {
         // Resolve by the physical columns, not by the number of nonempty cells:
         // a rectangle needs no height, and a price must never shift into a missing dimension.
         const cells = drawing.boundaries && row.blocks ? positionedTableCells(row, drawing) : null;
         const drawingColumns = drawing.boundaries
           ? cells?.map(parts => parts.map(part => part.text).join(' ')) : columns;
+        // Only a row naming a supported measurement can extend the table.
+        // Nearby drawing notes must not bridge the gap to another block.
+        if (drawing.boundaries && isDrawingScheduleMeasure(drawingColumns?.[drawing.measure])) drawing.y = row.y;
         const evidence = drawing.header + ' · ' + source;
         const value = drawingColumns && readDrawingScheduleRow(drawingColumns, drawing);
         if (value && !aggregateLabel.test(value.label)) {
@@ -214,6 +219,10 @@ export function estimateCandidates(pages) {
         continue;
       }
 
+      if (!coordinates && !layout && columns.length >= 4 && columns.slice(1).some(isDrawingScheduleMeasure)) {
+        references.push({ page, source, reason: 'geometry' });
+        continue;
+      }
       const tableMatch = coordinates ? spatialQuantity(row, coordinates) : tableQuantity(columns, layout);
       const freeMatch = coordinates || (layout && columns.length === layout.count)
         ? null : labelledQuantity.exec(line) ?? quantityRow.exec(line.replace(/\s*\|\s*/g, ' '));
