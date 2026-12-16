@@ -9,11 +9,14 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
   let currentSupplier;
   let retry;
   let write;
+  let needsFreshVersion = false;
+  const conflictNotice = 'Запис змінився. Введені значення збережено у формі. Перед записом відкрийте актуальну картку.';
 
   function resetForm() {
     form.reset();
     currentSupplier = undefined;
     retry = undefined;
+    needsFreshVersion = false;
   }
 
   function clear() {
@@ -63,6 +66,9 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
           if (!live(ticket) || write) return;
           currentSupplier = item;
           retry = undefined;
+          if (needsFreshVersion) status.textContent = '';
+          needsFreshVersion = false;
+          save.disabled = false;
           form.elements.name.value = item.name;
           form.elements.archived.checked = item.archived;
           form.elements.name.focus();
@@ -71,16 +77,20 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
         result.append(row);
       }
       form.hidden = false;
-      status.textContent = notice || (data.length ? '' : 'Постачальників для цього об’єкта ще немає.');
+      status.textContent = notice || (needsFreshVersion ? conflictNotice : data.length ? '' : 'Постачальників для цього об’єкта ще немає.');
     } catch {
-      if (live(ticket)) status.textContent = 'Не вдалося завантажити довідник. Закрийте й відкрийте його для повтору.';
+      if (live(ticket)) {
+        if (needsFreshVersion) form.hidden = false;
+        status.textContent = (needsFreshVersion ? conflictNotice + ' ' : '') +
+          'Не вдалося завантажити довідник. Закрийте й відкрийте його для повтору.';
+      }
     }
   }
 
   form.onsubmit = async event => {
     event.preventDefault();
     const ticket = request;
-    if (!scope || !live(ticket) || write || !form.elements.name.value.trim()) return;
+    if (!scope || !live(ticket) || write || needsFreshVersion || !form.elements.name.value.trim()) return;
     const fields = { p_project_id: scope.project, p_expected_revision: currentSupplier?.revision ?? 0,
       p_name: form.elements.name.value.trim(), p_archived: form.elements.archived.checked };
     const key = JSON.stringify([currentSupplier?.supplier_id, fields]);
@@ -95,8 +105,9 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
       });
       if (!live(ticket)) return;
       if (error?.code === '40001') {
-        resetForm();
-        await load('Запис змінився. Перевірте нову версію перед редагуванням.');
+        retry = undefined;
+        needsFreshVersion = true;
+        await load(conflictNotice);
         return;
       }
       if (error || !Number.isSafeInteger(data) || data < 1) throw error || new Error();
@@ -107,17 +118,22 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
     } finally {
       if (write === operation) {
         write = undefined;
-        save.disabled = false;
+        save.disabled = needsFreshVersion;
       }
     }
   };
-  resetButton.onclick = () => { if (!write) resetForm(); };
+  resetButton.onclick = () => {
+    if (write) return;
+    if (needsFreshVersion) status.textContent = '';
+    resetForm();
+    save.disabled = false;
+  };
   panel.ontoggle = () => {
     if (panel.open) void load();
     else {
       request++;
       write = undefined;
-      save.disabled = false;
+      save.disabled = needsFreshVersion;
       result.replaceChildren();
     }
   };
