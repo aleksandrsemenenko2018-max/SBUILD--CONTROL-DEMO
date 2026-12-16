@@ -1432,6 +1432,7 @@ import {appendReceiptActions,ownerExpenseSummary} from "./modules/private-receip
 import {mountClientReportReceipts} from "./modules/client-report-receipts.js";
 import {fetchProjectContacts} from "./modules/project-contacts.js";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.119.2";
+import { signupConfirmationUrl } from "./modules/auth-signup-redirect.js";
 import { clientChargeLabels, reportChargeInput } from "./modules/client-report-charges.js";
 import { mountWorkPhotoRechecks } from "./modules/work-photo-rechecks.js";
 import { mountOperationPublication, publishedReceiptImages } from "./modules/client-operation-publication-ui.js";
@@ -1863,7 +1864,7 @@ $("signupPhone").oninput=()=>{
 };
 $("cancelSignup").onclick=()=>{resetPhoneChallenge();$("signupForm").classList.add("hidden");$("login").classList.remove("hidden");$("showSignup").classList.remove("hidden");status("")};
 $("signupMethod").onchange=()=>{if(phoneChallenge){resetPhoneChallenge();status("")}const phone=$("signupMethod").value==="phone";$("emailSignupFields").classList.toggle("hidden",phone);$("phoneSignupFields").classList.toggle("hidden",!phone);$("signupEmail").required=!phone;$("signupPassword").required=!phone;i18n.setText($("signupSubmit"),phone?"auth.requestCode":"auth.signup");$("resendEmail").classList.add("hidden")};
-$("resendEmail").onclick=async()=>{const email=$("signupEmail").value.trim();if(!email)return i18n.setText($("status"),"auth.emailRequired");const {error}=await sb.auth.resend({type:"signup",email});if(error)return err(error);i18n.setText($("status"),"auth.emailResent")};
+$("resendEmail").onclick=async()=>{const email=$("signupEmail").value.trim();if(!email)return i18n.setText($("status"),"auth.emailRequired");const emailRedirectTo=signupConfirmationUrl(location.href);if(!emailRedirectTo)return err("Не вдалося визначити безпечну адресу підтвердження.");const {error}=await sb.auth.resend({type:"signup",email,options:{emailRedirectTo}});if(error)return err(error);i18n.setText($("status"),"auth.emailResent")};
 $("signupForm").onsubmit=async e=>{e.preventDefault();const btn=$("signupSubmit");btn.disabled=true;try{if($("signupMethod").value==="phone"){
     const phone=signupPhoneNumber();
     if(!/^\+380\d{9}$/.test(phone))return i18n.setText($("status"),"auth.invalidPhone");
@@ -1877,7 +1878,7 @@ $("signupForm").onsubmit=async e=>{e.preventDefault();const btn=$("signupSubmit"
     $("verifyPhoneForm").classList.remove("hidden");
     i18n.setText($("status"),"auth.smsSent");
     return;
-  }const email=$("signupEmail").value.trim(),password=$("signupPassword").value;if(!email||password.length<6)return i18n.setText($("status"),"auth.emailPasswordRequired");const {data,error}=await sb.auth.signUp({email,password});if(error)return err(error);if(data.session){i18n.setText($("status"),"auth.accountCreated");await refresh()}else{$("resendEmail").classList.remove("hidden");i18n.setText($("status"),"auth.checkEmail")}}finally{btn.disabled=false}};
+  }const email=$("signupEmail").value.trim(),password=$("signupPassword").value;if(!email||password.length<6)return i18n.setText($("status"),"auth.emailPasswordRequired");const emailRedirectTo=signupConfirmationUrl(location.href);if(!emailRedirectTo)return err("Не вдалося визначити безпечну адресу підтвердження.");const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo}});if(error)return err(error);if(data.session){i18n.setText($("status"),"auth.accountCreated");await refresh()}else{$("resendEmail").classList.remove("hidden");i18n.setText($("status"),"auth.checkEmail")}}finally{btn.disabled=false}};
 $("verifyPhoneForm").onsubmit=async e=>{
   e.preventDefault();
   const challenge=phoneChallenge;

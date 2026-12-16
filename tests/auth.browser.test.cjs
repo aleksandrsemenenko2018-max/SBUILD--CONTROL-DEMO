@@ -33,12 +33,14 @@ function mockAuth(scenario) {
       if (scenario === 'password login') return { json: session };
     }
     if (method === 'POST' && pathname === '/auth/v1/signup' && hasCredentials) {
+      assert.equal(searchParams.get('redirect_to'),siteOrigin + '/app.html');
       if (scenario === 'registration error') {
         return { status: 422, json: { code: 'user_already_exists', msg: 'User already registered' } };
       }
       if (scenario === 'email registration') return { json: user };
     }
     if (scenario === 'email registration' && method === 'POST' && pathname === '/auth/v1/resend' && body?.type === 'signup' && body.email === email) {
+      assert.equal(searchParams.get('redirect_to'),siteOrigin + '/app.html');
       return { json: {} };
     }
     if (scenario === 'phone registration' && method === 'POST') {
