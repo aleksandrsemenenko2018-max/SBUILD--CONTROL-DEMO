@@ -19,7 +19,11 @@ Use protected environment variable `SBUILD_PRIVATE_PREFLIGHT_CONFIG` with
 the existing three-role smoke configuration, plus `gitSha` (exact CI-confirmed
 revision), `expectedManifestSha256` (independently recorded manifest digest),
 `publishableKey` (public browser key for the synthetic Auth project) and
-`observations` (the verified schema fingerprint statuses for the five gates).
+`schemaEvidence: {gitSha, authOrigin, observedAt, observations}`. Use the exact
+same SHA/Auth origin, record the operator's UTC observation timestamp, and
+supply the schema fingerprint statuses for the five gates. A result from a
+different revision or backend cannot be reused. Verify those observations
+against the database before running the preflight; the tool does not query them.
 Use the separately recorded `expectedAppSha256`, not a digest computed from
 the running site. A gated preview may use the authorized Playwright storage
 state under `SBUILD_PREVIEW_STORAGE_STATE`. Never commit or chat the config.

@@ -65,7 +65,8 @@ test('pinned private acceptance preflight pairs bytes, schema and synthetic role
   }))}));
   files.set('/sbuild-build-manifest.json',manifestBytes);
   const config={preview:preview+'/app.html',authOrigin:auth,publishableKey,gitSha,
-   expectedManifestSha256:hash(manifestBytes),expectedAppSha256:hash(app),syntheticOnly:true,fixtures,observations};
+   expectedManifestSha256:hash(manifestBytes),expectedAppSha256:hash(app),syntheticOnly:true,fixtures,
+   schemaEvidence:{gitSha,authOrigin:auth,observedAt:"2026-11-23T10:00:00Z",observations}};
   const seen=[],blocked=[],wrongBody='/* modified asset */';
   let corrupt=false,redirectToken=false;
   const jwt=(fixture)=>'eyJhbGciOiJIUzI1NiJ9.'+Buffer.from(JSON.stringify({sub:fixture.userId})).toString('base64url')+'.synthetic';
@@ -142,8 +143,13 @@ test('pinned private acceptance preflight pairs bytes, schema and synthetic role
   }};
   const base={manifestBytes,stagingPlan:plan,request,browser:adapter,runSyntheticRoles:true};
   const firstRequirement=Object.keys(observations)[0];
-  const pending=await preflightPrivateAcceptance({...config,observations:{...observations,[firstRequirement]:'present-unverified'}},base);
+  const pending=await preflightPrivateAcceptance({...config,schemaEvidence:{...config.schemaEvidence,
+   observations:{...observations,[firstRequirement]:'present-unverified'}}},base);
   assert.equal(pending.code,'SCHEMA_NOT_VERIFIED');
+  for (const mismatch of [{gitSha:'2'.repeat(40)},{authOrigin:'https://zyxwvutsrqponmlkjihg.supabase.co'}]) {
+   const stale=await preflightPrivateAcceptance({...config,schemaEvidence:{...config.schemaEvidence,...mismatch}},base);
+   assert.equal(stale.code,'SCHEMA_EVIDENCE_NOT_BOUND');
+  }
   assert.deepEqual(seen,[]);
   const production=JSON.parse(await readFile(join(__dirname,'../sbuild-config.json'),'utf8')).supabase_project;
   const badProduction=await preflightPrivateAcceptance({...config,authOrigin:'https://'+production+'.supabase.co'},base);

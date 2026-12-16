@@ -71,7 +71,13 @@ export async function preflightPrivateAcceptance(raw, {
     if(!ref||ref===productionRef||preview.origin==='https://'+productionRef+'.supabase.co')throw Error('stage');
     files=verifyManifest(manifestBytes,raw.gitSha,raw.expectedManifestSha256);
     if(files.find(file=>file.path==='app.html').sha256!==cfg.expectedAppSha256)throw Error('app-pin');
-    plan=planStagingGates(stagingPlan,mainGates,raw.observations);
+    const evidence=raw.schemaEvidence;
+    if(!evidence||evidence.gitSha!==raw.gitSha||evidence.authOrigin!==auth.origin||
+       typeof evidence.observedAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u.test(evidence.observedAt)||
+       !Number.isFinite(Date.parse(evidence.observedAt))||
+       new Date(evidence.observedAt).toISOString()!==evidence.observedAt.replace(/Z$/,'.000Z'))
+      return blocked('SCHEMA_EVIDENCE_NOT_BOUND');
+    plan=planStagingGates(stagingPlan,mainGates,evidence.observations);
   }catch{return blocked('INVALID_PINS_OR_INPUT');}
   if(plan.conflicts.length||plan.unresolved.length||plan.checklist.some(row=>row.state!=='verified'))
     return blocked('SCHEMA_NOT_VERIFIED');
