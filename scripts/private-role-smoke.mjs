@@ -20,12 +20,17 @@ function safeUrl(raw) {
      || value.port || value.hostname==='localhost') throw Error('Config must use a private HTTPS origin');
   return value;
 }
-export function validateSmokeConfig(input) {
+export function validateSmokePins(input) {
   const preview=safeUrl(input.preview), auth=safeUrl(input.authOrigin);
   if(preview.pathname!=='/app.html' || auth.pathname!=='/' || preview.origin===auth.origin
       || !/^[0-9a-f]{64}$/.test(input.expectedAppSha256)
       || auth.hostname===productionRef+'.supabase.co' || preview.hostname===productionRef+'.supabase.co'
       || input.syntheticOnly!==true) throw Error('Pin the preview and stage Auth origins and supply the known app checksum');
+  return { preview:preview.href, authOrigin:auth.origin, expectedAppSha256:input.expectedAppSha256, syntheticOnly:true };
+}
+
+export function validateSmokeConfig(input) {
+  const pins=validateSmokePins(input);
   const fixtures=input.fixtures;
   if(!Array.isArray(fixtures)||fixtures.length!==3) throw Error('Supply three distinct synthetic role accounts');
   for(const item of fixtures) {
@@ -37,7 +42,7 @@ export function validateSmokeConfig(input) {
   }
   if(new Set(fixtures.map(x=>x.role)).size!==3 || new Set(fixtures.map(x=>x.userId)).size!==3
      || new Set(fixtures.map(x=>x.email.trim().toLowerCase())).size!==3) throw Error('Synthetic roles must be distinct');
-  return { preview:preview.href, authOrigin:auth.origin, expectedAppSha256:input.expectedAppSha256, syntheticOnly:true, fixtures };
+  return { ...pins, fixtures };
 }
 
 function fixtureHeader(request,fixture){

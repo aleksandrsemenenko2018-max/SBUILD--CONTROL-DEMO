@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { checkStagingAvailability } from './check-staging-availability.mjs';
 import { hasPrivilegedClientCredential } from './build-staging-preview.mjs';
-import { runRoleSmoke, validateSmokeConfig } from './private-role-smoke.mjs';
+import { runRoleSmoke, validateSmokeConfig, validateSmokePins } from './private-role-smoke.mjs';
 import { planStagingGates } from './staging-gate-plan.mjs';
 
 const sha40=/^[a-f0-9]{40}$/u, sha64=/^[a-f0-9]{64}$/u;
@@ -59,27 +59,30 @@ async function getPinned(request,url,file) {
 }
 
 export async function preflightPrivateAcceptance(raw, {
-  manifestBytes, stagingPlan, request=fetch, browser, storageState, runSyntheticRoles=false,
+  manifestBytes, stagingPlan, request=fetch, browser, storageState, runSyntheticRoles=false, artifactOnly=false,
 }={}) {
   let cfg,files,auth,preview,plan;
   try{
     if(!raw||raw.syntheticOnly!==true||!sha40.test(raw.gitSha)||!sha64.test(raw.expectedManifestSha256)||
        !/^sb_publishable_[A-Za-z0-9_-]{16,}$/u.test(raw.publishableKey??''))throw Error('input');
-    cfg=validateSmokeConfig(raw);
+    if(artifactOnly&&(runSyntheticRoles||Object.hasOwn(raw,'fixtures')))throw Error('artifact-scope');
+    cfg=artifactOnly?validateSmokePins(raw):validateSmokeConfig(raw);
     preview=new URL(cfg.preview);auth=new URL(cfg.authOrigin);
     const ref=stageHost.exec(auth.hostname)?.[1];
     if(!ref||ref===productionRef||preview.origin==='https://'+productionRef+'.supabase.co')throw Error('stage');
     files=verifyManifest(manifestBytes,raw.gitSha,raw.expectedManifestSha256);
     if(files.find(file=>file.path==='app.html').sha256!==cfg.expectedAppSha256)throw Error('app-pin');
-    const evidence=raw.schemaEvidence;
-    if(!evidence||evidence.gitSha!==raw.gitSha||evidence.authOrigin!==auth.origin||
-       typeof evidence.observedAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u.test(evidence.observedAt)||
-       !Number.isFinite(Date.parse(evidence.observedAt))||
-       new Date(evidence.observedAt).toISOString()!==evidence.observedAt.replace(/Z$/,'.000Z'))
-      return blocked('SCHEMA_EVIDENCE_NOT_BOUND');
-    plan=planStagingGates(stagingPlan,mainGates,evidence.observations);
+    if(!artifactOnly){
+      const evidence=raw.schemaEvidence;
+      if(!evidence||evidence.gitSha!==raw.gitSha||evidence.authOrigin!==auth.origin||
+         typeof evidence.observedAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/u.test(evidence.observedAt)||
+         !Number.isFinite(Date.parse(evidence.observedAt))||
+         new Date(evidence.observedAt).toISOString()!==evidence.observedAt.replace(/Z$/,'.000Z'))
+        return blocked('SCHEMA_EVIDENCE_NOT_BOUND');
+      plan=planStagingGates(stagingPlan,mainGates,evidence.observations);
+    }
   }catch{return blocked('INVALID_PINS_OR_INPUT');}
-  if(plan.conflicts.length||plan.unresolved.length||plan.checklist.some(row=>row.state!=='verified'))
+  if(!artifactOnly&&(plan.conflicts.length||plan.unresolved.length||plan.checklist.some(row=>row.state!=='verified')))
     return blocked('SCHEMA_NOT_VERIFIED');
 
   const recorded=new Map();
@@ -99,6 +102,9 @@ export async function preflightPrivateAcceptance(raw, {
       if(file.path==='app.html'||file.path==='sbuild-config.json') recorded.set(url.href,record);
     }
   }catch{return blocked('ARTIFACT_NOT_MATCHED');}
+
+  if(artifactOnly)return { ...blocked('PINNED_ARTIFACT_VERIFIED'),
+    artifactVerified:true,gitSha:raw.gitSha,verifiedFiles:files.length };
 
   // Reuse the availability checks without a second request for pinned assets.
   const availability=await checkStagingAvailability({
@@ -126,10 +132,14 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
   const input=JSON.parse(process.env.SBUILD_PRIVATE_PREFLIGHT_CONFIG??'');
   const paths=process.argv.slice(2);
   if(paths.length!==1)throw Error();
+  const artifactOnly=process.env.SBUILD_PRIVATE_ARTIFACT_ONLY==='yes';
+  const runSyntheticRoles=process.env.SBUILD_ENABLE_PRIVATE_SMOKE==='yes';
+  if(artifactOnly&&(runSyntheticRoles||Object.hasOwn(input,'fixtures')))throw Error();
   const [{chromium,request:playwrightRequest},manifestBytes,stagingPlan]=await Promise.all([
-   import('playwright'),readFile(paths[0]),readFile(new URL('../supabase/staging-plan.json',import.meta.url),'utf8').then(JSON.parse),
+   import('playwright'),readFile(paths[0]),
+   artifactOnly?undefined:readFile(new URL('../supabase/staging-plan.json',import.meta.url),'utf8').then(JSON.parse),
   ]);
-  const classified=validateSmokeConfig(input);
+  const classified=artifactOnly?validateSmokePins(input):validateSmokeConfig(input);
   const origin=new URL(classified.preview).origin;
   const storageState=process.env.SBUILD_PREVIEW_STORAGE_STATE||undefined;
   if(storageState)context=await playwrightRequest.newContext({storageState});
@@ -140,11 +150,10 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
     if(buffer.length>maxFile)throw Error();
     return new Response(buffer,{status:response.status(),headers:response.headers()});
   };
-  const runSyntheticRoles=process.env.SBUILD_ENABLE_PRIVATE_SMOKE==='yes';
   if(runSyntheticRoles)browser=await chromium.launch({headless:true});
-  const report=await preflightPrivateAcceptance(input,{manifestBytes,stagingPlan,request:fetchVerified,browser,storageState,runSyntheticRoles});
+  const report=await preflightPrivateAcceptance(input,{manifestBytes,stagingPlan,request:fetchVerified,browser,storageState,runSyntheticRoles,artifactOnly});
   console.log(JSON.stringify(report));
-  if(!report.ready)process.exitCode=2;
+  if(!(artifactOnly?report.artifactVerified:report.ready))process.exitCode=2;
  }catch{
   console.error('Private acceptance preflight did not complete. Check authorized input and exact artifact pins.');
   process.exitCode=2;

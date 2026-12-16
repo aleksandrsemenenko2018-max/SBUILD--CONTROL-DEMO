@@ -42,3 +42,14 @@ Even `PREFLIGHT_READY` grants no acceptance or production approval. The
 [disposable browser rehearsal](../tests/private-acceptance-preflight.browser.test.cjs)
 uses one loopback TLS listener with synthetic fixture routes. It does not
 authenticate to private Supabase, run any HTTPS load or deploy the candidate.
+
+### Verify only the private static package
+
+For a scoped review such as the estimate draft, set
+`SBUILD_PRIVATE_ARTIFACT_ONLY=yes` with `SBUILD_ENABLE_PRIVATE_PREFLIGHT=yes`
+and the same manifest path. Supply the preview/Auth origins, independently
+recorded app and manifest hashes, exact Git SHA, staging publishable key and
+`syntheticOnly: true` in the config. Omit `fixtures` and `schemaEvidence`;
+do not enable role smoke. This mode requests only the pinned preview files,
+not Auth or backend health, and returns `PINNED_ARTIFACT_VERIFIED` with
+`ready: false`. It verifies the package, not database readiness or acceptance.

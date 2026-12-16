@@ -70,3 +70,52 @@ test('private preflight verifies the actual built release including its exact pa
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('artifact-only preflight needs no credentials or schema and cannot contact Auth or report role readiness', async () => {
+  const preview = 'https://release-fixture.example.invalid';
+  const authOrigin = 'https://abcdefghijklmnopqrst.supabase.co';
+  const publishableKey = 'sb_publishable_synthetic_artifact_pin';
+  const gitSha = '0'.repeat(40);
+  const files = {
+    'app.html': '<!doctype html><title>Local fixture</title><!-- ' + authOrigin + ' ' + publishableKey + ' -->',
+    'sbuild-config.json': '{"supabase_project":"abcdefghijklmnopqrst"}',
+    'service-worker.js': '/* local fixture */',
+    'manifest.webmanifest': '{}',
+  };
+  const manifestBytes = Buffer.from(JSON.stringify({ version: 1, sourceSha: gitSha,
+    files: Object.entries(files).map(([path, bytes]) => ({ path, bytes: Buffer.byteLength(bytes), sha256: sha256(bytes) })),
+  }));
+  const raw = {
+    preview: preview + '/app.html', authOrigin, publishableKey, gitSha, syntheticOnly: true,
+    expectedManifestSha256: sha256(manifestBytes), expectedAppSha256: sha256(files['app.html']),
+  };
+  const requested = [];
+  const options = {
+    manifestBytes, artifactOnly: true,
+    browser: { newContext() { assert.fail('Artifact-only mode must not create a role browser'); } },
+    async request(value, { method, redirect }) {
+      const url = new URL(value);
+      requested.push([url.origin, url.pathname]);
+      assert.equal(url.origin, preview);
+      assert.equal(method, 'GET');
+      assert.equal(redirect, 'error');
+      const path = url.pathname.slice(1);
+      const body = path === 'sbuild-build-manifest.json' ? manifestBytes : files[path];
+      assert.notEqual(body, undefined);
+      return new Response(body);
+    },
+  };
+  const result = await preflightPrivateAcceptance(raw, options);
+  assert.equal(result.code, 'PINNED_ARTIFACT_VERIFIED');
+  assert.equal(result.artifactVerified, true);
+  assert.equal(result.verifiedFiles, 4);
+  assert.equal(result.ready, false);
+  assert.equal(result.acceptanceGranted, false);
+  assert.equal(result.productionApproved, false);
+  assert.equal(requested.length, 5);
+  const full = await preflightPrivateAcceptance(raw, { ...options, artifactOnly: false });
+  assert.equal(full.code, 'INVALID_PINS_OR_INPUT');
+  const mixed = await preflightPrivateAcceptance(raw, { ...options, runSyntheticRoles: true });
+  assert.equal(mixed.code, 'INVALID_PINS_OR_INPUT');
+  assert.equal(requested.length, 5, 'Rejected scope never starts another request');
+});
