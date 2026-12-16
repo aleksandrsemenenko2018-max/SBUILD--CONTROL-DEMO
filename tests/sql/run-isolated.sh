@@ -154,7 +154,9 @@ run_suite sbuild_work_estimate_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_report_submit_once.sql supabase/staged/work_report_supplements.sql tests/sql/work-report-submit-once.sql \
   supabase/staged/estimate_fixed_worker_rates.sql tests/sql/estimate-fixed-worker-rates.sql \
   supabase/staged/estimate_worker_plan_fact.sql tests/sql/estimate-worker-plan-fact.sql \
-  supabase/staged/estimate_operation_identity.sql tests/sql/estimate-operation-identity.sql
+  supabase/staged/estimate_operation_identity.sql tests/sql/estimate-operation-identity.sql \
+  tests/sql/estimate-import-jsonb-contract-baseline.sql supabase/staged/estimate_import_version_approval.sql \
+  supabase/staged/approved_import_work_link.sql tests/sql/approved-import-work-link.sql
 
 run_suite sbuild_quality_checklist_independent_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/work_assignments.sql tests/sql/quality-report-link-fixture.sql \

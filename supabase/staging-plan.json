@@ -602,7 +602,8 @@
     {"file": "staged/report_evidence_preflight.sql", "after": ["staged/quality_report_link.sql", "staged/work_photo_evidence.sql", "staged/quality_defects.sql"]},
     {"file": "staged/private_work_photo_context.sql", "after": ["staged/work_photo_evidence.sql", "staged/zone_hierarchy.sql", "staged/work_instruction_acknowledgement.sql"]},
     {"file": "staged/estimate_operation_identity.sql", "after": ["staged/work_report_estimate_limits.sql"]},
-    {"file": "staged/staff_nicknames.sql", "after": ["staged/project_membership_revocation.sql"]}
+    {"file": "staged/staff_nicknames.sql", "after": ["staged/project_membership_revocation.sql"]},
+    {"file": "staged/approved_import_work_link.sql", "after": ["staged/estimate_import_version_approval.sql", "staged/work_report_estimate_limits.sql"]}
   ],
   "activation": [
     {
