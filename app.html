@@ -3051,6 +3051,22 @@ resetPrivateReceiptRows=()=>{
  }
  for(const id of ["matExpenseForm","matBudgetForm"])e(id).classList.add("hidden");
 };
+function renderMaterialExpenseRows(expenses,pid,actor){
+ if(actor!==user?.id||pid!==e("matProject").value||!hasPrivateExpenseAccess())return;
+ e("matExpenses").classList.remove("hidden");
+ e("matExpenses").replaceChildren();
+ if(expenses.error){
+  e("matExpenses").textContent="Витрати недоступні: "+expenses.error.message;
+  return;
+ }
+ const summary=document.createElement("p");summary.textContent="Разом: "+Number(expenses.data?.total_amount||0).toFixed(2)+" грн";e("matExpenses").append(summary);
+ for(const row of (expenses.data?.items||[])){const item=document.createElement("div");item.className="item";const t=document.createElement("span");t.textContent=row.incurred_on+" · "+row.description+" · "+row.amount+" грн";item.append(t);
+ if(row.receipt_path){
+  appendReceiptActions(item,{supabase:sb,path:row.receipt_path,projectId:pid,
+   hasAccess:()=>actor===user?.id&&pid===e("matProject").value&&hasPrivateExpenseAccess()});
+ }
+ e("matExpenses").append(item)}
+}
 async function load(refreshCustodyPanel=true){
  const actor=user?.id;
  fill("matProject",actor?projects:[]);const pid=e("matProject").value;
@@ -3069,7 +3085,16 @@ async function load(refreshCustodyPanel=true){
  sb.from("sbuild_material_request_progress").select("request_id,received_quantity,issued_quantity").eq("project_id",pid)
  ]);
  if(current!==version||actor!==user?.id||pid!==e("matProject").value)return;
- const bad=[z,r,inv,bal].find(v=>v.error);if(bad){clearMaterialProject();writeMaterialStatus(bad.error.message);return}
+ const bad=[z,r,inv,bal].find(v=>v.error);
+ if(bad){
+  clearMaterialProject();
+  for(const id of ["matExpenseForm","matBudgetForm","matBudgetStatus"])e(id).classList.add("hidden");
+  e("matExpenses").replaceChildren();
+  e("matExpenses").classList.add("hidden");
+  if(canReadExpenses)renderMaterialExpenseRows(expenses,pid,actor);
+  writeMaterialStatus(bad.error.message);
+  return;
+ }
  displayedProject=pid;
  inventoryHistory.sync();
  projectGuidance.sync();
@@ -3134,18 +3159,7 @@ async function load(refreshCustodyPanel=true){
    if(notice.level==="near")budgetStatus.style.color="#ffd789";
   }catch{budgetStatus.textContent="Не вдалося звірити суми бюджету";}
  }
- e("matExpenses").replaceChildren();
- if(expenses.error){
-  e("matExpenses").textContent="Витрати недоступні: "+expenses.error.message;
-  return;
- }
- const summary=document.createElement("p");summary.textContent="Разом: "+Number(expenses.data?.total_amount||0).toFixed(2)+" грн";e("matExpenses").append(summary);
- for(const row of (expenses.data?.items||[])){const item=document.createElement("div");item.className="item";const t=document.createElement("span");t.textContent=row.incurred_on+" · "+row.description+" · "+row.amount+" грн";item.append(t);
- if(row.receipt_path){
-  appendReceiptActions(item,{supabase:sb,path:row.receipt_path,projectId:pid,
-   hasAccess:()=>actor===user?.id&&pid===e("matProject").value&&hasPrivateExpenseAccess()});
- }
- e("matExpenses").append(item)}
+ renderMaterialExpenseRows(expenses,pid,actor);
 }
 
 async function uploadReceipt(file,project){

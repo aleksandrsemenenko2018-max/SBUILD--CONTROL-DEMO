@@ -156,3 +156,32 @@ test('owner uploads a delivery note to private storage and records its type with
     await browser.close();
   }
 });
+
+test('owner can read the authorized receipt list when the independent warehouse ledger fails', async () => {
+  const browser = await launchBrowser();
+  const receiptRequests = [];
+  const fallback = backend('owner', true, receiptRequests);
+  const flow = await openPage(browser, request => {
+    if (request.method === 'GET' && request.pathname.endsWith('/sbuild_inventory_movements')) {
+      return { status: 400, json: { code: 'P0001', message: 'Складський журнал недоступний (QA)' } };
+    }
+    return fallback(request);
+  });
+  try {
+    await openWarehouse(flow.page);
+    await flow.page.getByText('Складський журнал недоступний (QA)', { exact: true }).waitFor();
+    const expenses = flow.page.locator('#matExpenses');
+    await expenses.getByText('Разом: 84.00 грн', { exact: true }).waitFor({ timeout: 1500 });
+    assert.ok(await expenses.locator('.item').filter({ hasText: expense.description }).getByText('Чек', { exact: true }).isVisible());
+    assert.equal(await flow.page.locator('#matMoveForm button').isDisabled(), true);
+    assert.equal(await flow.page.locator('#matExpenseForm').isVisible(), false);
+    assert.ok(receiptRequests.includes('/rest/v1/rpc/sbuild_owner_expense_summary'));
+    assert.equal(receiptRequests.some(path => path.startsWith('/storage/')), false);
+    assert.deepEqual(flow.seen.filter(({ method, pathname }) => method !== 'GET' &&
+      (pathname.startsWith('/rest/') || pathname.startsWith('/storage/'))), []);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
