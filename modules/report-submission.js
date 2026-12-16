@@ -131,7 +131,17 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
       }
       // Queue an explicitly submitted report before the network is available.
       // An offline command never takes the legacy INSERT path on reconnect.
-      const staged = !isOnline() || await getCapability(scope.actor);
+      let staged = !isOnline();
+      if (!staged) {
+        try {
+          staged = await getCapability(scope.actor);
+        } catch (error) {
+          if (isOnline()) throw error;
+          // The read-only probe was interrupted after the user submitted.
+          // Reuse the offline path, never the non-idempotent legacy route.
+          staged = true;
+        }
+      }
       if (!current(scope)) return;
       if (read(scope)) {
         sync();

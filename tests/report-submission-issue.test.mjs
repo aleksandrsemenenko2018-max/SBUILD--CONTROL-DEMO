@@ -8,16 +8,16 @@ const rows=[{project_id:projectId,worker_id:actor,zone_id:null,work_date:'2026-0
 const ticket={saved:null};
 const issue={title:'Дефект',description:'Лише після подання'};
 
-function fixture(version, reply) {
+function fixture(version, reply, isOnline=()=>true) {
  const map=new Map(), calls=[], states=[], acknowledgements=[];
  const storage={getItem:key=>map.get(key)??null,setItem:(key,value)=>map.set(key,value),removeItem:key=>map.delete(key)};
  const sb={ async rpc(name,args) {
-   if(name==='sbuild_work_report_submission_version') return version;
+   if(name==='sbuild_work_report_submission_version') return typeof version === "function" ? version() : version;
    calls.push({name,args:structuredClone(args)});
    return reply(calls.length);
  }};
  return { calls, states, map, acknowledgements,
-   submission:createReportSubmission({sb,storage,getScope:()=>({actor,projectId}),isOnline:()=>true,
+   submission:createReportSubmission({sb,storage,getScope:()=>({actor,projectId}),isOnline,
     onState:s=>states.push(s),onAcknowledged:x=>acknowledgements.push(x)}) };
 }
 
@@ -49,4 +49,23 @@ test('normal reports still use their original atomic route',async()=>{
  assert.equal(flow.calls[0].name,'sbuild_submit_work_reports_once');
  assert.equal('p_issue' in flow.calls[0].args,false);
  assert.equal(flow.acknowledgements.length,1);
+});
+
+test('going offline during the capability probe preserves the submitted report for reconnect',async()=>{
+ let online=true, finishProbe;
+ const probe=new Promise(resolve=>{finishProbe=resolve;});
+ const flow=fixture(()=>probe,()=>({data:[reportId]}),()=>online);
+ const submitting=flow.submission.submit(rows,ticket,issue);
+ online=false;
+ finishProbe({error:{message:'network disconnected'}});
+ await submitting;
+ assert.equal(flow.calls.length,0);
+ assert.equal(flow.map.size,1);
+ const saved=JSON.parse([...flow.map.values()][0]).args;
+ assert.match(flow.states.at(-1).message,/після відновлення зв’язку/u);
+ online=true;
+ await flow.submission.retry();
+ assert.deepEqual(flow.calls,[{name:'sbuild_submit_work_report_with_issue',args:saved}]);
+ assert.equal(flow.acknowledgements.length,1);
+ assert.equal(flow.map.size,0);
 });
