@@ -67,3 +67,5 @@
 №27: [ізольоване підтвердження](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49712221173) трьох серверних дій і браузерного маршруту. №356: [процедура пробного перенесення та перевірки відкату](staging-reference-transfer.md).
 
 №348–349: [інвентар приватних даних і критерії приймання](staging-data-inventory.md), без доступу до особистих записів і значень секретів.
+
+№95: [облік окремої поправки обсягу](report-quantity-addendum.md) та [пройдений PostgreSQL](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49713336113/job/153138947132). Правила компенсації вже виставлених рахунків і виплат лишаються відкритими.
