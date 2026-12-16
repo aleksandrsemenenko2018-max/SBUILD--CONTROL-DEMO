@@ -15,6 +15,27 @@ run_suite() {
   psql -X -v ON_ERROR_STOP=1 -d "$db" "${files[@]}"
 }
 
+run_hidden_evidence_bridge() {
+  run_suite sbuild_hidden_evidence_bridge_test tests/sql/work-assignments-fixture.sql \
+    tests/sql/client-report-snapshot-fixture.sql supabase/staged/client_report_snapshots.sql \
+    supabase/staged/customer_snapshot_access.sql supabase/staged/work_assignments.sql \
+    tests/sql/work-report-final-delegation-fixture.sql supabase/staged/work_report_final_delegation.sql \
+    tests/sql/photo-requirements-fixture.sql supabase/staged/photo_requirements_control.sql \
+    tests/sql/work-photo-evidence-fixture.sql supabase/staged/work_photo_evidence.sql \
+    supabase/staged/work_photo_rechecks.sql tests/sql/hidden-evidence-report-fixture.sql \
+    supabase/staged/private_receipts.sql supabase/staged/client_operation_publication.sql \
+    supabase/staged/client_report_charges.sql supabase/staged/client_operation_attachments.sql \
+    supabase/staged/client_operation_document_types.sql supabase/staged/client_receipt_png_privacy.sql \
+    supabase/staged/customer_hidden_work_archive.sql tests/sql/hidden-evidence-report.sql
+}
+
+if [[ "${1:-}" == '--hidden-evidence-bridge-only' ]]; then
+  run_hidden_evidence_bridge
+  exit
+fi
+
+run_hidden_evidence_bridge
+
 run_suite sbuild_warehouse_test tests/sql/warehouse-fixture.sql \
   supabase/migrations/20261128003000_warehouse_operations.sql tests/sql/warehouse-operations.sql \
   supabase/staged/inventory_movement_history.sql tests/sql/inventory-movement-history.sql \
