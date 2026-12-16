@@ -37,5 +37,5 @@ begin
  exception when check_violation then null; end;
 end $$;
 reset role;
-do $ begin assert not exists(select 1 from public.sbuild_project_members); end $;
+do $membership$ begin assert not exists(select 1 from public.sbuild_project_members); end $membership$;
 rollback;
