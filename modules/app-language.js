@@ -87,6 +87,7 @@ const translations = Object.freeze({
   'qualityDefects.refresh': ["Оновити дефекти","Обновить дефекты","Refresh defects"],
   'qualityDefects.zonePick': ["Оберіть зону","Выберите зону","Choose a zone"],
   'qualityDefects.noReport': ["Без звіту","Без отчёта","No report"],
+ 'qualityDefects.unavailableReport': ["Попередній звіт недоступний. Оберіть інший або «Без звіту».","Предыдущий отчёт недоступен. Выберите другой или «Без отчёта».","Previous report unavailable. Select another or No report."],
   'qualityDefects.loading': ["Завантажуємо дефекти…","Загружаем дефекты…","Loading defects…"],
   'qualityDefects.empty': ["Дефектів поки немає.","Дефектов пока нет.","No defects yet."],
   'qualityDefects.loadFailed': ["Не вдалося завантажити дефекти. Спробуйте ще раз.","Не удалось загрузить дефекты. Повторите попытку.","Could not load defects. Try again."],

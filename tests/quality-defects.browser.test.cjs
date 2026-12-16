@@ -220,3 +220,68 @@ test('a late checklist save cannot unlock a duplicate or clear a new draft after
     await browser.close();
   }
 });
+
+test('refresh preserves an unsaved defect link and never silently removes an unavailable report', async () => {
+  const browser = await launchBrowser();
+  const actor = { id: '10000000-0000-4000-8000-000000000811', aud: 'authenticated' };
+  const project = { id: '10000000-0000-4000-8000-000000000812', name: 'Синтетичний об’єкт', status: 'active' };
+  const zone = { id: '10000000-0000-4000-8000-000000000813', name: 'Синтетична кімната' };
+  const report = { id: '10000000-0000-4000-8000-000000000814', zone_id: zone.id, description: 'Синтетичний звіт' };
+  let absent = false, reads = 0;
+  const writes = [];
+  const flow = await openPage(browser, ({ method, pathname, body, searchParams }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') return {json:{access_token:'test',refresh_token:'test',expires_in:3600,user:actor}};
+    if (method === 'GET' && pathname === '/auth/v1/user') return {json:actor};
+    if (method === 'POST' && pathname.endsWith('/sbuild_work_assignment_roster')) return {json:[]};
+    if (method === 'POST' && pathname.endsWith('/sbuild_open_quality_defect')) {
+      writes.push(body);
+      return {json:body.p_defect_id};
+    }
+    if (method !== 'GET' || !pathname.startsWith('/rest/v1/')) return;
+    if (pathname.endsWith('/sbuild_profiles')) return {json:[{full_name:'QA',role:'owner',active:true}]};
+    if (pathname.endsWith('/sbuild_projects')) return {json:[project]};
+    if (pathname.endsWith('/sbuild_zones')) return {json:[zone]};
+    if (pathname.endsWith('/sbuild_work_reports') && searchParams.has('status')) {
+      reads++;
+      return {json:absent ? [] : [report]};
+    }
+    return {json:[]};
+  });
+  try {
+    const {page} = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill('qa@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('[data-open=finance]').click();
+    const panel = page.locator('#qualityDefects');
+    await panel.locator('summary').click();
+    await panel.locator('[name=zone]').selectOption(zone.id);
+    const picker = panel.locator('[name=report]');
+    await picker.selectOption(report.id);
+    await panel.locator('[name=title]').fill('Незбережений дефект');
+    await panel.locator('[name=description]').fill('Лише синтетичні дані');
+    const refresh = async () => Promise.all([
+      page.waitForResponse(res => res.url().includes('sbuild_work_reports?') && res.url().includes('status=neq.')),
+      panel.locator('[data-defect-refresh]').click()
+    ]);
+    await refresh();
+    await page.waitForFunction(() => document.querySelector('#qualityDefects [data-open-defect] button').disabled === false);
+    assert.equal(await picker.inputValue(), report.id);
+    assert.equal(await panel.locator('[name=title]').inputValue(), 'Незбережений дефект');
+    absent = true;
+    await refresh();
+    const submit = panel.getByRole('button', {name:'Зареєструвати дефект'});
+    await page.waitForFunction(() => document.querySelector('#qualityDefects [name=report]').value === '__unavailable_report__');
+    assert.equal(await submit.isDisabled(),true);
+    assert.deepEqual(writes,[]);
+    await picker.selectOption("");
+    assert.equal(await submit.isDisabled(),false);
+    assert.equal(reads,3);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

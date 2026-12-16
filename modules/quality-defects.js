@@ -19,6 +19,10 @@ export function mountQualityDefects(supabase, panel) {
   let requestId = 0;
   let busy = false;
   let pending = null;
+  const missingReport = "__unavailable_report__";
+  let lastLinkedReport = "";
+  const submit = form.querySelector("button");
+  const syncSubmit = () => { submit.disabled = form.elements.report.value === missingReport; };
 
   async function reload() {
     if (!scope.actor || !scope.project || busy) return;
@@ -37,17 +41,28 @@ export function mountQualityDefects(supabase, panel) {
       if (current !== requestId) return;
       if ([defects, zones, reports, roster].some(result => result.error)) throw new Error('Unable to load defects');
       const selectedZone = form.elements.zone.value;
+      const selectedReport = form.elements.report.value === missingReport ? lastLinkedReport : form.elements.report.value;
       form.elements.zone.replaceChildren(option('zonePick'),
         ...zones.data.map(zone => new Option(zone.name, zone.id)));
       form.elements.zone.value = zones.data.some(zone => zone.id === selectedZone) ? selectedZone : '';
-      const refreshReports = () => {
+      const refreshReports = (preferred = '') => {
+        const available = reports.data.filter(report => report.zone_id === form.elements.zone.value);
         form.elements.report.replaceChildren(option('noReport'),
-          ...reports.data.filter(report => report.zone_id === form.elements.zone.value)
-            .map(report => new Option(report.description, report.id)));
+          ...available.map(report => new Option(report.description, report.id)));
+        if (preferred && !available.some(report => report.id === preferred)) {
+          const unavailable = option('unavailableReport', missingReport);
+          unavailable.disabled = true;
+          form.elements.report.prepend(unavailable);
+          form.elements.report.value = missingReport;
+        } else {
+          form.elements.report.value = preferred;
+        }
+        lastLinkedReport = preferred;
+        syncSubmit();
       };
-      form.elements.zone.onchange = refreshReports;
-      refreshReports();
-      form.querySelector('button').disabled = false;
+      form.elements.zone.onchange = () => refreshReports();
+      form.elements.report.onchange = () => { lastLinkedReport = form.elements.report.value; syncSubmit(); };
+      refreshReports(selectedReport);
       list.replaceChildren(...defects.data.map(defect => render(defect, manager, roster.data, zones.data, reports.data)));
       if (defects.data.length) ui.clear(status);
       else ui.text(status, 'empty');
@@ -169,7 +184,7 @@ export function mountQualityDefects(supabase, panel) {
 
   form.onsubmit = event => {
     event.preventDefault();
-    if (busy || !scope.actor || !scope.project) return;
+    if (busy || submit.disabled || !scope.actor || !scope.project) return;
     const fields = {
       p_project_id: scope.project, p_zone_id: form.elements.zone.value, p_report_id: form.elements.report.value || null,
       p_title: form.elements.title.value.trim(), p_description: form.elements.description.value.trim(),
@@ -178,6 +193,7 @@ export function mountQualityDefects(supabase, panel) {
     if (pending?.key !== key) pending = { key, id: crypto.randomUUID() };
     mutate('sbuild_open_quality_defect', { ...fields, p_defect_id: pending.id }, () => {
       pending = null;
+      lastLinkedReport = "";
       form.reset();
     });
   };
@@ -190,12 +206,14 @@ export function mountQualityDefects(supabase, panel) {
       scope = { actor, project, role };
       requestId++;
       pending = null;
+      lastLinkedReport = "";
       busy = false;
       panel.open = false;
       panel.hidden = !actor || !project;
       form.reset();
       resetGuidance();
       form.elements.zone.onchange = null;
+      form.elements.report.onchange = null;
       form.elements.zone.replaceChildren();
       form.elements.report.replaceChildren();
       form.querySelector('button').disabled = true;
