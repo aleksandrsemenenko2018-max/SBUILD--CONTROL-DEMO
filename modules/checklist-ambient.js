@@ -27,6 +27,9 @@ export function mountChecklistAmbient(db, container, { checklist, items, canEdit
   container.append(panel);
   let revision = 0;
   let writing = false;
+  // Measurements belong to this mounted checklist and exact step, never to
+  // localStorage or a different checklist. Configuration inputs are separate.
+  const readingDrafts = new Map();
 
   function addField(form, name, caption, limits) {
     const label = element('label', caption);
@@ -86,6 +89,15 @@ export function mountChecklistAmbient(db, container, { checklist, items, canEdit
       status.textContent = message;
       if (!procedure) return;
       for (const [name, caption, limits] of fields) addField(form, name, caption, limits);
+      const reading = procedure === 'sbuild_record_checklist_ambient';
+      if (reading) {
+        const draft = readingDrafts.get(position);
+        for (const [name] of fields) form.elements[name].value = draft?.[name] ?? '';
+        form.addEventListener('input', () => {
+          if (!valid()) return;
+          readingDrafts.set(position, Object.fromEntries(fields.map(([name]) => [name, form.elements[name].value])));
+        });
+      }
       const submit = element('button', label);
       form.append(submit);
       output.append(form);
@@ -97,10 +109,12 @@ export function mountChecklistAmbient(db, container, { checklist, items, canEdit
         const values = Object.fromEntries(fields.map(([name,, limits]) => [
           'p_' + name, limits ? form.elements[name].valueAsNumber : form.elements[name].value.trim(),
         ]));
+        const submittedDraft = reading ? readingDrafts.get(position) : undefined;
         try {
           const result = await db.rpc(procedure, { ...values, p_checklist_id: checklist.id, p_step_number: position });
-          if (!valid()) return;
           if (result.error || typeof result.data !== 'boolean') throw result.error || new Error();
+          if (reading && readingDrafts.get(position) === submittedDraft) readingDrafts.delete(position);
+          if (!valid()) return;
           await load(result.data ? 'Збережено.' : 'Умови поза допуском. Для завершення кроку потрібен новий замір.');
         } catch {
           if (valid()) status.textContent = 'Не вдалося зберегти умови кроку.';

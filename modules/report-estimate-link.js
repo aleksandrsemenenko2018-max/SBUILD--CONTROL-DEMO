@@ -37,7 +37,7 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
 
   function selectionChanged() {
     clearOperation();
-    showOperationControl(operationOpen, Boolean(select.value));
+    showOperationControl(operationOpen, items.has(select.value));
   }
   select.addEventListener('change', selectionChanged);
 
@@ -98,6 +98,7 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
     items.clear();
     field.hidden = true;
     loadButton.disabled = false;
+    select.disabled = false;
     select.replaceChildren();
     status.textContent = '';
   }
@@ -107,7 +108,15 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
     return earlier?.actor && earlier.actor === now.actor && earlier.project === now.project && earlier.zone === now.zone;
   }
 
+  function unavailableChoice(id) {
+    const missing = new Option('Вибрану позицію не підтверджено', id);
+    missing.disabled = true;
+    select.add(missing);
+    select.value = id;
+  }
+
   loadButton.onclick = async () => {
+    const previous = matches(loaded) ? select.value : '';
     reset();
     const scoped = getScope();
     if (!scoped.actor || !scoped.project) {
@@ -115,6 +124,15 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
       return;
     }
     const request = revision;
+    if (previous) {
+      // Keep an explicit link fail-closed until a same-zone read verifies it.
+      // Erasing it here would permit the report to be submitted unlinked.
+      loaded = scoped;
+      select.add(new Option('Без прив’язки', ''));
+      unavailableChoice(previous);
+      field.hidden = false;
+      select.disabled = true;
+    }
     loadButton.disabled = true;
     status.textContent = 'Завантажуємо кошторис…';
     try {
@@ -128,12 +146,20 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
       items = new Map(data.map(item => [item.id, item]));
       select.replaceChildren(new Option('Без прив’язки', ''), ...data.map(item =>
         new Option(`${item.description} · ${item.unit} · ${item.id.slice(-8)}`, item.id)));
-      field.hidden = !data.length;
-      status.textContent = data.length ? '' : 'Для цієї зони немає доступних позицій.';
+      if (previous) {
+        if (items.has(previous)) select.value = previous;
+        else unavailableChoice(previous);
+      }
+      field.hidden = !data.length && !previous;
+      status.textContent = previous && !items.has(previous)
+        ? 'Вибрана позиція недоступна. Виберіть іншу або явно зніміть прив’язку.'
+        : data.length ? '' : 'Для цієї зони немає доступних позицій.';
+      selectionChanged();
+      fixedRate.sync();
     } catch {
       if (request === revision) status.textContent = 'Не вдалося завантажити позиції кошторису.';
     } finally {
-      if (request === revision) loadButton.disabled = false;
+      if (request === revision) loadButton.disabled = select.disabled = false;
     }
   };
 

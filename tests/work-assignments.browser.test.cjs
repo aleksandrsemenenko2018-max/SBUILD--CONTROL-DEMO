@@ -1250,9 +1250,10 @@ test('ordered inspection unlocks only the next step and retains an incomplete dr
     if (method === 'PATCH') {
       assert.equal(searchParams.get('project_id'), 'eq.' + projectId);
       assert.equal(searchParams.get('id'), 'eq.ordered-inspection');
+      assert.equal(searchParams.get('select'), 'id,status');
       updates.push(body);
       checklist = { ...checklist, ...body };
-      return { status: 204 };
+      return { json: { id: checklist.id, status: checklist.status } };
     }
   }, async (panel, page) => {
     const form = panel.locator('#controlQualityForm');
@@ -1304,8 +1305,9 @@ test('thickness inspection records both failed and accepted readings against pro
         if (!latest || latest.measured_mm < 8 || latest.measured_mm > 10) {
           return { status: 400, json: { message: 'Замір поза проєктним допуском' } };
         }
+        assert.equal(searchParams.get('select'), 'id,status');
         checklist = { ...checklist, ...body };
-        return { status: 204 };
+        return { json: { id: checklist.id, status: checklist.status } };
       }
     }
     if (pathname.endsWith('/sbuild_quality_thickness_rules')) {

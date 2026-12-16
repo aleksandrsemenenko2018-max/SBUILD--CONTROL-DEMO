@@ -23,9 +23,10 @@ export function readDrawingScheduleHeader(columns) {
   if (!normalized.some(cell => labelTitle.test(cell)) || !normalized.some(cell => measureTitle.test(cell))) return null;
   const label = find(labelTitle);
   const measure = find(measureTitle);
-  const countColumns = normalized.filter(cell => /^(кількість|к-сть|count|qty|quantity)$/u.test(cell));
+  const countTitle = /^(?:кількість|кільк[.]?|к-сть[.]?|к-ть[.]?|count|qty[.]?|quantity)$/u;
+  const countColumns = normalized.filter(cell => countTitle.test(cell));
   if (label < 0 || measure < 0 || countColumns.length > 1) return { ambiguous: true };
-  const count = find(/^(кількість|к-сть|count|qty|quantity)$/u);
+  const count = find(countTitle);
   const sizes = dimensions.map(pattern => {
     const column = find(pattern);
     if (column < 0) return null;

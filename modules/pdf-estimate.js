@@ -116,7 +116,7 @@ const labelledQuantity = new RegExp('^(.+?)\\s*[|;]\\s*(' + number + ')\\s*(' + 
 const trailingNumericToken = /(?:^|\s)\d[\d.,]*$/u;
 const qualifiedQuantity = new RegExp(
   '(?:^|[\\s|;])(?:[+−–—±≈~\\-]\\s*|(?:приблизно|близько|до|від|не більше|about|approx\\.?|up to)\\s+|' +
-  number + '\\s*[−–—-]\\s*)' + number + '\\s*' + unit + '$','iu');
+  number + '(?:\\s*(?:[−–—-]|…|[.]{3})\\s*|\\s+to\\s+))' + number + '\\s*' + unit + '$','iu');
 
 function positionedTableCells(row, layout) {
   const cells = Array.from({ length: layout.spatialColumnCount }, () => []);

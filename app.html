@@ -4554,8 +4554,11 @@ async function load(){
  if(updating||!current())return;
  const fields=build();if(!fields)return;
  updating=true;button.disabled=true;if(ordered)syncOrdered();
- try{const result=await sb.from("sbuild_quality_checklists").update(fields).eq("id",x.id).eq("project_id",pid);
- if(current()){message.textContent=result.error?.message||"Збережено";if(!result.error)await load()}}
+ try{const result=await sb.from("sbuild_quality_checklists").update(fields).eq("id",x.id).eq("project_id",pid).select("id,status").maybeSingle();
+ if(!current())return;
+ if(result.error){message.textContent=result.error.message||"Не вдалося підтвердити дію";return}
+ if(result.data?.id!==x.id||result.data.status!==fields.status){message.textContent="Не вдалося підтвердити дію";return}
+ message.textContent="Збережено";await load()}
  catch{if(current())message.textContent="Не вдалося підтвердити дію"}
  finally{updating=false;button.disabled=false;if(ordered)syncOrdered()}};wrap.append(button);return button};
  const checkedItems=()=>items.map((item,i)=>({...item,done:checkboxes[i].checked}));

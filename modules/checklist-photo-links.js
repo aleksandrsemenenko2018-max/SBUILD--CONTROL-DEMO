@@ -54,9 +54,12 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
       for (const link of links.data) {
         const name = names.get(link.photo_id);
         const item = items[link.item_number - 1];
-        if (!name || !item) continue;
+        if (!item) continue;
         const line = doc.createElement('li');
-        line.textContent = link.item_number + '. ' + item.text + ' · ' + name;
+        // A visible link is evidence of linkage, not proof that the photo
+        // metadata or bytes are available. Never expose an unresolved ID.
+        line.textContent = link.item_number + '. ' + item.text + ' · ' +
+          (name || 'Фото прив’язано; відомості про нього недоступні.');
         list.append(line);
       }
       step.replaceChildren(...items.slice(0, 200).map((item, index) => new Option((index + 1) + '. ' + item.text, index + 1)));

@@ -295,3 +295,11 @@ test('explicit PDF totals for materials or work stay as evidence, not additional
  assert.deepEqual(references.map(({page,source,reason})=>[page,source,reason]),
    [lines[1],lines[3],lines[4],lines[5]].map(source=>[12,source,'total']));
 });
+
+test('PDF word and ellipsis ranges keep both numeric bounds as non-billable reference evidence',()=>{
+ const lines=['Wall coating 12 to 18 m²','Площа стіни 12…18 м²',
+  'Облицовка 12 ... 18 м²','Wall coat | 12 to 18 m²','Wall section No. 5 | 18 m²'];
+ const {candidates,references}=estimateCandidates([{page:7,lines}]);
+ assert.deepEqual(candidates.map(({label,quantity})=>[label,quantity]),[['Wall section No. 5',18]]);
+ assert.deepEqual(references,lines.slice(0,4).map(source=>({page:7,source,reason:'number'})));
+});
