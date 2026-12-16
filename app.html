@@ -675,6 +675,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #projectLedgerChart .finance-chart-month{display:grid;grid-template-columns:var(--finance-month-width) minmax(0,1fr);gap:.5rem;align-items:center;margin:10px 0}
 #projectLedgerChart .finance-chart-bars{display:grid;gap:3px;border-left:1px solid currentColor;min-height:10px}
 #projectLedgerChart .finance-chart-bars>div{background:var(--series);height:8px;border-radius:0 3px 3px 0}
+#zoneHierarchyForm{max-width:100%;min-width:0}
+#zoneHierarchyForm label,#zoneHierarchyList li{min-width:0;max-width:100%}
+#zoneHierarchyForm input,#zoneHierarchyForm select,#zoneHierarchyList button{max-width:100%;min-width:0;box-sizing:border-box}
+#zoneHierarchyList button{white-space:normal;overflow-wrap:anywhere;text-align:start}
+#zoneHierarchyList ul{padding-inline-start:1.05rem}
 #matRequestForm,#matMoveForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:8px}
 #matRequestForm label,#matMoveForm label{min-width:0}
 #matRequestForm input,#matMoveForm input,#matMoveForm select{box-sizing:border-box;min-width:0;max-width:100%;width:100%}
@@ -792,18 +797,18 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="button" data-fx-next hidden>Попередні редакції курсу</button>
 </details>
 </details><details id="sbuildZoneHierarchy" class="sbuild-department-fold">
-<summary>Поверхи, приміщення та сегменти</summary>
+<summary data-i18n="zoneHierarchy.section">Поверхи, приміщення та сегменти</summary>
 <div style="padding:12px">
-<label>Об’єкт<select id="zoneHierarchyProject"></select></label>
-<button id="zoneHierarchyReload" type="button">Оновити структуру</button>
+<label><span data-i18n="zoneHierarchy.project">Об’єкт</span><select id="zoneHierarchyProject"></select></label>
+<button id="zoneHierarchyReload" type="button" data-i18n="zoneHierarchy.reload">Оновити структуру</button>
 <form id="zoneHierarchyForm" class="hidden">
 <input name="zone_id" type="hidden">
-<label>Рівень<select name="kind"><option value="floor">Поверх</option><option value="room">Приміщення</option><option value="segment">Сегмент</option><option value="subsegment">Підділянка</option></select></label>
-<label class="hidden">Батьківська зона<select name="parent_id" disabled></select></label>
-<label>Назва<input name="name" required maxlength="120"></label>
-<label class="hidden">Код зони<select name="segment" aria-label="Сегмент" disabled></select></label>
-<button type="submit">Додати зону</button>
-<button id="zoneHierarchyCancel" class="hidden" type="button">Скасувати редагування</button>
+<label><span data-i18n="zoneHierarchy.level">Рівень</span><select name="kind"><option value="floor" data-i18n="zoneHierarchy.floor">Поверх</option><option value="room" data-i18n="zoneHierarchy.room">Приміщення</option><option value="segment" data-i18n="zoneHierarchy.segment">Сегмент</option><option value="subsegment" data-i18n="zoneHierarchy.subsegment">Підділянка</option></select></label>
+<label class="hidden"><span data-i18n="zoneHierarchy.parent">Батьківська зона</span><select name="parent_id" disabled></select></label>
+<label><span data-i18n="zoneHierarchy.name">Назва</span><input name="name" required maxlength="120"></label>
+<label class="hidden"><span data-i18n="zoneHierarchy.code">Код зони</span><select name="segment" aria-label="Сегмент" data-i18n-label="zoneHierarchy.segment" disabled></select></label>
+<button type="submit" data-i18n="zoneHierarchy.add">Додати зону</button>
+<button id="zoneHierarchyCancel" class="hidden" type="button" data-i18n="zoneHierarchy.cancel">Скасувати редагування</button>
 </form>
 <p id="zoneHierarchyStatus" role="status"></p>
 <div id="zoneHierarchyList"></div>
