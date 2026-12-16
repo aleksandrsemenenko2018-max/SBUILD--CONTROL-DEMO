@@ -1,6 +1,6 @@
 const scope = new URL(self.registration.scope);
 const legacyCachePrefix = `sbuild-offline:${scope.pathname}:`;
-const appPages = new Set(['', 'index.html', 'app.html', 'director.html', 'premium-dashboard.html', 'portfolio.html']
+const appPages = new Set(['', 'index.html', 'app.html', 'app', 'director.html', 'premium-dashboard.html', 'portfolio.html']
   .map(page => new URL(page, scope).pathname));
 
 // Keep this document in the worker. Hosting may require authentication or redirect a response.
