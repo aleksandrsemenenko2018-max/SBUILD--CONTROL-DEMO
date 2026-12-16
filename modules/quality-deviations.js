@@ -94,11 +94,12 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
     if (!text || !mayPropose || send.disabled || !current(request)) return;
     if (pending?.text !== text) pending = { text, id: crypto.randomUUID() };
     send.disabled = true;
+    const operation = pending.id;
     try {
-      const { error } = await sb.rpc('sbuild_propose_quality_deviation', {
-        p_id: pending.id, p_checklist_id: checklist.id, p_description: text
+      const { data,error } = await sb.rpc('sbuild_propose_quality_deviation', {
+        p_id: operation, p_checklist_id: checklist.id, p_description: text
       });
-      if (error) throw error;
+      if (error || data !== operation) throw error || new Error();
       pending = null;
       if (current(request)) {
         description.value = '';
