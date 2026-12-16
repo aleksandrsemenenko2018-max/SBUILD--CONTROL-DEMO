@@ -19,6 +19,9 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
   let request;
 
   function reset() {
+    if (form.elements.search) form.elements.search.value='';
+    if (form.elements.kind) form.elements.kind.value='';
+    if (form.elements.order) form.elements.order.value='latest';
     revision++;
     displayed = undefined;
     cursor = undefined;
@@ -50,9 +53,12 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
     next.disabled = true;
     status.textContent = 'Завантажуємо рухи…';
     try {
-      const { data, error } = await db.rpc('sbuild_inventory_movement_history', {
+      const { search, kind, order } = activeRange;
+      const filtered = search || kind || order==='oldest';
+      const { data, error } = await db.rpc(filtered ? 'sbuild_find_inventory_movements' : 'sbuild_inventory_movement_history', {
         p_project_id: scope.project, p_start: activeRange.start, p_end: activeRange.end, p_limit: pageSize,
         ...(before ? { p_before_created_at: before.created_at, p_before_id: before.id } : {}),
+        ...(filtered ? { p_search:search,p_kind:kind,p_order:order } : {}),
       }, { get: true });
       if (!valid()) return;
       if (error || !Array.isArray(data) || data.some(row => row.project_id !== scope.project)) throw new Error();
@@ -92,7 +98,8 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
       activeRange = undefined;
       return;
     }
-    activeRange = { start: from.value, end: to.value };
+    activeRange = { start: from.value, end: to.value, search: form.elements.search?.value.trim() || '',
+      kind: form.elements.kind?.value || '', order: form.elements.order?.value || 'latest' };
     void read();
   }
 

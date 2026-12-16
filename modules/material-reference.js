@@ -257,6 +257,25 @@ export function getDryliningWorkflow(id) {
   return { source:product.technicalSheet, steps:[...dryliningWorkflow[id]] };
 }
 
+const screedWorkflow=Object.freeze({
+  'mapei-topcem-pronto': {
+    bonded: 'Для зчепленої стяжки звірте стан мінеральної основи, контактний шар і укладання по ньому за технічним листом.',
+    separated: 'Для стяжки на розділювальному шарі звірте матеріал підкладки, периметральні відокремлення та шви. Не застосовуйте схему зчепленого варіанта.',
+    floating: 'Для плаваючої стяжки звірте стисливість ізоляції, проєктну товщину, навантаження й потрібне армування. Не беріть товщину з таблиці зчепленої конструкції.',
+    finish: 'Замішуйте з водою за листом виробника, ущільніть і вирівняйте. Перед покриттям перевірте залишкову вологість методом, придатним для цієї стяжки.',
+  },
+  'sikafiber-ppm12': {
+    scope: 'Мікрофібра призначена для контролю раннього усадкового тріщиноутворення. Це не перевірка несучої здатності.',
+    reinforcement: 'Якщо проєкт вимагає конструктивну сітку або інше армування, не замінюйте їх цією фіброю без нового підтвердження проєктувальника.',
+    details: 'Звірте дозування і змішування за технічною картою, а шви, перетини труб і товщину за проєктом.',
+  },
+});
+export function getScreedWorkflow(id) {
+  if (!Object.hasOwn(screedWorkflow,id)) return null;
+  const product=materialReference.find(item=>item.id===id);
+  return { ...screedWorkflow[id], source:product.technicalSheet || product.source };
+}
+
 export function renderMaterialReference(root) {
   const doc = root.ownerDocument;
   const add = (parent, tag, text) => {
@@ -287,6 +306,14 @@ export function renderMaterialReference(root) {
       const steps = add(details, 'ol', '');
       for (const step of sequence.steps) add(steps, 'li', step);
       link(details, 'Системні вузли та таблиці виробника', sequence.source);
+    }
+    const screed=getScreedWorkflow(product.id);
+    if (screed) {
+      const details=add(section,'details','');
+      add(details,'summary','Перевірки схеми стяжки та армування');
+      const steps=add(details,'ul','');
+      for(const [key,note] of Object.entries(screed)) if(key!=='source') add(steps,'li',note);
+      link(details,'Технічна карта матеріалу',screed.source);
     }
     if (product.consumption) {
       const { quantity, unit, thicknessMm } = product.consumption;

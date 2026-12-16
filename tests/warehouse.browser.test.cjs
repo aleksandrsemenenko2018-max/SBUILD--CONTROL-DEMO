@@ -43,6 +43,15 @@ test('records stock without duplicating its operation key after a network interr
       return { json: guidance.length };
     }
     if (pathname.endsWith('/sbuild_project_guidance_revisions')) return { json: guidance.toReversed() };
+    if (method === 'GET' && pathname.endsWith('/sbuild_find_inventory_movements')) {
+      assert.equal(searchParams.get('p_project_id'), project.id);
+      assert.equal(searchParams.get('p_search'), 'Фарба');
+      assert.equal(searchParams.get('p_kind'), 'issue');
+      assert.equal(searchParams.get('p_order'), 'oldest');
+      assert.equal(searchParams.get('p_before_id'), null);
+      return { json:[{ id:'qa-filtered',project_id:project.id,created_at:'2026-11-27T12:00:00Z',
+        kind:'issue',material_name:'Фарба QA',unit:'кг',quantity:2 }] };
+    }
     if (method === 'GET' && pathname.endsWith('/sbuild_inventory_movement_history')) {
       assert.equal(searchParams.get('p_project_id'), project.id);
       if (searchParams.get('p_start') !== '2026-11-27') return { json: [] };
@@ -124,6 +133,13 @@ test('records stock without duplicating its operation key after a network interr
     assert.equal(historyCalls.at(-1).cursor, '00000000-0000-4000-8000-000000000030');
     assert.ok(historyCalls.every(call => call.end === '2026-11-27'));
     assert.doesNotMatch(await history.innerText(), /PRIVATESYNTHETIC/);
+    await history.getByLabel('Пошук матеріалу').fill('Фарба');
+    await history.getByLabel('Вид руху').selectOption('issue');
+    await history.getByLabel('Сортування').selectOption('oldest');
+    await history.getByRole('button',{name:'Показати рухи'}).click();
+    await history.getByText(/Фарба QA · 2 кг/).waitFor();
+    assert.equal(await history.locator('li').count(),1);
+    assert.equal(await history.getByRole('button',{name:'Наступні рухи'}).isVisible(),false);
     const guides = page.locator('#projectKnowledgeGuidance');
     await guides.locator('summary').first().click();
     await guides.getByLabel('Спеціальність').selectOption('plaster');

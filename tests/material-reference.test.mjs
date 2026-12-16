@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { getDryliningWorkflow, evaluateCl51Sequence, checkPrimerSubstrate, checkMaterialPair, findMaterialByBarcode, materialReference, readMaterialPhoto, searchMaterialDocumentation } from '../modules/material-reference.js';
+import { getScreedWorkflow, getDryliningWorkflow, evaluateCl51Sequence, checkPrimerSubstrate, checkMaterialPair, findMaterialByBarcode, materialReference, readMaterialPhoto, searchMaterialDocumentation } from '../modules/material-reference.js';
 
 test('accepts only a documented manufacturer system and keeps unknown pairs unresolved', () => {
   for (const pair of [['ct17', 'cl51'], ['cl51', 'ct17']]) {
@@ -158,4 +158,13 @@ test('drylining checklists are system-specific and do not substitute fixed dimen
   assert.equal(getDryliningWorkflow('__proto__'),null);
   one.steps.pop();
   assert.equal(getDryliningWorkflow('knauf-w111').steps.length,3);
+});
+
+test('compacted screed workflows distinguish construction variants and do not trade mesh for shrinkage fibres',()=>{
+  const screed=getScreedWorkflow('mapei-topcem-pronto');
+  assert.notEqual(screed.bonded,screed.separated);
+  assert.match(screed.floating,/проєктну товщину/u);
+  assert.match(screed.finish,/залишкову вологість/u);
+  assert.match(getScreedWorkflow('sikafiber-ppm12').reinforcement,/не замінюйте/u);
+  assert.equal(getScreedWorkflow('arbitrary-fibre'),null);
 });

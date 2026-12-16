@@ -2870,7 +2870,7 @@ e("matHistory").after(pricesSection);
 const inventoryHistoryPanel=document.createElement("details");
 inventoryHistoryPanel.id="materialMovementHistory";
 inventoryHistoryPanel.hidden=true;
-inventoryHistoryPanel.innerHTML='<summary>Історія руху матеріалів</summary><form><label>Від<input type="date" name="from" required></label><label>До<input type="date" name="to" required></label><button type="submit">Показати рухи</button></form><p role="status"></p><ol></ol><button type="button" data-movement-next hidden>Наступні рухи</button>';
+inventoryHistoryPanel.innerHTML='<summary>Історія руху матеріалів</summary><form><label>Від<input type="date" name="from" required></label><label>До<input type="date" name="to" required></label><label>Пошук матеріалу<input name="search" type="search" maxlength="100"></label><label>Вид руху<select name="kind"><option value="">Усі</option><option value="receipt">Прихід</option><option value="issue">Видача</option><option value="return">Повернення</option><option value="transfer_in">Переміщення на об’єкт</option><option value="transfer_out">Переміщення з об’єкта</option><option value="writeoff">Списання</option><option value="adjustment">Коригування</option></select></label><label>Сортування<select name="order"><option value="latest">Спочатку нові</option><option value="oldest">Спочатку давні</option></select></label><button type="submit">Показати рухи</button></form><p role="status"></p><ol></ol><button type="button" data-movement-next hidden>Наступні рухи</button>';
 pricesSection.after(inventoryHistoryPanel);
 const knowledgeGuidancePanel=document.createElement("details");
 knowledgeGuidancePanel.id="projectKnowledgeGuidance";
