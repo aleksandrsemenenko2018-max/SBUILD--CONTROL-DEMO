@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { evaluateCl51Sequence, checkPrimerSubstrate, checkMaterialPair, findMaterialByBarcode, materialReference, readMaterialPhoto, searchMaterialDocumentation } from '../modules/material-reference.js';
+import { getDryliningWorkflow, evaluateCl51Sequence, checkPrimerSubstrate, checkMaterialPair, findMaterialByBarcode, materialReference, readMaterialPhoto, searchMaterialDocumentation } from '../modules/material-reference.js';
 
 test('accepts only a documented manufacturer system and keeps unknown pairs unresolved', () => {
   for (const pair of [['ct17', 'cl51'], ['cl51', 'ct17']]) {
@@ -144,4 +144,18 @@ test('compacted screed and shrinkage fibre are separate technical guidance, not 
  assert.equal(screed.id,'mapei-topcem-pronto');
  assert.match(fibre.note,/Не вважайте/u);
  assert.equal(checkMaterialPair(screed.id,fibre.id).state,'unknown');
+});
+
+test('drylining checklists are system-specific and do not substitute fixed dimensions or transfer another system', () => {
+  const one=getDryliningWorkflow('knauf-w111'),two=getDryliningWorkflow('knauf-w112'),ceiling=getDryliningWorkflow('knauf-d112');
+  assert.equal(one.steps.length,3);
+  assert.match(one.steps[1],/напрямні UW і стійки CW/u);
+  assert.match(two.steps[2],/кожного шару/u);
+  assert.match(ceiling.steps[0],/навантаження/u);
+  assert.notEqual(ceiling.source,one.source);
+  assert.equal(new URL(ceiling.source).hostname,'knauf.com');
+  assert.equal(getDryliningWorkflow('інша стеля'),null);
+  assert.equal(getDryliningWorkflow('__proto__'),null);
+  one.steps.pop();
+  assert.equal(getDryliningWorkflow('knauf-w111').steps.length,3);
 });

@@ -234,6 +234,29 @@ export async function readMaterialPhoto(file, Detector = globalThis.BarcodeDetec
   }
 }
 
+const dryliningWorkflow = Object.freeze({
+  "knauf-w111": [
+    "До робіт звірте W111 у проєкті: висоту, плиту, отвори та примикання. Для спеціальних вимог обирайте відповідний системний вузол, а не універсальне рішення.",
+    "Перед обшивкою перевірте напрямні UW і стійки CW за схемою перегородки; не підставляйте довільний крок.",
+    "Звірте одношарову обшивку з обох боків, розкладку стиків і кріплення за таблицею W111. Закрийте та задокументуйте приховані роботи лише після перевірки."
+  ],
+  "knauf-w112": [
+    "Звірте в проєкті W112 і саме двошарову обшивку з кожного боку; не переносіть графік кріплення з W111.",
+    "Перевірте металевий каркас, вузли дверей і примикання за схемою обраної конструкції.",
+    "Сплануйте зміщення стиків та порядок кріплення окремо для кожного шару; перевіряйте перший шар до закриття другим."
+  ],
+  "knauf-d112": [
+    "Перед роботою звірте тип перекриття, допустиме навантаження, масу обшивки та передбачені проєктом підвіси і точки кріплення.",
+    "Перевірте, яка решітка передбачена системним вузлом: основні та несучі металеві профілі або окрема схема з несучими профілями.",
+    "До обшивки перевірте вирівнювання і вузли примикання. Будь-яка заміна підвісу, кроку, кількості шарів чи додаткове навантаження потребує окремої звірки за D11 і проєктом."
+  ]
+});
+export function getDryliningWorkflow(id) {
+  if (!Object.hasOwn(dryliningWorkflow,id)) return null;
+  const product = materialReference.find(item=>item.id===id);
+  return { source:product.technicalSheet, steps:[...dryliningWorkflow[id]] };
+}
+
 export function renderMaterialReference(root) {
   const doc = root.ownerDocument;
   const add = (parent, tag, text) => {
@@ -257,6 +280,14 @@ export function renderMaterialReference(root) {
     cards.set(product.id, section);
     add(section, 'h3', product.name + ' · ' + product.type);
     add(section, 'p', product.note);
+    const sequence = getDryliningWorkflow(product.id);
+    if (sequence) {
+      const details = add(section, 'details', '');
+      add(details, 'summary', 'Послідовність перевірок перед монтажем');
+      const steps = add(details, 'ol', '');
+      for (const step of sequence.steps) add(steps, 'li', step);
+      link(details, 'Системні вузли та таблиці виробника', sequence.source);
+    }
     if (product.consumption) {
       const { quantity, unit, thicknessMm } = product.consumption;
       add(section, 'p', 'Орієнтовна витрата: ' + quantity.toLocaleString('uk-UA') + ' ' + unit + ' при ' + thicknessMm + ' мм.');
