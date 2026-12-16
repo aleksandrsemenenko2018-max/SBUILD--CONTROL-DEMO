@@ -31,7 +31,8 @@ run_suite sbuild_service_visits_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/service_visit_recognition.sql supabase/staged/project_finance_ledger.sql \
   tests/sql/service-visit-recognition.sql \
   supabase/staged/project_currency.sql tests/sql/project-currency.sql \
-  supabase/staged/project_historical_fx_quotes.sql tests/sql/project-historical-fx-quotes.sql
+  supabase/staged/project_historical_fx_quotes.sql tests/sql/project-historical-fx-quotes.sql \
+  supabase/staged/project_payment_currency_source.sql tests/sql/project-payment-currency-source.sql
 run_suite sbuild_project_pdf_catalog_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/zone_hierarchy.sql tests/sql/project-pdf-catalog-fixture.sql \
   supabase/staged/project_pdf_catalog.sql tests/sql/project-pdf-catalog.sql \

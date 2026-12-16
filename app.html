@@ -909,7 +909,10 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div class="grid">
 <label>Операція<select name="kind" required></select></label>
 <label>Дата<input name="occurredOn" type="date" required></label>
-<label>Сума, грн<input name="amount" inputmode="decimal" required maxlength="17"></label>
+<label><span data-payment-amount-label>Сума, грн</span><input name="amount" inputmode="decimal" required maxlength="17"></label>
+<label>Валюта оплати<select name="paymentCurrency" disabled><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option></select></label>
+<div class="hidden" data-payment-quote-field><button type="button" data-load-payment-quotes>Завантажити курси цієї дати</button>
+<label>Зафіксований курс<select name="paymentQuote"><option value="">Оберіть курс</option></select></label></div>
 <label>Опис<input name="description" required maxlength="240"></label>
 </div>
 <button type="submit">Записати операцію</button>
@@ -917,6 +920,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </form>
 <p id="projectLedgerStatus" role="status"></p>
 <button id="projectLedgerReload" type="button">Оновити журнал</button>
+<button type="button" data-payment-origins>Показати первинні валюти оплат</button><ul data-payment-origin-rows></ul>
 <ol id="projectLedgerHistory"></ol>
 <button id="projectLedgerMore" type="button" hidden>Показати ще</button>
 <details id="brigadeFinance" class="sbuild-department-fold" hidden>
