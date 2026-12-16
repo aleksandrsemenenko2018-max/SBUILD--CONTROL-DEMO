@@ -20,6 +20,7 @@ export function mountConsumptionClientCharge(db, panel, getScope, refreshReport)
   let marginRequest = 0;
   let rows = [];
   let retry;
+  let writing;
 
   function reset() {
     scopeVersion++;
@@ -27,6 +28,8 @@ export function mountConsumptionClientCharge(db, panel, getScope, refreshReport)
     marginRequest++;
     rows = [];
     retry = undefined;
+    writing = undefined;
+    candidates.disabled = form.elements.price.disabled = form.elements.confirmed.disabled = false;
     form.reset();
     candidates.replaceChildren(new Option('Оберіть запис використання', ''));
     create.disabled = true;
@@ -69,9 +72,9 @@ export function mountConsumptionClientCharge(db, panel, getScope, refreshReport)
       )));
       status.textContent = notice || (rows.length ? '' : 'Немає придатного використання за цей період.');
     } catch {
-      if (current()) status.textContent = 'Не вдалося завантажити використання матеріалів.';
+      if (current()) status.textContent = (notice ? notice + ' ' : '') + 'Не вдалося завантажити використання матеріалів.';
     } finally {
-      if (current()) lookup.disabled = false;
+      if (current()) lookup.disabled = Boolean(writing);
     }
   }
 
@@ -79,8 +82,11 @@ export function mountConsumptionClientCharge(db, panel, getScope, refreshReport)
     event.preventDefault();
     const context = snapshot();
     const source = candidates.value === '' ? null : rows[Number(candidates.value)];
-    if (!context || !source || create.disabled || !form.elements.confirmed.checked) return;
-    create.disabled = lookup.disabled = true;
+    if (!context || !source || writing || create.disabled || !form.elements.confirmed.checked) return;
+    const ticket = {};
+    writing = ticket;
+    let recorded = false;
+    create.disabled = lookup.disabled = candidates.disabled = form.elements.price.disabled = form.elements.confirmed.disabled = true;
     try {
       const values = {
         p_project_id: context.scope.project, p_actor_id: source.actor_id, p_operation_id: source.operation_id,
@@ -92,22 +98,28 @@ export function mountConsumptionClientCharge(db, panel, getScope, refreshReport)
       const { data, error } = await db.rpc('sbuild_confirm_consumption_client_charge', { ...values, p_charge_id: id });
       if (!context.valid()) return;
       if (error || data !== id) throw error || new Error();
+      recorded = true;
       retry = undefined;
       form.reset();
       await loadCandidates('Позицію з джерелом використання погоджено.');
       if (context.valid()) await refreshReport();
     } catch {
-      if (context.valid()) status.textContent = 'Позицію не підтверджено. Перевірте ціну або повторіть той самий запис.';
+      if (context.valid()) status.textContent = recorded
+        ? 'Позицію з джерелом використання погоджено. Не вдалося оновити звіт.'
+        : 'Позицію не підтверджено. Перевірте ціну або повторіть той самий запис.';
     } finally {
-      if (context.valid()) {
-        lookup.disabled = false;
-        create.disabled = candidates.value === '';
+      if (writing === ticket) {
+        writing = undefined;
+        if (context.valid()) {
+          lookup.disabled = candidates.disabled = form.elements.price.disabled = form.elements.confirmed.disabled = false;
+          create.disabled = candidates.value === '';
+        }
       }
     }
   };
 
-  candidates.onchange = () => { create.disabled = candidates.value === ''; };
-  lookup.onclick = () => void loadCandidates();
+  candidates.onchange = () => { create.disabled = Boolean(writing) || candidates.value === ''; };
+  lookup.onclick = () => { if (!writing) void loadCandidates(); };
   margin.onclick = async () => {
     const context = snapshot();
     if (!context) return;
