@@ -1,3 +1,4 @@
+import { localizedUi } from './app-language.js';
 import { mountEstimateImportPanel } from './estimate-import-panel.js';
 import { buildReviewedEstimate, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
@@ -12,6 +13,9 @@ const csvInput = document.getElementById('estimateCsvFile');
 const csvImport = document.getElementById('readEstimateCsv');
 const output = document.getElementById('pdfEstimateRows');
 const status = document.getElementById('pdfEstimateStatus');
+const statusUi = () => localizedUi(status.ownerDocument,'estimateAnalysis');
+const readError = key => Object.assign(new Error(key), { estimateAnalysisKey:key });
+const readErrorKeys = new Set(['pdfFormat','pdfPageLimit','pdfItemLimit']);
 const references = document.getElementById('pdfEstimateReferences');
 const rows = [];
 const materialForm = document.getElementById('pdfEstimateMaterialForm');
@@ -69,9 +73,9 @@ materialForm.addEventListener('submit', event => {
     const { work, ...data } = Object.fromEntries(new FormData(materialForm));
     rows.push(estimateMaterialRequirement(work === '' ? null : rows[Number(work)], data));
     drawRows();
-    status.textContent = 'Розрахунок матеріалу додано. Перевірте та погодьте позицію.';
+    statusUi().text(status,'materialAdded');
   } catch (error) {
-    status.textContent = error.message;
+    statusUi().plain(status,error.message);
   }
 });
 
@@ -149,7 +153,7 @@ pdfInput.addEventListener('change', () => {
   materialForm.reset();
   drawRows();
   references.replaceChildren();
-  status.textContent = '';
+  statusUi().clear(status);
 });
 
 csvInput.addEventListener('change', () => {
@@ -160,7 +164,7 @@ csvInput.addEventListener('change', () => {
 csvImport.addEventListener('click', async () => {
   const file = csvInput.files[0];
   if (!file || file.size > maxEstimateCsvBytes) {
-    status.textContent = 'Оберіть CSV або XLSX до 2 МБ.';
+    statusUi().text(status,'importSize');
     return;
   }
   const current = ++csvVersion;
@@ -187,9 +191,9 @@ csvImport.addEventListener('click', async () => {
     drawRows();
     const skipped = imported.issues.length
       ? ' Пропущено записів: ' + imported.issues.length + ' (№ ' + imported.issues.slice(0, 12).join(', ') + ').' : '';
-    status.textContent = 'Імпортовано позицій: ' + imported.rows.length + '. Перевірте типи, обсяги й погодження.' + skipped;
+    statusUi().text(status,'imported',{count:imported.rows.length,skipped});
   } catch (error) {
-    if (current === csvVersion && priorSelection === selection) status.textContent = error.message;
+    if (current === csvVersion && priorSelection === selection) statusUi().plain(status,error.message);
   } finally {
     if (current === csvVersion) csvImport.disabled = false;
   }
@@ -204,30 +208,30 @@ function disposePdfRead(read) {
 analyse.addEventListener('click', async () => {
   const file = getSelectedPdf();
   if (!file || file.size > 20 * 1024 * 1024) {
-    status.textContent = 'Оберіть PDF до 20 МБ.';
+    statusUi().text(status,'pdfSize');
     return;
   }
   const current = ++selection;
   analyse.disabled = true;
-  status.textContent = 'Читаємо текст PDF…';
+  statusUi().text(status,'readingPdf');
   const read = {loading:null,disposal:null};
   activePdfRead = read;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (current !== selection) return;
-    if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new Error('Невірний формат PDF.');
+    if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw readError('pdfFormat');
     const pdfjs = await loadPdfJs();
     if (current !== selection) return;
     read.loading = pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true, useSystemFonts: false });
     const document = await read.loading.promise;
     if (current !== selection) return;
-    if (document.numPages > 60) throw new Error('Для аналізу оберіть PDF до 60 сторінок.');
+    if (document.numPages > 60) throw readError('pdfPageLimit');
     const pages = [];
     let extractedItems = 0;
     for (let page = 1; page <= document.numPages && current === selection; page++) {
       const content = await (await document.getPage(page)).getTextContent();
       extractedItems += content.items.length;
-      if (extractedItems > 60000) throw new Error('Забагато текстових елементів. Розділіть PDF на частини.');
+      if (extractedItems > 60000) throw readError('pdfItemLimit');
       pages.push({ page, rows: positionedRows(content.items) });
     }
     if (current !== selection) return;
@@ -237,13 +241,10 @@ analyse.addEventListener('click', async () => {
     sourceReferences = result.references;
     pdfInput.dispatchEvent(new Event('sbuild:pdf-read'));
     references.textContent = result.references.map(describeEstimateReference).join('\n');
-    status.textContent = rows.length
-      ? 'Знайдено позицій: ' + rows.length + '. Перевірте джерела та позначте погоджені рядки.'
-      : pages.some(page => page.rows.length)
-        ? 'Однозначних обсягів не знайдено. Додайте підтверджені позиції вручну.'
-        : 'У PDF немає текстового шару. Підготуйте скан локально командою npm run ocr:pdf або введіть обсяги вручну.';
+    statusUi().text(status, rows.length ? 'pdfFound'
+      : pages.some(page => page.rows.length) ? 'pdfNoQuantities' : 'pdfNoText', {count:rows.length});
   } catch (error) {
-    if (current === selection) status.textContent = 'Не вдалося прочитати PDF. ' + error.message;
+    if (current === selection) statusUi().text(status,readErrorKeys.has(error?.estimateAnalysisKey) ? error.estimateAnalysisKey : 'pdfFailed');
   } finally {
     await disposePdfRead(read);
     if (activePdfRead === read) {
@@ -269,9 +270,9 @@ for (const [id, audience] of [['exportPdfWorkerEstimate', 'worker'], ['exportPdf
       download.download = 'sbuild-estimate-' + audience + '.csv';
       download.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      status.textContent = 'Експортовано погоджених позицій: ' + estimate.length;
+      statusUi().text(status,'exported',{count:estimate.length});
     } catch (error) {
-      status.textContent = error.message;
+      statusUi().plain(status,error.message);
     }
   });
 }
@@ -287,9 +288,9 @@ for (const [id, audience] of [['exportPdfWorkerXlsx', 'worker'], ['exportPdfCust
       const file = await spreadsheetBlob(estimateRows(estimate));
       if (selected !== selection) return;
       downloadSpreadsheet(file, 'sbuild-estimate-' + audience);
-      status.textContent = 'Експортовано погоджених позицій: ' + estimate.length;
+      statusUi().text(status,'exported',{count:estimate.length});
     } catch (error) {
-      if (selected === selection) status.textContent = error.message;
+      if (selected === selection) statusUi().plain(status,error.message);
     } finally {
       button.disabled = false;
     }
@@ -326,7 +327,7 @@ for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCu
       }
       doc.body.append(title, print, table);
     } catch (error) {
-      status.textContent = error.message;
+      statusUi().plain(status,error.message);
     }
   });
 }

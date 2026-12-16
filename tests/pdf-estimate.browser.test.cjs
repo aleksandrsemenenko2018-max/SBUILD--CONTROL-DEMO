@@ -763,3 +763,48 @@ test('classification consent and delayed result are cleared if the selected proj
     await browser.close();
   }
 });
+
+test('shipment form and an already visible invalid-PDF error translate without changing inputs', async () => {
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>undefined);
+  try {
+    const {page}=flow;
+    await openPdfComponent(page);
+    await page.evaluate(async()=>{
+      document.body.insertAdjacentHTML('afterbegin',
+        '<select data-app-language><option value="uk">UK</option><option value="en">EN</option><option value="ru">RU</option></select><div id="newShipments"></div>');
+      const {mountAppLanguage}=await import('/modules/app-language.js');
+      const {mountMaterialShipments}=await import('/modules/material-shipment-ui.js');
+      mountAppLanguage({storage:null});
+      globalThis.shipReads=0;
+      mountMaterialShipments({
+        from(){return {select(){return this},eq(){return this},order(){return this},async limit(){
+          shipReads++;return {data:[{id:'QA',supplier_name:'Оригінал QA',delivery_on:'2026-11-23',priority:'urgent',status:'planned',revision:1}]};
+        }};},
+        async rpc(){shipReads++;return {data:[]};}
+      },document.querySelector('#newShipments'),{project:'synthetic',request:'synthetic',canManage:true,isCurrent:()=>true});
+    });
+    await page.getByText('Доставка матеріалів',{exact:true}).click();
+    const shipments=page.locator('#newShipments');
+    await shipments.getByLabel('Постачальник',{exact:true}).fill('Чернетка постачальника');
+    await shipments.getByLabel('Планова дата доставки').fill('2026-11-24');
+    await shipments.getByLabel('Терміновість').selectOption('urgent');
+    await page.locator('#pdf').setInputFiles({name:'bad.pdf',mimeType:'application/pdf',buffer:Buffer.from('synthetic invalid PDF')});
+    await page.locator('#analysePdf').click();
+    await page.locator('#pdfEstimateStatus').filter({hasText:'Невірний формат PDF.'}).waitFor();
+    const before=await page.evaluate(()=>globalThis.shipReads);
+    await page.locator('[data-app-language]').selectOption('en');
+    assert.match(await shipments.innerText(),/Оригінал QA · 2026-11-23 · Urgent · Planned/);
+    assert.equal(await shipments.getByLabel('Supplier',{exact:true}).inputValue(),'Чернетка постачальника');
+    assert.equal(await shipments.getByLabel('Planned delivery date').inputValue(),'2026-11-24');
+    assert.equal(await shipments.getByLabel('Priority').inputValue(),'urgent');
+    assert.equal(await page.locator('#pdfEstimateStatus').textContent(),'Could not read the PDF. The file is not a valid PDF.');
+    await page.locator('[data-app-language]').selectOption('ru');
+    assert.equal(await page.locator('#pdfEstimateStatus').textContent(),'Не удалось прочитать PDF. Неверный формат PDF.');
+    assert.equal(await page.evaluate(()=>globalThis.shipReads),before);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
