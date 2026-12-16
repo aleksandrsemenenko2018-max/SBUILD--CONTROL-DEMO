@@ -27,6 +27,8 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
   let active = null;
   let pending = null;
   let conflict = false;
+  let cleanDraft = null;
+  const draftFingerprint = (rows = editor.rows()) => JSON.stringify([title.value.trim(), rows]);
 
   function controls() {
     const available = Boolean(actor && project.value);
@@ -57,6 +59,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
     generation++;
     busy = false;
     active = pending = null;
+    cleanDraft = null;
     conflict = false;
     title.value = '';
     placeholder(imports, 'Оберіть чернетку');
@@ -132,7 +135,19 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
 
   project.addEventListener('change', () => {
     const previous = project.dataset.previous;
-    reset(Boolean(previous && previous !== project.value));
+    if (previous === project.value) return;
+    const state = getState();
+    const canKeepPrevious = previous && state.user?.id === actor && state.profile?.active &&
+      state.profile.role === 'owner' && state.projects.some(item => item.id === previous);
+    if (canKeepPrevious) {
+      const rows = editor.rows();
+      if ((rows.length || title.value.trim()) && draftFingerprint(rows) !== cleanDraft &&
+          !window.confirm('Зміна об’єкта очистить незбережені зміни кошторису. Продовжити?')) {
+        project.value = previous;
+        return;
+      }
+    }
+    reset(Boolean(previous));
     project.dataset.previous = project.value;
     void run((pid, current) => refreshList(pid, current));
   });
@@ -153,6 +168,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
     if (editor.rows().length && !window.confirm('Очистити редактор для нової чернетки?')) return;
     editor.clear();
     active = pending = null;
+    cleanDraft = null;
     conflict = false;
     title.value = '';
     imports.value = '';
@@ -178,6 +194,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       if (editor.rows().length && !window.confirm('Замінити рядки редактора збереженою версією?')) return;
       editor.replace(document.rows);
       title.value = document.title;
+      cleanDraft = draftFingerprint();
       active = { id: document.import_id, version: document.version };
       if (approve) {
         try { active.signature = JSON.stringify([title.value.trim(), normalizeEstimateImportRows(editor.rows())]); }
@@ -195,7 +212,9 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
     void run(async (pid, current) => {
       const name = title.value.trim();
       if (!name) throw new Error('Введіть назву чернетки.');
-      const rows = normalizeEstimateImportRows(editor.rows());
+      const editorRows = editor.rows();
+      const formDraft = draftFingerprint(editorRows);
+      const rows = normalizeEstimateImportRows(editorRows);
       if (!rows.length) throw new Error('Додайте принаймні одну позицію.');
       const signature = JSON.stringify([name, rows]);
       if (pending?.signature === signature && pending.saved) return;
@@ -210,6 +229,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       if (saved?.project_id !== pid || saved.import_id !== sent.importId ||
           saved.version !== sent.expectedVersion + 1) throw new Error('Сервер не підтвердив версію чернетки.');
       active = { id: saved.import_id, version: saved.version, signature };
+      cleanDraft = formDraft;
       if (approvalStatus) approvalStatus.textContent = '';
       pending.saved = true;
       status.textContent = 'Збережено версію ' + saved.version + '.';

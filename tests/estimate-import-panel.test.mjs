@@ -31,3 +31,45 @@ test('an owner project loads drafts before the approved-work mapping is enabled'
     assert.ok(panel.querySelector('[data-estimate-review-work-link]').disabled);
   } finally { globalThis.Option=priorOption; }
 });
+
+test('switching estimate projects must not discard unsaved rows without confirmation', async () => {
+  const controls = new Map();
+  const node = () => ({value:'', disabled:false, textContent:'', dataset:{}, listeners:{},
+    replaceChildren(...options) { this.value=options[0]?.value ?? ''; },
+    addEventListener(event, fn) { this.listeners[event]=fn; } });
+  const priorOption=globalThis.Option, priorWindow=globalThis.window;
+  globalThis.Option=class { constructor(text,value) { this.text=text; this.value=value; } };
+  let allow=false, shown=0;
+  globalThis.window={confirm(){shown++;return allow;}};
+  const panel={querySelector(selector) {
+    if(!controls.has(selector)) controls.set(selector,node());
+    return controls.get(selector);
+  }};
+  const projects=[{id:'qa-a',name:'А'},{id:'qa-b',name:'Б'}], calls=[];
+  let rows=[];
+  try {
+    const view=mountEstimateImportPanel({panel,editor:{clear(){rows=[];},rows(){return rows;}},
+      getState:()=>({user:{id:'qa-owner'},profile:{role:'owner',active:true},projects}),
+      db:{async rpc(name,args) {calls.push([name,args.p_project_id]);return {data:[]};}}});
+    view.sync();
+    const project=panel.querySelector('[data-estimate-project]');
+    const title=panel.querySelector('[data-estimate-title]');
+    project.value='qa-a'; project.listeners.change();
+    await new Promise(resolve=>setImmediate(resolve));
+    rows=[{name:'Не перевірений рядок QA'}]; title.value='Незбережена назва QA';
+    project.value='qa-b'; project.listeners.change();
+    assert.equal(shown,1);
+    assert.equal(project.value,'qa-a');
+    assert.equal(title.value,'Незбережена назва QA');
+    assert.equal(rows.length,1);
+    assert.deepEqual(calls,[['sbuild_list_estimate_imports','qa-a']]);
+    allow=true;
+    project.value='qa-b'; project.listeners.change();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(shown,2);
+    assert.equal(project.value,'qa-b');
+    assert.equal(rows.length,0);
+    assert.equal(title.value,'');
+    assert.deepEqual(calls,[['sbuild_list_estimate_imports','qa-a'],['sbuild_list_estimate_imports','qa-b']]);
+  } finally { globalThis.Option=priorOption; globalThis.window=priorWindow; }
+});

@@ -122,9 +122,9 @@ test('CL 51 sequence rejects an unchecked substrate and a premature second coat'
    primed:true, junctions:'taped', firstCured:true, secondStarted:false };
  assert.match(evaluateCl51Sequence({ ...base, scope:'pool' }).text,/занурення/);
  assert.equal(evaluateCl51Sequence({ ...base, substrate:'unknown' }).state,'hold');
- assert.match(evaluateCl51Sequence({ ...base, primed:false }).text,/CT 17/);
+ assert.match(evaluateCl51Sequence({ ...base, primed:false, firstCured:false }).text,/CT 17/);
  assert.equal(evaluateCl51Sequence({ ...base, primed:false, secondStarted:true }).state,'hold');
- assert.equal(evaluateCl51Sequence({ ...base, junctions:'required-pending' }).source,
+ assert.equal(evaluateCl51Sequence({ ...base, junctions:'required-pending', firstCured:false }).source,
    materialReference.find(x=>x.id==='cl152').source);
  assert.equal(evaluateCl51Sequence({ ...base, firstCured:false, secondStarted:true }).state,'hold');
  assert.equal(evaluateCl51Sequence({ ...base, junctions:'required-pending', secondStarted:true }).state,'hold');
