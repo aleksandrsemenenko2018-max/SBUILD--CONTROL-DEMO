@@ -4,6 +4,10 @@ import { mountProcurementPlan } from './procurement-plan.js';
 import { mountMaterialShipments } from './material-shipment-ui.js';
 const requestColumns = 'request_id,manager_id,approved_by,assigned_at,acknowledged_at,request:sbuild_material_requests(material_name,quantity,unit,status)';
 const roles = ['owner', 'foreman'];
+// Only errors created by this module carry a UI key; backend error text is not shown.
+class RoutingError extends Error {
+  constructor(key, message) { super(message); this.key = key; }
+}
 const scopeError = 'Об’єкт або обліковий запис змінився.';
 
 export function createProcurementRouting(sb, getContext) {
@@ -16,7 +20,7 @@ export function createProcurementRouting(sb, getContext) {
   };
   const allowed = scope => Boolean(scope.actor && scope.project && roles.includes(scope.role));
   const requireScope = scope => {
-    if (!current(scope) || !allowed(scope)) throw new Error(scopeError);
+    if (!current(scope) || !allowed(scope)) throw new RoutingError('scopeChanged', scopeError);
   };
 
   async function read(scope) {
@@ -45,39 +49,39 @@ export function createProcurementRouting(sb, getContext) {
   async function save(view, manager) {
     requireScope(view.scope);
     if (view.scope.role !== 'owner' || (manager !== null && !view.candidates.has(manager))) {
-      throw new Error('Оберіть відповідального з доступного списку цього об’єкта.');
+      throw new RoutingError('invalidRecipient', 'Оберіть відповідального з доступного списку цього об’єкта.');
     }
     const result = await sb.rpc('sbuild_set_material_request_manager', {
       p_project_id: view.scope.project, p_manager_id: manager,
     });
     requireScope(view.scope);
     if (result.error) throw result.error;
-    if (result.data !== true) throw new Error('Налаштування маршруту не підтверджено.');
+    if (result.data !== true) throw new RoutingError('settingsUnconfirmed', 'Налаштування маршруту не підтверджено.');
   }
 
   async function manuallyAssign(view, request, manager) {
     requireScope(view.scope);
     if (view.scope.role !== 'owner' || !view.candidates.has(manager)) {
-      throw new Error('Оберіть відповідального з доступного списку цього об’єкта.');
+      throw new RoutingError('invalidRecipient', 'Оберіть відповідального з доступного списку цього об’єкта.');
     }
     const result = await sb.rpc('sbuild_manually_assign_material_request', {
       p_project_id: view.scope.project, p_request_id: request, p_manager_id: manager,
     });
     requireScope(view.scope);
     if (result.error) throw result.error;
-    if (result.data !== true) throw new Error('Передачу заявки не підтверджено.');
+    if (result.data !== true) throw new RoutingError('handoffUnconfirmed', 'Передачу заявки не підтверджено.');
   }
 
   async function acknowledge(view, request) {
     requireScope(view.scope);
     if (!view.assignments.some(row => row.request_id === request &&
       row.manager_id === view.scope.actor && row.acknowledged_at == null)) {
-      throw new Error('Підтвердити заявку може лише призначений відповідальний.');
+      throw new RoutingError('notRecipient', 'Підтвердити заявку може лише призначений відповідальний.');
     }
     const result = await sb.rpc('sbuild_acknowledge_material_request_assignment', { p_request_id: request });
     requireScope(view.scope);
     if (result.error) throw result.error;
-    if (result.data !== true) throw new Error('Підтвердження заявки не отримано.');
+    if (result.data !== true) throw new RoutingError('ackUnconfirmed', 'Підтвердження заявки не отримано.');
   }
 
   return { capture, current, allowed, read, save, manuallyAssign, acknowledge, reset: () => { generation++; } };
@@ -92,8 +96,8 @@ export function mountProcurementRouting(sb, root, getContext) {
     if (label) node.textContent = label;
     return node;
   };
-  const translated = (tag, key) => { const node = make(tag); ui.text(node, key); return node; };
-  const renderTime = value => new Date(value).toLocaleString('uk-UA');
+  const translated = (tag, key, params) => { const node = make(tag); ui.text(node, key, params); return node; };
+  const renderTime = value => new Date(value).toLocaleString(({en:'en-GB',ru:'ru-RU'})[doc.documentElement.lang] ?? 'uk-UA');
   const status = make('p');
   status.setAttribute('role', 'status');
   const controls = make('div');
@@ -118,7 +122,7 @@ export function mountProcurementRouting(sb, root, getContext) {
         await operation();
         if (valid()) await refresh(success);
       } catch (error) {
-        if (valid()) ui.plain(status, error?.message || 'Не вдалося зберегти дію.');
+        if (valid()) ui.text(status, error instanceof RoutingError ? error.key : 'saveFailed');
       } finally {
         if (valid()) controls.inert = false;
       }
@@ -140,7 +144,10 @@ export function mountProcurementRouting(sb, root, getContext) {
           return node;
         };
         ui.text(option('', ''), 'noAuto');
-        for (const [id, name] of view.candidates) option(name, id);
+        for (const [id, name] of view.candidates) {
+          const entry = option(id === scope.actor ? '' : name, id);
+          if (id === scope.actor) ui.text(entry, 'ownerSelf');
+        }
         const currentManager = view.route?.manager_id;
         const save = translated('button', 'save');
         if (currentManager && !view.candidates.has(currentManager)) {
@@ -159,7 +166,7 @@ export function mountProcurementRouting(sb, root, getContext) {
         };
         controls.append(form);
       }
-      if (!view.assignments.length) controls.append(make('p', 'Переданих заявок немає.'));
+      if (!view.assignments.length) controls.append(translated('p', 'empty'));
       const refreshPlan = mountProcurementPlan(sb, controls, {
         project: scope.project, assignments: view.assignments, showUnassigned: scope.role === 'owner', isCurrent: valid,
         manualAssignment: scope.role === 'owner' ? {
@@ -171,17 +178,22 @@ export function mountProcurementRouting(sb, root, getContext) {
         const line = make('div');
         const request = row.request;
         const title = request ? [request.material_name, request.quantity + ' ' + request.unit].join(' · ') : row.request_id;
-        const recipient = view.candidates.get(row.manager_id) ?? (row.manager_id === scope.actor ? 'Ви' : row.manager_id);
-        line.append(make('p', title + ' · ' + recipient + ' · Передано ' + renderTime(row.assigned_at)));
+        const recipient = row.manager_id === scope.actor
+          ? translated('span', scope.role === 'owner' ? 'ownerSelf' : 'you')
+          : make('span', view.candidates.get(row.manager_id) ?? row.manager_id);
+        const summary = make('p', title + ' · ');
+        summary.append(recipient, doc.createTextNode(' · '),
+          translated('span', 'handedOff', () => ({ date:renderTime(row.assigned_at) })));
+        line.append(summary);
         if (row.acknowledged_at) {
-          line.append(make('p', 'Прийнято ' + renderTime(row.acknowledged_at)));
+          line.append(translated('p', 'accepted', () => ({ date:renderTime(row.acknowledged_at) })));
         } else if (row.manager_id === scope.actor) {
-          const button = make('button', 'Підтвердити отримання заявки');
+          const button = translated('button', 'acknowledge');
           button.type = 'button';
           button.onclick = () => submit(() => routing.acknowledge(view, row.request_id), 'acknowledged');
           line.append(button);
         } else {
-          line.append(make('p', 'Очікує підтвердження відповідального.'));
+          line.append(translated('p', 'pending'));
         }
         if (request && ['approved', 'ordered', 'delivered'].includes(request.status)) {
           mountMaterialShipments(sb, line, { request: row.request_id, project: scope.project,
@@ -193,7 +205,7 @@ export function mountProcurementRouting(sb, root, getContext) {
         controls.append(line);
       }
     } catch (error) {
-      if (valid()) ui.plain(status, error?.message || 'Не вдалося завантажити маршрут заявок.');
+      if (valid()) ui.text(status, error instanceof RoutingError ? error.key : 'loadFailed');
     }
   }
 
