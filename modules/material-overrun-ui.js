@@ -1,17 +1,21 @@
+import { localizedUi } from './app-language.js';
 import { parseMoney } from './multicurrency.js';
 
-const statuses = { proposed: 'На розгляді', accepted: 'Погоджено', returned: 'Повернуто' };
+const statuses = new Set(['proposed','accepted','returned']);
 const uah = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
 
 export function mountMaterialOverrun(db, container, { project, request, actor, owner, mayPropose, isCurrent }) {
   const doc = container.ownerDocument;
+  const ui = localizedUi(doc,'materialOverrun');
+  const translated = (tag,key) => { const node = element(tag); ui.text(node,key); return node; };
   function element(tag, text = '') {
     const node = doc.createElement(tag);
     node.textContent = text;
     return node;
   }
   function input(form, caption, size) {
-    const label = element('label', caption);
+    const label = element('label');
+    label.append(translated('span',caption));
     const control = element('input');
     Object.assign(control, { required: true, maxLength: size });
     label.append(control);
@@ -23,7 +27,7 @@ export function mountMaterialOverrun(db, container, { project, request, actor, o
   const rows = element('div');
   const status = element('p');
   status.setAttribute('role', 'status');
-  panel.append(element('summary', 'Погодження перевитрати'), status, rows);
+  panel.append(translated('summary', 'title'), status, rows);
   container.append(panel);
   let generation = 0;
   let saving = false;
@@ -34,7 +38,7 @@ export function mountMaterialOverrun(db, container, { project, request, actor, o
     const requestVersion = ++generation;
     const current = () => generation === requestVersion && panel.open && isCurrent();
     rows.replaceChildren();
-    status.textContent = 'Завантажуємо запити…';
+    ui.text(status,'loading');
     try {
       const { data, error } = await db.from('sbuild_material_overrun_history')
         .select('id,extra_cents,currency,reason,status,proposed_by,review_reason')
@@ -45,13 +49,16 @@ export function mountMaterialOverrun(db, container, { project, request, actor, o
         const amount = Number(record.extra_cents);
         if (record.currency !== 'UAH' || !Number.isSafeInteger(amount)) throw new Error();
         const line = element('article');
-        line.append(element('p', [uah.format(amount / 100), statuses[record.status], record.reason].join(' · ')));
+        const detail = element('p', uah.format(amount / 100) + ' · ');
+        detail.append(translated('span', statuses.has(record.status) ? record.status : 'unknown'),
+          doc.createTextNode(' · ' + record.reason));
+        line.append(detail);
         if (record.review_reason) line.append(element('p', record.review_reason));
         if (owner && record.status === 'proposed' && record.proposed_by !== actor) {
           const form = element('form');
-          const reason = input(form, 'Підстава рішення', 1000);
-          for (const [value, label] of [['accepted','Погодити перевитрату'],['returned','Повернути запит']]) {
-            const action = element('button', label);
+          const reason = input(form, 'reviewReason', 1000);
+          for (const [value, label] of [['accepted','approve'],['returned','return']]) {
+            const action = translated('button', label);
             action.value = value;
             form.append(action);
           }
@@ -66,13 +73,15 @@ export function mountMaterialOverrun(db, container, { project, request, actor, o
         }
         rows.append(line);
       }
-      status.textContent = message || (data.length ? '' : 'Запитів на перевитрату немає.');
+      if (message) ui.text(status,message);
+      else if (data.length) ui.clear(status);
+      else ui.text(status,'empty');
       if (!mayPropose) return;
       const form = element('form');
-      const amount = input(form, 'Додаткові витрати, грн', 16);
+      const amount = input(form, 'amount', 16);
       amount.inputMode = 'decimal';
-      const reason = input(form, 'Підстава перевитрати', 1000);
-      form.append(element('button', 'Подати запит на перевитрату'));
+      const reason = input(form, 'reason', 1000);
+      form.append(translated('button', 'submit'));
       form.onsubmit = event => {
         event.preventDefault();
         if (!current() || !reason.value.trim()) return;
@@ -80,7 +89,7 @@ export function mountMaterialOverrun(db, container, { project, request, actor, o
         try { cents = Number(parseMoney(amount.value, 'UAH').minor); }
         catch { cents = null; }
         if (!Number.isSafeInteger(cents) || cents <= 0) {
-          status.textContent = 'Вкажіть додаткову суму до двох знаків після коми.';
+          ui.text(status,'invalid');
           return;
         }
         const values = { p_request_id: request, p_extra_cents: cents, p_reason: reason.value.trim() };
@@ -90,7 +99,7 @@ export function mountMaterialOverrun(db, container, { project, request, actor, o
       };
       rows.append(form);
     } catch {
-      if (current()) status.textContent = 'Не вдалося завантажити запити.';
+      if (current()) ui.text(status,'loadFailed');
     }
   }
 
@@ -104,9 +113,9 @@ export function mountMaterialOverrun(db, container, { project, request, actor, o
       if (!current()) return;
       if (result.error || result.data !== values.p_id) throw new Error();
       pending = undefined;
-      await load('Рішення або запит збережено.');
+      await load('saved');
     } catch {
-      if (current()) status.textContent = 'Не вдалося підтвердити запис. Повторіть спробу.';
+      if (current()) ui.text(status,'unconfirmed');
     } finally {
       saving = false;
     }

@@ -1,3 +1,4 @@
+import { localizedUi } from './app-language.js';
 function approvedRequests(assignments) {
   return new Map(assignments.filter(row => row.request &&
     ['approved', 'ordered', 'delivered'].includes(row.request.status)).map(row => [row.request_id, row.request]));
@@ -46,9 +47,15 @@ export function groupSupplierDeliveries(assignments, shipments) {
 export function mountProcurementPlan(db, container, { project, assignments, showUnassigned, isCurrent, manualAssignment }) {
   if (!assignments.length && !showUnassigned) return () => {};
   const doc = container.ownerDocument;
+  const ui = localizedUi(doc, 'procurementPlan');
+  const translated = (tag, key) => {
+    const node = doc.createElement(tag);
+    ui.text(node, key);
+    return node;
+  };
+  const cleanOption = new Map([['planned','planned'],['in_transit','inTransit'],['delivered','delivered']]);
   const panel = doc.createElement('details');
-  const summary = doc.createElement('summary');
-  summary.textContent = 'План закупівель';
+  const summary = translated('summary', 'title');
   const output = doc.createElement('div');
   panel.append(summary, output);
   container.append(panel);
@@ -57,7 +64,7 @@ export function mountProcurementPlan(db, container, { project, assignments, show
     const ticket = ++revision;
     if (!panel.open || !isCurrent()) return;
     const valid = () => ticket === revision && panel.open && isCurrent();
-    output.textContent = 'Завантажуємо план…';
+    output.replaceChildren(translated('p', 'loading'));
     try {
       const fields = 'id,request_id,supplier_name,delivery_on,priority,status';
       const query = columns => db.from('sbuild_material_shipments').select(columns)
@@ -81,30 +88,34 @@ export function mountProcurementPlan(db, container, { project, assignments, show
         ? approved.data.filter(row => !assigned.has(row.id)) : null;
       const line = row => row.material_name + ' · ' + row.quantity + ' ' + row.unit;
       output.replaceChildren();
-      for (const [heading, lines] of [
-        ['Очікувані доставки', upcoming.map(row => [row.delivery_on, row.material, row.supplier_name,
-          row.priority === 'urgent' ? 'термінова' : 'звичайна'].join(' · '))],
-        ['Заявки без плану доставки', unscheduled.map(line)],
-        ...(showUnassigned ? [['Погоджені заявки без відповідального',
-          unassigned ?? ['Не вдалося повністю завантажити погоджені заявки.']]] : []),
+      for (const [heading, lines, emptyKey = 'empty'] of [
+        ['upcoming', upcoming],
+        ['unscheduled', unscheduled],
+        ...(showUnassigned ? [['unassigned', unassigned ?? [], unassigned ? 'empty' : 'unassignedFailed']] : []),
       ]) {
-        const title = doc.createElement('h4');
-        title.textContent = heading;
+        const title = translated('h4', heading);
         const list = doc.createElement('ul');
-        for (const entry of lines.length ? lines : ['Немає записів.']) {
+        for (const entry of lines.length ? lines : [null]) {
           const row = doc.createElement('li');
           const description = doc.createElement('span');
-          description.textContent = typeof entry === 'string' ? entry : line(entry);
+          if (!entry) ui.text(description,emptyKey);
+          else if (heading === 'upcoming') {
+            description.append(doc.createTextNode([entry.delivery_on,entry.material,entry.supplier_name].join(' · ')+' · '));
+            const priority=doc.createElement('span');
+            localizedUi(doc,'shipmentUi').text(priority,entry.priority==='urgent'?'urgent':'standard');
+            description.append(priority);
+          } else description.textContent = line(entry);
           row.append(description);
-          if (typeof entry !== 'string' && manualAssignment) {
+          if (entry && heading === 'unassigned' && manualAssignment) {
             const label = doc.createElement('label');
-            label.textContent = 'Відповідальний за заявку';
+            label.append(translated('span','recipient'));
             const select = doc.createElement('select');
-            select.append(new Option('Оберіть відповідального', ''));
+            const defaultOption = new Option('', '');
+            ui.text(defaultOption,'choose');
+            select.append(defaultOption);
             for (const [id, name] of manualAssignment.candidates) select.append(new Option(name, id));
-            const button = doc.createElement('button');
+            const button = translated('button','assign');
             button.type = 'button';
-            button.textContent = 'Передати заявку';
             button.disabled = true;
             select.onchange = () => { button.disabled = !select.value; };
             button.onclick = () => {
@@ -118,10 +129,8 @@ export function mountProcurementPlan(db, container, { project, assignments, show
         output.append(title, list);
       }
       const history = doc.createElement('details');
-      const title = doc.createElement('summary');
-      title.textContent = 'Історія постачальників';
+      const title = translated('summary','history');
       history.append(title);
-      const states = { planned: 'Заплановано', in_transit: 'У дорозі', delivered: 'Доставлено' };
       const groups = groupSupplierDeliveries(assignments, data);
       for (const { supplier, deliveries } of groups) {
         const vendor = doc.createElement('details');
@@ -130,21 +139,23 @@ export function mountProcurementPlan(db, container, { project, assignments, show
         const rows = doc.createElement('ul');
         for (const { day, material, status, supplier: recordedName } of deliveries) {
           const item = doc.createElement('li');
-          item.textContent = [day, material, states[status] ?? 'Статус невідомий',
-            recordedName !== supplier ? recordedName : null].filter(Boolean).join(' · ');
+          item.append(doc.createTextNode([day, material].filter(Boolean).join(' · ') + ' · '));
+          const state = doc.createElement('span');
+          if (cleanOption.has(status)) localizedUi(doc,'shipmentUi').text(state,cleanOption.get(status));
+          else ui.text(state,'unknown');
+          item.append(state);
+          if (recordedName && recordedName !== supplier) item.append(doc.createTextNode(' · ' + recordedName));
           rows.append(item);
         }
         vendor.append(label, rows);
         history.append(vendor);
       }
       if (!groups.length) {
-        const empty = doc.createElement('p');
-        empty.textContent = 'Доставок постачальників поки немає.';
-        history.append(empty);
+        history.append(translated('p','emptyHistory'));
       }
       output.append(history);
     } catch {
-      if (valid()) output.textContent = 'Не вдалося повністю завантажити план. Відкрийте розділ повторно або перегляньте окремі заявки.';
+      if (valid()) output.replaceChildren(translated('p','failed'));
     }
   }
   panel.ontoggle = refresh;
