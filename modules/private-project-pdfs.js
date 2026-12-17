@@ -59,6 +59,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
   const nextPage = panel.querySelector('[data-pdf-next]');
   const attempts = new Map();
   let context = null;
+  let openSequence = 0;
 
   function scope() {
     const value = getScope();
@@ -113,17 +114,19 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     ui.text(open,'open');
     open.onclick = async () => {
       if (!current(expected,row.room_id)) return;
+      const sequence = ++openSequence;
+      const activeOpen = () => sequence === openSequence && current(expected,row.room_id);
       open.disabled = true;
       try {
         const { data,error } = await sb.storage.from(bucket).download(row.storage_path);
-        if (!current(expected,row.room_id)) return;
+        if (!activeOpen()) return;
         if (error) throw error;
         const blob = await verifiedPdf(data);
         if (blob.size !== Number(row.file_size)) throw new Error('PDF size does not match registration');
-        if (!current(expected,row.room_id)) return;
+        if (!activeOpen()) return;
         await onOpen({ blob,id:row.id,projectId:row.project_id,roomId:row.room_id,title:row.title });
       } catch {
-        if (current(expected,row.room_id)) ui.text(status,'openFailed');
+        if (activeOpen()) ui.text(status,'openFailed');
       } finally {
         open.disabled = false;
       }

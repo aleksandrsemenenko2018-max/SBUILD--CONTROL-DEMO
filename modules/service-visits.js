@@ -138,9 +138,14 @@ export function mountServiceVisits({ sb, panel, getState }) {
     }));
   }
 
-  const refresh = () => load().catch(() => {
-    label(feedback,'loadProjects');
-  });
+  function refresh() {
+    const actor = getState().user?.id;
+    const completion = load();
+    const request = sequence;
+    return completion.catch(() => {
+      if (request === sequence && getState().user?.id === actor) label(feedback,'loadProjects');
+    });
+  }
 
   async function write(button, rpc, params, onSuccess) {
     const context = current;

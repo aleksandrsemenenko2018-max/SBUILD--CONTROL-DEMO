@@ -279,3 +279,29 @@ test('a lost PDF room cannot silently turn an unsaved upload into a project-wide
     assert.equal(actions.register[0].params.p_room_id,null);
   });
 });
+
+for (const [outcome, priorBytes] of [
+  ['valid older download', '%PDF-1.4 previous synthetic drawing'],
+  ['invalid older download', 'invalid previous synthetic drawing'],
+]) {
+  test('same-project PDF keeps the latest selection after ' + outcome, async () => {
+    await withPdfCabinet(async page => {
+      await page.evaluate(async ({siteA, priorBytes}) => {
+        window.configuration.holdPath=window.addPdf(siteA,'000000000901','Попередній план',priorBytes);
+        window.addPdf(siteA,'000000000902','Новий план','%PDF-1.4 latest synthetic drawing');
+        await window.setScope(siteA,'worker');
+      }, {siteA,priorBytes});
+      const button = title => page.getByRole('listitem').filter({hasText:title}).getByRole('button',{name:'Відкрити PDF'});
+      await button('Попередній план').click();
+      await page.waitForFunction(() => typeof window.releaseDownload === 'function');
+      await button('Новий план').click();
+      await page.waitForFunction(() => window.events.opens.length === 1);
+      await page.evaluate(() => window.releaseDownload());
+      await page.waitForFunction(() => ![...document.querySelectorAll('#pdfs li')].find(row =>
+        row.textContent.includes('Попередній план')).querySelector('button').disabled);
+      assert.deepEqual(await page.evaluate(() => window.events.opens.map(row => row.title)),['Новий план']);
+      assert.doesNotMatch(await page.getByRole('status').textContent(), /Не вдалося відкрити підтверджений PDF/);
+      assert.equal(await page.evaluate(() => window.events.downloads.length),2);
+    });
+  });
+}
