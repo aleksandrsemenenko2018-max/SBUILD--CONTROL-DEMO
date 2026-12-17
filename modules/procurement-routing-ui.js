@@ -1,3 +1,4 @@
+import { localizedUi } from './app-language.js';
 import { mountMaterialOverrun } from './material-overrun-ui.js';
 import { mountProcurementPlan } from './procurement-plan.js';
 import { mountMaterialShipments } from './material-shipment-ui.js';
@@ -85,16 +86,18 @@ export function createProcurementRouting(sb, getContext) {
 export function mountProcurementRouting(sb, root, getContext) {
   const routing = createProcurementRouting(sb, getContext);
   const doc = root.ownerDocument;
+  const ui = localizedUi(doc, 'procurementRouting');
   const make = (tag, label) => {
     const node = doc.createElement(tag);
     if (label) node.textContent = label;
     return node;
   };
+  const translated = (tag, key) => { const node = make(tag); ui.text(node, key); return node; };
   const renderTime = value => new Date(value).toLocaleString('uk-UA');
   const status = make('p');
   status.setAttribute('role', 'status');
   const controls = make('div');
-  root.append(make('h3', 'Передача погоджених заявок'), status, controls);
+  root.append(translated('h3', 'title'), status, controls);
   let refreshNumber = 0;
 
   async function refresh(message = '') {
@@ -104,18 +107,18 @@ export function mountProcurementRouting(sb, root, getContext) {
     controls.replaceChildren();
     controls.inert = false;
     root.hidden = !routing.allowed(scope);
-    status.textContent = root.hidden ? '' : 'Завантаження…';
+    if (root.hidden) ui.clear(status); else ui.text(status, 'loading');
     if (root.hidden) return;
 
     async function submit(operation, success) {
       if (!valid() || controls.inert) return;
       controls.inert = true;
-      status.textContent = 'Збереження…';
+      ui.text(status, 'saving');
       try {
         await operation();
         if (valid()) await refresh(success);
       } catch (error) {
-        if (valid()) status.textContent = error?.message || 'Не вдалося зберегти дію.';
+        if (valid()) ui.plain(status, error?.message || 'Не вдалося зберегти дію.');
       } finally {
         if (valid()) controls.inert = false;
       }
@@ -124,10 +127,11 @@ export function mountProcurementRouting(sb, root, getContext) {
     try {
       const view = await routing.read(scope);
       if (!valid()) return;
-      status.textContent = message;
+      if (message) ui.text(status, message); else ui.clear(status);
       if (scope.role === 'owner') {
         const form = make('form');
-        const label = make('label', 'Відповідальний за нові погоджені заявки');
+        const label = make('label');
+        label.append(translated('span', 'manager'));
         const select = make('select');
         const option = (name, value) => {
           const node = make('option', name);
@@ -135,12 +139,14 @@ export function mountProcurementRouting(sb, root, getContext) {
           select.append(node);
           return node;
         };
-        option('Без автоматичної передачі', '');
+        ui.text(option('', ''), 'noAuto');
         for (const [id, name] of view.candidates) option(name, id);
         const currentManager = view.route?.manager_id;
-        const save = make('button', 'Зберегти налаштування');
+        const save = translated('button', 'save');
         if (currentManager && !view.candidates.has(currentManager)) {
-          option('Поточний відповідальний відсутній у списку', currentManager).disabled = true;
+          const unavailable = option('', currentManager);
+          ui.text(unavailable, 'missingManager');
+          unavailable.disabled = true;
           save.disabled = true;
         }
         select.value = currentManager ?? '';
@@ -149,7 +155,7 @@ export function mountProcurementRouting(sb, root, getContext) {
         form.append(label, save);
         form.onsubmit = event => {
           event.preventDefault();
-          void submit(() => routing.save(view, select.value || null), 'Налаштування збережено.');
+          void submit(() => routing.save(view, select.value || null), 'saved');
         };
         controls.append(form);
       }
@@ -158,7 +164,7 @@ export function mountProcurementRouting(sb, root, getContext) {
         project: scope.project, assignments: view.assignments, showUnassigned: scope.role === 'owner', isCurrent: valid,
         manualAssignment: scope.role === 'owner' ? {
           candidates: view.candidates,
-          submit: (request, manager) => submit(() => routing.manuallyAssign(view, request, manager), 'Заявку передано.'),
+          submit: (request, manager) => submit(() => routing.manuallyAssign(view, request, manager), 'assigned'),
         } : null,
       });
       for (const row of view.assignments) {
@@ -172,7 +178,7 @@ export function mountProcurementRouting(sb, root, getContext) {
         } else if (row.manager_id === scope.actor) {
           const button = make('button', 'Підтвердити отримання заявки');
           button.type = 'button';
-          button.onclick = () => submit(() => routing.acknowledge(view, row.request_id), 'Отримання підтверджено.');
+          button.onclick = () => submit(() => routing.acknowledge(view, row.request_id), 'acknowledged');
           line.append(button);
         } else {
           line.append(make('p', 'Очікує підтвердження відповідального.'));
@@ -187,7 +193,7 @@ export function mountProcurementRouting(sb, root, getContext) {
         controls.append(line);
       }
     } catch (error) {
-      if (valid()) status.textContent = error?.message || 'Не вдалося завантажити маршрут заявок.';
+      if (valid()) ui.plain(status, error?.message || 'Не вдалося завантажити маршрут заявок.');
     }
   }
 
@@ -195,7 +201,7 @@ export function mountProcurementRouting(sb, root, getContext) {
     routing.reset();
     refreshNumber++;
     controls.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     root.hidden = true;
   }
 
