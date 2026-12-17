@@ -1,4 +1,4 @@
-import { getAppLanguage, localizedUi } from './app-language.js';
+import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
 import { isStorageObjectPath, pdfPreviewBlob } from './upload-safety.js';
 
 const bucket = 'sbuild-project-pdfs';
@@ -125,6 +125,11 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
         if (blob.size !== Number(row.file_size)) throw new Error('PDF size does not match registration');
         if (!activeOpen()) return;
         await onOpen({ blob,id:row.id,projectId:row.project_id,roomId:row.room_id,title:row.title });
+        if (activeOpen()) {
+          const failed = getAppLanguage(panel.ownerDocument)?.translate('privatePdf.openFailed')
+            ?? translateAppText('uk', 'privatePdf.openFailed');
+          if (status.textContent === failed) ui.clear(status);
+        }
       } catch {
         if (activeOpen()) ui.text(status,'openFailed');
       } finally {

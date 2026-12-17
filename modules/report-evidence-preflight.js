@@ -1,14 +1,17 @@
+import { localizedUi } from './app-language.js';
+
 const evidenceLabels = {
-  has_linked_checklist: 'Пов’язаний чекліст',
-  linked_checklists_approved: 'Усі пов’язані чеклісти погоджено',
-  has_registered_work_photo: 'Є зареєстроване фото',
-  has_unresolved_linked_defect: 'Є невиправлений пов’язаний дефект',
+  has_linked_checklist: 'checklist',
+  linked_checklists_approved: 'approved',
+  has_registered_work_photo: 'photo',
+  has_unresolved_linked_defect: 'defect',
 };
 
 export function mountReportEvidencePreflight(sb, parent, report, canRead) {
+  const ui = localizedUi(parent.ownerDocument ?? document, 'reportEvidence');
   const panel = document.createElement('details');
   const title = document.createElement('summary');
-  title.textContent = 'Комплектність доказів';
+  ui.text(title, 'heading');
   const result = document.createElement('div');
   result.setAttribute('role', 'status');
   panel.append(title, result);
@@ -17,8 +20,9 @@ export function mountReportEvidencePreflight(sb, parent, report, canRead) {
   panel.addEventListener('toggle', async () => {
     const current = ++request;
     result.replaceChildren();
+    ui.clear(result);
     if (!panel.open || !canRead()) return;
-    result.textContent = 'Завантаження…';
+    ui.text(result, 'loading');
     try {
       const { data, error } = await sb.rpc('sbuild_report_evidence_preflight', {
         p_project_id: report.project_id,
@@ -29,19 +33,21 @@ export function mountReportEvidencePreflight(sb, parent, report, canRead) {
       const entries = Object.entries(evidenceLabels);
       if (error || !facts || entries.some(([key]) => typeof facts[key] !== 'boolean') ||
           (facts.linked_checklists_approved && !facts.has_linked_checklist)) {
-        result.textContent = 'Комплектність доказів недоступна. Закрийте й відкрийте розділ, щоб повторити перевірку.';
+        ui.text(result, 'unavailable');
         return;
       }
       const list = document.createElement('ul');
       for (const [key, label] of entries) {
         const item = document.createElement('li');
-        item.textContent = `${label} — ${facts[key] ? 'так' : 'ні'}`;
+        ui.text(item, 'line', translate => ({ name:translate('reportEvidence.'+label),
+          message:translate('reportEvidence.'+(facts[key] ? 'yes' : 'no')) }));
         list.append(item);
       }
+      ui.clear(result);
       result.replaceChildren(list);
     } catch {
       if (current === request && panel.open && canRead()) {
-        result.textContent = 'Комплектність доказів недоступна. Закрийте й відкрийте розділ, щоб повторити перевірку.';
+        ui.text(result, 'unavailable');
       }
     }
   });
