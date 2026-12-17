@@ -75,7 +75,7 @@ test('pinned private acceptance preflight pairs bytes, schema and synthetic role
    const {pathname,searchParams}=new URL(req.url,'https://127.0.0.1');
    seen.push({virtual,pathname,method:req.method});
    if(virtual===preview&&req.method==='GET'&&files.has(pathname)){
-    res.setHeader('Content-Type',pathname.endsWith('.html')?'text/html':'application/json');
+    res.setHeader('Content-Type',pathname.endsWith('.html')?'text/html':pathname.endsWith('.js')?'text/javascript':'application/json');
     res.end(corrupt&&pathname==='/modules/new.js'?wrongBody:files.get(pathname));
     return;
    }

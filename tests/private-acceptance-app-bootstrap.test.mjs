@@ -47,7 +47,7 @@ test('pinned app cannot be verified when its direct bootstrap modules are missin
         requests.push(file);
         const body=file==='sbuild-build-manifest.json'?manifestBytes:content[file];
         assert.notEqual(body,undefined);
-        return new Response(body,{headers:file.endsWith('.js')?{'content-type':'text/javascript'}:undefined});
+        return new Response(body,{headers:{'content-type':file.endsWith('.html')?'text/html':file.endsWith('.js')?'text/javascript':'application/json'}});
       }
     });
   }
@@ -99,7 +99,7 @@ test('the bytes of a boot module are not enough if the HTTPS response will not e
     reads.push(path);
     const body=path==='sbuild-build-manifest.json'?manifestBytes:files[path];
     assert.notEqual(body,undefined);
-    return new Response(body,{headers:{'content-type':path.endsWith('vendor-supabase.js')?type:'text/html'}});
+    return new Response(body,{headers:{'content-type':path.endsWith('vendor-supabase.js')?type:path.endsWith('.js')?'text/javascript':'text/html'}});
   }};
   const wrong=await preflightPrivateAcceptance(input,options);
   assert.equal(wrong.code,'APP_BOOTSTRAP_UNUSABLE_MIME');

@@ -111,8 +111,13 @@ export async function preflightPrivateAcceptance(raw, {
     await getPinned(request,manifestUrl,{bytes:manifestBytes.length,sha256:raw.expectedManifestSha256});
     for(const file of files){
       const url=new URL(file.path,preview),record=await getPinned(request,url,file);
+      const mime=contentType(record.headers);
+      if(((file.path==='app.html'||file.path===recoveryPage)&&mime!=='text/html') ||
+         (file.path==='service-worker.js'&&!javascriptMime.test(mime))){
+        return {...blocked('REQUIRED_ENTRYPOINT_UNUSABLE_MIME'),invalidMimeFiles:[file.path]};
+      }
       if(file.path.endsWith('.js')){
-        scriptTypes.set(file.path,contentType(record.headers));
+        scriptTypes.set(file.path,mime);
       }
       if(!file.path.endsWith('.png')){
         const content=record.bytes.toString('utf8');

@@ -103,7 +103,8 @@ test('artifact-only preflight needs no credentials or schema and cannot contact 
       const path = url.pathname.slice(1);
       const body = path === 'sbuild-build-manifest.json' ? manifestBytes : files[path];
       assert.notEqual(body, undefined);
-      return new Response(body);
+      return new Response(body,{headers:{'content-type':
+        path.endsWith('.html')?'text/html':path.endsWith('.js')?'text/javascript':'application/json'}});
     },
   };
   const result = await preflightPrivateAcceptance(raw, options);
@@ -148,11 +149,58 @@ test('pinned manifest and application assets require a complete HTTP 200 respons
       const bytes = path==='sbuild-build-manifest.json' ? manifestBytes : files[path];
       assert.notEqual(bytes,undefined);
       return new Response(bytes,{status:path===partial ? 206 : 200,
-        headers:{'content-type':path.endsWith('.js') ? 'text/javascript' : 'text/plain'}});
+        headers:{'content-type':path.endsWith('.html')?'text/html':path.endsWith('.js')?'text/javascript':'text/plain'}});
     }});
     assert.equal(result.code,'ARTIFACT_NOT_MATCHED',partial+' must stop even with matching bytes');
     assert.equal(result.ready,false);
     assert.equal(result.artifactVerified,undefined);
     assert.equal(seen.at(-1),partial,'no further requests after a partial required response');
+  }
+});
+
+test('byte-exact password recovery and service worker also require usable MIME', async () => {
+  const preview='https://mime-fixture.example.invalid';
+  const authOrigin='https://abcdefghijklmnopqrst.supabase.co';
+  const publishableKey='sb_publishable_synthetic_entrypoint_mime';
+  const gitSha='a'.repeat(40);
+  const files={
+    'app.html':'<!doctype html><form id="login"></form><!-- '+authOrigin+' '+publishableKey+' -->',
+    'sbuild-config.json':'{"supabase_project":"abcdefghijklmnopqrst"}',
+    'manifest.webmanifest':'{}',
+    'password-reset.html':`<!doctype html><script type="module">
+    import { mountPasswordRecovery } from './modules/password-recovery.js?v=2';
+    </script>`,
+    'modules/password-recovery.js':'export const mountPasswordRecovery = () => {};',
+    'service-worker.js':'/* pinned but not necessarily served as JavaScript */',
+  };
+  const manifestBytes=Buffer.from(JSON.stringify({version:1,sourceSha:gitSha,files:
+    Object.entries(files).map(([path,body])=>({path,bytes:Buffer.byteLength(body),sha256:sha256(body)}))}));
+  const config={preview:preview+'/app.html',authOrigin,publishableKey,gitSha,syntheticOnly:true,
+    expectedAppSha256:sha256(files['app.html']),expectedManifestSha256:sha256(manifestBytes)};
+  const seen=[];
+  let wrongPath;
+  const options={manifestBytes,artifactOnly:true,async request(url,params){
+    assert.equal(url.origin,preview);
+    assert.equal(params.redirect,'error');
+    const path=url.pathname.slice(1);
+    const body=path==='sbuild-build-manifest.json'?manifestBytes:files[path];
+    assert.notEqual(body,undefined);
+    seen.push(path+url.search);
+    const mime=path===wrongPath?'application/octet-stream':path.endsWith('.html')?'text/html; charset=utf-8':
+      path==='service-worker.js'?'application/javascript; charset=utf-8':path.endsWith('.js')?'text/javascript; charset=utf-8':'application/json';
+    return new Response(body,{status:200,headers:{'content-type':mime}});
+  }};
+  const good=await preflightPrivateAcceptance(config,options);
+  assert.equal(good.artifactVerified,true);
+  assert.equal(good.verifiedFiles,Object.keys(files).length);
+  assert.equal(good.ready,false);
+  assert.ok(seen.includes('modules/password-recovery.js?v=2'));
+  for (const candidate of ['password-reset.html','service-worker.js']) {
+    wrongPath=candidate;
+    const failures=await preflightPrivateAcceptance(config,options);
+    assert.equal(failures.code,'REQUIRED_ENTRYPOINT_UNUSABLE_MIME');
+    assert.deepEqual(failures.invalidMimeFiles,[candidate]);
+    assert.equal(failures.artifactVerified,undefined);
+    assert.equal(failures.ready,false);
   }
 });

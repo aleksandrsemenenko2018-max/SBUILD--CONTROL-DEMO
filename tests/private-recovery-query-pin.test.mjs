@@ -36,7 +36,7 @@ test('private recovery requires the exact versioned script as usable HTTPS JavaS
     });
    }
    assert.ok(Object.hasOwn(files,path));
-   return new Response(files[path],{headers:{'content-type':path.endsWith('.js')&&!(mode==='bare-mime'&&path===recovery)?'text/javascript':'text/plain'}});
+   return new Response(files[path],{headers:{'content-type':path.endsWith('.js')&&!(mode==='bare-mime'&&path===recovery)?'text/javascript':path.endsWith('.html')?'text/html':'text/plain'}});
   },
  });
  for(const mode of ['bytes','mime','redirect','partial','bare-mime']){
