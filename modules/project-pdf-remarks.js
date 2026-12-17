@@ -107,6 +107,7 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
   let lastActor;
   let loadRequest = 0;
   let placement = false;
+  let cursor;
   let corner;
   let draft;
   let rendered = [];
@@ -135,7 +136,8 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
   function paint(expected) {
     expected.overlay.replaceChildren();
     const marks = [...rendered, ...(draft ? [{ ...draft, temporary: true }] : []),
-      ...(corner ? [{ ...corner, temporary: true }] : [])];
+      ...(corner ? [{ ...corner, temporary: true }] : []),
+      ...(cursor ? [{ ...cursor, temporary: true, keyboardCursor: true }] : [])];
     const labels = new Map(zones(access()).map(zone => [zone.id, zone.name]));
     for (const item of marks) {
       const mark = document.createElement('span');
@@ -144,6 +146,7 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
         boxSizing: 'border-box', border: '2px solid ' + (item.temporary ? '#e7b85f' : '#b64235'),
         backgroundColor: item.temporary ? '#e7b85f38' : '#b6423538',
       });
+      if (item.keyboardCursor) mark.style.outline = '2px dashed #181818';
       if (item.width != null) {
         mark.style.width = item.width * 100 + '%';
         mark.style.height = item.height * 100 + '%';
@@ -210,7 +213,7 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
 
   function clearPlacement() {
     placement = false;
-    corner = draft = null;
+    cursor = corner = draft = null;
   }
 
   function detach() {
@@ -274,40 +277,73 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
     return refresh(context);
   }
 
-  function pick(event) {
-    const expected = context;
-    if (!placement || !current(expected, true) || attempts.has(key(expected))) return;
-    const point = normalizePdfPoint(expected.frame.getBoundingClientRect(), event.clientX, event.clientY);
-    if (!point) return;
+  function canPlace(expected) {
+    return placement && current(expected, true) && !attempts.has(key(expected));
+  }
+  function announceCursor() {
+    const part = kind.value === 'point' ? 'Point' : corner ? 'Second' : 'First';
+    ui.text(status, 'keyboard' + part, { x:Math.round(cursor.x * 100), y:Math.round(cursor.y * 100) });
+  }
+  function selectPoint(expected, point) {
     if (kind.value === 'area' && !corner) {
       corner = point;
-      ui.text(status, 'opposite');
+      if (cursor) announceCursor(); else ui.text(status, 'opposite');
     } else {
       draft = pdfRemarkGeometry(point, corner);
       if (!draft) {
         ui.text(status, 'cornerInvalid');
         return;
       }
-      corner = null;
+      cursor = corner = null;
       placement = false;
       ui.text(status, 'selected');
     }
     paint(expected);
     controlState(expected);
   }
-
-  place.onclick = () => {
+  function pick(event) {
+    const expected = context;
+    if (!canPlace(expected)) return;
+    const point = normalizePdfPoint(expected.frame.getBoundingClientRect(), event.clientX, event.clientY);
+    if (!point) return;
+    cursor = null;
+    selectPoint(expected, point);
+  }
+  place.onclick = event => {
     if (!current(context, true) || attempts.has(key(context))) return;
     const wasPlacing = placement;
     clearPlacement();
     placement = !wasPlacing;
-    if (placement) ui.text(status, kind.value === 'area' ? 'firstCorner' : 'pickPoint');
+    if (placement && event.detail === 0) {
+      cursor = { x:.5, y:.5 };
+      announceCursor();
+    } else if (placement) ui.text(status, kind.value === 'area' ? 'firstCorner' : 'pickPoint');
     else ui.clear(status);
     paint(context);
     controlState(context);
   };
   place.onkeydown = event => {
-    if (event.key === 'Escape' && placement) place.click();
+    if (!canPlace(context)) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      clearPlacement();
+      ui.clear(status);
+      paint(context);
+      controlState(context);
+      return;
+    }
+    const directions = { ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1] };
+    if (Object.hasOwn(directions, event.key)) {
+      event.preventDefault();
+      const [dx,dy] = directions[event.key];
+      const move = (value, delta) => Math.max(0, Math.min(1, (grid(value) + delta * 20000) / coordinateScale));
+      cursor = { x:move(cursor?.x ?? .5, dx), y:move(cursor?.y ?? .5, dy) };
+      announceCursor();
+      paint(context);
+    } else if (event.key === 'Enter' && cursor) {
+      event.preventDefault();
+      if (!event.repeat) selectPoint(context, cursor);
+    }
   };
   kind.onchange = () => {
     if (!current(context, true) || attempts.has(key(context))) return;
