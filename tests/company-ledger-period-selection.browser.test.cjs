@@ -47,3 +47,59 @@ test('the desktop company ledger never puts stale totals under newer dates',asyn
     flow.assertClean();
   }finally{await flow.context.close();await browser.close();}
 });
+
+test('desktop ledger keeps amount headings visible while keyboard paging reaches totals',async()=>{
+  const {readFileSync}=require('node:fs');
+  const {join}=require('node:path');
+  const app=readFileSync(join(__dirname,'..','app.html'),'utf8');
+  const css=app.split('\n').filter(line=>line.startsWith('[data-company-ledger-result]') ||
+    line.startsWith('@media') && line.includes('[data-company-ledger-result]')).join('\n');
+  const regionMarkup=app.match(/<div data-company-ledger-result[^>]*><\/div>/)?.[0];
+  assert.ok(regionMarkup);
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No API call to live services expected');},{viewport:{width:1280,height:800}});
+  try{
+    const {page}=flow;
+    const url=siteOrigin+'/qa-ledger-keyboard.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html>
+      <style>:root{--surface:white} ${css}</style><details open><summary>Ledger</summary>
+      <form><label>From<input type="date" name="from" required></label>
+      <label>To<input type="date" name="to" required></label><button type="submit">Read ledger</button></form>
+      <p role="status"></p>${regionMarkup}</details>`}));
+    await page.goto(url);
+    await page.evaluate(async()=>{
+      const {mountCompanyRecordedLedger}=await import('/modules/company-recorded-ledger.js');
+      window.reads=[];
+      const data=Array.from({length:80},(_,i)=>({currency:'UAH',project_id:'qa-'+i,project_name:'Об’єкт '+(i+1),
+        charged_cents:'12501',paid_cents:'10000',advance_cents:'0',refunded_cents:'0',transport_cents:'0'}));
+      const db={async rpc(name,params,options){window.reads.push({name,params,options});return {data};}};
+      mountCompanyRecordedLedger(db,document.querySelector('details'),()=>'qa-owner').sync();
+      document.querySelector('details').open=true;
+    });
+    await page.getByLabel('From').fill('2026-06-01'); await page.getByLabel('To').fill('2026-06-30');
+    const read=page.getByRole('button',{name:'Read ledger'});
+    await read.click();
+    const region=page.getByRole('region',{name:'Проведені операції компанії',exact:true});
+    assert.equal(await region.getByRole('columnheader').count(),6);
+    await read.focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await region.evaluate(el=>el===document.activeElement),true);
+    assert.equal(await region.evaluate(el=>el.scrollHeight>el.clientHeight),true,'ledger needs an internal desktop scroll region');
+    await page.keyboard.press('PageDown');
+    await page.waitForFunction(()=>document.querySelector('[data-company-ledger-result]').scrollTop>0);
+    const header=region.getByRole('columnheader').first();
+    assert.ok(await header.evaluate(el=>Math.abs(el.getBoundingClientRect().top-
+      el.closest('[data-company-ledger-result]').getBoundingClientRect().top)<3));
+    await page.keyboard.press('End');
+    await page.waitForFunction(()=>{
+      const el=document.querySelector('[data-company-ledger-result]');
+      return el.scrollHeight-el.clientHeight-el.scrollTop<3;
+    });
+    assert.equal(await region.getByRole('rowheader',{name:'Об’єкт 80',exact:true}).count(),1);
+    assert.match(await region.locator('tfoot').innerText(),/10\s?000,80/);
+    assert.deepEqual(await page.evaluate(()=>window.reads),[
+      {name:'sbuild_owner_company_ledger_period',params:{p_from:'2026-06-01',p_to:'2026-06-30'},options:{get:true}}
+    ]);
+    flow.assertClean();
+  }finally{await flow.context.close();await browser.close();}
+});

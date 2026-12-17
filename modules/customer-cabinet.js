@@ -116,9 +116,20 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
           caption.textContent = 'Прихована робота · ' + String(time).slice(0, 10);
           const src = URL.createObjectURL(blob);
           urls.push(src);
+          image.addEventListener('error', () => {
+            if (!current()) return;
+            // A valid PNG signature does not guarantee decodable image bytes.
+            item.remove();
+            URL.revokeObjectURL(src);
+            urls = urls.filter(url => url !== src);
+            const hasCopies = archiveList.childElementCount !== 0;
+            if (!hasCopies) clearArchive();
+            archiveNotice.hidden = false;
+            ui.text(archiveNotice, hasCopies ? 'someArchivePhotosUnavailable' : 'archiveUnavailable');
+          }, { once: true });
+          image.loading = 'lazy';
           image.src = src;
           image.alt = caption.textContent;
-          image.loading = 'lazy';
           image.style.maxWidth = '100%';
           item.append(image, caption);
           archiveList.append(item);

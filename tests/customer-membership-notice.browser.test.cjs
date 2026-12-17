@@ -290,3 +290,59 @@ test('a damaged concealed-work copy does not hide another customer photo in the 
     flow.assertClean();
   }finally{await flow.context.close();await browser.close();}
 });
+
+test('customer can open the approved report and sees only decodable photos in its selected project',async()=>{
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No external service expected');});
+  try {
+    const {page}=flow;
+    const url=siteOrigin+'/qa-customer-decodable-archive.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html>
+      <main><select aria-label="Об’єкт"></select><button data-customer-refresh>Оновити</button><p role="status"></p>
+      <div data-customer-reports></div><details data-customer-archive><summary>Архів</summary><div data-archive-photos></div></details>
+      <details data-customer-requests hidden><form><input name="subject"><textarea name="body"></textarea>
+      <button type="submit">Подати</button></form><p role="status"></p><ol></ol></details></main>`}));
+    await page.goto(url);
+    await page.evaluate(async()=>{
+      const {mountCustomerCabinet}=await import('/modules/customer-cabinet.js');
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=2;
+      canvas.getContext('2d').fillRect(0,0,2,2);
+      const valid=canvas.toDataURL('image/png').split(',')[1];
+      const truncated=valid.slice(0,24); // PNG signature and base64 are valid but pixels cannot be decoded.
+      window.calls=[];
+      const db={rpc(name,args,options){
+        window.calls.push([name,args,options?.get]);
+        if(options.get!==true)throw Error('Only reads in this fixture');
+        if(name==='sbuild_customer_visible_projects'||name==='sbuild_customer_hidden_work_projects') {
+          return {data:[{project_id:'qa-project',name:'Об’єкт QA'}]};
+        }
+        if(name==='sbuild_customer_report_snapshots') return {data:[
+          {week_start:'2026-11-23',report:{project:'Об’єкт QA',period:{start:'2026-11-23',end:'2026-11-29'},groups:[
+            ['Кімната',[{date:'2026-11-23',description:'Погоджена робота QA',quantity:'5',unit:'м²',subtotal:2500}]]
+          ]}}]};
+        if(name==='sbuild_customer_hidden_work_archive') return {data:[
+          {image_base64:truncated,granted_at:'2026-06-02T12:00:00Z'},
+          {image_base64:valid,granted_at:'2026-06-01T12:00:00Z'}]};
+        return {data:[]};
+      }};
+      await mountCustomerCabinet({db,panel:document.querySelector('main'),getActor:()=> 'qa-client'}).open();
+    });
+    const archive=page.locator('[data-customer-archive]');
+    await archive.locator('summary').click();
+    await page.waitForFunction(()=>[...document.querySelectorAll('[data-archive-photos] img')]
+      .some(img=>img.complete&&img.naturalWidth===2));
+    const partial=page.getByText('Частину фото прихованих робіт не вдалося завантажити. Спробуйте оновити.',{exact:true});
+    await partial.waitFor({state:'visible'});
+    assert.equal(await partial.count(),1);
+    assert.deepEqual(await archive.locator('img').evaluateAll(images=>images.map(x=>x.naturalWidth)),[2]);
+    const reports=page.locator('[data-customer-reports]');
+    await reports.locator('summary').getByText('2026-11-23 — 2026-11-29',{exact:true}).click();
+    await reports.getByText('Погоджена робота QA',{exact:true}).waitFor();
+    const calls=await page.evaluate(()=>window.calls);
+    assert.ok(calls.every(([,args,get])=>get===true&&(!args?.p_project_id||args.p_project_id==='qa-project')));
+    assert.equal(calls.filter(([name])=>name==='sbuild_customer_hidden_work_archive').length,1);
+    assert.equal(calls.filter(([name])=>name==='sbuild_customer_report_snapshots').length,1);
+    flow.assertClean();
+  }finally{await flow.context.close();await browser.close();}
+});

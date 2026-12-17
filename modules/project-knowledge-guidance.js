@@ -1,4 +1,4 @@
-import { localizedUi } from './app-language.js';
+import { appLanguageOptions, localizedUi, translateAppText } from './app-language.js';
 import { httpsUrl } from './upload-safety.js';
 import { listWorkSpecialties } from './work-catalog.js';
 
@@ -10,8 +10,16 @@ export function mountProjectKnowledgeGuidance(db, panel, getScope) {
   const search = panel.querySelector('[data-guidance-search]');
   const resetButton = panel.querySelector('[data-guidance-new]');
   const save = form.querySelector('button[type=submit]');
-  const specialties = new Map(listWorkSpecialties().map(({ id, label }) => [id, label]));
-  form.elements.specialty.append(...Array.from(specialties, ([id, label]) => new Option(label, id)));
+  const specialties = new Map(listWorkSpecialties().map(({ id, label }) => {
+    const key = 'workSpecialty.' + id;
+    return [id, { label, key, labels: appLanguageOptions.map(({ code }) => translateAppText(code, key) ?? label) }];
+  }));
+  const specialtyUi = localizedUi(panel.ownerDocument, 'workSpecialty');
+  for (const [id, { label }] of specialties) {
+    const option = new Option(label, id);
+    specialtyUi.text(option, id);
+    form.elements.specialty.append(option);
+  }
   let scope;
   let revision = 0;
   let edit;
@@ -58,15 +66,19 @@ export function mountProjectKnowledgeGuidance(db, panel, getScope) {
     const needle = search.value.trim().toLocaleLowerCase('uk');
     result.replaceChildren();
     for (const guide of lines) {
-      const specialty = specialties.get(guide.specialty_slug) ?? guide.specialty_slug;
-      const text = [guide.title, specialty, guide.guidance, guide.conditions].join(' ').toLocaleLowerCase('uk');
+      const specialty = specialties.get(guide.specialty_slug);
+      const text = [guide.title, ...(specialty?.labels ?? [guide.specialty_slug]), guide.guidance, guide.conditions]
+        .join(' ').toLocaleLowerCase('uk');
       if (needle && !text.includes(needle)) continue;
       const doc = result.ownerDocument;
       const row = doc.createElement('li');
       const title = doc.createElement('h4');
       title.textContent = guide.title;
       const metadata = doc.createElement('p');
-      ui.text(metadata, 'revision', { name: specialty, count: guide.version });
+      ui.text(metadata, 'revision', translate => ({
+        name: specialty ? translate(specialty.key) ?? specialty.label : guide.specialty_slug,
+        count: guide.version,
+      }));
       const body = doc.createElement('p');
       body.textContent = guide.guidance;
       row.append(title, metadata, body);
