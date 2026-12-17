@@ -115,12 +115,12 @@ const aggregateLabel = /^(?:total|subtotal|grand total|sum|разом|усьог
 const labelledQuantity = new RegExp('^(.+?)\\s*[|;]\\s*(' + number + ')\\s*(' + unit + ')$', 'iu');
 const trailingNumericToken = /(?:^|\s)\d[\d.,]*$/u;
 const qualifiedQuantity = new RegExp(
-  '(?:^|[\\s|;])(?:[+−–—±≈~\\-]\\s*|(?:приблизно|близько|до|від|не більше|about|approx\\.?|up to)\\s+|' +
+  '(?:^|[\\s|;])(?:[+−–—±≈~\\-]\\s*|(?:приблизно|близько|примерно|приблизительно|около|до|від|не більше|about|approx\\.?|up to)\\s+|' +
   number + '(?:\\s*(?:[−–—-]|…|[.]{3})\\s*|\\s+to\\s+))' + number + '\\s*' + unit + '$','iu');
 
 // OCR can emit either a Unicode operator or its ASCII equivalent, with no space.
 const comparisonQuantity = new RegExp(
-  '(?:[<>]=?\\s*|[≤≥]\\s*|(?:^|[\\s|;])(?:не менше|не менее|at least|at most|no less than|no more than)\\s+)' +
+  '(?:[<>]=?\\s*|[≤≥]\\s*|(?:^|[\\s|;])(?:не менше|не менее|не более|at least|at most|no less than|no more than)\\s+)' +
   number + '\\s*' + unit + '$', 'iu');
 
 function positionedTableCells(row, layout) {

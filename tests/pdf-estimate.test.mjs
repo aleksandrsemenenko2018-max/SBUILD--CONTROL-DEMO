@@ -340,3 +340,11 @@ test('OCR comparison symbols and written minimums remain source evidence, not ex
     [['Точний обсяг', 9.5, 'м²']]);
   assert.deepEqual(references, limits.map(source => ({ page: 7, source, reason: 'number' })));
 });
+
+test('Russian approximate quantities and upper bounds remain reference-only', () => {
+  const lines = ['Шпаклёвка не более 12 м²', 'Покраска примерно 8 м²',
+    'Подготовка приблизительно 6 м²', 'Грунтование около 4 м²', 'Облицовка 10 м²'];
+  const { candidates, references } = estimateCandidates([{ page: 1, lines }]);
+  assert.deepEqual(candidates.map(row => [row.label, row.quantity]), [['Облицовка', 10]]);
+  assert.deepEqual(references.map(row => row.source), lines.slice(0, 4));
+});
