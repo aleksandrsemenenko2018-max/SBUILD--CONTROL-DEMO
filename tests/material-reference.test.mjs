@@ -222,3 +222,11 @@ test('the official drywall system sheet is found when a drawing separates its ex
   assert.deepEqual(searchMaterialDocumentation('Knauf W 1120.ua'),[]);
   assert.deepEqual(searchMaterialDocumentation('Knauf W 112 або D 112'),[]);
 });
+
+test('unbonded Topcem reinforcement points to the product sheet without authorizing generic fibre substitution', () => {
+  const guidance = getScreedWorkflow('mapei-topcem-pronto');
+  assert.match(guidance.separatedReinforcement, /незчепленої Topcem Pronto.*зварну.*Mapefibre ST30/u);
+  assert.match(guidance.separatedReinforcement, /не дозвіл.*проєктного.*над трубами.*окремо/u);
+  assert.equal(guidance.source, 'https://cdnmedia.mapei.com/docs/librariesprovider57/products-documents/1_00209_topcem-pronto_en_5c131bd0c38e4a01bab21ddf791e0175.pdf?sfvrsn=e2828a21_0');
+  assert.equal(getScreedWorkflow('sikafiber-ppm12').separatedReinforcement, undefined);
+});
