@@ -19,7 +19,26 @@ const gitHash=/^[a-f0-9]{40}$/;
 const artifactHash=/^[a-f0-9]{64}$/;
 const statuses = new Set(['pass','fail','blocked','not-run']);
 const scopes = new Set(['private-staging','isolated','mock','device']);
-const directions = new Set(['owner-device-acceptance']);
+const ownerDeviceGate='owner-device-acceptance';
+const evidenceReference=value=>typeof value==='string'&&/^[A-Za-z0-9/_:.-]{8,160}$/.test(value);
+
+function physicalOwnerEvidence(record){
+ const evidence=record.ownerDevice;
+ return record.scope==='device' && evidence?.deviceKind==='physical' &&
+  evidence.ownerDecision==='accepted' && evidenceReference(evidence.deviceEvidenceRef) &&
+  evidenceReference(evidence.ownerDecisionRef) && evidence.deviceEvidenceRef!==evidence.ownerDecisionRef;
+}
+
+const restoreGate='matching-database-and-four-bucket-restore';
+
+// Compare attestations, not object data. The operator retains the separately
+// produced DB restore log and Storage verification report in the private record.
+function matchingRestoreEvidence(restore) {
+ return !!restore && [restore.databaseCheckpointSha256,restore.storageCheckpointSha256,
+  restore.databaseDumpSha256,restore.storageManifestSha256].every(value=>typeof value==='string'&&artifactHash.test(value)) &&
+  restore.databaseCheckpointSha256===restore.storageCheckpointSha256 &&
+  restore.matchedPrivateBuckets===4 && restore.exactStorageBytes===true;
+}
 
 export function reviewPrivateEvidence(candidate) {
  if(!candidate||candidate.version!==1||!gitHash.test(candidate.gitSha??'')||
@@ -33,7 +52,7 @@ export function reviewPrivateEvidence(candidate) {
     throw Error('Duplicate or unsupported acceptance record.');
   if(record.status==='pass' &&
     (record.artifactSha256!==candidate.artifactSha256||record.gitSha!==candidate.gitSha||
-      typeof record.evidenceRef!=='string'||!/^[A-Za-z0-9/_:.-]{8,160}$/.test(record.evidenceRef)||
+      !evidenceReference(record.evidenceRef)||
       typeof record.verifiedAt!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(record.verifiedAt)||
       (!Number.isFinite(Date.parse(record.verifiedAt))||
        new Date(record.verifiedAt).toISOString()!==record.verifiedAt.replace(/Z$/,'.000Z')))) {
@@ -45,8 +64,14 @@ export function reviewPrivateEvidence(candidate) {
  for(const id of requiredPrivateChecks){
   const record=byId.get(id);
   if(!record||record.status!=='pass'){pending.push({id,reason:record?.status||'missing'});continue;}
-  if(record.scope!=='private-staging' && !(record.scope==='device'&&directions.has(id))){
+  if(id===ownerDeviceGate && !physicalOwnerEvidence(record)){
+    pending.push({id,reason:'physical device and owner decision evidence required'});continue;
+  }
+  if(record.scope!=='private-staging' && id!==ownerDeviceGate){
     pending.push({id,reason:'not private staging evidence'});continue;
+  }
+  if(id===restoreGate && !matchingRestoreEvidence(record.restore)){
+    pending.push({id,reason:'matching restore evidence required'});continue;
   }
   accepted.push(id);
  }

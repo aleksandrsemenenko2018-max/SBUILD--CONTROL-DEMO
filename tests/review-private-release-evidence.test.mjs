@@ -2,9 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { requiredPrivateChecks, reviewPrivateEvidence } from '../scripts/review-private-release-evidence.mjs';
 const base={version:1,gitSha:'1'.repeat(40),artifactSha256:'2'.repeat(64),syntheticOnly:true,targetKind:'private-staging'};
+const physicalOwner={deviceKind:'physical',deviceEvidenceRef:'qa/device-install-record',ownerDecision:'accepted',ownerDecisionRef:'qa/owner-decision-record'};
+const matchedRestore={databaseCheckpointSha256:'3'.repeat(64),storageCheckpointSha256:'3'.repeat(64),
+ databaseDumpSha256:'4'.repeat(64),storageManifestSha256:'5'.repeat(64),matchedPrivateBuckets:4,exactStorageBytes:true};
 function pass(id,scope='private-staging'){
  return {id,scope,status:'pass',gitSha:base.gitSha,artifactSha256:base.artifactSha256,
-  verifiedAt:'2026-12-16T10:21:00Z',evidenceRef:'qa/evidence-001'};
+  verifiedAt:'2026-12-16T10:21:00Z',evidenceRef:'qa/evidence-001',
+  ...(id==='owner-device-acceptance'?{ownerDevice:physicalOwner}:{}),
+  ...(id==='matching-database-and-four-bucket-restore'?{restore:matchedRestore}:{})};
 }
 
 test('mock/isolated evidence never establishes a full release or private acceptance',()=>{
@@ -26,4 +31,33 @@ test('only exact artifact evidence can close the checklist and cannot approve pr
  assert.throws(()=>reviewPrivateEvidence({...base,checks:[{...checks[0],evidenceRef:'password is...'}]}));
  assert.throws(()=>reviewPrivateEvidence({...base,checks:[{...checks[0],verifiedAt:'2026-02-30T10:21:00Z'}]}));
  assert.throws(()=>reviewPrivateEvidence({...base,targetKind:'production',checks}));
+});
+
+test('HTTPS browser results and emulation cannot satisfy final owner-device acceptance',()=>{
+ const id='owner-device-acceptance';
+ const physical=physicalOwner;
+ for(const record of [{...pass(id),ownerDevice:physical},{...pass(id,'device'),ownerDevice:undefined},
+  {...pass(id,'device'),ownerDevice:{...physical,deviceKind:'emulated'}},
+  {...pass(id,'device'),ownerDevice:{...physical,ownerDecision:'pending'}},
+  {...pass(id,'device'),ownerDevice:{...physical,ownerDecisionRef:physical.deviceEvidenceRef}}]){
+  const result=reviewPrivateEvidence({...base,checks:[record]});
+  assert.ok(!result.accepted.includes(id));
+  assert.equal(result.pending.find(row=>row.id===id).reason,'physical device and owner decision evidence required');
+ }
+ const result=reviewPrivateEvidence({...base,checks:[{...pass(id,'device'),ownerDevice:physical}]});
+ assert.deepEqual(result.accepted,[id]);
+ assert.equal(result.productionApproved,false);
+});
+
+test('private restore gate requires both independently recorded parts of the same checkpoint',()=>{
+ const id='matching-database-and-four-bucket-restore';
+ const restore=matchedRestore;
+ const record=pass(id);
+ for(const invalid of [undefined,{...restore,storageCheckpointSha256:'6'.repeat(64)},
+   {...restore,matchedPrivateBuckets:3},{...restore,storageManifestSha256:undefined},{...restore,exactStorageBytes:false}]){
+  const result=reviewPrivateEvidence({...base,checks:[{...record,restore:invalid}]});
+  assert.ok(!result.accepted.includes(id));
+  assert.equal(result.pending.find(row=>row.id===id).reason,'matching restore evidence required');
+ }
+ assert.ok(reviewPrivateEvidence({...base,checks:[{...record,restore}]}).accepted.includes(id));
 });
