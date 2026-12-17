@@ -39,6 +39,7 @@ test('every semantic UI key has Ukrainian, Russian and English text', () => {
       const message = translateAppText(language, key, {
         name: '<b>', role: 'QA', count: 0, message: 'test', start: '01.02.2026', end: '02.02.2026',
         date: '02.02.2026', quantity: '7.5', unit: 'м²',
+        description: 'QA report', outcome: 'Approved', approved: 1, total: 2, limit: 25, project: 'QA project',
         page: 1, pages: 2, priority: 'Urgent', state: 'Planned', skipped: '',
         kind: 'Drying', duration: 600, reference: 'QA source', time: '11:00:00', x: 24, y: 65,
       });
