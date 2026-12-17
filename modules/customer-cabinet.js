@@ -96,7 +96,19 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
         if (!current()) return;
         if (error || !Array.isArray(data)) throw new Error();
         if (!data.length) return;
-        const images = data.map(row => ({ blob: customerHiddenPhotoBlob(row.image_base64), time: row.granted_at }));
+        const images = [];
+        for (const row of data) {
+          try {
+            images.push({ blob: customerHiddenPhotoBlob(row.image_base64), time: row.granted_at });
+          } catch {
+            // A malformed copy must not hide the other photos returned for this project.
+          }
+        }
+        if (!images.length) throw new Error('No readable archive copies');
+        if (images.length !== data.length) {
+          archiveNotice.hidden = false;
+          ui.text(archiveNotice, 'someArchivePhotosUnavailable');
+        }
         for (const { blob, time } of images) {
           const item = panel.ownerDocument.createElement('figure');
           const image = panel.ownerDocument.createElement('img');

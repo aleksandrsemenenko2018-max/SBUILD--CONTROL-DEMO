@@ -236,3 +236,57 @@ test('stalled customer report and archive reads time out independently after pro
     flow.assertClean();
   }finally{await flow.context.close();await browser.close();}
 });
+
+test('a damaged concealed-work copy does not hide another customer photo in the archive', async()=>{
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No backend request expected');});
+  try {
+    const {page}=flow;
+    const url=siteOrigin+'/qa-customer-archive-partial.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html>
+      <select data-app-language><option value="uk">UA</option><option value="en">EN</option></select><main>
+      <select aria-label="Об’єкт"></select><button data-customer-refresh>Оновити</button><p role="status"></p>
+      <div data-customer-reports></div><details data-customer-archive><summary>Архів</summary><div data-archive-photos></div></details>
+      <details data-customer-requests hidden><form><input name="subject"><textarea name="body"></textarea>
+      <button type="submit">Подати</button></form><p role="status"></p><ol></ol></details></main>`}));
+    await page.goto(url);
+    await page.evaluate(async()=>{
+      const {mountAppLanguage}=await import('/modules/app-language.js');
+      const {mountCustomerCabinet}=await import('/modules/customer-cabinet.js');
+      mountAppLanguage({storage:null});
+      const canvas=document.createElement('canvas');
+      canvas.width=canvas.height=2;
+      canvas.getContext('2d').fillRect(0,0,2,2);
+      const valid=canvas.toDataURL('image/png').split(',')[1];
+      window.archiveCalls=0;
+      const db={rpc(name,args,options){
+        if(options.get!==true)throw Error('Only reads in this fixture');
+        if(name==='sbuild_customer_hidden_work_projects') return {data:[{project_id:'a',name:'Синтетичний об’єкт'}]};
+        if(name==='sbuild_customer_hidden_work_archive'){
+          if(args.p_project_id!=='a')throw Error('Wrong project');
+          return {data:[{image_base64:'not a PNG copy',granted_at:'2026-06-02T12:00:00Z'},
+            ...(window.archiveCalls++===0 ? [{image_base64:valid,granted_at:'2026-06-01T12:00:00Z'}] : [])]};
+        }
+        return {data:[]};
+      }};
+      await mountCustomerCabinet({db,panel:document.querySelector('main'),getActor:()=> 'synthetic-client'}).open();
+    });
+    const archive=page.locator('[data-customer-archive]');
+    await page.waitForFunction(()=>!document.querySelector('[data-customer-archive]').hidden||
+      [...document.querySelectorAll('main > [role=status]')].some(node=>!node.hidden&&node.textContent.startsWith('Архів')));
+    assert.equal(await archive.getByRole('img',{includeHidden:true}).count(),1);
+    await archive.locator('summary').click();
+    const photo=archive.getByRole('img',{name:'Прихована робота · 2026-06-01'});
+    await photo.waitFor();
+    await page.waitForFunction(()=>document.querySelector('[data-customer-archive] img')?.naturalWidth===2);
+    await page.getByText('Частину фото прихованих робіт не вдалося завантажити. Спробуйте оновити.',{exact:true}).waitFor();
+    await page.locator('[data-app-language]').selectOption('en');
+    await page.getByText('Some concealed-work photos could not be loaded. Try refreshing.',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.archiveCalls),1);
+    await page.locator('[data-customer-refresh]').click();
+    await page.getByText('The concealed-work archive could not be loaded. Try refreshing.',{exact:true}).waitFor();
+    assert.equal(await archive.isVisible(),false);
+    assert.equal(await archive.locator('img').count(),0);
+    flow.assertClean();
+  }finally{await flow.context.close();await browser.close();}
+});

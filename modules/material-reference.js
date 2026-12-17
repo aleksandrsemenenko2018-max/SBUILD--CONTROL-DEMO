@@ -167,7 +167,11 @@ function materialSearchTerms(value) {
   const codes = normalized.replace(/(^|[^\p{L}\p{N}])([cс][trlmnтлмн])[\s\u2010\u2011-]*(\d+)(?![\p{L}\p{N}])/gu,
     (_, boundary, prefix, number) => boundary + prefix.replace(/[стлмн]/g,
       letter => ({'с':'c','т':'t','л':'l','м':'m','н':'n'})[letter]) + ' ' + number);
-  return (codes.match(/[\p{L}\p{N}]+/gu) ?? []).map(term => Object.hasOwn(materialBrandAliases, term) ? materialBrandAliases[term] : term);
+  // Drawings may separate the letters and digits of these exact indexed codes.
+  // Join them without guessing another system, manufacturer or size.
+  const systems = codes.replace(/(^|[^\p{L}\p{N}])(w[\p{Zs}\t\u2010\u2011-]+11[12]|d[\p{Zs}\t\u2010\u2011-]+112)(?![\p{L}\p{N}])/gu,
+    (_, boundary, system) => boundary + system.replace(/[\p{Zs}\t\u2010\u2011-]+/gu, ''));
+  return (systems.match(/[\p{L}\p{N}]+/gu) ?? []).map(term => Object.hasOwn(materialBrandAliases, term) ? materialBrandAliases[term] : term);
 }
 
 export function searchMaterialDocumentation(query) {

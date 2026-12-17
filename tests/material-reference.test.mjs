@@ -205,3 +205,20 @@ test('manufacturer codes copied with typographic hyphens match only the exact do
     assert.deepEqual(searchMaterialDocumentation('Церезіт СТ'+separator+'170'),[]);
   }
 });
+
+test('the official drywall system sheet is found when a drawing separates its exact code', () => {
+  for (const [query,id] of [
+    ['Кнауф W 111.ua','knauf-w111'],
+    ['Кнауф W 112.ua','knauf-w112'],
+    ['Knauf D‑112.ua','knauf-d112'],
+  ]) {
+    const matches = searchMaterialDocumentation(query);
+    assert.deepEqual(matches.map(item=>item.id),[id],query);
+    assert.equal(matches[0].technicalSheet,materialReference.find(item=>item.id===id).technicalSheet);
+    assert.equal(new URL(matches[0].technicalSheet).hostname,'knauf.com');
+  }
+  assert.deepEqual(searchMaterialDocumentation('Knauf W 113.ua'),[]);
+  assert.deepEqual(searchMaterialDocumentation('Knauf D 111.ua'),[]);
+  assert.deepEqual(searchMaterialDocumentation('Knauf W 1120.ua'),[]);
+  assert.deepEqual(searchMaterialDocumentation('Knauf W 112 або D 112'),[]);
+});
