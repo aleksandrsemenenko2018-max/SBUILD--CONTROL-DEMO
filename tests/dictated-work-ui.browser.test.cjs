@@ -200,3 +200,19 @@ test('dictated report review fully switches language without resetting verified 
     });
   });
 });
+
+test('editing text cancels local dictation and ignores its late final result', async () => {
+  await withPreview(async page => {
+    await started(page);
+    const transcript = page.locator('[data-transcript]');
+    await transcript.fill('Виправлено вручну');
+    const observed = await page.evaluate(() => {
+      window.instances[0].emit('Попередній запис');
+      return { text: document.querySelector('[data-transcript]').value,
+        aborted: window.aborted, applied: window.applied.length };
+    });
+    assert.deepEqual(observed, { text:'Виправлено вручну', aborted:1, applied:0 });
+    assert.equal(await page.locator('[data-start-local]').isEnabled(), true);
+    assert.equal(await page.locator('[data-stop-local]').isHidden(), true);
+  });
+});

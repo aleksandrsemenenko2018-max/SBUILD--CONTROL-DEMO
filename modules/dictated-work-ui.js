@@ -168,7 +168,7 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
     return row;
   }
 
-  transcript.oninput = () => { emptyPreview(); i18n.setPlainText(status, ''); };
+  transcript.oninput = () => { clearAudio(); emptyPreview(); i18n.setPlainText(status, ''); };
   parse.onclick = () => {
     sync();
     if (!current(context) || application) return;
