@@ -365,3 +365,10 @@ test('explicit nonrectangular area stays as PDF evidence instead of multiplying 
   assert.deepEqual(references.map(({page, source, reason}) => [page, source, reason]),
     lines.slice(0, 3).map(source => [7, source, 'geometry']));
 });
+
+test('reference-only PDF quantities keep their source page without becoming exact work', () => {
+  const notes=['Площа оздоблення довідково 18 м²','Площадь отделки справочно 18 м²','Finish area reference only 18 m²'];
+  const {candidates,references}=estimateCandidates([{page:2,lines:notes},{page:4,lines:['Площа оздоблення 18 м²']}]);
+  assert.deepEqual(candidates.map(({page,quantity})=>[page,quantity]),[[4,18]]);
+  assert.deepEqual(references.map(({page,source,reason})=>[page,source,reason]),notes.map(note=>[2,note,'number']));
+});

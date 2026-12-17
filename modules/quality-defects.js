@@ -195,6 +195,7 @@ export function mountQualityDefects(supabase, panel) {
       pending = null;
       lastLinkedReport = "";
       form.reset();
+      resetGuidance();
     });
   };
   panel.querySelector('[data-defect-refresh]').onclick = reload;
