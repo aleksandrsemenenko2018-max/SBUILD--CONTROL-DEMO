@@ -118,6 +118,11 @@ const qualifiedQuantity = new RegExp(
   '(?:^|[\\s|;])(?:[+−–—±≈~\\-]\\s*|(?:приблизно|близько|до|від|не більше|about|approx\\.?|up to)\\s+|' +
   number + '(?:\\s*(?:[−–—-]|…|[.]{3})\\s*|\\s+to\\s+))' + number + '\\s*' + unit + '$','iu');
 
+// OCR can emit either a Unicode operator or its ASCII equivalent, with no space.
+const comparisonQuantity = new RegExp(
+  '(?:[<>]=?\\s*|[≤≥]\\s*|(?:^|[\\s|;])(?:не менше|не менее|at least|at most|no less than|no more than)\\s+)' +
+  number + '\\s*' + unit + '$', 'iu');
+
 function positionedTableCells(row, layout) {
   const cells = Array.from({ length: layout.spatialColumnCount }, () => []);
   for (const block of row.blocks) {
@@ -233,7 +238,7 @@ export function estimateCandidates(pages) {
       // quantity column is needed to keep its amount unambiguous.
       const ambiguousNumber = !!freeMatch && trailingNumericToken.test(freeMatch[1].trim()) &&
         !labelledQuantity.test(line);
-      const qualified = !tableMatch && qualifiedQuantity.test(line);
+      const qualified = !tableMatch && (qualifiedQuantity.test(line) || comparisonQuantity.test(line));
       const match = tableMatch ?? (ambiguousNumber || qualified ? null : freeMatch);
       const rect = coordinates ? null : rectangleRow.exec(line);
       const rectangle = rect && /^(площа|area)(?=\s|:)/iu.test(rect[1]);

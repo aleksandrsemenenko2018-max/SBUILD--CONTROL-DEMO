@@ -330,3 +330,13 @@ test('an unverified drawing row cannot carry a schedule into a detached block', 
   assert.ok(references.some(({page,source,reason})=>page===9 && source.includes('Unverified size note') && reason==='geometry'));
   assert.ok(references.some(({page,source,reason})=>page===9 && source.includes('Detached sketch') && reason==='geometry'));
 });
+
+test('OCR comparison symbols and written minimums remain source evidence, not exact amounts', () => {
+  const limits = ['Штукатурка ≤ 12 м²', 'Фарбування >= 18 м²', 'Рівняння≥10 м²',
+    'Гідроізоляція не менше 6 м²', 'Paint at least 5 m2'];
+  const lines = [...limits, 'Точний обсяг 9,5 м²'];
+  const { candidates, references } = estimateCandidates([{ page: 7, lines }]);
+  assert.deepEqual(candidates.map(({ label, quantity, unit }) => [label, quantity, unit]),
+    [['Точний обсяг', 9.5, 'м²']]);
+  assert.deepEqual(references, limits.map(source => ({ page: 7, source, reason: 'number' })));
+});
