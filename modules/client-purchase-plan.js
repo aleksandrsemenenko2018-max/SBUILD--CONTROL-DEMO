@@ -1,3 +1,5 @@
+import { getAppLanguage, translateAppText } from './app-language.js';
+
 const title = 'Заплановані закупівлі';
 const disclosure = 'До суми звіту не входять.';
 const fields = new Set(['description', 'quantity', 'unit', 'planned_on']);
@@ -24,16 +26,18 @@ export function normalizeClientPurchasePlan(items) {
   });
 }
 
-export function renderClientPurchasePlan(doc, items) {
+export function renderClientPurchasePlan(doc, items, locale = 'uk') {
   if (!items.length) return doc.createDocumentFragment();
   const section = doc.createElement('section');
-  const add = (tag, value) => {
+  const i18n = getAppLanguage(doc);
+  const add = (tag, value, key) => {
     const node = doc.createElement(tag);
-    node.textContent = value;
+    if (key && i18n) i18n.setText(node,key);
+    else node.textContent = key ? translateAppText(locale,key) : value;
     section.append(node);
   };
-  add('h2', title);
-  add('p', disclosure);
+  add('h2',title,'clientPrint.purchasePlanTitle');
+  add('p',disclosure,'clientPrint.purchasePlanDisclosure');
   for (const item of items) {
     add('p', [item.planned_on, item.description, item.quantity + ' ' + item.unit].filter(Boolean).join(' · '));
   }
