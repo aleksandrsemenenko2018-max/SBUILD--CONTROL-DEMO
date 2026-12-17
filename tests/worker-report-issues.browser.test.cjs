@@ -164,3 +164,41 @@ test('closing and reopening worker issues cannot submit a resolution still in fl
     await browser.close();
   }
 });
+
+test('worker issue actions switch language in place without losing notes or rereading', async () => {
+  const browser = await launchBrowser();
+  const flow = await openPage(browser, () => undefined);
+  try {
+    const { page } = flow;
+    const url = siteOrigin + '/qa-worker-issue-language.html';
+    await page.route(url, route => route.fulfill({contentType:'text/html; charset=utf-8', body:`
+      <!doctype html><select data-app-language><option value="uk">UA</option><option value="ru">RU</option><option value="en">EN</option></select>
+      <details open><summary>QA</summary><p role="status"></p><div data-worker-report-issues></div></details>
+      <script type="module">
+      import {mountWorkerReportIssues} from '/modules/worker-report-issues.js';
+      import {mountAppLanguage} from '/modules/app-language.js';
+      mountAppLanguage({storage:null});
+      const db={async rpc(){window.reads++; return {data:[{id:'issue',title:'Назва від користувача'}]};}};
+      window.reads=0;
+      const panel=document.querySelector('details');
+      const view=mountWorkerReportIssues({panel,db,getScope:()=>({actor:'qa',projectId:'p'})});
+      panel.removeEventListener('toggle',view.sync);
+      await view.sync();
+      </script>`}));
+    await page.goto(url);
+    const button=page.locator('button'), note=page.locator('textarea');
+    await note.waitFor();
+    await note.fill('Незбережена відповідь');
+    const reads=await page.evaluate(()=>window.reads);
+    for (const [locale, label, action] of [['uk','Як вирішили питання','Позначити вирішеним'],
+      ['ru','Как решили вопрос','Отметить решённым'],['en','How was the issue resolved?','Mark as resolved']]) {
+      await page.locator('select').selectOption(locale);
+      assert.equal(await page.locator('label span').innerText(),label);
+      assert.equal(await button.innerText(),action);
+      assert.equal(await note.inputValue(),'Незбережена відповідь');
+      assert.equal(await page.locator('h4').innerText(),'Назва від користувача');
+    }
+    assert.equal(await page.evaluate(()=>window.reads),reads);
+    flow.assertClean();
+  } finally { await flow.context.close(); await browser.close(); }
+});

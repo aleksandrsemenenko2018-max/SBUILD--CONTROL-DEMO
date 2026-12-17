@@ -1,6 +1,9 @@
+import { localizedUi } from './app-language.js';
+
 let panelCount = 0;
 
 export function mountWorkerReportIssues({ panel, db, getScope }) {
+  const ui=localizedUi(panel.ownerDocument,'workerIssue');
   const list=panel.querySelector('[data-worker-report-issues]'), status=panel.querySelector('[role=status]');
   const element=(tag,text) => { const node=panel.ownerDocument.createElement(tag); if (text) node.textContent=text; return node; };
   let epoch=0, visit=0;
@@ -10,7 +13,7 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
   let draftScope;
   function clearView(scope) {
     epoch++;
-    list.replaceChildren(); status.textContent='';
+    list.replaceChildren(); ui.clear(status);
     panel.hidden=!scope;
   }
   function reset() {
@@ -32,15 +35,19 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
     const scopedVisit=visit;
     const sameView=()=>panel.open && visit===scopedVisit && getScope()?.projectId===scope.projectId && getScope()?.actor===scope.actor;
     const current=()=>epoch===snapshot && sameView();
-    status.textContent='Завантажуємо питання…';
+    ui.text(status,'loading');
     try {
       const { data, error }=await db.rpc('sbuild_worker_report_issues',{p_project_id:scope.projectId});
       if (!current()) return;
       if (error || !Array.isArray(data)) throw Error();
-      status.textContent=data.length ? '' : 'Відкритих питань, що стосуються вас, немає.';
+      if (data.length) ui.clear(status);
+      else ui.text(status,'empty');
       for (const [index, issue] of data.entries()) {
-        const row=element('section'), title=element('h4',issue.title), label=element('label','Як вирішили питання');
-        const note=element('textarea'), resolve=element('button','Позначити вирішеним');
+        const row=element('section'), title=element('h4',issue.title), label=element('label');
+        const labelText=element('span');
+        ui.text(labelText,'resolution');
+        const note=element('textarea'), resolve=element('button');
+        ui.text(resolve,'resolve');
         title.id=headingPrefix+index;
         note.setAttribute('aria-describedby',title.id);
         resolve.setAttribute('aria-describedby',title.id);
@@ -53,7 +60,7 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
           if (note.value) drafts.set(issue.id,note.value);
           else drafts.delete(issue.id);
         };
-        label.append(note); row.append(title,label,resolve); list.append(row);
+        label.append(labelText,note); row.append(title,label,resolve); list.append(row);
         resolve.onclick=async()=>{
           const resolution=note.value.trim();
           if (!current() || pending.has(key) || !resolution) return;
@@ -69,8 +76,8 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
             if (visit===scopedVisit) drafts.delete(issue.id);
             if (!current()) return;
             row.remove();
-            status.textContent='Питання позначено вирішеним.';
-          } catch { if (current()) status.textContent='Не вдалося підтвердити вирішення питання.'; }
+            ui.text(status,'resolved');
+          } catch { if (current()) ui.text(status,'resolveFailed'); }
           finally {
             pending.delete(key);
             if (current()) note.disabled=resolve.disabled=false;
@@ -78,13 +85,13 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
               const nextEpoch=epoch+1;
               await sync();
               if (!confirmed && visit===scopedVisit && epoch===nextEpoch && sameView()) {
-                status.textContent='Не вдалося підтвердити вирішення питання.';
+                ui.text(status,'resolveFailed');
               }
             }
           }
         };
       }
-    } catch { if (current()) status.textContent='Не вдалося завантажити питання.'; }
+    } catch { if (current()) ui.text(status,'loadFailed'); }
   }
   panel.addEventListener('toggle',sync);
   return { sync, reset };
