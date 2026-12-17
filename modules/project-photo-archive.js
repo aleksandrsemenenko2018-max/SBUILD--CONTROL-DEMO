@@ -1,4 +1,14 @@
+import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
+
+const stageLabels = new Map([
+  ['before','workPhotos.before'], ['during','workPhotos.during'], ['after','workPhotos.after'],
+  ['hidden_before_close','workPhotos.beforeClose'], ['hidden_recheck','workPhotos.needRecheck'],
+]);
+
 export function mountProjectPhotoArchive({ sb, panel, getScope, openPhoto }) {
+  const doc = panel.ownerDocument;
+  const language = getAppLanguage(doc);
+  const ui = localizedUi(doc, 'photoArchive');
   const form = panel.querySelector('form');
   const list = panel.querySelector('ol');
   const status = panel.querySelector('[role=status]');
@@ -13,7 +23,7 @@ export function mountProjectPhotoArchive({ sb, panel, getScope, openPhoto }) {
     cursor = null;
     loading = false;
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     next.hidden = true;
     next.disabled = false;
   }
@@ -29,7 +39,7 @@ export function mountProjectPhotoArchive({ sb, panel, getScope, openPhoto }) {
     const start = form.elements.start.value;
     const end = form.elements.end.value;
     if (!start || !end || end < start) {
-      status.textContent = 'Оберіть коректний період.';
+      ui.text(status, 'invalidPeriod');
       return;
     }
     const request = generation;
@@ -49,22 +59,28 @@ export function mountProjectPhotoArchive({ sb, panel, getScope, openPhoto }) {
         const item = panel.ownerDocument.createElement('li');
         const button = panel.ownerDocument.createElement('button');
         button.type = 'button';
-        button.textContent = 'Відкрити фото';
+        ui.text(button, 'open');
         button.onclick = async () => {
           if (!current() || button.disabled) return;
           button.disabled = true;
           try { await openPhoto(row.storage_path, current); }
-          catch { if (current()) status.textContent = 'Фото недоступне.'; }
+          catch { if (current()) ui.text(status, 'photoUnavailable'); }
           finally { button.disabled = false; }
         };
-        item.append(row.created_at + ' · ' + row.stage + ' ', button);
+        const stage = doc.createElement('span');
+        const label = stageLabels.get(row.stage);
+        if (!label) stage.textContent = row.stage ?? '';
+        else if (language) language.setText(stage, label);
+        else stage.textContent = translateAppText('uk', label);
+        item.append(row.created_at + ' · ', stage, ' ', button);
         list.append(item);
       }
       cursor = data.at(-1) ?? cursor;
       next.hidden = data.length !== pageSize;
-      status.textContent = list.childElementCount ? '' : 'За цей період фотографій немає.';
+      if (list.childElementCount) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
-      if (current()) status.textContent = 'Не вдалося завантажити фотоархів.';
+      if (current()) ui.text(status, 'failed');
     } finally {
       if (current()) loading = next.disabled = false;
     }

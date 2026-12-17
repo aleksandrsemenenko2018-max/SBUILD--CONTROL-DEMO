@@ -32,3 +32,21 @@ test('fails the whole plan on conflicts, invalid metadata, nonapproved rows or d
   assert.throws(() => reviewReferenceTransfer([{...src[0], kind: 'financial_record'}], []));
   assert.throws(() => reviewReferenceTransfer([src[0], src[0]], []));
 });
+
+test('reference transfer and rollback reject changes to exact stored text', () => {
+  const selected = {...row('incoming', 'First\nSecond'), title: 'Синтетичний тест Café'};
+  const before = [row('existing')];
+  const after = [...before, selected];
+  const plan = reviewReferenceTransfer([selected], before);
+  assert.equal(checkReferenceTransfer(plan, [selected], before, after), true);
+  assert.equal(checkReferenceRollback(plan, [selected], before, after, before), true);
+
+  for (const edited of [
+    {...selected, body: 'First\r\nSecond'},
+    {...selected, title: 'Синтетичний тест Cafe\u0301'},
+  ]) {
+    assert.equal(reviewReferenceTransfer([selected], [edited]).allowed, false);
+    assert.equal(checkReferenceTransfer(plan, [selected], before, [...before, edited]), false);
+    assert.equal(checkReferenceRollback(plan, [selected], before, [...before, edited], before), false);
+  }
+});

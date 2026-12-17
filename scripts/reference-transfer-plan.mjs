@@ -13,8 +13,9 @@ function normalize(row) {
       typeof row.body !== 'string' || !row.body.trim() || row.body.length > 16000) {
     throw new Error('Only explicitly approved reference records with the permitted fields can be reviewed');
   }
-  return { kind: row.kind, slug: row.slug, title: row.title.normalize('NFC'),
-    body: row.body.replace(/\r\n/g, '\n').normalize('NFC'), approved: true };
+  // Commit to the exact text the reviewed insert stores. Canonicalizing here would
+  // hide later changes in a supposedly unchanged destination or rollback row.
+  return { kind: row.kind, slug: row.slug, title: row.title, body: row.body, approved: true };
 }
 
 function index(rows) {

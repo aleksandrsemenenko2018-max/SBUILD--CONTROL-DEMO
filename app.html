@@ -1061,14 +1061,14 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="submit">Зберегти види обов’язкових фото</button>
 </form>
 </section><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><details id="projectPhotoArchive" hidden>
-<summary>Приватний фотоархів об’єкта</summary>
+<summary data-i18n="photoArchive.title">Приватний фотоархів об’єкта</summary>
 <form>
-<label>Початок періоду<input type="date" name="start" required></label>
-<label>Кінець періоду<input type="date" name="end" required></label>
-<button type="submit">Показати фото</button>
+<label><span data-i18n="photoArchive.start">Початок періоду</span><input type="date" name="start" required></label>
+<label><span data-i18n="photoArchive.end">Кінець періоду</span><input type="date" name="end" required></label>
+<button type="submit" data-i18n="photoArchive.show">Показати фото</button>
 </form>
 <ol></ol><p role="status"></p>
-<button type="button" data-archive-next hidden>Наступні фото</button>
+<button type="button" data-archive-next hidden data-i18n="photoArchive.next">Наступні фото</button>
 </details><section id="hiddenPhotoReminders" hidden><h3>Нагадування про приховані роботи</h3><ul></ul></section><div id="photoGallery"></div>
 <section id="workPhotoQuestionViewer" hidden>
 <button type="button" id="workPhotoQuestionClose">Закрити фото</button>
