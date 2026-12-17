@@ -128,3 +128,67 @@ test('technical proposal is retried, returned by its independent reviewer and re
     await browser.close();
   }
 });
+
+test('technical decision review switches languages without resetting a typed reason or repeating requests',async()=>{
+ const browser=await launchBrowser();
+ const flow=await openPage(browser,()=>{throw Error('No live backend');});
+ try{
+  const {page}=flow;
+  const url=siteOrigin+'/qa-decision-language.html';
+  await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:
+    '<!doctype html><select data-app-language><option value="uk">UA</option><option value="ru">RU</option><option value="en">EN</option></select><details></details>'}));
+  await page.goto(url);
+  await page.evaluate(async()=>{
+   const {mountAppLanguage}=await import('/modules/app-language.js');
+   const {mountTechnicalDecisions}=await import('/modules/technical-decisions.js');
+   mountAppLanguage({storage:null});
+   window.decisionReads=0;
+   window.decisionWrites=[];
+   let outcome;
+   const db={
+    from(name){
+     ++window.decisionReads;
+     const query={
+      select(){return this;},eq(){return this;},order(){return this;},
+      async limit(){return {data:[{id:'proposal',proposal:'Синтетична пропозиція',reviewer_id:'owner',proposed_by:'worker'}]};},
+      async in(){if(name!=='sbuild_technical_decision_reviews')throw Error('Unexpected relation');
+       return {data:outcome?[{proposal_id:'proposal',outcome,reason:'Потрібне уточнення'}]:[]};},
+     };
+     return query;
+    },
+    async rpc(name,params){
+     if(name==='sbuild_technical_decision_reviewers'){++window.decisionReads;return {data:[]};}
+     window.decisionWrites.push({name,params});
+     outcome=params.p_outcome;
+     return {data:'proposal'};
+    },
+   };
+   mountTechnicalDecisions({sb:db,panel:document.querySelector('details'),question:{id:'question',project_id:'project'},
+    getState:()=>({user:{id:'owner'},profile:{active:true,role:'owner'},projectId:'project'})});
+  });
+  await page.locator('summary').click();
+  const proposal=page.getByRole('listitem');
+  await proposal.getByText('Очікує розгляду',{exact:true}).waitFor();
+  let reads=await page.evaluate(()=>window.decisionReads);
+  const language=page.locator('[data-app-language]');
+  await language.selectOption('en');
+  assert.equal(await proposal.getByText('Pending review',{exact:true}).count(),1);
+  await proposal.getByRole('button',{name:'Return for revision'}).click();
+  await page.getByRole('status').filter({hasText:'Enter the reason for returning this decision.'}).waitFor();
+  await proposal.getByLabel('Decision reason').fill('Потрібне уточнення');
+  await language.selectOption('ru');
+  assert.equal(await proposal.getByLabel('Причина решения').inputValue(),'Потрібне уточнення');
+  assert.equal(await page.evaluate(()=>window.decisionReads),reads);
+  assert.deepEqual(await page.evaluate(()=>window.decisionWrites),[]);
+  await proposal.getByRole('button',{name:'Вернуть на доработку'}).click();
+  await proposal.getByText('Возвращено',{exact:true}).waitFor();
+  await language.selectOption('uk');
+  await proposal.getByText('Повернено',{exact:true}).waitFor();
+  assert.match(await proposal.innerText(),/Синтетична пропозиція[\s\S]*Потрібне уточнення/);
+  assert.deepEqual(await page.evaluate(()=>window.decisionWrites),[{
+   name:'sbuild_review_technical_decision',
+   params:{p_proposal_id:'proposal',p_outcome:'returned',p_reason:'Потрібне уточнення'},
+  }]);
+  flow.assertClean();
+ }finally{await flow.context.close();await browser.close();}
+});

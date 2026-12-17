@@ -1,6 +1,8 @@
+import { getAppLanguage, localizedUi } from './app-language.js';
+
 const internal = new Set(['owner', 'foreman', 'technical_director', 'commercial_director', 'brigadier', 'worker', 'accountant']);
 const approvers = new Set(['owner', 'foreman']);
-const labels = { approved: 'Погоджено', returned: 'Повернено', pending: 'Очікує розгляду' };
+const decisionStates = new Set(['approved', 'returned', 'pending']);
 
 function element(tag, text) {
   const node = document.createElement(tag);
@@ -9,16 +11,21 @@ function element(tag, text) {
 }
 
 export function mountTechnicalDecisions({ sb, panel, question, getState, pending = new Map() }) {
+  const doc = panel.ownerDocument;
+  const ui = localizedUi(doc, 'technicalDecision');
   panel.innerHTML = `
-    <summary>Технічні рішення</summary>
+    <summary data-i18n="technicalDecision.section">Технічні рішення</summary>
     <ul data-decisions></ul>
     <form hidden>
-      <label>Попередня пропозиція <select name="previous"></select></label>
-      <label>Хто розгляне пропозицію <select name="reviewer" required></select></label>
-      <label>Текст технічного рішення <textarea name="proposal" maxlength="4000" required></textarea></label>
-      <button type="submit">Подати технічне рішення</button>
+      <label><span data-i18n="technicalDecision.previous">Попередня пропозиція</span> <select name="previous"></select></label>
+      <label><span data-i18n="technicalDecision.reviewer">Хто розгляне пропозицію</span> <select name="reviewer" required></select></label>
+      <label><span data-i18n="technicalDecision.proposal">Текст технічного рішення</span> <textarea name="proposal" maxlength="4000" required></textarea></label>
+      <button type="submit" data-i18n="technicalDecision.submit">Подати технічне рішення</button>
     </form>
     <p role="status"></p>`;
+  getAppLanguage(doc)?.render();
+  const text = (node, label) => { ui.text(node, label); return node; };
+  const label = (tag, key) => text(doc.createElement(tag), key);
   const form = panel.querySelector('form');
   const list = panel.querySelector('[data-decisions]');
   const status = panel.querySelector('[role="status"]');
@@ -47,7 +54,7 @@ export function mountTechnicalDecisions({ sb, panel, question, getState, pending
     if (!active || !isCurrent(active, request) || saving || button.disabled) return;
     saving = true;
     button.disabled = true;
-    status.textContent = 'Збереження…';
+    ui.text(status, 'saving');
     try {
       const { error } = await sb.rpc(method, params);
       if (!error && ticket) pending.delete(ticket);
@@ -56,9 +63,9 @@ export function mountTechnicalDecisions({ sb, panel, question, getState, pending
       if (ticket) form.reset();
       const refreshed = generation + 1;
       await refresh();
-      if (isCurrent(active, refreshed) && !status.textContent) status.textContent = success;
+      if (isCurrent(active, refreshed) && !status.textContent) ui.text(status, success);
     } catch {
-      if (isCurrent(active, request)) status.textContent = 'Зміни не підтверджено. Перевірте доступ або повторіть ті самі дані.';
+      if (isCurrent(active, request)) ui.text(status, 'saveUnconfirmed');
     } finally {
       saving = false;
       button.disabled = false;
@@ -67,29 +74,32 @@ export function mountTechnicalDecisions({ sb, panel, question, getState, pending
 
   function render(proposal, review, active) {
     const item = element('li');
-    item.append(element('p', proposal.proposal), element('strong', labels[review?.outcome ?? 'pending']));
-    if (proposal.previous_proposal_id) item.append(element('p', 'Уточнення після повернення'));
+    const state = review?.outcome ?? 'pending';
+    item.append(element('p', proposal.proposal));
+    if (decisionStates.has(state)) item.append(label('strong', state));
+    if (proposal.previous_proposal_id) item.append(label('p', 'revision'));
     if (review?.reason) item.append(element('p', review.reason));
     if (review || !approvers.has(active.role) || proposal.reviewer_id !== active.actor || proposal.proposed_by === active.actor) {
       return item;
     }
-    const label = element('label', 'Причина рішення ');
+    const reasonLabel = element('label');
+    reasonLabel.append(label('span', 'reason'));
     const reason = element('textarea');
     reason.maxLength = 1000;
-    label.append(reason);
-    item.append(label);
-    for (const [outcome, caption] of [['approved', 'Погодити технічне рішення'], ['returned', 'Повернути на доопрацювання']]) {
-      const button = element('button', caption);
+    reasonLabel.append(reason);
+    item.append(reasonLabel);
+    for (const [outcome, caption] of [['approved', 'approve'], ['returned', 'return']]) {
+      const button = label('button', caption);
       button.type = 'button';
       button.onclick = () => {
         const p_reason = reason.value.trim() || null;
         if (outcome === 'returned' && !p_reason) {
-          status.textContent = 'Вкажіть причину повернення.';
+          ui.text(status, 'needReason');
           return;
         }
         void save(button, 'sbuild_review_technical_decision', {
           p_proposal_id: proposal.id, p_outcome: outcome, p_reason
-        }, { success: 'Рішення розглянуто.' });
+        }, { success: 'reviewed' });
       };
       item.append(button);
     }
@@ -104,9 +114,9 @@ export function mountTechnicalDecisions({ sb, panel, question, getState, pending
     list.replaceChildren();
     candidates = new Set();
     revisable = new Set();
-    status.textContent = '';
+    ui.clear(status);
     if (!active || !panel.open || !panel.isConnected) return;
-    status.textContent = 'Завантаження технічних рішень…';
+    ui.text(status, 'loading');
     try {
       const [proposalsResult, roster] = await Promise.all([
         sb.from('sbuild_technical_decision_proposals')
@@ -132,16 +142,17 @@ export function mountTechnicalDecisions({ sb, panel, question, getState, pending
         proposal.proposed_by === active.actor && reviews.get(proposal.id)?.outcome === 'returned' && !changed.has(proposal.id));
       candidates = new Set(eligible.map(reviewer => reviewer.user_id));
       revisable = new Set(returned.map(proposal => proposal.id));
-      form.elements.reviewer.replaceChildren(new Option('Оберіть незалежного рецензента', ''),
+      form.elements.reviewer.replaceChildren(text(new Option('', ''), 'chooseReviewer'),
         ...eligible.map(reviewer => new Option(reviewer.full_name, reviewer.user_id)));
-      form.elements.previous.replaceChildren(new Option('Нова пропозиція', ''),
+      form.elements.previous.replaceChildren(text(new Option('', ''), 'newProposal'),
         ...returned.map(proposal => new Option(proposal.proposal.slice(0, 100), proposal.id)));
       form.hidden = Boolean(roster.error) || !eligible.length;
       list.replaceChildren(...proposals.map(proposal => render(proposal, reviews.get(proposal.id), active)));
-      status.textContent = roster.error ? 'Список рецензентів недоступний.' :
-        proposals.length ? '' : 'Технічних рішень ще немає.';
+      if (roster.error) ui.text(status, 'rosterUnavailable');
+      else if (!proposals.length) ui.text(status, 'empty');
+      else ui.clear(status);
     } catch {
-      if (isCurrent(active, request)) status.textContent = 'Технічні рішення цього питання недоступні.';
+      if (isCurrent(active, request)) ui.text(status, 'unavailable');
     }
   }
 
@@ -157,7 +168,7 @@ export function mountTechnicalDecisions({ sb, panel, question, getState, pending
     const ticket = JSON.stringify([active.actor, params]);
     if (!pending.has(ticket)) pending.set(ticket, crypto.randomUUID());
     void save(form.querySelector('button'), 'sbuild_propose_technical_decision', { ...params, p_id: pending.get(ticket) },
-      { ticket, success: 'Технічне рішення подано.' });
+      { ticket, success: 'submitted' });
   };
 
   panel.hidden = !current();

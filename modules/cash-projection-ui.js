@@ -218,17 +218,21 @@ export function mountCashProjection(panel, db) {
         label(status,'compareStale');
         return;
       }
-      if (error || !Array.isArray(data)) throw Error();
-      for (const result of data) {
-        const row=movements[result.line_number-1];
-        if (!row || result.forecast_date!==row.date || result.direction!==row.direction ||
+      if (error || !Array.isArray(data) || data.length!==movements.length) throw Error();
+      const seen=new Set();
+      const comparison=data.map(result=>{
+        const line=result?.line_number;
+        const row=Number.isInteger(line)?movements[line-1]:null;
+        if (!row || seen.has(line) || result.forecast_date!==row.date || result.direction!==row.direction ||
            result.amount_cents!==String(row.amountCents) || !['single','unmatched','ambiguous'].includes(result.status))
           throw Error();
+        seen.add(line);
         const item=document.createElement('li');
         label(item,'moveRow',t=>({date:result.forecast_date,name:format(BigInt(result.amount_cents)),
           message:t('cashProjection.'+result.status)}));
-        compared.append(item);
-      }
+        return item;
+      });
+      compared.replaceChildren(...comparison);
       label(status,'compareSafe');
     } catch { if (current()) { compared.replaceChildren(); label(status,'compareError'); } }
     finally { compare.disabled=false; }
