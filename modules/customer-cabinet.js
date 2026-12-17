@@ -6,10 +6,10 @@ import { localizedUi } from './app-language.js';
 
 const quantityFormat = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 6 });
 
-function renderPublishedProgress(doc, reports) {
+function renderPublishedProgress(doc, reports, ui) {
   const section = doc.createElement('section');
   const title = doc.createElement('h3');
-  title.textContent = 'Хід робіт за доступними звітами';
+  ui.text(title, 'publishedProgress');
   const list = doc.createElement('ol');
   for (const report of reports) {
     const amounts = new Map();
@@ -113,7 +113,8 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
           const item = panel.ownerDocument.createElement('figure');
           const image = panel.ownerDocument.createElement('img');
           const caption = panel.ownerDocument.createElement('figcaption');
-          caption.textContent = 'Прихована робота · ' + String(time).slice(0, 10);
+          const date = String(time).slice(0, 10);
+          ui.text(caption, 'hiddenWorkCaption', { date });
           const src = URL.createObjectURL(blob);
           urls.push(src);
           image.addEventListener('error', () => {
@@ -129,7 +130,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
           }, { once: true });
           image.loading = 'lazy';
           image.src = src;
-          image.alt = caption.textContent;
+          image.alt = 'Прихована робота · ' + date;
           image.style.maxWidth = '100%';
           item.append(image, caption);
           archiveList.append(item);
@@ -177,7 +178,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
         appendCustomerRechecks({ db, container: details, report: clean, project, isCurrent: current });
         result.append(details);
       }
-      result.prepend(renderPublishedProgress(panel.ownerDocument, verifiedReports));
+      result.prepend(renderPublishedProgress(panel.ownerDocument, verifiedReports, ui));
       if (unavailable) ui.text(status, verifiedReports.length ? 'someReportsUnavailable' : 'reportsUnavailable');
       else if (!data.length) ui.text(status, 'noReports');
     } catch {

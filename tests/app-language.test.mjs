@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { appLanguageKeys, appLanguageOptions, appLanguageStorageKey,
-  getAppLanguage, mountAppLanguage, translateAppText } from '../modules/app-language.js';
+  getAppLanguage, localizedUi, mountAppLanguage, translateAppText } from '../modules/app-language.js';
 
 function element(markers = {}, options = {}) {
   const attributes = new Map(Object.entries(markers));
@@ -130,5 +130,25 @@ test('approval and extra work labels use the shared language switch', () => {
   i18n.setLanguage('ru');
   assert.equal(confirm.textContent, 'Подать дополнительные работы');
   assert.equal(content.value, 'Пропозиція QA');
+  i18n.destroy();
+});
+
+test('customer progress heading and archive caption repaint together without changing the date', () => {
+  const heading = element();
+  const caption = element();
+  const { document } = documentFixture([heading, caption]);
+  const i18n = mountAppLanguage({ document });
+  const ui = localizedUi(document, 'customer');
+  ui.text(heading, 'publishedProgress');
+  ui.text(caption, 'hiddenWorkCaption', { date: '2026-11-15' });
+  for (const [language, title, label] of [
+    ['uk', 'Хід робіт за доступними звітами', 'Прихована робота'],
+    ['ru', 'Ход работ по доступным отчётам', 'Скрытая работа'],
+    ['en', 'Work progress from available reports', 'Concealed work'],
+  ]) {
+    i18n.setLanguage(language);
+    assert.equal(heading.textContent, title);
+    assert.equal(caption.textContent, label + ' · 2026-11-15');
+  }
   i18n.destroy();
 });
