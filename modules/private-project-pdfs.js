@@ -275,6 +275,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     const cleanTitle = title.value.trim();
     const file = picker.files[0];
     if (!file || !cleanTitle || cleanTitle.length > 200 || file.type && file.type !== 'application/pdf'
+      && !(file.type === 'application/octet-stream' && /\.pdf$/i.test(file.name))
       || !current(expected,chosenRoom,true)) {
       ui.text(status,'input');
       return;

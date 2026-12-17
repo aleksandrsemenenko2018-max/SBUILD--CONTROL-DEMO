@@ -69,6 +69,7 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
     const previous = audio;
     audio = null;
     start.disabled = false;
+    parse.disabled = Boolean(application);
     stop.hidden = true;
     stop.disabled = false;
     try { previous?.recognizer?.abort(); } catch {}
@@ -171,7 +172,7 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
   transcript.oninput = () => { clearAudio(); emptyPreview(); i18n.setPlainText(status, ''); };
   parse.onclick = () => {
     sync();
-    if (!current(context) || application) return;
+    if (!current(context) || audio || application) return;
     emptyPreview();
     try {
       const scope = getScope();
@@ -234,6 +235,7 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
     if (audio !== ticket) return;
     audio = null;
     start.disabled = false;
+    parse.disabled = Boolean(application);
     stop.hidden = true;
     stop.disabled = false;
     if (current(ticket.scope) && message) text(status,message);
@@ -245,6 +247,7 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
     const ticket = { scope: context, recognizer: null };
     audio = ticket;
     start.disabled = true;
+    parse.disabled = true;
     text(stop,'cancelProbe');
     stop.hidden = false;
     text(status,'checking');

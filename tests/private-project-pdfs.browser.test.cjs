@@ -355,3 +355,20 @@ test('an older project PDF remains reachable when the server returns short or un
     assert.deepEqual(await page.evaluate(()=>window.events.uploads),[]);
   });
 });
+
+test('generic MIME with a PDF filename still requires a valid header before canonical upload', async () => {
+  await withPdfCabinet(async page => {
+    const form=page.getByRole('group',{name:'Додати PDF'});
+    await form.getByLabel('Назва документа').fill('Синтетичне креслення');
+    const file=form.getByLabel('Файл PDF');
+    const submit=form.getByRole('button',{name:'Завантажити PDF',exact:true});
+    await file.setInputFiles({name:'invalid.pdf',mimeType:'application/octet-stream',buffer:Buffer.from('not a PDF')});
+    await submit.click();
+    await page.getByRole('status').getByText(/Оберіть дійсний файл PDF/).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.events.uploads),[]);
+    await file.setInputFiles({name:'qa.PDF',mimeType:'application/octet-stream',buffer:Buffer.from('%PDF-1.4\nQA')});
+    await submit.click();
+    await page.waitForFunction(()=>window.events.uploads.length===1);
+    assert.deepEqual(await page.evaluate(()=>window.events.uploads.map(x=>x.options.contentType)),['application/pdf']);
+  });
+});

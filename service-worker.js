@@ -1,3 +1,4 @@
+const navigationDeadlineMs = 15_000;
 const scope = new URL(self.registration.scope);
 const legacyCachePrefix = `sbuild-offline:${scope.pathname}:`;
 const appPages = new Set(['', 'index.html', 'app.html', 'app', 'director.html', 'premium-dashboard.html', 'portfolio.html']
@@ -38,10 +39,15 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.mode !== 'navigate' || request.method !== 'GET' ||
       url.origin !== scope.origin || !appPages.has(url.pathname)) return;
-  event.respondWith(fetch(request, { cache: 'no-store' }).then(response => {
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), navigationDeadlineMs);
+  event.respondWith(fetch(request, { cache: 'no-store', signal: controller.signal }).then(response => {
     if (response.redirected || ![502, 503, 504].includes(response.status)) return response;
     return recoveryResponse('Кабінет тимчасово недоступний', 'Спробуйте відкрити кабінет ще раз за кілька хвилин.', response.status);
-  }).catch(() => recoveryResponse('Немає з’єднання', 'Перевірте доступ до інтернету й повторно відкрийте кабінет.')));
+  }).catch(() => controller.signal.aborted
+    ? recoveryResponse('З’єднання надто повільне', 'Кабінет не відповів вчасно. Спробуйте відкрити його ще раз.')
+    : recoveryResponse('Немає з’єднання', 'Перевірте доступ до інтернету й повторно відкрийте кабінет.'))
+    .finally(() => clearTimeout(deadline)));
 });
 
 function recoveryResponse(title, explanation, status = 503) {

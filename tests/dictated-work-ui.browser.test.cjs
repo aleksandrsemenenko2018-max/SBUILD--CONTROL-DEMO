@@ -216,3 +216,19 @@ test('editing text cancels local dictation and ignores its late final result', a
     assert.equal(await page.locator('[data-stop-local]').isHidden(), true);
   });
 });
+
+test('dictated lines can only be reviewed once active local capture ends', async () => {
+  await withPreview(async page => {
+    await started(page);
+    const review = page.getByRole('button',{name:'Розібрати текст'});
+    await page.evaluate(() => window.instances[0].emit('Кімната 1 | Фарбування | 8 м²'));
+    assert.equal(await review.isDisabled(),true);
+    await page.evaluate(() => window.instances[0].emit('Кімната 1 | Ґрунтування | 5 м²'));
+    await page.getByRole('button',{name:'Зупинити диктування'}).click();
+    assert.equal(await review.isEnabled(),true);
+    await review.click();
+    assert.equal(await page.getByRole('group',{name:'Робота 1'}).getByLabel('Обсяг').inputValue(),'8');
+    assert.equal(await page.getByRole('group',{name:'Робота 2'}).getByLabel('Обсяг').inputValue(),'5');
+    assert.equal(await page.getByLabel('Підтверджую перевірені рядки').isChecked(),false);
+  });
+});
