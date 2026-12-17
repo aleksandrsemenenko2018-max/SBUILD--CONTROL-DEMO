@@ -1398,3 +1398,66 @@ test('pending client print never silently omits newly included foreign-payment l
     flow.assertClean();
   } finally {await flow.context.close();await browser.close();}
 });
+
+test('pending client print does not send a stale language after image decoding',async()=>{
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,request=>{
+    const {pathname,searchParams}=request;
+    if(pathname.endsWith('/sbuild_client_operation_cutover'))return {json:'2026-11-23'};
+    if(pathname.endsWith('/sbuild_client_operation_lines'))return {json:[
+      {operation_id:approvedId,zone_id:'zone',description:'Синтетична робота QA',quantity:3,unit:'м²',subtotal:25000},
+    ]};
+    if(pathname.endsWith('/sbuild_client_operation_headings'))return {json:[
+      {operation_id:approvedId,project_name:'Тестовий об’єкт',zone_label:'Контрольна зона'},
+    ]};
+    if(pathname.endsWith('/sbuild_client_operation_photos'))return {json:[
+      {operation_id:approvedId,report_id:approvedId,stage:'before',storage_path:previewPath},
+    ]};
+    return mock(request);
+  });
+  try {
+    const {page}=flow;
+    await page.addInitScript(()=>{
+      const open=window.open;
+      window.printAttempts=[];
+      window.open=(...args)=>{
+        const preview=open(...args);
+        if(!preview)return preview;
+        preview.HTMLImageElement.prototype.decode=()=>new Promise(resolve=>{window.finishClientDecode=resolve;});
+        preview.print=()=>{window.printAttempts.push(preview.document.body.innerText);};
+        return preview;
+      };
+    });
+    await signIn(page);
+    await page.locator('[data-tab="reports"]').click();
+    await page.locator('#sbuildPhotos > summary').click();
+    await page.locator('#photoProject option').filter({hasText:'Тестовий об’єкт'}).waitFor({state:'attached'});
+    await page.locator('#clientWeek').fill('2026-11-23');
+    await page.locator('#clientReportBuild').click();
+    await page.locator('#clientReportPhotos button').filter({hasText:'До початку'}).click();
+    await page.getByRole('checkbox',{name:/Додати фото до звіту.*До початку/}).check();
+    const openPrint=async()=>{
+      await page.evaluate(()=>{delete window.finishClientDecode;});
+      const popup=page.waitForEvent('popup');
+      await page.locator('#clientReportPrint').click();
+      const view=await popup;
+      await page.waitForFunction(()=>typeof window.finishClientDecode==='function');
+      return view;
+    };
+    const first=await openPrint();
+    await page.locator('select[data-app-language]').selectOption('en');
+    const printed=page.waitForFunction(()=>window.printAttempts.length>0);
+    const closed=first.waitForEvent('close');
+    await page.evaluate(()=>window.finishClientDecode());
+    await Promise.race([closed,printed]);
+    assert.equal(await page.evaluate(()=>window.printAttempts.length),0);
+    await page.locator('#clientReportStatus').filter({hasText:/printing again/i}).waitFor();
+    const second=await openPrint();
+    await page.evaluate(()=>window.finishClientDecode());
+    await page.waitForFunction(()=>window.printAttempts.length===1);
+    assert.equal(await second.evaluate(()=>document.documentElement.lang),'en');
+    assert.match((await page.evaluate(()=>window.printAttempts))[0],/Weekly customer report/i);
+    await second.close();
+    flow.assertClean();
+  } finally {await flow.context.close();await browser.close();}
+});

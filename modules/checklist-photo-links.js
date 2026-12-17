@@ -34,6 +34,7 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
 
   async function load() {
     const request = ++generation;
+    const previousStep = step.value, previousPhoto = photo.value;
     form.hidden = true;
     list.replaceChildren();
     photoIds = new Set();
@@ -64,6 +65,8 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
       }
       step.replaceChildren(...items.slice(0, 200).map((item, index) => new Option((index + 1) + '. ' + item.text, index + 1)));
       photo.replaceChildren(...Array.from(names, ([id, name]) => new Option(name, id)));
+      if ([...step.options].some(option => option.value === previousStep)) step.value = previousStep;
+      if (photoIds.has(previousPhoto)) photo.value = previousPhoto;
       form.hidden = !editable || !names.size || !items.length;
       status.textContent = list.childElementCount ? '' : 'Прив’язаних фото ще немає.';
     } catch {
@@ -85,9 +88,10 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
       const { data, error } = await sb.rpc('sbuild_link_checklist_item_photo', {
         p_checklist_id: checklist.id, p_item_number: Number(step.value), p_photo_id: photo.value
       });
-      if (!current(request)) return;
       if (error || data !== true) throw new Error();
-      await load();
+      // The link was confirmed for this checklist. A newer read from a
+      // same-section reopen may have completed before the write.
+      if (current(generation)) await load();
     } catch {
       if (current(request)) status.textContent = 'Прив’язку не підтверджено. Спробуйте ще раз.';
     } finally {

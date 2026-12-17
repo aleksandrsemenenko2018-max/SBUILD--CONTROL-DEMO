@@ -30,3 +30,58 @@ test('confirmed checklist linkage does not disappear when photo details are unav
   assert.doesNotMatch(await page.locator('main').innerText(),/private-fixture-marker/);
  } finally {await browser.close();}
 });
+
+test('confirmed checklist photo reappears after the same section reopens before its write response', async()=>{
+ const url='data:text/javascript;base64,'+(await readFile(join(__dirname,'../modules/checklist-photo-links.js'))).toString('base64');
+ const browser=await launchBrowser();
+ try {
+  const page=await browser.newPage();
+  await page.setContent('<!doctype html><main></main>');
+  await page.evaluate(async url=>{
+   const {mountChecklistPhotoLinks}=await import(url);
+   const host=document.querySelector('main');
+   let links=[], room='A';
+   window.calls=[];
+   window.linkLoads=0;
+   const sb={from(name){
+    return {select(){return this;},eq(){return this;},order(){return this;},
+     then(resolve){
+      if(name==='sbuild_checklist_item_photos'){
+       window.linkLoads++;
+       resolve({data:links.slice(),error:null});
+      } else resolve({data:[{id:'photo-a',stage:'after',note:'Підтверджене фото A'}],error:null});
+     }};
+   },rpc(name,args){
+    window.calls.push([name,args]);
+    return new Promise(resolve=>{window.finishLink=()=>{
+     links=[{item_number:args.p_item_number,photo_id:args.p_photo_id}];resolve({data:true});
+    };});
+   }};
+   mountChecklistPhotoLinks({sb,host,checklist:{id:'check-a',report_id:'report-a'},
+    items:[{text:'Перший пункт A'},{text:'Другий пункт A'}],editable:true,isCurrent:()=>room==='A'});
+   window.switchRoom=()=>{room='B';};
+   host.querySelector('details').open=true;
+  },url);
+  const step=page.locator('select[name=step]'), button=page.getByRole('button',{name:'Прив’язати фото'});
+  await step.selectOption('2');
+  await button.click();
+  await page.waitForFunction(()=>typeof window.finishLink==='function');
+  await page.locator('summary').click();
+  await page.waitForFunction(()=>document.querySelector('form').hidden);
+  await page.locator('summary').click();
+  await page.waitForFunction(()=>window.linkLoads===2 && !document.querySelector('form').hidden);
+  await page.evaluate(()=>window.finishLink());
+  await page.waitForFunction(()=>!document.querySelector('form button').disabled);
+  assert.deepEqual(await page.locator('ol li').allTextContents(),['2. Другий пункт A · after · Підтверджене фото A']);
+  assert.equal(await step.inputValue(),'2');
+  assert.equal(await page.evaluate(()=>window.linkLoads),3);
+  assert.deepEqual(await page.evaluate(()=>window.calls),[
+   ['sbuild_link_checklist_item_photo',{p_checklist_id:'check-a',p_item_number:2,p_photo_id:'photo-a'}]
+  ]);
+  await button.click();
+  await page.waitForFunction(()=>window.calls.length===2);
+  await page.evaluate(()=>{ window.switchRoom(); window.finishLink(); });
+  await page.waitForFunction(()=>!document.querySelector('form button').disabled);
+  assert.equal(await page.evaluate(()=>window.linkLoads),3);
+ } finally {await browser.close();}
+});
