@@ -116,7 +116,7 @@ const labelledQuantity = new RegExp('^(.+?)\\s*[|;]\\s*(' + number + ')\\s*(' + 
 const trailingNumericToken = /(?:^|\s)\d[\d.,]*$/u;
 const qualifiedQuantity = new RegExp(
   '(?:^|[\\s|;])(?:[+−–—±≈~\\-]\\s*|(?:приблизно|близько|примерно|приблизительно|около|до|від|не більше|about|approx\\.?|up to)\\s+|' +
-  number + '(?:\\s*(?:[−–—-]|…|[.]{3})\\s*|\\s+to\\s+))' + number + '\\s*' + unit + '$','iu');
+  number + '(?:\\s*(?:[−–—-]|…|[.]{3})\\s*|\\s+(?:to|or|або|или)\\s+))' + number + '\\s*' + unit + '$','iu');
 
 // OCR can emit either a Unicode operator or its ASCII equivalent, with no space.
 const comparisonQuantity = new RegExp(

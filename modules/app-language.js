@@ -911,6 +911,8 @@ const translations = Object.freeze({
   'extraWork.chooseCurrency': ["Оберіть валюту","Выберите валюту","Select a currency"],
   'extraWork.submit': ["Подати додаткову роботу","Подать дополнительные работы","Submit additional work"],
   'workerIssue.heading': ["Відкриті питання під час звіту","Открытые вопросы при заполнении отчёта","Open issues while drafting a report"],
+  'manufacturerDocs.portal': ["Документи виробника {name}","Документы производителя {name}","Manufacturer documents: {name}"],
+  'manufacturerDocs.marketNote': ["Якщо потрібної позиції немає у довіднику, введіть назву вручну на сайті виробника. Звірте редакцію технічного листа і ринок постачання.","Если нужной позиции нет в справочнике, введите название вручную на сайте производителя. Проверьте редакцию технического листа и рынок поставки.","If the item is not in the directory, enter its name on the manufacturer’s site. Check the technical sheet revision and supply market."],
   'workerIssue.loading': ["Завантажуємо питання…","Загружаем вопросы…","Loading issues…"],
   'workerIssue.empty': ["Відкритих питань, що стосуються вас, немає.","Открытых вопросов, которые вас касаются, нет.","There are no open issues assigned to you."],
   'workerIssue.resolution': ["Як вирішили питання","Как решили вопрос","How was the issue resolved?"],

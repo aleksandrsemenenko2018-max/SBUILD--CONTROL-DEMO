@@ -113,8 +113,11 @@ async function sendQuestion(request, gateway, telegram, logError) {
 }
 
 async function createReplyMedia({ message, questionId, telegram, gateway }) {
-  const file = message.photo?.at(-1) || message.video || message.document;
-  const type = message.photo ? 'image/jpeg' : message.video ? 'video/mp4' : message.document?.mime_type;
+  const isPhoto = Array.isArray(message.photo) && message.photo.length > 0;
+  const file = isPhoto
+    ? message.photo.findLast(size => size?.file_id && !(size.file_size > telegram.maxBytes))
+    : message.video || message.document;
+  const type = isPhoto ? 'image/jpeg' : message.video ? 'video/mp4' : message.document?.mime_type;
   if (!file?.file_id || !allowedMedia.has(type) || file.file_size > telegram.maxBytes) return {};
   const { bytes, filename } = await telegram.download(file.file_id);
   const path = `telegram/${questionId}/${message.message_id}-${filename}`;

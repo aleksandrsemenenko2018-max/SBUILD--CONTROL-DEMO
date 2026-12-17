@@ -326,3 +326,36 @@ test('records the external designer’s photo and PDF replies against the origin
   assert.equal(calls.length, 2);
   assert.ok(calls.every(({ method, payload }) => method === 'sendMessage' && payload.chat_id === String(designerChat)));
 });
+
+test('selects the best eligible smaller photo in a designer reply when the last variant exceeds the limit', async () => {
+  const { handle, gateway, telegram, contact, question } = fixture();
+  const designerChat = Number(contact.telegram_chat_id);
+  const downloads = [], stored = [];
+  telegram.maxBytes = 64;
+  telegram.download = async id => {
+    downloads.push(id);
+    return { bytes: new Uint8Array(24), filename: 'detail.jpg' };
+  };
+  gateway.storeReplyMedia = async (path, content, type) => {
+    stored.push([path, content.byteLength, type]);
+    return true;
+  };
+  const reply = {
+    chat: { id: designerChat, type: 'private' },
+    from: { id: designerChat, is_bot: false },
+    reply_to_message: { message_id: 7 },
+  };
+  assert.equal((await handle(webhook({
+    ...reply, message_id: 8, photo: [
+      { file_id: 'thumb', file_size: 8 },
+      { file_id: 'fitting-detail', file_size: 24 },
+      { file_id: 'oversize', file_size: 65 },
+    ],
+  }))).status, 200);
+  assert.equal(question.status, 'answered');
+  assert.equal((await handle(webhook({
+    ...reply, message_id: 9, photo: [{ file_id: 'still-oversize', file_size: 65 }],
+  }))).status, 200);
+  assert.deepEqual(downloads, ['fitting-detail']);
+  assert.deepEqual(stored, [[`telegram/${questionId}/8-detail.jpg`, 24, 'image/jpeg']]);
+});

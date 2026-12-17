@@ -1,3 +1,5 @@
+import { localizedUi } from './app-language.js';
+
 const documentation = Object.freeze([
   Object.freeze({name:'Mapei',aliases:Object.freeze(['mapei','мапей']),url:'https://www.mapei.com/it/en/tools-and-downloads/documentation/products-library'}),
   Object.freeze({name:'Baumit',aliases:Object.freeze(['baumit','бауміт','баумит']),url:'https://baumit.ua/produkti'}),
@@ -35,14 +37,17 @@ export function manufacturerDocumentationForQuery(query) {
 export function renderManufacturerDirectory(root,query) {
   if(!root || !query) return;
   const doc=root.ownerDocument;
+  const ui=localizedUi(doc,'manufacturerDocs');
   function render() {
     root.replaceChildren();
     const portal=manufacturerDocumentationForQuery(query.value);
     if(!portal)return;
     const p=doc.createElement('p'), a=doc.createElement('a');
-    a.textContent='Документи виробника '+portal.name;
+    ui.text(a,'portal',{name:portal.name});
     a.href=portal.url;a.target='_blank';a.rel='noopener noreferrer';
-    p.append(a,' · Якщо потрібної позиції немає у довіднику, введіть назву вручну на сайті виробника. Звірте редакцію технічного листа і ринок постачання.');
+    const note=doc.createElement('span');
+    ui.text(note,'marketNote');
+    p.append(a,' · ',note);
     root.append(p);
   }
   query.addEventListener('input',render);

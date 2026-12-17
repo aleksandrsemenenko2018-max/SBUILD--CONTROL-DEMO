@@ -348,3 +348,10 @@ test('Russian approximate quantities and upper bounds remain reference-only', ()
   assert.deepEqual(candidates.map(row => [row.label, row.quantity]), [['Облицовка', 10]]);
   assert.deepEqual(references.map(row => row.source), lines.slice(0, 4));
 });
+
+test('alternative PDF quantities do not become exact estimate lines', () => {
+  const lines = ['Фарбування 12 або 18 м²', 'Покраска 12 или 18 м²', 'Painting 12 or 18 m²', 'Фарбування 10 м²'];
+  const { candidates, references } = estimateCandidates([{ page: 3, lines }]);
+  assert.deepEqual(candidates.map(({label,quantity})=>[label,quantity]), [['Фарбування',10]]);
+  assert.deepEqual(references.map(({source,reason})=>[source,reason]),lines.slice(0,3).map(line=>[line,'number']));
+});

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { manufacturerDocumentationForQuery } from '../modules/manufacturer-documentation-directory.js';
+import { manufacturerDocumentationForQuery, renderManufacturerDirectory } from '../modules/manufacturer-documentation-directory.js';
+
+import { mountAppLanguage } from '../modules/app-language.js';
 
 test('unknown model can be searched on one named official catalogue without sharing the app query',()=>{
   const found=manufacturerDocumentationForQuery('КНАУФ: Невідома модель QA');
@@ -37,4 +39,32 @@ test('official fallback covers the indexed product brands and preserves compound
   assert.equal(manufacturerDocumentationForQuery('Knauf Insulation + Knauf W112'), null);
   assert.equal(manufacturerDocumentationForQuery('JUTA або Caparol'), null);
   assert.equal(manufacturerDocumentationForQuery('Farbextra без точної марки'), null);
+});
+
+test('manufacturer fallback switches labels in place without changing destination', () => {
+  const all=[];
+  const make=()=>{
+    const attrs=new Map();
+    const node={children:[],get childElementCount(){return this.children.length;},
+      getAttribute:k=>attrs.get(k)??null,setAttribute:(k,v)=>attrs.set(k,v),
+      append(...nodes){this.children.push(...nodes);},replaceChildren(){this.children=[];}};
+    all.push(node);
+    return node;
+  };
+  const document={documentElement:{},createElement:make,
+    querySelectorAll:selector=>all.filter(node=>node.getAttribute(selector.slice(1,-1))!==null),addEventListener(){}};
+  const root=make(), query={value:'Knauf QA незнана модель',addEventListener(){}};
+  root.ownerDocument=document;
+  const i18n=mountAppLanguage({document,storage:null});
+  renderManufacturerDirectory(root,query);
+  const [anchor,,note]=root.children[0].children, url=anchor.href;
+  assert.equal(url,'https://knauf.com/uk-UA/tools/download-center?language%5B0%5D=uk');
+  for (const [locale, title, expectedNote] of [["uk","Документи виробника Knauf","Якщо потрібної позиції немає у довіднику, введіть назву вручну на сайті виробника. Звірте редакцію технічного листа і ринок постачання."],["ru","Документы производителя Knauf","Если нужной позиции нет в справочнике, введите название вручную на сайте производителя. Проверьте редакцию технического листа и рынок поставки."],["en","Manufacturer documents: Knauf","If the item is not in the directory, enter its name on the manufacturer’s site. Check the technical sheet revision and supply market."]]) {
+    i18n.setLanguage(locale);
+    assert.equal(anchor.textContent,title);
+    assert.equal(note.textContent,expectedNote);
+    assert.equal(root.children[0].children[0],anchor);
+    assert.equal(anchor.href,url);
+    assert.equal(query.value,'Knauf QA незнана модель');
+  }
 });
