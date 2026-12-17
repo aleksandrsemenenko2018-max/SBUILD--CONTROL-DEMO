@@ -749,6 +749,10 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 #projectLedgerChart .finance-chart-table:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 #projectLedgerChart .finance-chart-table table{min-width:32rem}
 #projectLedgerChart .finance-chart-table :is(th,td):not(:first-child){text-align:end;font-variant-numeric:tabular-nums}
+#internalWorkReport .internal-work-table{max-width:100%;overflow:auto}
+#internalWorkReport table{min-width:42rem;width:100%;border-collapse:collapse;text-align:left}
+#internalWorkReport :is(th,td){padding:6px 8px;border-bottom:1px solid currentColor}
+#internalWorkReport tbody td,#internalWorkReport tfoot td{text-align:end;font-variant-numeric:tabular-nums}
 #projectLedgerChart table{border-collapse:collapse;text-align:left}
 #projectLedgerChart th,#projectLedgerChart td{padding:6px 8px;border-bottom:1px solid currentColor}
 [data-company-ledger-result]{overflow-x:auto}
@@ -892,7 +896,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="button" data-defect-refresh data-i18n="qualityDefects.refresh">Оновити дефекти</button>
 <p role="status"></p>
 <div data-defect-list></div>
-</details><section id="controlFinanceSection" hidden><h3 data-i18n="costPlanUi.summary">Зведені фінанси об'єкта</h3><div id="controlFinance" style="white-space:pre-line"></div><p data-i18n="costPlanUi.summaryNote">Попередня маржа враховує затверджені роботи, нарахування працівникам і зареєстровані витрати.</p><details id="projectCostPlan" class="sbuild-department-fold">
+</details><section id="controlFinanceSection" hidden><h3 data-i18n="costPlanUi.summary">Зведені фінанси об'єкта</h3><div id="controlFinance" style="white-space:pre-line"></div><p data-i18n="costPlanUi.summaryNote">Попередня маржа враховує затверджені роботи, нарахування працівникам і зареєстровані витрати.</p><details id="internalWorkReport" class="sbuild-department-fold" hidden>
+<summary data-i18n="internalWork.title">Внутрішній звіт про роботи</summary><p data-internal-work-context data-i18n="internalWork.intro"></p>
+<button type="button" data-internal-work-print disabled data-i18n="internalWork.print">Друк внутрішнього звіту</button>
+<p role="status"></p><div class="internal-work-table" data-internal-work-table role="region" tabindex="0" data-i18n-label="internalWork.title"></div>
+</details><details id="projectCostPlan" class="sbuild-department-fold">
 <summary data-i18n="costPlanUi.section">Бюджет об’єкта та фактичні витрати</summary>
 <p data-i18n="costPlanUi.intro">Факт включає погоджені нарахування працівникам і зареєстровані витрати за весь період об’єкта.</p>
 <form><label><span data-i18n="costPlanUi.amount">Планова собівартість, грн</span><input name="amount" inputmode="decimal" required maxlength="17"></label><button type="submit" disabled data-i18n="costPlanUi.save">Записати бюджет</button></form>
@@ -1552,6 +1560,7 @@ import { mountWorkerReportPeriods } from "./modules/worker-report-periods.js";
 import { renderWorkProgress } from "./modules/work-progress.js";
 import { createReportSubmission } from "./modules/report-submission.js";
 import { mountReportDraft, maxReportMeasures } from "./modules/report-draft.js";
+import { mountInternalWorkReport } from "./modules/internal-work-report.js";
 import { readOwnerWorkReportRates } from "./modules/work-report-rates.js";
 import { mountReportEstimateLink } from "./modules/report-estimate-link.js";
 import { mountReportDelegation } from "./modules/report-delegation.js";
@@ -4413,6 +4422,11 @@ return ()=>{
 (function(){
 const e=id=>document.getElementById(id),message=e("controlStatus");
 const finance=e("controlFinance"),financeSection=e("controlFinanceSection");
+const internalWork=mountInternalWorkReport(e("internalWorkReport"),()=>{
+ const projectId=e("controlProject").value;
+ return user?.id&&profile?.active&&profile.role==="owner"&&projects.some(project=>project.id===projectId)
+  ?{actor:user.id,projectId,epoch:authEpoch}:null;
+});
 const adjustment=mountFinanceAdjustment(e("financeAdjustmentPreview"));
 const adjustmentRules=mountFinanceRules(sb,e("financeAdjustmentRules"));
 const defects=mountQualityDefects(sb,e("qualityDefects"));
@@ -4452,6 +4466,7 @@ const percent=n=>n===null?"Недоступно":n.toLocaleString("uk-UA",{style
 let analyticsVersion=0;
 resetPrivateFinance=()=>{
  analyticsVersion++;
+ internalWork.reset();
  workerProductionFinance.clear();
  transportForecast.reset();
  brigadeFinance.reset();
@@ -4498,6 +4513,7 @@ async function load(){
  syncChecklistCreate();
  const owner=Boolean(user&&profile?.active&&profile.role==="owner");
  financeSection.hidden=!owner;
+ internalWork.reset({loading:owner&&projects.length>0});
  i18n.setPlainText(finance,"");
  if(!user||!projects.length){costPlan.reset();workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);estimateWorkerCosts.setScope(null,null);defects.setScope(null,null,null);if(owner)i18n.setText(finance,"costPlanUi.noSites");return}
  if(owner)i18n.setText(finance,"assignments.loading");
@@ -4513,7 +4529,7 @@ async function load(){
  void transportTrips.refresh();
  availableQualityReports.clear();
  const financialData=owner?Promise.all([
-  readOwnerWorkReportRates(sb,()=>actor===user?.id&&version===analyticsVersion&&hasPrivateExpenseAccess(),{projectId:pid}).catch(()=>null),
+  readOwnerWorkReportRates(sb,()=>actor===user?.id&&version===analyticsVersion&&hasPrivateExpenseAccess(),{projectId:pid,includeSource:true}).catch(()=>null),
   ownerExpenseSummary(sb,pid,false),
   readProjectRows(()=>sb.from("sbuild_weekly_payouts").select("amount,status").eq("project_id",pid).order("id")).catch(()=>null)
  ]):null;
@@ -4528,8 +4544,10 @@ async function load(){
  ]);
  if(version!==analyticsVersion||actor!==user?.id||pid!==e("controlProject").value)return;
  if(totals&&profile?.active&&profile.role==="owner"){
-  const [reports,expenses,payouts]=totals;
-  const amounts=summarizeProjectFinance(reports,expenses.error?null:(expenses.data?expenses.data.total_amount:0),payouts);
+  const [reportRead,expenses,payouts]=totals;
+  const approvedReports=reportRead?.rows??null;
+  internalWork.render(projects.find(project=>project.id===pid),reportRead?.fromRpc?approvedReports:null);
+  const amounts=summarizeProjectFinance(approvedReports,expenses.error?null:(expenses.data?expenses.data.total_amount:0),payouts);
   costPlan.update(amounts.totalCost);
   i18n.setPlainText(finance,[
    "Затверджені роботи замовнику: "+money(amounts.revenue),

@@ -24,6 +24,10 @@ function costingCents(quantity, rate) {
  const divisor = 10n ** BigInt(-scale);
  return (product * 2n + divisor) / (2n * divisor);
 }
+// Shared, row-level pricing from the same approved quantity and stored rate.
+export function approvedWorkAccrualCents(quantity, rate) {
+ return costingCents(quantity,rate);
+}
 function amountFromCents(cents) {
  const value = Number(cents);
  if (!Number.isSafeInteger(value)) throw new Error('Invalid monetary range');
