@@ -27,6 +27,7 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
   let generation = 0;
   let pending = false;
   let photoIds = new Set();
+  let needsPhotoChoice = false;
 
   function current(request) {
     return generation === request && details.isConnected && details.open && isCurrent();
@@ -66,7 +67,10 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
       step.replaceChildren(...items.slice(0, 200).map((item, index) => new Option((index + 1) + '. ' + item.text, index + 1)));
       photo.replaceChildren(...Array.from(names, ([id, name]) => new Option(name, id)));
       if ([...step.options].some(option => option.value === previousStep)) step.value = previousStep;
-      if (photoIds.has(previousPhoto)) photo.value = previousPhoto;
+      // Do not let rebuilding the options silently swap the photo the user chose.
+      if (previousPhoto) needsPhotoChoice = !photoIds.has(previousPhoto);
+      if (needsPhotoChoice) photo.selectedIndex = -1;
+      else if (photoIds.has(previousPhoto)) photo.value = previousPhoto;
       form.hidden = !editable || !names.size || !items.length;
       status.textContent = list.childElementCount ? '' : 'Прив’язаних фото ще немає.';
     } catch {

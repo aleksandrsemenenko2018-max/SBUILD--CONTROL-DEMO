@@ -85,3 +85,42 @@ test('confirmed checklist photo reappears after the same section reopens before 
   assert.equal(await page.evaluate(()=>window.linkLoads),3);
  } finally {await browser.close();}
 });
+
+test('a disappeared checklist photo is not replaced until the worker chooses again', async()=>{
+ const url='data:text/javascript;base64,'+(await readFile(join(__dirname,'../modules/checklist-photo-links.js'))).toString('base64');
+ const browser=await launchBrowser();
+ try {
+  const page=await browser.newPage();
+  await page.setContent('<!doctype html><main></main>');
+  await page.evaluate(async url=>{
+   const {mountChecklistPhotoLinks}=await import(url);
+   const host=document.querySelector('main');
+   window.calls=[];
+   let photos=[{id:'photo-a',note:'Загальний вид'},{id:'photo-b',note:'Обране примикання'}];
+   const sb={from(name){
+    return {select(){return this;},eq(){return this;},order(){return this;},
+     then(resolve){resolve({data:name==='sbuild_checklist_item_photos'?[]:photos.slice(),error:null});}};
+   },rpc(name,args){window.calls.push([name,args]);return Promise.resolve({data:true});}};
+   mountChecklistPhotoLinks({sb,host,checklist:{id:'check',report_id:'report'},items:[{text:'Примикання'}],
+    editable:true,isCurrent:()=>true});
+   window.removeChosen=()=>{photos=photos.filter(row=>row.id!=='photo-b');};
+   host.querySelector('details').open=true;
+  },url);
+  const photo=page.locator('select[name=photo]'), button=page.getByRole('button',{name:'Прив’язати фото'});
+  await photo.selectOption('photo-b');
+  await page.locator('summary').click();
+  await page.waitForFunction(()=>document.querySelector('form').hidden);
+  await page.evaluate(()=>window.removeChosen());
+  await page.locator('summary').click();
+  await button.waitFor();
+  await button.click();
+  assert.deepEqual(await page.evaluate(()=>window.calls),[]);
+  assert.equal(await photo.inputValue(),'');
+  await photo.selectOption('photo-a');
+  await button.click();
+  await page.waitForFunction(()=>window.calls.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.calls),[
+   ['sbuild_link_checklist_item_photo',{p_checklist_id:'check',p_item_number:1,p_photo_id:'photo-a'}]
+  ]);
+ } finally {await browser.close();}
+});
