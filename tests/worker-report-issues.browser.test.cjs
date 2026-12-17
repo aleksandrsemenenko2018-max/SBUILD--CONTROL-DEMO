@@ -121,3 +121,46 @@ test('refresh preserves a worker resolution note only within its confirmed issue
     flow.assertClean();
   } finally { await flow.context.close(); await browser.close(); }
 });
+
+test('closing and reopening worker issues cannot submit a resolution still in flight', async () => {
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No external server request expected');});
+  try {
+    const {page}=flow;
+    const url=siteOrigin+'/qa-worker-issue-pending.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',
+      body:'<!doctype html><details open><summary>QA</summary><p role="status"></p><div data-worker-report-issues></div></details>'}));
+    await page.goto(url);
+    await page.evaluate(async()=>{
+      const {mountWorkerReportIssues}=await import('/modules/worker-report-issues.js');
+      let done=false;
+      window.posts=[];
+      const scope={actor:'qa-worker',projectId:'qa-project'};
+      const db={async rpc(name,params){
+        if (name==='sbuild_worker_report_issues') return {data:done ? [] : [{id:'qa-issue',title:'Питання A'}]};
+        window.posts.push(params);
+        return new Promise(resolve=>window.ack=()=>{done=true;resolve({data:'qa-issue'});});
+      }};
+      const panel=document.querySelector('details');
+      await mountWorkerReportIssues({panel,db,getScope:()=>scope}).sync();
+    });
+    const button=page.getByRole('button',{name:'Позначити вирішеним'});
+    const note=page.getByLabel('Як вирішили питання');
+    await note.fill('Готово');
+    await button.click();
+    await page.waitForFunction(()=>window.posts.length===1);
+    await page.getByText('QA',{exact:true}).click();
+    await page.waitForFunction(()=>!document.querySelector('[data-worker-report-issues] textarea'));
+    await page.getByText('QA',{exact:true}).click();
+    await button.waitFor();
+    assert.equal(await note.inputValue(),'Готово');
+    assert.equal(await button.isDisabled(),true);
+    await page.evaluate(()=>window.ack());
+    await page.getByText('Відкритих питань, що стосуються вас, немає.',{exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.posts),[{p_project_id:'qa-project',p_issue_id:'qa-issue',p_resolution:'Готово'}]);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});

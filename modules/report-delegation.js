@@ -1,4 +1,7 @@
+import { getAppLanguage, mountAppLanguage } from './app-language.js';
+
 export function mountReportDelegation(db, panel, getState, refreshReports) {
+  const i18n = getAppLanguage(panel.ownerDocument) ?? mountAppLanguage({ document:panel.ownerDocument });
   const project = panel.querySelector('[data-delegation-project]');
   const form = panel.querySelector('[data-delegation-grant]');
   const routeForm = panel.querySelector('[data-approval-route]');
@@ -6,7 +9,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
   const reports = panel.querySelector('[data-delegation-reports]');
   const status = panel.querySelector('[role=status]');
   const bulkResults = document.createElement('ul');
-  bulkResults.setAttribute('aria-label', 'Результати групового погодження');
+  i18n.setLabel(bulkResults, 'approvalBulk.results');
   bulkResults.hidden = true;
   reports.after(bulkResults);
   const selectionLimit = 25;
@@ -31,7 +34,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
     list.replaceChildren();
     reports.replaceChildren();
     clearBulkResults();
-    status.textContent = '';
+    i18n.setPlainText(status, '');
   }
 
   function sync() {
@@ -57,7 +60,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
       await load();
       if (rpc === 'sbuild_finalize_work_report') await refreshReports();
     } catch {
-      if (request === revision) status.textContent = 'Не вдалося підтвердити дію. Перевірте повноваження, строк або стан звіту.';
+      if (request === revision) i18n.setPlainText(status, 'Не вдалося підтвердити дію. Перевірте повноваження, строк або стан звіту.');
     } finally {
       if (request === revision) {
         busy = false;
@@ -99,20 +102,24 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
       outcomes.set(row.report_id, outcomes.has(row.report_id) ? null : row.outcome);
     }
     const messages = {
-      approved: 'Погоджено',
-      blocked: 'Не пройдено обов’язкову перевірку',
-      not_eligible: 'Погодження недоступне',
+      approved: 'approvalBulk.approved',
+      blocked: 'approvalBulk.blocked',
+      not_eligible: 'approvalBulk.ineligible',
     };
     for (const report of selection) {
       const outcome = outcomes.get(report.id);
       const item = document.createElement('li');
-      item.textContent = report.description + ' · ' +
-        (Object.hasOwn(messages, outcome) ? messages[outcome] : 'Результат не підтверджено');
+      i18n.setText(item, 'approvalBulk.row', translate => ({
+        description: report.description,
+        outcome: translate(Object.hasOwn(messages, outcome) ? messages[outcome] : 'approvalBulk.unconfirmed'),
+      }));
       bulkResults.append(item);
     }
     bulkResults.hidden = false;
     const approved = selection.filter(report => outcomes.get(report.id) === 'approved').length;
-    status.textContent = 'Погоджено звітів: ' + approved + ' з ' + selection.length + '.';
+    const totals = { approved, total: selection.length };
+    i18n.setText(status, 'approvalBulk.total', totals);
+    return totals;
   }
 
   async function approveSelection(scope, selection) {
@@ -120,12 +127,12 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
       scope.actor === getState().user?.id && !panel.hidden;
     if (busy || !current() || !selection.length || selection.length > selectionLimit) return;
     const name = project.selectedOptions[0]?.textContent || '';
-    if (!confirm('Остаточно погодити вибрані звіти (' + selection.length + ') на об’єкті «' + name + '»?')) return;
+    if (!confirm(i18n.translate('approvalBulk.confirm', { count: selection.length, project: name }))) return;
     busy = true;
     project.disabled = true;
     clearBulkResults();
     updateReportControls?.();
-    status.textContent = 'Погоджуємо вибрані звіти…';
+    i18n.setText(status, 'approvalBulk.pending');
     try {
       const { data, error } = await db.rpc('sbuild_finalize_work_reports', {
         p_project_id: scope.project,
@@ -133,7 +140,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
       });
       if (!current()) return;
       if (error) throw new Error('Bulk approval failed');
-      renderBulkResults(selection, data);
+      const totals = renderBulkResults(selection, data);
       const candidatesRefreshed = await load({ preserveBulkResults: true });
       if (!current()) return;
       let reportsRefreshed = false;
@@ -143,10 +150,10 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
         // A failed read cannot invalidate the confirmed write.
       }
       if (current() && (!candidatesRefreshed || !reportsRefreshed)) {
-        status.textContent += ' Не вдалося оновити список звітів.';
+        i18n.setText(status, 'approvalBulk.totalRefreshFailed', totals);
       }
     } catch {
-      if (current()) status.textContent = 'Не вдалося отримати результат групового погодження. Перевірте стан звітів перед повтором.';
+      if (current()) i18n.setText(status, 'approvalBulk.failed');
     } finally {
       if (scope.revision === revision) {
         busy = false;
@@ -162,7 +169,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
     const controls = [];
     const approve = document.createElement('button');
     approve.type = 'button';
-    approve.textContent = 'Погодити вибрані звіти';
+    i18n.setText(approve, 'approvalBulk.submit');
     const instructions = document.createElement('p');
     const update = () => {
       for (const { checkbox, button, id } of controls) {
@@ -170,7 +177,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
         button.disabled = busy;
       }
       approve.disabled = busy || selected.size === 0;
-      instructions.textContent = 'Вибрано ' + selected.size + ' з ' + selectionLimit + ' звітів.';
+      i18n.setText(instructions, 'approvalBulk.count', { count: selected.size, limit: selectionLimit });
     };
     for (const report of options) {
       const row = document.createElement('div');
@@ -185,12 +192,14 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
         }
         update();
       };
-      label.append(checkbox, ' Вибрати: ' + report.description);
+      const labelText = document.createElement('span');
+      i18n.setText(labelText, 'approvalBulk.select', { description: report.description });
+      label.append(checkbox, ' ', labelText);
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = 'Остаточно погодити: ' + report.description;
+      i18n.setText(button, 'approvalBulk.finalizeOne', { description: report.description });
       button.onclick = () => {
-        if (!busy && confirm('Остаточно погодити звіт?')) change('sbuild_finalize_work_report', { p_report_id: report.id });
+        if (!busy && confirm(i18n.translate('approvalBulk.confirmOne'))) change('sbuild_finalize_work_report', { p_report_id: report.id });
       };
       row.append(label, ' ', button);
       reports.append(row);
@@ -208,7 +217,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
     const request = busy ? revision : ++revision;
     const pid = project.value;
     const owner = profile.role === 'owner';
-    if (!preserveBulkResults) status.textContent = 'Перевіряємо повноваження…';
+    if (!preserveBulkResults) i18n.setPlainText(status, 'Перевіряємо повноваження…');
     routeForm.hidden = true;
     list.replaceChildren();
     reports.replaceChildren();
@@ -248,13 +257,16 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
       }));
       if (request !== revision) return;
       updateReportControls = renderReports(options.filter(Boolean), { revision: request, project: pid, actor: user.id });
-      if (!preserveBulkResults) status.textContent = reports.childElementCount ? '' : 'Немає доступних звітів для остаточного погодження.';
+      if (!preserveBulkResults) {
+        if (reports.childElementCount) i18n.setPlainText(status, '');
+        else i18n.setText(status, 'approvalBulk.none');
+      }
       return true;
     } catch {
       if (request === revision) {
         form.hidden = true;
         routeForm.hidden = true;
-        if (!preserveBulkResults) status.textContent = 'Делегування недоступне. Перевірте стан сервера.';
+        if (!preserveBulkResults) i18n.setPlainText(status, 'Делегування недоступне. Перевірте стан сервера.');
       }
     }
   }
@@ -278,7 +290,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
         form.reset();
       });
     } catch {
-      status.textContent = 'Вкажіть підставу й правильний період.';
+      i18n.setPlainText(status, 'Вкажіть підставу й правильний період.');
     }
   };
   routeForm.onsubmit = event => {

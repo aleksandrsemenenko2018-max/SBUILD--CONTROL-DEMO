@@ -295,3 +295,73 @@ test('confirmed bulk approval stays visible during and after a failed candidate 
     await browser.close();
   }
 });
+
+test('switching approval language keeps selected reports and translates confirmed outcomes in place', async () => {
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No external service expected');});
+  try {
+    const {page}=flow;
+    const route=siteOrigin+'/qa-delegation-language.html';
+    await page.route(route, request=>request.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html>
+      <details open><summary>QA</summary><select data-delegation-project></select>
+      <form data-delegation-grant hidden></form><form data-approval-route hidden></form>
+      <p role="status"></p><ul data-delegation-current></ul><div data-delegation-reports></div></details>`}));
+    await page.goto(route);
+    await page.evaluate(async()=>{
+      const {mountReportDelegation}=await import('/modules/report-delegation.js');
+      const {getAppLanguage,mountAppLanguage}=await import('/modules/app-language.js');
+      const i18n=getAppLanguage() ?? mountAppLanguage();
+      window.setLang=code=>i18n.setLanguage(code);
+      const reports=[{id:'one',description:'Звіт A'},{id:'two',description:'Звіт B'}];
+      window.calls=[];
+      let finalized=false;
+      const db={
+        from(){return {select(){return this;},eq(){return this;},or(){return this;},limit(){
+          window.calls.push('read');
+          return {data:finalized ? [] : reports};
+        }};},
+        async rpc(name,body) {
+          window.calls.push([name,body]);
+          if (name==='sbuild_can_finalize_work_report') return {data:true};
+          if (name==='sbuild_finalize_work_reports') {
+            finalized=true;
+            return {data:[{report_id:'one',outcome:'approved'},{report_id:'two',outcome:'blocked'}]};
+          }
+          throw Error('Unexpected write');
+        }
+      };
+      const panel=document.querySelector('details');
+      const getState=()=>({user:{id:'actor'},profile:{active:true,role:'foreman'},projects:[{id:'project',name:'Об’єкт А'}]});
+      const controller=mountReportDelegation(db,panel,getState,async()=>true);
+      controller.sync();
+      panel.querySelector('select').dispatchEvent(new Event('change'));
+    });
+    await page.getByRole('checkbox',{name:'Вибрати: Звіт A',exact:true}).check();
+    await page.getByRole('checkbox',{name:'Вибрати: Звіт B',exact:true}).check();
+    const before=await page.evaluate(()=>window.calls);
+    await page.evaluate(()=>window.setLang('en'));
+    assert.equal(await page.getByRole('checkbox',{name:'Select: Звіт A',exact:true}).count(),1);
+    assert.equal(await page.getByRole('checkbox',{name:'Select: Звіт A',exact:true}).isChecked(),true);
+    assert.equal(await page.getByRole('checkbox',{name:'Select: Звіт B',exact:true}).isChecked(),true);
+    assert.equal(await page.getByText('Selected 2 of 25 reports.',{exact:true}).count(),1);
+    assert.deepEqual(await page.evaluate(()=>window.calls),before);
+    let confirmation;
+    page.once('dialog',async dialog=>{confirmation=dialog.message();await dialog.accept();});
+    await page.getByRole('button',{name:'Approve selected reports',exact:true}).click();
+    await page.getByText('Звіт B · Required check did not pass',{exact:true}).waitFor();
+    assert.equal(confirmation,'Final approval for selected reports (2) on project «Об’єкт А»?');
+    assert.equal(await page.getByRole('status').textContent(),'Approved 1 of 2 reports.');
+    const after=await page.evaluate(()=>window.calls);
+    await page.evaluate(()=>window.setLang('ru'));
+    assert.equal(await page.getByText('Звіт B · Обязательная проверка не пройдена',{exact:true}).count(),1);
+    assert.equal(await page.getByRole('status').textContent(),'Согласовано отчётов: 1 из 2.');
+    assert.deepEqual(await page.evaluate(()=>window.calls),after);
+    assert.deepEqual(after.filter(call=>call[0]==='sbuild_finalize_work_reports'),[
+      ['sbuild_finalize_work_reports',{p_project_id:'project',p_report_ids:['one','two']}]
+    ]);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
