@@ -59,3 +59,46 @@ test('acknowledging additional work retains the next draft in its chosen zone',a
     await browser.close();
   }
 });
+
+test('Enter in the owner’s extra-work reason cannot implicitly approve the proposal',async()=>{
+ const browser=await launchBrowser();
+ const flow=await openPage(browser,()=>{throw Error('Unexpected server request');});
+ try{
+  const {page}=flow;
+  await flow.context.route(siteOrigin+'/fixture.html',route=>route.fulfill({
+   contentType:'text/html; charset=utf-8',
+   body:'<!doctype html><details><summary>QA</summary><select data-additional-project></select><p role="status"></p><ol></ol><form hidden><select name="zone"></select></form></details>'
+  }));
+  await page.goto(siteOrigin+'/fixture.html');
+  await page.evaluate(async()=>{
+   const {mountAdditionalWorkProposals}=await import('/modules/additional-work-proposals.js');
+   const panel=document.querySelector('details');
+   const proposal={id:'proposal-a',zone_id:'za',description:'Робота QA',quantity:2,unit:'м²',status:'proposed',proposed_by:'worker'};
+   globalThis.calls=[];
+   const db={
+    from(name){
+     const data=name==='sbuild_zones'?[{id:'za',name:'Зала QA'}]:[proposal];
+     return {select(){return this;},eq(){return this;},order(){return this;},limit(){return {data};},
+      then(resolve){return Promise.resolve({data}).then(resolve);}};
+    },
+    async rpc(name,args){globalThis.calls.push({name,args});proposal.status=args.p_outcome;return {data:args.p_id};}
+   };
+   mountAdditionalWorkProposals(db,panel,()=>({actor:'owner',role:'owner',projects:[{id:'p',name:'QA'}]})).sync();
+   panel.open=true;
+  });
+  await page.locator('[data-additional-project]').selectOption('p');
+  const reason=page.getByLabel('Причина рішення');
+  await reason.fill('Уточнити перелік робіт');
+  await reason.press('Enter');
+  assert.deepEqual(await page.evaluate(()=>globalThis.calls),[]);
+  assert.equal(await reason.inputValue(),'Уточнити перелік робіт');
+  const sendBack=page.getByRole('button',{name:'Повернути пропозицію'});
+  await sendBack.focus();
+  await sendBack.press('Enter');
+  await page.getByText(/Робота QA.*Повернуто/).waitFor();
+  assert.deepEqual(await page.evaluate(()=>globalThis.calls),[
+   {name:'sbuild_review_additional_work',args:{p_id:'proposal-a',p_outcome:'returned',p_reason:'Уточнити перелік робіт'}}
+  ]);
+  flow.assertClean();
+ }finally{await flow.context.close();await browser.close();}
+});

@@ -77,17 +77,18 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
           decision.append(label);
           for (const [value, text] of [['accepted', 'Погодити пропозицію'], ['returned', 'Повернути пропозицію']]) {
             const button = doc.createElement('button');
-            button.value = value;
+            button.type = 'button';
             button.textContent = text;
+            button.onclick = () => {
+              if (!current() || !reason.value.trim()) return;
+              void write('sbuild_review_additional_work', {
+                p_id: work.id, p_outcome: value, p_reason: reason.value.trim(),
+              });
+            };
             decision.append(button);
           }
-          decision.onsubmit = event => {
-            event.preventDefault();
-            if (!current() || !event.submitter || !reason.value.trim()) return;
-            void write('sbuild_review_additional_work', {
-              p_id: work.id, p_outcome: event.submitter.value, p_reason: reason.value.trim(),
-            });
-          };
+          // Enter in the reason field must not choose the first decision.
+          decision.onsubmit = event => event.preventDefault();
           item.append(decision);
         }
         list.append(item);
