@@ -66,3 +66,26 @@ test('CSV and XLSX row review reject silent decimal rounding but preserve exact 
     assert.ok(result.rows.every(row=>!row.approved&&row.workerRate===''&&row.customerRate===''));
   }
 });
+
+test('estimate reimport preserves explicitly exported room labels without granting a project zone', async () => {
+  const { readEstimateWorksheet } = await import('../modules/estimate-csv-import.js');
+  const { estimateRows } = await import('../modules/pdf-estimate.js');
+  const original=[
+    {label:'Підготовка',unit:'м²',quantity:4,kind:'work',roomLabel:'Кухня',page:2,rate:180,amount:720},
+    {label:'Підготовка',unit:'м²',quantity:2.5,kind:'work',roomLabel:'Коридор',page:3,rate:180,amount:450},
+    {label:'Плінтус',unit:'м',quantity:3,kind:'material'},
+  ];
+  const csv=readEstimateCsv(estimateCsv(original));
+  const worksheet=readEstimateWorksheet(estimateRows(original).map((row,index)=>({
+    position:index+1,cells:row.map(value=>String(value??'')),
+  })));
+  for(const {rows,issues} of [csv,worksheet]){
+    assert.deepEqual(issues,[]);
+    assert.deepEqual(rows.map(row=>[row.label,row.quantity,row.roomLabel]),[
+      ['Підготовка',4,'Кухня'],['Підготовка',2.5,'Коридор'],['Плінтус',3,undefined],
+    ]);
+    assert.ok(rows.every(row=>row.zoneId===undefined&&row.roomSource===undefined&&!row.approved&&row.workerRate===''&&row.customerRate===''));
+  }
+  assert.throws(()=>readEstimateCsv('Name;Unit;Qty;Приміщення з PDF;Приміщення з PDF\nTile;m2;2;A;B'),/окремі стовпці/);
+  assert.deepEqual(readEstimateCsv('Name;Unit;Qty;Приміщення з PDF\nTile;m2;2;'+ 'A'.repeat(121)).issues,[2]);
+});
