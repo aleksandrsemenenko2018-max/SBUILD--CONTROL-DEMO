@@ -230,3 +230,11 @@ test('unbonded Topcem reinforcement points to the product sheet without authoriz
   assert.equal(guidance.source, 'https://cdnmedia.mapei.com/docs/librariesprovider57/products-documents/1_00209_topcem-pronto_en_5c131bd0c38e4a01bab21ddf791e0175.pdf?sfvrsn=e2828a21_0');
   assert.equal(getScreedWorkflow('sikafiber-ppm12').separatedReinforcement, undefined);
 });
+
+test('CE 40 instructions distinguish regular tile joints from movement joints and plumbing abutments', () => {
+  const [ce40] = searchMaterialDocumentation('Ceresit CE 40 Aquastatic');
+  assert.equal(ce40.id,'ce40');
+  assert.match(ce40.note,/міжплиткові шви.*після затвердіння клею/u);
+  assert.match(ce40.note,/деформаційних швів і примикань сантехніки.*CS 25 MicroProtect, а не CE 40/u);
+  assert.equal(ce40.technicalSheet,'https://datasheets.tdx.henkel.com/CERESIT-CE-40-uk_UA.pdf');
+});

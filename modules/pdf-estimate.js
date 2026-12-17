@@ -123,6 +123,10 @@ const comparisonQuantity = new RegExp(
   '(?:[<>]=?\\s*|[≤≥]\\s*|(?:^|[\\s|;])(?:не менше|не менее|не более|at least|at most|no less than|no more than)\\s+)' +
   number + '\\s*' + unit + '$', 'iu');
 
+// An explicit nonrectangular shape is not a rectangle even when two
+// measures are printed; they may be a base/height or bounding dimensions.
+const nonrectangularArea = /(?:^|[^\p{L}])(?:трикутн\p{L}*|треугольн\p{L}*|triangle|triangular)(?!\p{L})/iu;
+
 function positionedTableCells(row, layout) {
   const cells = Array.from({ length: layout.spatialColumnCount }, () => []);
   for (const block of row.blocks) {
@@ -241,7 +245,8 @@ export function estimateCandidates(pages) {
       const qualified = !tableMatch && (qualifiedQuantity.test(line) || comparisonQuantity.test(line));
       const match = tableMatch ?? (ambiguousNumber || qualified ? null : freeMatch);
       const rect = coordinates ? null : rectangleRow.exec(line);
-      const rectangle = rect && /^(площа|area)(?=\s|:)/iu.test(rect[1]);
+      const nonrectangular = rect && nonrectangularArea.test(rect[1]);
+      const rectangle = rect && !nonrectangular && /^(площа|area)(?=\s|:)/iu.test(rect[1]);
       const label = (rectangle ? rect[1] : match?.[1])?.trim();
       const quantity = rectangle
         ? meters(rect[2], rect[3]) * meters(rect[4], rect[5])
@@ -257,7 +262,7 @@ export function estimateCandidates(pages) {
         candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, basis, ...room,
           kind: /^(матеріал|material)\s*:/iu.test(label) ? 'material' : 'work' });
       } else if (coordinates || ambiguousNumber || qualified || (label && aggregateLabel.test(label)) || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
-        const reason = ambiguousNumber || qualified ? 'number' : label && aggregateLabel.test(label) ? 'total' : null;
+        const reason = ambiguousNumber || qualified ? 'number' : label && aggregateLabel.test(label) ? 'total' : nonrectangular ? 'geometry' : null;
         references.push({ page, source: evidence, ...(reason ? {reason} : {}) });
       }
       if (coordinates) coordinates.y = row.y;

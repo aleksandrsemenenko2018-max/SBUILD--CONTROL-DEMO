@@ -355,3 +355,13 @@ test('alternative PDF quantities do not become exact estimate lines', () => {
   assert.deepEqual(candidates.map(({label,quantity})=>[label,quantity]), [['Фарбування',10]]);
   assert.deepEqual(references.map(({source,reason})=>[source,reason]),lines.slice(0,3).map(line=>[line,'number']));
 });
+
+test('explicit nonrectangular area stays as PDF evidence instead of multiplying its dimensions', () => {
+  const lines = ['Площа трикутника | 4 м × 3 м',
+    'Площадь треугольника | 4 м × 3 м', 'Area of triangle | 4 m × 3 m',
+    'Площа стіни | 4 м × 3 м'];
+  const { candidates, references } = estimateCandidates([{ page: 7, lines }]);
+  assert.deepEqual(candidates.map(({label, quantity}) => [label, quantity]), [['Площа стіни', 12]]);
+  assert.deepEqual(references.map(({page, source, reason}) => [page, source, reason]),
+    lines.slice(0, 3).map(source => [7, source, 'geometry']));
+});

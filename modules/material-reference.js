@@ -87,7 +87,7 @@ export const materialReference = [
     id: 'ce40', name: 'Ceresit CE 40 Aquastatic', type: 'Заповнювач плиткових швів',
     source: 'https://www.ceresit.ua/catalog/oblicjuvannja/elastycni-zapovnjuvaci-sviv/produkti.html/ceresit-ce-40-aquastatic/SAP_0201SGC013M9.html',
     technicalSheet: 'https://datasheets.tdx.henkel.com/CERESIT-CE-40-uk_UA.pdf',
-    note: 'Для швів 1–6 мм. Приклади витрати залежать від розміру плитки й ширини шва.',
+    note: 'Для швів 1–6 мм. Приклади витрати залежать від розміру плитки й ширини шва. Звичайні міжплиткові шви заповнюйте лише після затвердіння клею. Для деформаційних швів і примикань сантехніки технічний лист вказує герметик Ceresit CS 25 MicroProtect, а не CE 40.',
     consumptionExamples: [
       { condition: 'Мозаїка 2 × 2 см, шов 2 мм', quantity: 0.6, unit: 'кг/м²' },
       { condition: 'Мозаїка 5 × 5 см, шов 3 мм', quantity: 0.7, unit: 'кг/м²' },
