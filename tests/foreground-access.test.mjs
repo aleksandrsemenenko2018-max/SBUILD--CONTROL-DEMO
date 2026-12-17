@@ -13,7 +13,7 @@ function deferred() {
   return { resolve, response };
 }
 
-function fixture({ auth, profile, projects } = {}) {
+function fixture({ auth, profile, projects, timeoutMs } = {}) {
   const page = new EventTarget();
   page.visibilityState = 'visible';
   const windowTarget = new EventTarget();
@@ -50,7 +50,7 @@ function fixture({ auth, profile, projects } = {}) {
     },
   };
   const guard = mountForegroundAccess({
-    sb, page, windowTarget, getContext: () => context,
+    sb, page, windowTarget, getContext: () => context, timeoutMs,
     onVerified: result => verified.push(result), onUnavailable: result => unavailable.push(result),
   });
   return {
@@ -139,4 +139,36 @@ test('switching account or signing in again rejects an older result', async () =
   const changed = fixture({ auth: () => ({ data: { user: { id: 'different-account' } } }) });
   assert.deepEqual(await changed.refresh(), { status: 'session-changed', user: { id: 'different-account' } });
   assert.deepEqual(changed.projectCursors, []);
+});
+
+test('a stalled foreground check expires so reconnect can check again without applying stale access', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const stalled = deferred();
+  let requests = 0;
+  const guard = fixture({ timeoutMs: 30, auth: () =>
+    ++requests === 1 ? stalled.response : { data: { user: owner } } });
+  try {
+    const original = guard.refresh();
+    assert.equal(guard.refresh(), original, 'focus bursts still share the in-flight check');
+    t.mock.timers.tick(30);
+    // Observe the timeout without hanging this test on the unpatched baseline.
+    await new Promise(setImmediate);
+    assert.equal(guard.unavailable.length, 1);
+    assert.equal((await original).status, 'unavailable');
+    assert.deepEqual(guard.verified, [], 'an expired check may not change access');
+
+    guard.windowTarget.dispatchEvent(new Event('online'));
+    const fresh = await guard.refresh();
+    assert.equal(guard.userChecks(), 2);
+    assert.deepEqual(fresh.projects, [projectB]);
+    assert.deepEqual(fresh.revokedProjectIds, ['a']);
+    assert.deepEqual(guard.verified, [fresh]);
+
+    stalled.resolve({ data: { user: owner } });
+    await new Promise(setImmediate);
+    assert.deepEqual(guard.verified, [fresh], 'old response cannot overwrite the valid result');
+    assert.deepEqual(guard.projectCursors, [undefined, 'b'], 'old result must not start more requests');
+  } finally {
+    guard.unmount();
+  }
 });

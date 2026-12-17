@@ -1,11 +1,13 @@
 // Trust only successful profile/project queries and explicit Auth session errors.
 const endedSessions = new Set(['session_not_found', 'session_expired', 'user_not_found']);
 const projectPageSize = 100;
+const foregroundTimeoutMs = 8000;
 
-async function readForegroundAccess(sb, actor) {
+async function readForegroundAccess(sb, actor, signal) {
   let profile;
   try {
     const auth = await sb.auth.getUser();
+    if (signal.aborted) return null;
     if (auth.error) {
       if (auth.error.name === 'AuthSessionMissingError' || endedSessions.has(auth.error.code)) {
         return { status: 'signed-out' };
@@ -17,7 +19,9 @@ async function readForegroundAccess(sb, actor) {
     if (!user?.id) throw Error('Auth response did not identify the current session');
     if (user.id !== actor) return { status: 'session-changed', user };
 
-    const result = await sb.from('sbuild_profiles').select('full_name,role,active').eq('user_id', actor).maybeSingle();
+    const profileQuery = sb.from('sbuild_profiles').select('full_name,role,active').eq('user_id', actor);
+    const result = await (profileQuery.abortSignal?.(signal) ?? profileQuery).maybeSingle();
+    if (signal.aborted) return null;
     if (result.error) throw result.error;
     if (result.data !== null && typeof result.data?.active !== 'boolean') {
       throw Error('Profile response did not confirm active status');
@@ -32,7 +36,8 @@ async function readForegroundAccess(sb, actor) {
     for (;;) {
       let query = sb.from('sbuild_projects').select('id,name,address,status,created_at').order('id').limit(projectPageSize);
       if (cursor) query = query.gt('id', cursor);
-      const page = await query;
+      const page = await (query.abortSignal?.(signal) ?? query);
+      if (signal.aborted) return null;
       if (page.error) throw page.error;
       if (!Array.isArray(page.data)) throw Error('Project response was incomplete');
       if (page.data.length === 0) break;
@@ -59,7 +64,7 @@ function sameSession(left, right) {
 // The caller owns the session epoch and cabinet state. Advance the epoch on
 // login/logout and account changes, even if the new account has the same ID.
 export function mountForegroundAccess({
-  sb, page, windowTarget, getContext, onVerified, onUnavailable = () => {},
+  sb, page, windowTarget, getContext, onVerified, onUnavailable = () => {}, timeoutMs = foregroundTimeoutMs,
 }) {
   let pending;
   let mounted = true;
@@ -70,7 +75,16 @@ export function mountForegroundAccess({
     const context = { actor: current.actor, epoch: current.epoch };
     if (pending && sameSession(context, pending.context)) return pending.work;
 
-    const work = readForegroundAccess(sb, context.actor).then(async result => {
+    const controller = new AbortController();
+    let timer;
+    const timeout = new Promise(resolve => {
+      timer = setTimeout(() => {
+        resolve({ status: 'unavailable', error: new Error('Foreground access check timed out') });
+        controller.abort();
+      }, timeoutMs);
+    });
+    const work = Promise.race([readForegroundAccess(sb, context.actor, controller.signal), timeout]).then(async result => {
+      clearTimeout(timer);
       const latest = getContext();
       if (!mounted || !sameSession(context, latest)) return null;
       if (result.status === 'unavailable') {

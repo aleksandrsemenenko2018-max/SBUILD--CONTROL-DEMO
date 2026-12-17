@@ -86,6 +86,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
   }
   const stateLabel = (t, state) => t('assignments.' + state);
   let generation = 0;
+  let viewRevision = 0;
   let loadedPredecessors = null;
   let priorityScope;
 
@@ -113,6 +114,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
   }
 
   function reset() {
+    viewRevision += 1;
     generation += 1;
     priorityScope = undefined;
     panel.open = false;
@@ -127,17 +129,17 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
     ui.clear(feedback);
   }
 
-  async function changeStatus(task, status, reportId) {
+  async function changeStatus(task, status, reportId, { activeView, activeRow }) {
     const id = project.value;
-    const { user } = getState();
     const { data, error } = await sb.from(table)
       .update({ status, report_id: reportId })
       .eq('project_id', id)
       .eq('id', task.id)
       .eq('status', task.status)
       .select('id');
-    if (id !== project.value || user?.id !== getState().user?.id) return;
+    if (!activeView()) return;
     if (error || !data?.length) {
+      if (!activeRow()) return;
       if (error?.message === 'The predecessor must be finally approved before starting or submitting this work') ui.text(feedback, 'wait');
       else if (error?.message) ui.plain(feedback, error.message);
       else ui.text(feedback, 'changed');
@@ -148,11 +150,21 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
 
   function action(row, label, run) {
     const control = button(ui, label, async () => {
+      const request = generation;
+      const view = viewRevision;
+      const { user, profile } = getState();
+      const projectId = project.value;
+      // A confirmed action still belongs to this view after another row reloads it.
+      // Feedback for an obsolete row must not replace the current list.
+      const activeView = () => view === viewRevision && panel.open && projectId === project.value &&
+        user?.id === getState().user?.id && profile?.role === getState().profile?.role;
+      const activeRow = () => activeView() && request === generation && control.isConnected;
+      if (!activeRow()) return;
       control.disabled = true;
       try {
-        await run();
+        await run({ activeView, activeRow });
       } catch {
-        ui.text(feedback, 'actionFailed');
+        if (activeRow()) ui.text(feedback, 'actionFailed');
       } finally {
         control.disabled = false;
       }
@@ -278,13 +290,12 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
         });
         details.append(signed);
       } else if (task.assigned_to === user.id && task.status === 'assigned') {
-        action(details, 'acknowledge', async () => {
-          const projectId = project.value;
+        action(details, 'acknowledge', async ({ activeView, activeRow }) => {
           const { error } = await sb.from('sbuild_work_assignment_acknowledgements')
             .insert({ assignment_id: task.id });
-          if (project.value !== projectId || getState().user?.id !== user.id) return;
+          if (!activeView()) return;
           if (error && error.code !== '23505') {
-            ui.plain(feedback, error.message);
+            if (activeRow()) ui.plain(feedback, error.message);
             return;
           }
           await reload();
@@ -297,7 +308,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
       const readyToStart = task.status === 'assigned' && (!task.instruction_text || task.acknowledgement);
       if (readyToStart || status === 'returned') {
         const start = action(row, status === 'returned' ? 'resume' : 'start',
-          () => changeStatus(task, 'in_progress', null));
+          current => changeStatus(task, 'in_progress', null, current));
         start.disabled = waiting;
       }
       if (task.status === 'in_progress') {
@@ -313,11 +324,11 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
           })), candidates.length > 1 ? 'chooseReport' : '', ui);
           label.append(select);
           row.append(label);
-          const attach = action(row, 'reportAttach', async () => {
+          const attach = action(row, 'reportAttach', async current => {
             const chosen = select.value;
             if (!candidates.some(report => report.id === chosen)) return;
             select.disabled = true;
-            try { await changeStatus(task, 'submitted', chosen); }
+            try { await changeStatus(task, 'submitted', chosen, current); }
             finally { select.disabled = false; }
           });
           attach.disabled = !select.value;
@@ -326,7 +337,7 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
       }
     }
     if (manager && ['assigned', 'in_progress'].includes(task.status)) {
-      action(row, 'cancel', () => changeStatus(task, 'cancelled', null));
+      action(row, 'cancel', current => changeStatus(task, 'cancelled', null, current));
     }
     showHistory(row, task);
     return row;
@@ -457,8 +468,8 @@ export function mountWorkAssignments({ sb, panel, getState, prepareReport }) {
       submit.disabled = false;
     }
   });
-  panel.addEventListener('toggle', () => { if (panel.open) load(); });
+  panel.addEventListener('toggle', () => { viewRevision += 1; if (panel.open) load(); });
   panel.querySelector('#assignmentReload').addEventListener('click', load);
-  project.addEventListener('change', load);
+  project.addEventListener('change', () => { viewRevision += 1; load(); });
   return { reset };
 }

@@ -120,3 +120,39 @@ test('artifact-only preflight needs no credentials or schema and cannot contact 
   assert.equal(mixed.code, 'INVALID_PINS_OR_INPUT');
   assert.equal(requested.length, 5, 'Rejected scope never starts another request');
 });
+
+test('pinned manifest and application assets require a complete HTTP 200 response', async () => {
+  const preview = 'https://release-status-fixture.example.invalid';
+  const authOrigin = 'https://abcdefghijklmnopqrst.supabase.co';
+  const publishableKey = 'sb_publishable_synthetic_status_only';
+  const gitSha = 'a'.repeat(40);
+  const files = {
+    'app.html': '<!doctype html><script type="module">\nimport "./modules/main.js";\n</script><!-- '+authOrigin+' '+publishableKey+' -->',
+    'modules/main.js': '/* isolated bootstrap fixture */',
+    'sbuild-config.json': '{"supabase_project":"abcdefghijklmnopqrst"}',
+    'service-worker.js': '/* isolated worker fixture */',
+    'manifest.webmanifest': '{}',
+  };
+  const manifestBytes = Buffer.from(JSON.stringify({version:1,sourceSha:gitSha,
+    files:Object.entries(files).map(([path,text])=>({path,bytes:Buffer.byteLength(text),sha256:sha256(text)})),
+  }));
+  const raw = {preview:preview+'/app.html',authOrigin,publishableKey,gitSha,syntheticOnly:true,
+    expectedManifestSha256:sha256(manifestBytes),expectedAppSha256:sha256(files['app.html'])};
+  for (const partial of ['sbuild-build-manifest.json','app.html','modules/main.js']) {
+    const seen = [];
+    const result = await preflightPrivateAcceptance(raw,{manifestBytes,artifactOnly:true,request:async (url,options)=>{
+      assert.equal(url.origin,preview);
+      assert.equal(options.redirect,'error');
+      const path = url.pathname.slice(1);
+      seen.push(path);
+      const bytes = path==='sbuild-build-manifest.json' ? manifestBytes : files[path];
+      assert.notEqual(bytes,undefined);
+      return new Response(bytes,{status:path===partial ? 206 : 200,
+        headers:{'content-type':path.endsWith('.js') ? 'text/javascript' : 'text/plain'}});
+    }});
+    assert.equal(result.code,'ARTIFACT_NOT_MATCHED',partial+' must stop even with matching bytes');
+    assert.equal(result.ready,false);
+    assert.equal(result.artifactVerified,undefined);
+    assert.equal(seen.at(-1),partial,'no further requests after a partial required response');
+  }
+});

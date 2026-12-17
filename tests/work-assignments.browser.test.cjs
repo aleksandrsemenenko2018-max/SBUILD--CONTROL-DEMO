@@ -1575,3 +1575,100 @@ test('assignment refresh preserves an urgent draft only in the same project cont
     assert.deepEqual(updates,[]);
   });
 });
+
+test('an old assignment start error cannot overwrite the freshly reopened project list', async () => {
+  const projectB = '00000000-0000-4000-8000-000000000110';
+  let release, started;
+  const pending = new Promise(resolve => { release = resolve; });
+  const requested = new Promise(resolve => { started = resolve; });
+  let writes = 0;
+  await openRolePanel('worker', ({ method, pathname, body, searchParams }) => {
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_projects') {
+      return {json:[{id:projectId,name:'Синтетичний А'},{id:projectB,name:'Синтетичний Б'}]};
+    }
+    if (pathname !== assignmentPath) return;
+    if (method === 'GET') return {json:searchParams.get('project_id') === 'eq.' + projectId ? [assignment] : []};
+    if (method === 'PATCH') {
+      ++writes;
+      assert.equal(searchParams.get('project_id'),'eq.' + projectId);
+      assert.equal(searchParams.get('id'),'eq.' + assignmentId);
+      assert.deepEqual(body,{status:'in_progress',report_id:null});
+      started();
+      return pending.then(() => ({status:409,json:{code:'40001',message:'Попередній запуск не підтверджено'}}));
+    }
+  }, async (panel, page) => {
+    const start = panel.getByRole('button',{name:'Почати роботу',exact:true});
+    const previousStart = await start.elementHandle();
+    assert.ok(previousStart);
+    await start.click();
+    try {
+      await requested;
+      await panel.locator('#assignmentProject').selectOption(projectB);
+      await page.waitForFunction(node => !node.isConnected, previousStart);
+      await panel.locator('#assignmentProject').selectOption(projectId);
+      await start.waitFor();
+      assert.equal(await panel.locator('#assignmentStatus').textContent(),'');
+    } finally {
+      release();
+    }
+    await page.waitForFunction(node => !node.disabled, previousStart);
+    assert.equal(await panel.locator('#assignmentStatus').textContent(),'');
+    assert.equal(await start.isEnabled(),true);
+    assert.equal(writes,1);
+  });
+});
+
+test('two confirmed starts in one assignment view both refresh the same project', async () => {
+  const otherId = '00000000-0000-4000-8000-000000000402';
+  const tasks = new Map([
+    [assignmentId,{...assignment}],
+    [otherId,{...assignment,id:otherId,title:'Друге синтетичне завдання'}],
+  ]);
+  const blocked = new Map();
+  const writes = [];
+  await openRolePanel('worker', ({ method, pathname, body, searchParams }) => {
+    if (pathname !== assignmentPath) return;
+    if (method === 'GET') return {json:[...tasks.values()]};
+    if (method === 'PATCH') {
+      const id = searchParams.get('id').slice(3);
+      assert.equal(searchParams.get('project_id'),'eq.' + projectId);
+      assert.equal(searchParams.get('status'),'eq.assigned');
+      assert.deepEqual(body,{status:'in_progress',report_id:null});
+      writes.push(id);
+      return new Promise(resolve => blocked.set(id,() => {
+        tasks.set(id,{...tasks.get(id),...body});
+        resolve({json:[{id}]});
+      }));
+    }
+  }, async (panel, page) => {
+    const rows = panel.locator('#assignmentList article');
+    const first = rows.filter({hasText:title});
+    const second = rows.filter({hasText:'Друге синтетичне завдання'});
+    const startSecond = second.getByRole('button',{name:'Почати роботу',exact:true});
+    const oldSecond = await startSecond.elementHandle();
+    assert.ok(oldSecond);
+    await first.getByRole('button',{name:'Почати роботу',exact:true}).click();
+    await startSecond.click();
+    const until = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { clearInterval(poll); reject(new Error('Expected two PATCH requests')); }, 3000);
+      const poll = setInterval(() => {
+        if (blocked.has(assignmentId) && blocked.has(otherId)) {
+          clearInterval(poll); clearTimeout(timer); resolve();
+        }
+      }, 10);
+    });
+    try {
+      await until;
+      blocked.get(assignmentId)();
+      await first.getByRole('button',{name:'Створити звіт',exact:true}).waitFor();
+      await page.waitForFunction(node => !node.isConnected, oldSecond);
+      assert.equal(await startSecond.isVisible(),true);
+      blocked.get(otherId)();
+      await page.waitForFunction(node => !node.disabled, oldSecond);
+      await second.getByRole('button',{name:'Створити звіт',exact:true}).waitFor({timeout:1500});
+      assert.deepEqual(writes,[assignmentId,otherId]);
+    } finally {
+      for (const finish of blocked.values()) finish();
+    }
+  });
+});

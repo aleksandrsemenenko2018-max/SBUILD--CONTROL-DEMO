@@ -54,9 +54,9 @@ function appBootstrapModules(html) {
   return [...referenced].sort();
 }
 
-async function getPinned(request,url,file,{ requireOk200=false }={}) {
+async function getPinned(request,url,file) {
   const response=await request(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000)});
-  if (!response?.ok || requireOk200 && response.status!==200 || response.redirected || (response.url && response.url!==url.href)) throw Error('response');
+  if (response?.status!==200 || response.redirected || (response.url && response.url!==url.href)) throw Error('response');
   const advertised=response.headers.get('content-length');
   const compressed=response.headers.get('content-encoding');
   if (advertised && !compressed && Number(advertised)!==file.bytes) throw Error('size');
@@ -110,9 +110,7 @@ export async function preflightPrivateAcceptance(raw, {
     const manifestUrl=new URL('sbuild-build-manifest.json',preview);
     await getPinned(request,manifestUrl,{bytes:manifestBytes.length,sha256:raw.expectedManifestSha256});
     for(const file of files){
-      const url=new URL(file.path,preview),record=await getPinned(request,url,file,{
-        requireOk200:file.path===recoveryPage||file.path===recoveryModule,
-      });
+      const url=new URL(file.path,preview),record=await getPinned(request,url,file);
       if(file.path.endsWith('.js')){
         scriptTypes.set(file.path,contentType(record.headers));
       }
@@ -146,7 +144,7 @@ export async function preflightPrivateAcceptance(raw, {
     if(!javascriptMime.test(scriptTypes.get(recoveryModule)??''))return blocked('RECOVERY_IMPORT_UNUSABLE_MIME');
     const versionedUrl=new URL(recoveryModule+'?v=2',preview);
     try{
-      const record=await getPinned(request,versionedUrl,pinned,{requireOk200:true});
+      const record=await getPinned(request,versionedUrl,pinned);
       if(!javascriptMime.test(contentType(record.headers)))return blocked('RECOVERY_IMPORT_UNUSABLE_MIME');
     }catch{return blocked('RECOVERY_IMPORT_NOT_MATCHED');}
   }
