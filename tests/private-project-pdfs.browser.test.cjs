@@ -32,10 +32,14 @@ window.addPdf=(projectId, suffix, title, content, overridePath) => {
 };
 const sb={
   from(){
-    let projectId, before;
-    return {select(){return this;},eq(_,value){projectId=value;return this;},lt(_,value){before=value;return this;},order(){return this;},
-      async limit(count){return {data:records.filter(row=>row.project_id===projectId && (!before || row.id<before))
-        .sort((left,right)=>right.id.localeCompare(left.id)).slice(0,count)};}};
+    let projectId, before, exact;
+    return {select(_,options){exact=options?.count==='exact';return this;},eq(_,value){projectId=value;return this;},lt(_,value){before=value;return this;},order(){return this;},
+      async limit(count){
+        const scoped=records.filter(row=>row.project_id===projectId && (!before || window.configuration.stuckCursor || row.id<before))
+          .sort((left,right)=>right.id.localeCompare(left.id));
+        return {data:scoped.slice(0,Math.min(count,window.configuration.listCap??count)),
+          count:exact&&!window.configuration.noCount ? window.configuration.countOverride??scoped.length : null};
+      }};
   },
   storage:{ from(bucket) {return {
     async upload(path, blob, options){
@@ -305,3 +309,49 @@ for (const [outcome, priorBytes] of [
     });
   });
 }
+
+
+test('an older project PDF remains reachable when the server returns short or uncounted pages',async()=>{
+  await withPdfCabinet(async page=>{
+    await page.evaluate(async ({siteA,siteB})=>{
+      window.configuration.listCap=2;
+      for(let i=1;i<=3;i++)window.addPdf(siteA,String(i).padStart(12,'0'),'Креслення QA '+i,'%PDF-1.4 synthetic');
+      window.addPdf(siteB,'000000000004','Не цей об’єкт','%PDF-1.4 synthetic');
+      await window.setScope(siteA,'worker');
+    },{siteA,siteB});
+    const older=page.getByRole('listitem').filter({hasText:'Креслення QA 1'});
+    const next=page.getByRole('button',{name:'Показати більше PDF'});
+    assert.equal(await page.getByRole('listitem').count(),2);
+    assert.equal(await next.count(),1);
+    await next.click();
+    await older.waitFor();
+    await older.getByRole('button').click();
+    await page.waitForFunction(()=>window.events.opens.length===1);
+    assert.deepEqual(await page.evaluate(()=>window.events.opens.map(({title,projectId})=>({title,projectId}))),[
+      {title:'Креслення QA 1',projectId:siteA}
+    ]);
+    assert.equal(await next.count(),0);
+
+    await page.evaluate(async siteA=>{window.configuration.noCount=true;await window.setScope(siteA,'worker');},siteA);
+    await next.click();
+    await older.waitFor();
+    assert.equal(await next.count(),1);
+    await next.click();
+    await next.waitFor({state:'hidden'});
+    assert.equal(await page.getByRole('listitem').count(),3);
+
+    await page.evaluate(async siteA=>{
+      window.configuration.noCount=false;
+      window.configuration.countOverride=1;
+      await window.setScope(siteA,'worker');
+      window.configuration.stuckCursor=true;
+    },siteA);
+    assert.equal(await next.count(),1);
+    await next.click();
+    await next.waitFor({state:'hidden'});
+    assert.match(await page.getByRole('status').textContent(),/Не вдалося.*(PDF|список)/);
+    assert.equal(await page.getByRole('listitem').count(),2);
+    assert.equal(await page.getByText('Не цей об’єкт').count(),0);
+    assert.deepEqual(await page.evaluate(()=>window.events.uploads),[]);
+  });
+});

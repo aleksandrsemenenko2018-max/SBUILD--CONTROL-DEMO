@@ -176,19 +176,28 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     nextPage.disabled = true;
     try {
       let query = sb.from('sbuild_project_pdfs')
-        .select('id,project_id,room_id,storage_path,title,file_size').eq('project_id',expected.projectId);
+        .select('id,project_id,room_id,storage_path,title,file_size',{count:'exact'}).eq('project_id',expected.projectId);
       if (append) query = query.lt('id',expected.cursor);
-      const { data,error } = await query.order('id',{ ascending:false }).limit(pageSize);
+      const { data,count,error } = await query.order('id',{ ascending:false }).limit(pageSize);
       if (!current(expected)) return;
       if (error || !Array.isArray(data)) throw new Error('Unconfirmed document list');
+      const lastId = data.at(-1)?.id;
+      if (data.length && (!uuid.test(lastId) || append && data.some(row => !uuid.test(row.id) || row.id >= expected.cursor))
+          || !data.length && Number.isSafeInteger(count) && count > 0) {
+        expected.cursor = null;
+        nextPage.hidden = true;
+        throw new Error('Unconfirmed catalog cursor');
+      }
+      // A backend row cap can shorten a page before the end. A trustworthy
+      // exact count applies to this scoped query; otherwise wait for an empty page.
+      const exactCount = Number.isSafeInteger(count) && count >= data.length;
+      const hasMore = data.length > 0 && (!exactCount || count > data.length);
       const rows = data.filter(row => row.project_id === expected.projectId && uuid.test(row.id) && typeof row.title === 'string'
         && (!row.room_id || expected.rooms.some(item => item.id === row.room_id))
         && recognizedPath(row.storage_path,row.project_id,row.room_id)
         && Number(row.file_size) >= 5 && Number(row.file_size) <= limit);
       list.append(...rows.map(row => renderDocument(row,expected)));
-      const lastId = data.at(-1)?.id;
-      expected.cursor = data.length === pageSize && uuid.test(lastId) && (!expected.cursor || lastId < expected.cursor)
-        ? lastId : null;
+      expected.cursor = hasMore ? lastId : null;
       nextPage.hidden = !expected.cursor;
       if (!attempts.has(key(expected))) {
         if(list.childElementCount) ui.clear(status);

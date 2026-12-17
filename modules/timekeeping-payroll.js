@@ -91,11 +91,14 @@ export function mountAttendance({ sb, panel, getState }) {
 
   function setDayOffAvailable(available) {
     classifiedAttendance = available;
-    if (!available && dayStatus.value === dayOff.value) dayStatus.value = 'true';
-    dayOff.disabled = dayOff.hidden = !available;
+    const unsupportedChoice = !available && dayStatus.value === dayOff.value;
+    dayOff.disabled = !available;
+    dayOff.hidden = !available && !unsupportedChoice;
+    local(dayOff,unsupportedChoice ? 'dayOffUnavailable' : 'dayOff');
   }
 
   setDayOffAvailable(false);
+  dayStatus.addEventListener('change', () => setDayOffAvailable(classifiedAttendance));
 
   function reset() {
     generation += 1;
@@ -208,6 +211,10 @@ export function mountAttendance({ sb, panel, getState }) {
     if (save.disabled || !user || !profile?.active || !['owner', 'foreman'].includes(profile.role) || !worker.value) return;
     if (!workDate || workDate > todayInKyiv()) {
       local(message,'dateError');
+      return;
+    }
+    if (!classifiedAttendance && dayStatus.value === dayOff.value) {
+      local(message,'dayOffNeedsChoice');
       return;
     }
     save.disabled = true;

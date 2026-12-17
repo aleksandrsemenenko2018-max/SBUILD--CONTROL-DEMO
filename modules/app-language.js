@@ -657,6 +657,8 @@ const translations = Object.freeze({
   'attendanceUi.state': ["Статус","Статус","Status"],
   'attendanceUi.presentOption': ["Був на об'єкті","Был на объекте","On site"],
   'attendanceUi.absent': ["Відсутній","Отсутствовал","Absent"],
+  'attendanceUi.dayOffUnavailable': ['Вихідний (недоступний)', 'Выходной (недоступен)', 'Day off (unavailable)'],
+  'attendanceUi.dayOffNeedsChoice': ['Вихідний не записано. Виберіть підтримуваний статус явно.', 'Выходной не записан. Явно выберите поддерживаемый статус.', 'Day off was not recorded. Choose a supported status explicitly.'],
   'attendanceUi.dayOff': ["Вихідний","Выходной","Day off"],
   'attendanceUi.note': ["Примітка","Примечание","Note"],
   'attendanceUi.optional': ["За потреби","При необходимости","Optional"],

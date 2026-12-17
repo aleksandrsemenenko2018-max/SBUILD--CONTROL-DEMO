@@ -162,3 +162,68 @@ test('late attendance acknowledgement does not move the visible weekly timesheet
     flow.assertClean();
   } finally {await flow.context.close();await browser.close();}
 });
+
+test('recovery into two-state attendance never silently records a selected day off as present',async()=>{
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No hosted attendance expected');});
+  try{
+    const {page}=flow;
+    const url=siteOrigin+'/qa-attendance-recovered-capability.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html>
+      <style>.hidden{display:none}</style><details><summary>Табель QA</summary><select id="attendanceProject"></select>
+      <input id="attendanceWeek" type="date"><form id="sbuildAttendanceForm">
+      <input id="attendanceDate" type="date" required><select id="attendanceWorker"></select>
+      <select id="attendancePresent"><option value="true">Присутній</option><option value="false">Відсутній</option></select>
+      <input id="attendanceNotes"><button type="submit">Зберегти</button></form>
+      <button id="attendanceReload">Оновити</button><p id="attendanceFeedback" role="status"></p>
+      <div id="attendanceSummary"></div></details>`}));
+    await page.goto(url);
+    await page.evaluate(async()=>{
+      const {mountAttendance}=await import('/modules/timekeeping-payroll.js');
+      const {mountAppLanguage}=await import('/modules/app-language.js');
+      mountAppLanguage({storage:null});
+      const team=[{user_id:'worker',full_name:'Майстер QA'}];
+      const days=[{worker_id:'worker',work_date:'2025-06-09',present:true,day_off:false,notes:''}];
+      window.oldOnly=false;window.writes=[];
+      const sb={
+        from(){let fields;return {select(value){fields=value;return this;},eq(){return this;},gte(){return this;},lt(){return this;},
+          async order(){
+            if(window.oldOnly&&fields.includes('day_off'))return {error:{code:'42703'}};
+            return {data:days};
+          }};},
+        async rpc(name,params){
+          if(name==='sbuild_work_assignment_roster')return {data:team};
+          window.writes.push({name,params});
+          days.push({worker_id:params.p_worker_id,work_date:params.p_date,present:params.p_present,day_off:false,notes:params.p_note});
+          return {data:null};
+        }
+      };
+      mountAttendance({sb,panel:document.querySelector('details'),getState:()=>({user:{id:'owner'},profile:{active:true,role:'owner'},
+        projects:[{id:'project',name:'QA'}]})}).open('project');
+    });
+    await page.locator('#attendanceWeek').fill('2025-06-09');
+    await page.getByRole('columnheader',{name:'Вихідні',exact:true}).waitFor();
+    const selection=page.locator('#attendancePresent');
+    const save=page.getByRole('button',{name:'Зберегти',exact:true});
+    await page.locator('#attendanceWorker').selectOption('worker');
+    await page.locator('#attendanceDate').fill('2025-06-10');
+    await selection.selectOption('day_off');
+    await page.locator('#attendanceNotes').fill('Узгодити статус QA');
+    await page.evaluate(()=>{window.oldOnly=true;});
+    await page.getByRole('button',{name:'Оновити',exact:true}).click();
+    await selection.locator('option[value=day_off]:disabled').waitFor({state:'attached'});
+    assert.equal(await selection.inputValue(),'day_off');
+    assert.equal(await page.locator('#attendanceNotes').inputValue(),'Узгодити статус QA');
+    await save.click();
+    await page.getByRole('status').getByText('Вихідний не записано. Виберіть підтримуваний статус явно.',{exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.writes),[]);
+    await selection.selectOption('false');
+    await save.click();
+    await page.getByRole('cell',{name:'Узгодити статус QA',exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>window.writes),[
+      {name:'sbuild_record_daily_attendance',params:{p_project_id:'project',p_worker_id:'worker',
+        p_date:'2025-06-10',p_note:'Узгодити статус QA',p_present:false}},
+    ]);
+    flow.assertClean();
+  }finally{await flow.context.close();await browser.close();}
+});
