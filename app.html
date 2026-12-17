@@ -1627,7 +1627,7 @@ async function refresh(verified){
 const epoch=authEpoch;
 const u=verified?verified.user:(await sb.auth.getUser()).data.user;
 if(epoch!==authEpoch)return;
-if(u?.id!==user?.id){authEpoch++;resetPrivateFinance();sectionTrail.length=0;syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectList").replaceChildren();$("projectStatusFilter").value="";$("projectSearch").value="";$("projectSort").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();for(const id of ["reportListSearch","reportListStatus","reportListSort"])$(id).value="";$("reportListEmpty").hidden=true;workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();resetWorkerReportIssues();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null);projectFxHistory.setScope(null,null)}user=u;memberTelegram.sync();staffNicknames.sync();void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void materialRequestPermission.sync();void projectIssuePermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
+if(u?.id!==user?.id){authEpoch++;resetPrivateFinance();sectionTrail.length=0;sectionFocus.clear();syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectList").replaceChildren();$("projectStatusFilter").value="";$("projectSearch").value="";$("projectSort").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();for(const id of ["reportListSearch","reportListStatus","reportListSort"])$(id).value="";$("reportListEmpty").hidden=true;workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();resetWorkerReportIssues();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null);projectFxHistory.setScope(null,null)}user=u;memberTelegram.sync();staffNicknames.sync();void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void materialRequestPermission.sync();void projectIssuePermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
 const p=verified?{data:verified.profile}:await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();
 if(u.id!==user?.id||currentEpoch!==authEpoch)return;
 if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
@@ -2024,6 +2024,16 @@ $("logout").onclick=async()=>{authEpoch++;await sb.auth.signOut();await refresh(
 const sectionTabs=[...document.querySelectorAll("[data-tab]")];
 const workspaceSections=["dashboard","projects","reports","invite","drawings"];
 const sectionTrail=[];
+const sectionFocus=new Map();
+$("workspace").addEventListener('focusin',event=>{
+ const section=event.target.closest(workspaceSections.map(id=>'#'+id).join(','));
+ if(section&&event.target!==section&&!event.target.closest('nav, #sectionBack')){
+  const disclosures=[];
+  for(let node=event.target.parentElement;node&&node!==section;node=node.parentElement)
+   if(node.matches('details[open]'))disclosures.unshift(node);
+  sectionFocus.set(section.id,{field:event.target,disclosures});
+ }
+});
 function showWorkspaceSection(tabButton){
  $("navMore").classList.add("hidden");
  for(const button of sectionTabs)button.classList.toggle("on",button===tabButton);
@@ -2036,7 +2046,7 @@ function syncSectionBack(){
 for(const button of sectionTabs)button.onclick=()=>{
  const previous=sectionTabs.find(tab=>tab.classList.contains("on"));
  if(previous&&previous!==button&&!$(previous.dataset.tab).classList.contains("hidden")){
-  sectionTrail.push({button:previous,scroll:window.scrollY});
+  sectionTrail.push({button:previous,scroll:window.scrollY,focus:sectionFocus.get(previous.dataset.tab)});
   if(sectionTrail.length>20)sectionTrail.shift();
  }
  showWorkspaceSection(button);
@@ -2047,6 +2057,16 @@ $("sectionBack").onclick=()=>{
  if(!previous)return;
  showWorkspaceSection(previous.button);
  syncSectionBack();
+ const section=$(previous.button.dataset.tab);
+ const {field,disclosures=[]}=previous.focus??{};
+ if(field?.isConnected&&section.contains(field)&&!field.matches(':disabled')){
+  for(const disclosure of disclosures)if(section.contains(disclosure)&&disclosure.contains(field))disclosure.open=true;
+  if(field.getClientRects().length)field.focus({preventScroll:true});
+ }
+ if(!section.contains(document.activeElement)){
+  section.tabIndex=-1;
+  section.focus({preventScroll:true});
+ }
  window.scrollTo({top:previous.scroll,behavior:"instant"});
 };
 $("projectForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {error}=await sb.from("sbuild_projects").insert({name:String(f.get("name")),address:String(f.get("address")),created_by:user.id});if(error)return err(error);e.target.reset();await loadProjects();status("Об'єкт створено")};

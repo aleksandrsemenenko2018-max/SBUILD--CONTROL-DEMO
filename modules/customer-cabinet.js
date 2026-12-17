@@ -30,7 +30,7 @@ function renderPublishedProgress(doc, reports) {
   return section;
 }
 
-export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs = 12_000 }) {
+export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs = 12_000, contentTimeoutMs = 12_000 }) {
   const ui = localizedUi(panel.ownerDocument, 'customer');
   const select = panel.querySelector('select');
   const status = panel.querySelector('[role=status]');
@@ -92,7 +92,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
     const current = () => generation === request && getActor() === actor && select.value === project;
     void (async () => {
       try {
-        const { data, error } = await db.rpc('sbuild_customer_hidden_work_archive', { p_project_id: project }, { get: true });
+        const { data, error } = await boundedCustomerRead('sbuild_customer_hidden_work_archive', { p_project_id: project }, contentTimeoutMs);
         if (!current()) return;
         if (error || !Array.isArray(data)) throw new Error();
         if (!data.length) return;
@@ -122,7 +122,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
       }
     })();
     try {
-      const { data, error } = await db.rpc('sbuild_customer_report_snapshots', { p_project_id: project }, { get: true });
+      const { data, error } = await boundedCustomerRead('sbuild_customer_report_snapshots', { p_project_id: project }, contentTimeoutMs);
       if (!current()) return;
       if (error || !Array.isArray(data)) throw new Error();
       const verifiedReports = [];
@@ -165,19 +165,19 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
     }
   }
 
-  async function loadMemberships(name) {
+  async function boundedCustomerRead(name, fields, timeoutMs) {
     const controller = new AbortController();
     let timer;
     try {
-      const query = db.rpc(name, {}, { get: true });
+      const query = db.rpc(name, fields, { get: true });
       const response = typeof query?.abortSignal === 'function' ? query.abortSignal(controller.signal) : query;
       return await Promise.race([
         response,
         new Promise((_, reject) => {
           timer = setTimeout(() => {
             controller.abort();
-            reject(new Error('Customer project feed timed out'));
-          }, membershipTimeoutMs);
+            reject(new Error('Customer read timed out'));
+          }, timeoutMs);
         })
       ]);
     } finally {
@@ -199,7 +199,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
         'sbuild_customer_visible_projects',
         'sbuild_customer_hidden_work_projects',
         'sbuild_customer_request_projects',
-      ].map(loadMemberships));
+      ].map(name => boundedCustomerRead(name, {}, membershipTimeoutMs)));
       if (request !== generation || getActor() !== actor) return;
       const [reportProjects, archiveProjects, requestMemberships] = results.map(result => {
         const response = result.status === 'fulfilled' ? result.value : null;

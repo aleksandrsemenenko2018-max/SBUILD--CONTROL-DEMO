@@ -44,3 +44,25 @@ test('rejects ambiguous headers, invalid quoting and out-of-scope quantities', (
   assert.deepEqual(readEstimateCsv('Name;Unit;Qty;Type\nTile;m2;1e3;work\nTile;m2;0;work\nTile;m2;5;unknown')
     .issues, [2, 3, 4]);
 });
+
+test('CSV and XLSX row review reject silent decimal rounding but preserve exact quantities and source positions', async () => {
+  const { readEstimateWorksheet } = await import('../modules/estimate-csv-import.js');
+  const records = [
+    ['Name','Unit','Qty','Type'],
+    ['rounded upward','m2','999999999999.99999','work'],
+    ['rounded to short decimal','m2','0.10000000000000001','work'],
+    ['exact large','m2','999999999999.5','work'],
+    ['exact trailing zeros','m2','00012,75000','work'],
+    ['exact small','m2','0.0000001','work'],
+  ];
+  const sheetRows = records.map((cells,i)=>({cells,position:i*7+2}));
+  const csv=readEstimateCsv(records.map(row=>row.join(';')).join('\n'));
+  const xlsx=readEstimateWorksheet(sheetRows);
+  assert.deepEqual(csv.issues,[2,3]);
+  assert.deepEqual(xlsx.issues,[9,16]);
+  for(const result of [csv,xlsx]) {
+    assert.deepEqual(result.rows.map(row=>[row.label,row.quantity]),[['exact large',999999999999.5],['exact trailing zeros',12.75],['exact small',0.0000001]]);
+    assert.match(result.rows[1].basis.description,/00012,75000/);
+    assert.ok(result.rows.every(row=>!row.approved&&row.workerRate===''&&row.customerRate===''));
+  }
+});

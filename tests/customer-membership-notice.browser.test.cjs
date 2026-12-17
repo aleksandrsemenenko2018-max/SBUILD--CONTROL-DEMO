@@ -178,3 +178,61 @@ test('refresh never replaces the chosen report project without explicit customer
     flow.assertClean();
   } finally {await flow.context.close();await browser.close();}
 });
+
+test('stalled customer report and archive reads time out independently after project membership succeeds', async()=>{
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No backend request expected');});
+  try {
+    const {page}=flow;
+    const url=siteOrigin+'/qa-customer-content-timeout.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><main>
+      <select aria-label="Об’єкт"></select><button data-customer-refresh>Оновити</button><p role="status"></p>
+      <div data-customer-reports></div><details data-customer-archive><div data-archive-photos></div></details>
+      <details data-customer-requests hidden><form><input name="subject"><textarea name="body"></textarea>
+      <button type="submit">Подати</button></form><p role="status"></p><ol></ol></details></main>`}));
+    await page.goto(url);
+    await page.evaluate(async()=>{
+      const {mountCustomerCabinet}=await import('/modules/customer-cabinet.js');
+      const names={a:'Об’єкт А',b:'Об’єкт Б'};
+      const makeReport=id=>{
+        const start='2026-11-23',end='2026-11-29';
+        return [{week_start:start,report:{project:names[id],period:{start,end},groups:[
+          ['Кімната',[{date:start,description:'Дані '+names[id],quantity:'5',unit:'м²',subtotal:2500}]]
+        ]}}];
+      };
+      window.aborted=[];
+      window.releaseStale=[];
+      const hold=name=>({abortSignal(signal){
+        signal.addEventListener('abort',()=>window.aborted.push(name),{once:true});
+        return new Promise(resolve=>window.releaseStale.push(()=>resolve({data:name==='archive'?[]:makeReport('a')})));
+      },then(resolve){
+        return new Promise(done=>window.releaseStale.push(()=>done({data:makeReport('a')}))).then(resolve);
+      }});
+      const db={rpc(name,args){
+        if(name==='sbuild_customer_visible_projects') return {data:Object.keys(names).map(id=>({project_id:id,name:names[id]}))};
+        if(name==='sbuild_customer_hidden_work_projects') return {data:[{project_id:'a',name:names.a}]};
+        if(name==='sbuild_customer_hidden_work_archive') return args.p_project_id==='a'?hold('archive'):{data:[]};
+        if(name==='sbuild_customer_report_snapshots') return args.p_project_id==='a'?hold('report'):{data:makeReport('b')};
+        return {data:[]};
+      }};
+      const mounted=mountCustomerCabinet({db,panel:document.querySelector('main'),getActor:()=> 'synthetic-client',
+        membershipTimeoutMs:50,contentTimeoutMs:100});
+      void mounted.open();
+    });
+    const reportsWarning=page.getByText('Звіти недоступні. Спробуйте оновити.',{exact:true});
+    const archiveWarning=page.getByText('Архів прихованих робіт не вдалося завантажити. Спробуйте оновити.',{exact:true});
+    await reportsWarning.waitFor({timeout:1000});
+    await archiveWarning.waitFor({timeout:1000});
+    assert.deepEqual((await page.evaluate(()=>window.aborted)).sort(),['archive','report']);
+    assert.equal(await page.getByText('Для цього об’єкта немає доступних звітів.',{exact:true}).count(),0);
+    await page.getByLabel('Об’єкт').selectOption('b');
+    const report=page.locator('[data-customer-reports]');
+    await report.locator(':scope > details > summary').click();
+    await report.getByText('Дані Об’єкт Б',{exact:true}).waitFor();
+    await page.evaluate(async()=>{for(const release of window.releaseStale)release();await new Promise(requestAnimationFrame);});
+    assert.equal(await report.getByText('Дані Об’єкт А',{exact:true}).count(),0);
+    assert.equal(await reportsWarning.count(),0);
+    assert.equal(await archiveWarning.count(),0);
+    flow.assertClean();
+  }finally{await flow.context.close();await browser.close();}
+});

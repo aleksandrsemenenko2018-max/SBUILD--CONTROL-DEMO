@@ -82,6 +82,16 @@ export function readEstimateWorksheet(records) {
   return reviewEstimateRecords(records, mapping, 'XLSX');
 }
 
+// Compare decimal coefficients, not floating-point arithmetic. Source fields accept
+// plain decimals only; Number's serialization can use an exponent for small inputs.
+function decimalIdentity(value) {
+  const [mantissa, exponent = '0'] = value.replace(',', '.').toLowerCase().split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const coefficient = (whole + fraction).replace(/^0+/u, '');
+  const significant = coefficient.replace(/0+$/u, '');
+  return significant + 'e' + (Number(exponent) - fraction.length + coefficient.length - significant.length);
+}
+
 function reviewEstimateRecords(records, mapping, format) {
   const rows = [];
   const issues = [];
@@ -93,7 +103,7 @@ function reviewEstimateRecords(records, mapping, format) {
     const rawKind = record[mapping.kind]?.trim().toLowerCase() || '';
     const quantity = /^\d+(?:[.,]\d+)?$/u.test(rawQuantity ?? '') ? Number(rawQuantity.replace(',', '.')) : NaN;
     if ((format === 'CSV' && record.length !== records[0].cells.length) || !label || label.length > 120 || !rawUnit || rawUnit.length > 24 || /[\x00-\x1F\x7F]/u.test(rawUnit) ||
-      !Number.isFinite(quantity) || quantity <= 0 || quantity > 1e12 || (rawKind && !kindValues.has(rawKind))) {
+      !Number.isFinite(quantity) || quantity <= 0 || quantity > 1e12 || decimalIdentity(rawQuantity) !== decimalIdentity(String(quantity)) || (rawKind && !kindValues.has(rawKind))) {
       issues.push(position);
       return;
     }
