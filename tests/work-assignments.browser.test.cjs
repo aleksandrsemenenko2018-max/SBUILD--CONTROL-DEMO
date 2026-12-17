@@ -658,7 +658,7 @@ test('worker uploads an allowed photo once and retries its report registration',
     await archive.getByLabel('Початок періоду').fill('2026-11-01');
     await archive.getByLabel('Кінець періоду').fill('2026-11-30');
     await archive.getByRole('button', { name: 'Показати фото' }).click();
-    await archive.getByText(/2026-11-15T12:00:00Z.*hidden_before_close/).waitFor();
+    await archive.getByRole('listitem').filter({ hasText: /^2026-11-15T12:00:00Z · Прихована робота перед закриттям Відкрити фото$/u }).waitFor();
 
     reportStatus = 'owner_approved';
     await panel.locator('#photoProject').dispatchEvent('change');
