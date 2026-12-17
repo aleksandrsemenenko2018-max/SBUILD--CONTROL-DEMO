@@ -3,12 +3,15 @@ const money = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH
 export function mountClientReportPayments({ sb, panel, getScope }) {
   const form = panel.querySelector('form');
   const picker = form.elements.payment;
+  const confirmation = form.elements.confirm;
   const status = panel.querySelector('[role=status]');
   const list = panel.querySelector('ul');
   let generation = 0;
+  let confirmedPayment = null;
   const key = scope => scope ? JSON.stringify([scope.actor, scope.p_project_id, scope.p_start, scope.p_end]) : '';
   function clear() {
     generation++;
+    confirmedPayment = null;
     form.reset();
     form.hidden = true;
     picker.replaceChildren();
@@ -51,12 +54,20 @@ export function mountClientReportPayments({ sb, panel, getScope }) {
     }
   }
   panel.addEventListener('toggle', load);
+  picker.addEventListener('change', () => {
+    if (confirmedPayment === picker.value) return;
+    confirmedPayment = null;
+    confirmation.checked = false;
+  });
+  confirmation.addEventListener('change', () => {
+    confirmedPayment = confirmation.checked && picker.value ? picker.value : null;
+  });
   form.onsubmit = async event => {
     event.preventDefault();
     const scope = getScope();
     const request = generation;
     const button = event.submitter;
-    if (!scope || !current(scope, request) || !form.elements.confirm.checked || !picker.value || button.disabled) return;
+    if (!scope || !current(scope, request) || !confirmation.checked || !picker.value || confirmedPayment !== picker.value || button.disabled) return;
     const { actor, ...filters } = scope;
     const paymentId = picker.value;
     button.disabled = true;
