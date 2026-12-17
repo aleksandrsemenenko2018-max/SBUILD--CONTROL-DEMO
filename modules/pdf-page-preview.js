@@ -63,7 +63,10 @@ export function bindPdfPagePreview({
       canvas.style.height = 'auto';
       canvas.style.display = 'block';
       const pageLabel = {page:pageNumber,pages:pdf.numPages};
-      canvas.setAttribute('aria-label', translateAppText(getAppLanguage(status.ownerDocument)?.language ?? 'uk', 'pdfPreview.page', pageLabel));
+      canvas.setAttribute('role', 'img');
+      const language = getAppLanguage(status.ownerDocument);
+      if (!language?.setLabel(canvas, 'pdfPreview.page', pageLabel))
+        canvas.setAttribute('aria-label', translateAppText('uk', 'pdfPreview.page', pageLabel));
       render = page.render({ canvasContext: canvas.getContext('2d'), viewport });
       activeRender = render;
       await render.promise;

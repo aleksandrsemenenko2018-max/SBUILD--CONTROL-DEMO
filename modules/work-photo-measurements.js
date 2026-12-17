@@ -57,13 +57,14 @@ export function mountWorkPhotoMeasurements({ sb, panel, getScope }) {
     if (!scope?.canMeasure || !scope.photoId || pending) return;
     const label = form.elements.namedItem("label").value.trim();
     const value = form.elements.namedItem("value").value.trim().replace(',', '.');
+    const quantity = Number(value);
     const unit = form.elements.namedItem("unit").value;
-    if (!label || !/^\d{1,9}(?:\.\d{1,3})?$/.test(value) || !(Number(value) > 0 && Number(value) <= 100000000) ||
+    if (!label || !/^\d{1,9}(?:\.\d{1,3})?$/.test(value) || !(quantity > 0 && quantity <= 100000000) ||
         !units.has(unit)) {
       status.textContent = 'Вкажіть розмір і одиницю вимірювання.';
       return;
     }
-    const key = JSON.stringify([scope.actor, scope.photoId, label, value, unit]);
+    const key = JSON.stringify([scope.actor, scope.photoId, label, quantity, unit]);
     let id = attempts.get(key);
     if (!id) {
       id = panel.ownerDocument.defaultView.crypto.randomUUID();
@@ -75,7 +76,7 @@ export function mountWorkPhotoMeasurements({ sb, panel, getScope }) {
     const current = () => generation === request && getScope()?.actor === scope.actor && getScope()?.photoId === scope.photoId;
     try {
       const { data, error } = await sb.rpc('sbuild_record_work_photo_measurement', {
-        p_id: id, p_photo_id: scope.photoId, p_label: label, p_value: Number(value), p_unit: unit
+        p_id: id, p_photo_id: scope.photoId, p_label: label, p_value: quantity, p_unit: unit
       });
       if (error || data !== id) throw error || new Error();
       attempts.delete(key);

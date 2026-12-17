@@ -1404,6 +1404,7 @@ export function getAppLanguage(document = globalThis.document) {
 export function mountAppLanguage({ document: doc = globalThis.document, storage } = {}) {
   const root = doc.documentElement;
   const parameterBindings = new WeakMap();
+  const labelBindings = new WeakMap();
   const getStorage = () => storage === undefined ? doc.defaultView?.localStorage : storage;
   let language = 'uk';
 
@@ -1430,7 +1431,9 @@ export function mountAppLanguage({ document: doc = globalThis.document, storage 
     for (const element of doc.querySelectorAll('[data-i18n]')) renderText(element);
     for (const [marker, attribute] of translatedAttributes) {
       for (const element of doc.querySelectorAll('[' + marker + ']')) {
-        const translated = translate(element.getAttribute(marker));
+        const key = element.getAttribute(marker);
+        const binding = marker === 'data-i18n-label' ? labelBindings.get(element) : undefined;
+        const translated = translate(key, binding?.key === key ? binding.parameters : undefined);
         if (translated !== undefined) element.setAttribute(attribute, translated);
       }
     }
@@ -1453,6 +1456,14 @@ export function mountAppLanguage({ document: doc = globalThis.document, storage 
     return true;
   }
 
+  function setLabel(element, key, parameters) {
+    if (!Object.hasOwn(translations, key)) return false;
+    element.setAttribute('data-i18n-label', key);
+    labelBindings.set(element, { key, parameters });
+    element.setAttribute('aria-label', translate(key, parameters));
+    return true;
+  }
+
   function setPlainText(element, value) {
     element.removeAttribute('data-i18n');
     parameterBindings.delete(element);
@@ -1469,7 +1480,7 @@ export function mountAppLanguage({ document: doc = globalThis.document, storage 
 
   const controller = {
     get language() { return language; },
-    translate, setLanguage, setText, setPlainText, render,
+    translate, setLanguage, setText, setLabel, setPlainText, render,
     destroy() {
       doc.removeEventListener('change', onChange);
       if (appLanguages.get(doc) === controller) appLanguages.delete(doc);

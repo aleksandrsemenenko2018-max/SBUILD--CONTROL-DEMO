@@ -103,9 +103,10 @@ export function mountUrgentServiceRequest({ sb, panel, getState }) {
     } else {
       draft.message = 'retry';
     }
-    if (current?.key !== key || !active(current)) return;
-    render();
-    if (confirmed) panel.dispatchEvent(new CustomEvent('sbuild:urgent-service-requested', {
+    if (current?.key === key && active(current)) render();
+    // The operations list has its own project selector. Notify it about the
+    // confirmed project without repainting another service draft.
+    if (confirmed && panel.isConnected && active(context)) panel.dispatchEvent(new CustomEvent('sbuild:urgent-service-requested', {
       bubbles: true, detail: { projectId, issueId },
     }));
   }
