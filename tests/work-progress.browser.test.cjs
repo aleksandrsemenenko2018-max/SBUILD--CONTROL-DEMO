@@ -86,3 +86,32 @@ test('a missing approved volume does not present the remaining rows as a complet
     flow.assertClean();
   } finally {await flow.context.close();await browser.close();}
 });
+
+test('approved work just below or above plan never appears to be exactly complete',async()=>{
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No backend request expected');});
+  try {
+    const {page}=flow;
+    const url=siteOrigin+'/qa-work-progress-boundary.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><main></main>'}));
+    await page.goto(url);
+    await page.evaluate(async()=>{
+      const {renderWorkProgress}=await import('/modules/work-progress.js');
+      renderWorkProgress(document.querySelector('main'),[
+        {description:'Штукатурка',planned_quantity:'100',approved_quantity:'99.99',unit:'м²'},
+        {description:'Монтаж',planned_quantity:'100',approved_quantity:'100.01',unit:'шт'},
+        {description:'Секція 1',planned_quantity:'0.1',approved_quantity:'0.3',unit:'м.п.'},
+        {description:'Секція 2',planned_quantity:'0.2',approved_quantity:'0',unit:'м.п.'},
+        {description:'Факт без плану',planned_quantity:'0',approved_quantity:'15',unit:'м²'},
+      ]);
+    });
+    const text=await page.locator('main').innerText();
+    assert.match(text,/Штукатурка · 99\.99\/100 м² · <100\s*%/);
+    assert.match(text,/Разом \(м²\) · 99,99\/100 · <100\s*%/);
+    assert.match(text,/Монтаж · 100\.01\/100 шт · >100\s*% · ПЕРЕВИЩЕННЯ \+0,01/);
+    assert.match(text,/Разом \(шт\) · 100,01\/100 · >100\s*%/);
+    assert.match(text,/Разом \(м\.п\.\) · 0,3\/0,3 · 100\s*%/);
+    assert.match(text,/Факт без плану.*15 м².*Без планового обсягу/);
+    flow.assertClean();
+  } finally {await flow.context.close();await browser.close();}
+});
