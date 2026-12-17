@@ -11,22 +11,26 @@ test('mobile material forms translate accessible labels and feedback without cha
   const start=app.indexOf('<details id="sbuildMaterials">');
   const end=app.indexOf('<h3>Інші витрати</h3>',start);
   const handler=app.slice(app.indexOf('e("matRequestForm").onsubmit'),app.indexOf('e("matBudgetForm").onsubmit'));
+  const declarations=app.split('\n').filter(line=>/^(?:let materialRequestVisit=|const (?:pendingMaterialRequests|materialRequestKey)=)/.test(line)).join('\n');
+  assert.equal(declarations.split('\n').length,3);
   const presentation=app.split('\n').filter(line=>/^const (?:writeMaterialStatus|translateMaterialStatus)=/.test(line)).join('\n');
   assert.ok(start>=0 && end>start && handler.includes('recordInventory') && presentation.includes('setPlainText'));
   const browser=await launchBrowser();
   try {
    const page=await browser.newPage({viewport:{width:360,height:800}});
+   const pageErrors=[];
+   page.on('pageerror',error=>pageErrors.push(error.message));
    const css=app.split('\n').filter(line=>line.startsWith('#matRequestForm')).join('\n');
    const picker='<select data-app-language><option value="uk">Українська</option><option value="en">English</option><option value="ru">Русский</option></select>';
    const forms=app.slice(start,end).replace('id="sbuildMaterials"','id="sbuildMaterials" open')+
       '<p id="matStatus" role="status"></p></div></details>';
    await page.setContent('<!doctype html><html><head><style>'+css+'</style></head><body>'+picker+forms+'</body></html>');
-   await page.evaluate(async ({dictionary,handler,presentation})=>{
+   await page.evaluate(async ({dictionary,handler,presentation,declarations})=>{
      const {mountAppLanguage}=await import(dictionary);
      const i18n=mountAppLanguage({storage:null});
      const e=id=>document.getElementById(id),m=e('matStatus');
-     const displayedProject='project-a',user={id:'worker-a'};
-     const load=()=>{};
+     const displayedProject='project-a',user={id:'worker-a'},authEpoch=1;
+     const load=async()=>{};
      e('matProject').add(new Option('Об’єкт QA','project-a'));
      e('matZone').add(new Option('',''));
      e('matZone').add(new Option('Зона QA','zone-a'));
@@ -35,8 +39,8 @@ test('mobile material forms translate accessible labels and feedback without cha
      window.sent=[];
      const sb={from(table){return {insert(data){window.sent.push({table,data});return Promise.resolve({error:null})}}}};
      const createInventoryOperation=()=>async ({payload})=>{window.sent.push({payload});return {error:null}};
-     eval(presentation+'\n'+handler);
-   },{dictionary:'data:text/javascript;base64,'+dict.toString('base64'),handler,presentation});
+     eval(presentation+'\n'+declarations+'\n'+handler);
+   },{dictionary:'data:text/javascript;base64,'+dict.toString('base64'),handler,presentation,declarations});
    const request=page.locator('#matRequestForm');
    const move=page.locator('#matMoveForm');
    const status=page.locator('#matStatus');
@@ -47,6 +51,7 @@ test('mobile material forms translate accessible labels and feedback without cha
    await request.getByRole('spinbutton',{name:'Кількість'}).fill('2.5');
    await request.getByRole('button',{name:'Надіслати заявку'}).click();
    assert.equal(await status.innerText(),'Оберіть зону');
+   assert.deepEqual(await page.evaluate(()=>window.sent),[]);
    await language.selectOption('en');
    assert.equal(await status.innerText(),'Choose a zone');
    assert.equal(await request.getByRole('textbox',{name:'Material'}).inputValue(),'Цегла QA');
@@ -60,6 +65,7 @@ test('mobile material forms translate accessible labels and feedback without cha
    await move.getByRole('spinbutton',{name:'Quantity'}).fill('1.25');
    await move.getByRole('button',{name:'Record movement'}).click();
    assert.equal(await status.innerText(),'Choose a destination project');
+   assert.equal(await page.evaluate(()=>window.sent.length),1);
    await language.selectOption('ru');
    assert.equal(await status.innerText(),'Выберите объект назначения');
    assert.equal(await move.getByRole('combobox',{name:'Вид движения'}).inputValue(),'transfer');
@@ -73,5 +79,6 @@ test('mobile material forms translate accessible labels and feedback without cha
    assert.equal(sent[1].payload.p_kind,'transfer');
    assert.equal(sent[1].payload.p_quantity,1.25);
    assert.equal(sent[1].payload.p_destination_project,'project-b');
+   assert.deepEqual(pageErrors,[]);
   } finally { await browser.close(); }
 });
