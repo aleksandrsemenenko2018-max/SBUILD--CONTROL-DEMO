@@ -2,18 +2,21 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
 
-test('open job keeps the written instruction, captures one interest, and refreshes the awarded assignment', async () => {
+test('multilingual open job preserves the draft, one worker interest, and the selected award', async () => {
   const browser = await launchBrowser();
   try {
     const flow = await openPage(browser);
     try {
       const { page } = flow;
       await page.route(siteOrigin + '/open-jobs-fixture.html', route => route.fulfill({
-        contentType: 'text/html; charset=utf-8', body: '<details data-open-jobs hidden></details>'
+        contentType: 'text/html; charset=utf-8', body: '<select data-app-language><option value=uk>UA</option><option value=en>EN</option><option value=ru>RU</option></select><details data-open-jobs hidden></details>'
       }));
       await page.goto(siteOrigin + '/open-jobs-fixture.html');
       await page.evaluate(async () => {
         const { mountOpenJobs } = await import('/modules/open-jobs.js');
+        const { mountAppLanguage } = await import('/modules/app-language.js');
+        mountAppLanguage({storage:null});
+        window.optionReadCount=0;
         const listings = [];
         const interests = [];
         const calls = [];
@@ -35,6 +38,7 @@ test('open job keeps the written instruction, captures one interest, and refresh
           panel: document.querySelector('details'),
           sb: {
             from(table) {
+              window.optionReadCount++;
               const source = {
                 sbuild_open_job_listings: listings,
                 sbuild_open_job_interests: interests,
@@ -100,12 +104,24 @@ test('open job keeps the written instruction, captures one interest, and refresh
 
       const panel = page.locator('details');
       await panel.locator('summary').click();
-      await panel.getByLabel('Зона відкритого завдання').selectOption('zone-a');
-      await panel.getByLabel('Назва відкритого завдання').fill('Перевірка стику');
-      await panel.getByLabel('Інструкція до завдання').fill('<b>Перевірити кріплення</b>');
-      const publish = panel.getByRole('button', { name: 'Опублікувати завдання' });
-      await publish.click();
-      await panel.getByText('Дію не підтверджено.', { exact: false }).waitFor();
+      await panel.getByLabel('Зона відкритого завдання').waitFor();
+      const language=page.locator('[data-app-language]');
+      await language.selectOption('en');
+      const zone=panel.getByLabel('Open job zone');
+      assert.equal(await zone.count(),1);
+      await zone.selectOption('zone-a');
+      await panel.getByLabel('Open job title').fill('Перевірка стику');
+      await panel.getByLabel('Job instructions').fill('<b>Перевірити кріплення</b>');
+      const reads=await page.evaluate(()=>window.optionReadCount);
+      await language.selectOption('ru');
+      assert.equal(await panel.getByLabel('Зона открытого задания').inputValue(),'zone-a');
+      assert.equal(await panel.getByLabel('Инструкция к заданию').inputValue(),'<b>Перевірити кріплення</b>');
+      assert.equal(await page.evaluate(()=>window.optionReadCount),reads);
+      await panel.getByRole('button',{name:'Опубликовать задание'}).click();
+      await panel.getByText('Действие не подтверждено.',{exact:false}).waitFor();
+      await language.selectOption('en');
+      await panel.getByText('The action could not be confirmed.',{exact:false}).waitFor();
+      const publish=panel.getByRole('button',{name:'Publish job'});
       await publish.click();
       await panel.getByRole('heading', { name: 'Перевірка стику' }).waitFor();
       await panel.getByText('<b>Перевірити кріплення</b>').waitFor();
@@ -117,17 +133,20 @@ test('open job keeps the written instruction, captures one interest, and refresh
 
       await page.evaluate(() => window.setScope('A', 'worker'));
       assert.equal(await publish.isVisible(), false);
-      await panel.getByRole('button', { name: 'Відгукнутися' }).click();
-      await panel.locator('article').getByText('Відгук подано.').waitFor();
-      assert.equal(await panel.getByRole('button', { name: 'Відгукнутися' }).count(), 0);
+      await panel.getByRole('button', { name: 'Express interest' }).click();
+      await panel.locator('article').getByText('Interest submitted.').waitFor();
+      assert.equal(await panel.getByRole('button', { name: 'Express interest' }).count(), 0);
       assert.equal(await panel.getByText('Працівник Б').count(), 0);
 
       await page.evaluate(() => window.setScope('A', 'owner'));
-      const picker = panel.getByLabel('Працівник, який відгукнувся');
+      const picker = panel.getByLabel('Interested worker');
       await picker.selectOption('worker');
-      assert.deepEqual(await picker.locator('option').allTextContents(), ['Оберіть виконавця', 'Працівник А']);
-      await panel.getByRole('button', { name: 'Призначити виконавця' }).click();
-      await panel.getByText('Призначено: Працівник А').waitFor();
+      assert.deepEqual(await picker.locator('option').allTextContents(), ['Choose a worker', 'Працівник А']);
+      await language.selectOption('ru');
+      assert.equal(await panel.getByLabel('Работник, который откликнулся').inputValue(),'worker');
+      await panel.getByRole('button', { name: 'Назначить исполнителя' }).click();
+      await panel.getByText('Назначено: Працівник А').waitFor();
+      await language.selectOption('uk');
       const { calls, awards } = await page.evaluate(() => ({ calls: window.calls, awards: window.awards }));
       assert.deepEqual(calls.slice(2).map(item => item.name), ['sbuild_express_open_job_interest', 'sbuild_award_open_job']);
       assert.deepEqual(awards, [{

@@ -94,7 +94,7 @@ async function openPhotoPanel(page, user, afterOpen = () => {}) {
   await page.locator('#photoProject option[value="' + projectId + '"]').waitFor({ state: 'attached' });
 }
 
-test('a manager assigns a successor, the successor retries photo registration, and the manager accepts only the retake', async () => {
+test('the multilingual hidden-work recheck preserves selection and notes from assignment through the accepted retake', async () => {
   const browser = await launchBrowser();
   try {
     const fake = fixture();
@@ -114,9 +114,17 @@ test('a manager assigns a successor, the successor retries photo registration, a
     await report.locator('option[value="' + reportId + '"]').waitFor({ state: 'attached' });
     await selectReport();
     const manager = director.page.locator('#workPhotoRecheckManager');
-    await manager.getByLabel('Наступне завдання в цій зоні').selectOption(taskId);
-    await manager.getByRole('button', { name: 'Призначити повторну перевірку' }).click();
-    await manager.getByText('Очікуємо фото наступного спеціаліста.').waitFor();
+    await manager.getByLabel('Наступне завдання в цій зоні').waitFor();
+    const directorLanguage=director.page.locator('[data-app-language]');
+    await directorLanguage.selectOption('en');
+    const englishAssignment=manager.getByLabel('Next assignment in this zone');
+    assert.equal(await englishAssignment.count(),1);
+    await englishAssignment.selectOption(taskId);
+    await directorLanguage.selectOption('ru');
+    assert.equal(await manager.getByLabel('Следующее задание в этой зоне').inputValue(),taskId);
+    await manager.getByRole('button', { name: 'Назначить повторную проверку' }).click();
+    await manager.getByText('Ожидаем фото следующего специалиста.').waitFor();
+    await directorLanguage.selectOption('uk');
 
     await openPhotoPanel(successor.page, worker, async () => {
       try {
@@ -133,20 +141,32 @@ test('a manager assigns a successor, the successor retries photo registration, a
     ]);
     const send = queue.getByRole('button', { name: 'Надіслати повторне фото' });
     await choosePhoto('Початкове фото');
-    await send.click();
-    await queue.getByText(/Фото завантажено. Повторіть/).waitFor();
-    await send.click();
-    await queue.getByText('Фото на перевірці керівника.').waitFor();
+    const successorLanguage=successor.page.locator('[data-app-language]');
+    await successorLanguage.selectOption('en');
+    assert.equal(await queue.getByLabel('Retake note').inputValue(),'Початкове фото');
+    assert.equal(await queue.locator('input[type=file]').evaluate(input=>input.files[0]?.name),'proof.png');
+    assert.equal(fake.uploads.size,0);
+    await queue.getByRole('button',{name:'Submit retake'}).click();
+    await queue.getByText('The photo was uploaded. Retry saving it.',{exact:true}).waitFor();
+    await successorLanguage.selectOption('ru');
+    await queue.getByText('Фото загружено. Повторите сохранение.',{exact:true}).waitFor();
+    await queue.getByRole('button',{name:'Отправить повторное фото'}).click();
+    await queue.getByText('Фото на проверке руководителя.',{exact:true}).waitFor();
+    await successorLanguage.selectOption('uk');
     assert.equal(fake.uploads.size, 1);
     assert.equal(fake.submissions[0], fake.submissions[1]);
     assert.equal(await successor.page.locator('#workPhotoRecheckManager').isVisible(), false);
 
     await selectReport();
-    await manager.getByRole('button', { name: 'Повернути на повторне фото' }).click();
-    await manager.getByText('Опишіть, що треба виправити.').waitFor();
-    await manager.getByLabel('Коментар перевірки').fill('Покажіть край кімнати');
-    await manager.getByRole('button', { name: 'Повернути на повторне фото' }).click();
-    await manager.getByText('Потрібно зробити нове фото.').waitFor();
+    await directorLanguage.selectOption('en');
+    await manager.getByRole('button', { name: 'Request another photo' }).click();
+    await manager.getByText('Describe what needs to change.',{exact:true}).waitFor();
+    await manager.getByLabel('Review note').fill('Покажіть край кімнати');
+    await directorLanguage.selectOption('ru');
+    assert.equal(await manager.getByLabel('Комментарий проверки').inputValue(),'Покажіть край кімнати');
+    await manager.getByRole('button', { name: 'Вернуть на повторное фото' }).click();
+    await manager.getByText('Нужно сделать новое фото.',{exact:true}).waitFor();
+    await directorLanguage.selectOption('uk');
 
     await queue.getByRole('button', { name: 'Оновити повторні перевірки' }).click();
     await queue.getByText('Покажіть край кімнати').waitFor();
