@@ -208,12 +208,12 @@ export function estimateCandidates(pages) {
         const cells = drawing.boundaries && row.blocks ? positionedTableCells(row, drawing) : null;
         const drawingColumns = drawing.boundaries
           ? cells?.map(parts => parts.map(part => part.text).join(' ')) : columns;
-        // Only a row naming a supported measurement can extend the table.
-        // Nearby drawing notes must not bridge the gap to another block.
-        if (drawing.boundaries && isDrawingScheduleMeasure(drawingColumns?.[drawing.measure])) drawing.y = row.y;
         const evidence = drawing.header + ' · ' + source;
         const value = drawingColumns && readDrawingScheduleRow(drawingColumns, drawing);
         if (value && !aggregateLabel.test(value.label)) {
+          // Only a complete, accepted geometry row can extend the schedule.
+          // A missing operand or subtotal must not bridge to an unbound block.
+          if (drawing.boundaries) drawing.y = row.y;
           const { operands, ...result } = value;
           const basis = sourceBasis(result.label, result.quantity, result.unit, 'Розрахунок за розмірами PDF: ' + operands);
           candidates.push({ page, source: evidence, kind: 'work', ...result, basis, ...room });

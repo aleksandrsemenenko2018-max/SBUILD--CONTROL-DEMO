@@ -59,3 +59,36 @@ test('monitor accepts the exact private app URL and checks its sibling configura
   ]);
   assert.ok(rows.every(row => row.code === 'OK'));
 });
+
+test('availability never reports partial preview or non-JSON and empty health replies as healthy', async () => {
+  const ref='abcdefghijklmnopqrst';
+  const inputs={
+    preview:'https://preview.example.invalid/private/app.html',
+    project:'https://' + ref + '.supabase.co',
+    publishableKey:'sb_publishable_synthetic_test_key_12345'
+  };
+  const invalidReply = [
+    [new Response('{"version":"test"}', { headers:{'content-type':'text/html'} }), 'UNEXPECTED_RESPONSE'],
+    [Response.json({version:'  '}), 'UNEXPECTED_RESPONSE'],
+    [Response.json(null), 'UNEXPECTED_RESPONSE'],
+    [new Response('{oops', {headers:{'content-type':'application/json'}}), 'UNEXPECTED_RESPONSE'],
+    [new Response(null,{status:503}),'UNAVAILABLE'],
+  ];
+  for (const [health,healthCode] of invalidReply) {
+    const observed=await checkStagingAvailability({...inputs,request:async url=>{
+      if (url.pathname.endsWith('app.html')) return new Response('<form id="login"></form>', {
+        status:206,headers:{'content-type':'text/html'}
+      });
+      if (url.pathname.endsWith('sbuild-config.json')) {
+        return new Response(JSON.stringify({supabase_project:ref}),{headers:{'content-type':'text/plain'}});
+      }
+      assert.equal(url.pathname,'/auth/v1/health');
+      return health;
+    }});
+    assert.deepEqual(observed,[
+      {module:'preview',code:'UNEXPECTED_RESPONSE'},
+      {module:'staging_config',code:'UNEXPECTED_RESPONSE'},
+      {module:'supabase_auth',code:healthCode},
+    ]);
+  }
+});

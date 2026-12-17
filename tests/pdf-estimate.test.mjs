@@ -303,3 +303,30 @@ test('PDF word and ellipsis ranges keep both numeric bounds as non-billable refe
  assert.deepEqual(candidates.map(({label,quantity})=>[label,quantity]),[['Wall section No. 5',18]]);
  assert.deepEqual(references,lines.slice(0,4).map(source=>({page:7,source,reason:'number'})));
 });
+
+test('an unverified drawing row cannot carry a schedule into a detached block', () => {
+  const at = (str, x, y, width) => ({ str, width, transform:[1,0,0,1,x,y] });
+  const header = (y, unit='m') => [
+    at('Description',10,y,60), at('Calculation',100,y,55),
+    at('Length (' + unit + ')',190,y,59), at('Width (' + unit + ')',280,y,58),
+  ];
+  const measure = (label, y, length, width) => [
+    at(label,10,y,65), at('Rectangle area',100,y,68),
+    at(length,203,y,14), at(width,295,y,15),
+  ];
+  const rows=positionedRows([
+    ...header(230),
+    ...measure('Confirmed A',208,'2','4'),
+    ...measure('Confirmed B',185,'3','4'),
+    ...measure('Unverified size note',149,'4','—'),
+    ...measure('Detached sketch',115,'8','7'),
+    ...header(75,'mm'),
+    ...measure('Confirmed C',51,'2000','5000'),
+  ]);
+  const {candidates,references}=estimateCandidates([{page:9,rows}]);
+  assert.deepEqual(candidates.map(({page,label,quantity,unit})=>[page,label,quantity,unit]),[
+    [9,'Confirmed A',8,'м²'], [9,'Confirmed B',12,'м²'], [9,'Confirmed C',10,'м²'],
+  ]);
+  assert.ok(references.some(({page,source,reason})=>page===9 && source.includes('Unverified size note') && reason==='geometry'));
+  assert.ok(references.some(({page,source,reason})=>page===9 && source.includes('Detached sketch') && reason==='geometry'));
+});

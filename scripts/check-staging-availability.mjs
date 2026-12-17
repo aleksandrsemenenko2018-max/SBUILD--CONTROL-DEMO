@@ -4,6 +4,19 @@ import { fileURLToPath } from 'node:url';
 
 const production = JSON.parse(await readFile(new URL('../sbuild-config.json', import.meta.url))).supabase_project;
 
+const contentType = res => res.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+
+async function readJsonResponse(res) {
+  if (contentType(res) !== 'application/json') return null;
+  try {
+    return await res.json();
+  } catch (error) {
+    // Invalid content is distinct from a network or body timeout.
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
 export async function checkStagingAvailability({ preview, project, publishableKey, request = fetch }) {
   const site = new URL(preview);
   const backend = new URL(project);
@@ -22,6 +35,7 @@ export async function checkStagingAvailability({ preview, project, publishableKe
     try {
       const res = await request(url, { headers, redirect: 'error', signal: AbortSignal.timeout(8000) });
       if (!res.ok) return { module, code: 'UNAVAILABLE' };
+      if (res.status !== 200) return { module, code: 'UNEXPECTED_RESPONSE' };
       return { module, code: await validate(res) ? 'OK' : 'UNEXPECTED_RESPONSE' };
     } catch {
       return { module, code: 'UNAVAILABLE' };
@@ -30,11 +44,13 @@ export async function checkStagingAvailability({ preview, project, publishableKe
 
   return Promise.all([
     check('preview', appPage, {}, async res =>
-      res.headers.get('content-type')?.includes('text/html') && /id=["']login["']/.test(await res.text())),
+      contentType(res) === 'text/html' && /id=["']login["']/.test(await res.text())),
     check('staging_config', new URL('sbuild-config.json', appPage), {}, async res =>
-      (await res.json()).supabase_project === ref),
-    check('supabase_auth', new URL('auth/v1/health', backend), { apikey: publishableKey }, async res =>
-      typeof (await res.json()).version === 'string')
+      (await readJsonResponse(res))?.supabase_project === ref),
+    check('supabase_auth', new URL('auth/v1/health', backend), { apikey: publishableKey }, async res => {
+      const version = (await readJsonResponse(res))?.version;
+      return typeof version === 'string' && version.trim() !== '';
+    })
   ]);
 }
 
