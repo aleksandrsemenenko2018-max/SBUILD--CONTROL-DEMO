@@ -1,4 +1,7 @@
+import { localizedUi } from './app-language.js';
+
 export function mountCustomerRequests(db, panel, getScope, managing = false) {
+  const ui = localizedUi(panel.ownerDocument, 'customerRequestUi');
   const form = panel.querySelector('form');
   const list = panel.querySelector('ol');
   const status = panel.querySelector('[role=status]');
@@ -22,7 +25,7 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
     panel.open = false;
     panel.hidden = true;
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
   }
 
   function sync() {
@@ -38,7 +41,7 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
     const revision = ++generation;
     const project = scope.project;
     const current = () => revision === generation && panel.open && active();
-    status.textContent = 'Завантажуємо заявки…';
+    ui.text(status, 'loading');
     list.replaceChildren();
     try {
       const { data, error } = await db.from('sbuild_customer_request_inbox')
@@ -54,21 +57,23 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
         const description = doc.createElement('p');
         description.textContent = request.body;
         const state = doc.createElement('p');
-        state.textContent = (request.status === 'acknowledged' ? 'Взято до розгляду' : 'Отримано') +
-          ' · ' + String(request.submitted_at).slice(0, 10);
+        ui.text(state, request.status === 'acknowledged' ? 'acknowledged' : 'received',
+          { date:String(request.submitted_at).slice(0, 10) });
         item.append(title, description, state);
         if (managing && request.status === 'received') {
           const button = doc.createElement('button');
           button.type = 'button';
-          button.textContent = 'Взяти до розгляду';
+          ui.text(button, 'acknowledge');
           button.onclick = () => void write('sbuild_acknowledge_customer_request', { p_request_id: request.id });
           item.append(button);
         }
         list.append(item);
       }
-      status.textContent = message || (data.length ? '' : 'Заявок поки немає.');
+      if (message) ui.text(status, message);
+      else if (data.length) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
-      if (current()) status.textContent = 'Не вдалося завантажити заявки.';
+      if (current()) ui.text(status, 'loadFailed');
     }
   }
 
@@ -78,15 +83,15 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
     const current = () => revision === generation && panel.open && active();
     const token = {};
     writeToken = token;
-    status.textContent = 'Зберігаємо…';
+    ui.text(status, 'saving');
     try {
       const { data, error } = await db.rpc(operation, values);
       if (!current()) return;
       if (error || data !== (values.p_id ?? values.p_request_id)) throw error || new Error();
       after?.();
-      await load('Збережено.');
+      await load('saved');
     } catch {
-      if (current()) status.textContent = 'Не вдалося підтвердити запис. Повторіть спробу.';
+      if (current()) ui.text(status, 'unconfirmed');
     } finally {
       if (writeToken === token) writeToken = undefined;
     }

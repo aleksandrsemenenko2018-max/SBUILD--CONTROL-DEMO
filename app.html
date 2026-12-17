@@ -1142,7 +1142,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details>
 <details id="customerSnapshotShare" hidden>
 <summary>Доступ замовників до збереженого тижневого звіту</summary>
-<p role="status"></p><ul></ul></details><details id="customerRequestInbox" hidden><summary>Заявки замовників</summary><p role="status"></p><ol></ol></details><details id="customerRecheckInbox" hidden><summary>Запити на перевірку обсягів</summary><p role="status"></p><ul></ul></details><details id="clientReportPayments" hidden>
+<p role="status"></p><ul></ul></details><details id="customerRequestInbox" hidden><summary data-i18n="customerRequestUi.inbox">Заявки замовників</summary><p role="status"></p><ol></ol></details><details id="customerRecheckInbox" hidden><summary>Запити на перевірку обсягів</summary><p role="status"></p><ul></ul></details><details id="clientReportPayments" hidden>
 <summary>Оплати виданого звіту</summary>
 <ul></ul>
 <button type="button" id="clientShowForeignPayments">Додати оригінальну валюту підтверджених оплат до звіту</button>
@@ -1776,7 +1776,7 @@ function appendWorkReportReturnControls(row,report,manager){
   if(!eligible)return;
   if(report.status==="returned"&&report.return_reason){
     const reason=document.createElement("p");
-    reason.textContent="Причина повернення: "+report.return_reason;
+    i18n.setText(reason,"reportReview.reasonCaption",{message:report.return_reason});
     row.append(reason);
   }
   const returning=manager&&report.worker_id!==actor&&["submitted","foreman_approved"].includes(report.status);
@@ -1784,34 +1784,34 @@ function appendWorkReportReturnControls(row,report,manager){
   if(!returning&&!correcting)return;
   const button=document.createElement("button");
   button.type="button";
-  button.textContent=returning?"Повернути з причиною":"Подати виправлення";
+  i18n.setText(button,returning?"reportReview.returnButton":"reportReview.correctButton");
   button.onclick=async()=>{
     if(!actor||actor!==user?.id||button.disabled)return;
     const args={p_report_id:report.id};
     if(returning){
-      const reason=prompt("Причина повернення");
+      const reason=prompt(i18n.translate("reportReview.returnPrompt"));
       if(reason===null)return;
       args.p_reason=reason.trim();
-      if(!args.p_reason)return err("Вкажіть причину повернення");
+      if(!args.p_reason)return i18n.setText($("status"),"reportReview.missingReason");
     }else{
-      const description=prompt("Виправлений опис",report.description);
+      const description=prompt(i18n.translate("reportReview.correctDescription"),report.description);
       if(description===null)return;
-      const quantity=prompt("Виправлений обсяг",String(report.quantity));
+      const quantity=prompt(i18n.translate("reportReview.correctQuantity"),String(report.quantity));
       if(quantity===null)return;
       args.p_description=description.trim();
       args.p_quantity=Number(quantity.replace(",","."));
-      if(!args.p_description||!Number.isFinite(args.p_quantity)||args.p_quantity<=0)return err("Перевірте опис і обсяг");
+      if(!args.p_description||!Number.isFinite(args.p_quantity)||args.p_quantity<=0)return i18n.setText($("status"),"reportReview.invalidCorrection");
     }
     button.disabled=true;
     try{
       const {data,error}=await sb.rpc(returning?"sbuild_return_work_report":"sbuild_resubmit_work_report",args);
       if(actor!==user?.id)return;
-      if(error)return err(error);
+      if(error)return i18n.setText($("status"),"reportReview.failure");
       await loadReports();
       if(actor!==user?.id)return;
-      if(data!==true)return err("Стан звіту змінився. Перевірте оновлений список.");
-      status(returning?"Звіт повернуто":"Виправлений звіт подано на погодження");
-    }catch(error){if(actor===user?.id)err(error)}
+      if(data!==true)return i18n.setText($("status"),"reportReview.changed");
+      i18n.setText($("status"),returning?"reportReview.returned":"reportReview.resubmitted");
+    }catch(error){if(actor===user?.id)i18n.setText($("status"),"reportReview.failure")}
     finally{button.disabled=false}
   };
   row.append(button);
@@ -1899,16 +1899,16 @@ async function transitionReportApproval(button, report, actor, next, approvedBy,
     const {data,error}=await sb.from("sbuild_work_reports").update({status:next,[approvedBy]:actor})
       .eq("id",report.id).eq("status",report.status).select("id,status");
     if(!current())return;
-    if(error)return err(error);
+    if(error)return i18n.setText($("status"),"reportReview.failure");
     const accepted=Array.isArray(data)&&data.length===1&&data[0]?.id===report.id&&data[0]?.status===next;
     await loadReports();
     if(!current())return;
-    if(!accepted)return err("Стан звіту змінився. Перевірте оновлений список.");
-    status(message);
-  }catch(error){if(current())err(error)}
+    if(!accepted)return i18n.setText($("status"),"reportReview.changed");
+    i18n.setText($("status"),message);
+  }catch(error){if(current())i18n.setText($("status"),"reportReview.failure")}
   finally{if(current())button.disabled=false}
 }
-async function loadReports(){const actor=user?.id;reportDelegation.sync();const reportColumns="id,project_id,zone_id,worker_id,description,quantity,unit,status,work_date,worker_rate";const fetchReports=columns=>sb.from("sbuild_work_reports").select(columns).order("created_at",{ascending:false}).limit(50);let {data,error}=await fetchReports(reportColumns+",approval_route,return_reason");if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns+",approval_route"));if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns));if(!actor||actor!==user?.id)return;if(error)return err(error);const ownerAccess=()=>actor===user?.id&&hasPrivateExpenseAccess();let clientRates=new Map();if(ownerAccess()&&data?.length){try{const rows=await readOwnerWorkReportRates(sb,ownerAccess,{reportIds:data.map(report=>report.id),finalOnly:false});clientRates=new Map(rows.map(row=>[row.id,row.client_rate]))}catch(error){console.warn("Owner report rates",error)}if(actor!==user?.id)return}window.sbuildReportCount=(data||[]).length;window.sbuildPendingCount=(data||[]).filter(r=>r.status==="submitted"||r.status==="foreman_approved").length;updateDashboard();$("reportList").replaceChildren(...(data||[]).map((r,order)=>{const d=document.createElement("div");d.className="item";d.dataset.reportOrder=String(order);d.dataset.reportState=r.status||"";d.dataset.reportDate=r.work_date||"";d.dataset.reportSearch=normalizedSearchText((r.description||"")+" "+(r.work_date||""));const t=document.createElement("span");t.textContent=r.work_date+" · "+r.description+" · "+r.quantity+" "+r.unit+(r.worker_rate!=null?" · Робітнику "+(Number(r.quantity)*Number(r.worker_rate)).toFixed(2)+" грн":"")+(ownerAccess()&&clientRates.get(r.id)!=null?" · Замовнику "+(Number(r.quantity)*Number(clientRates.get(r.id))).toFixed(2)+" грн":"")+" · "+({submitted:"Подано на погодження",foreman_approved:"Погоджено виконробом",owner_approved:"Затверджено директором",returned:"Повернуто на виправлення"}[r.status]||r.status);d.append(t);const owner=profile?.role==="owner",manager=["owner","foreman","technical_director"].includes(profile?.role);appendWorkReportReturnControls(d,r,manager);
+async function loadReports(){const actor=user?.id;reportDelegation.sync();const reportColumns="id,project_id,zone_id,worker_id,description,quantity,unit,status,work_date,worker_rate";const fetchReports=columns=>sb.from("sbuild_work_reports").select(columns).order("created_at",{ascending:false}).limit(50);let {data,error}=await fetchReports(reportColumns+",approval_route,return_reason");if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns+",approval_route"));if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns));if(!actor||actor!==user?.id)return;if(error)return err(error);const ownerAccess=()=>actor===user?.id&&hasPrivateExpenseAccess();let clientRates=new Map();if(ownerAccess()&&data?.length){try{const rows=await readOwnerWorkReportRates(sb,ownerAccess,{reportIds:data.map(report=>report.id),finalOnly:false});clientRates=new Map(rows.map(row=>[row.id,row.client_rate]))}catch(error){console.warn("Owner report rates",error)}if(actor!==user?.id)return}window.sbuildReportCount=(data||[]).length;window.sbuildPendingCount=(data||[]).filter(r=>r.status==="submitted"||r.status==="foreman_approved").length;updateDashboard();$("reportList").replaceChildren(...(data||[]).map((r,order)=>{const d=document.createElement("div");d.className="item";d.dataset.reportOrder=String(order);d.dataset.reportState=r.status||"";d.dataset.reportDate=r.work_date||"";d.dataset.reportSearch=normalizedSearchText((r.description||"")+" "+(r.work_date||""));const t=document.createElement("span");t.textContent=r.work_date+" · "+r.description+" · "+r.quantity+" "+r.unit+(r.worker_rate!=null?" · Робітнику "+(Number(r.quantity)*Number(r.worker_rate)).toFixed(2)+" грн":"")+(ownerAccess()&&clientRates.get(r.id)!=null?" · Замовнику "+(Number(r.quantity)*Number(clientRates.get(r.id))).toFixed(2)+" грн":"")+" · ";const lifecycle=document.createElement("span");if(["submitted","foreman_approved","owner_approved","returned"].includes(r.status))i18n.setText(lifecycle,"workerReports.status."+r.status);else lifecycle.textContent=r.status??"";t.append(lifecycle);d.append(t);const owner=profile?.role==="owner",manager=["owner","foreman","technical_director"].includes(profile?.role);appendWorkReportReturnControls(d,r,manager);
 const canSubmitSupplement=()=>actor===user?.id&&profile?.active&&r.worker_id===actor&&projects.some(project=>project.id===r.project_id);
 const canReadEvidence=()=>d.isConnected&&actor===user?.id&&profile?.active&&
  projects.some(project=>project.id===r.project_id)&&(r.worker_id===actor||manager);
@@ -1930,7 +1930,7 @@ if(r.status==="owner_approved"&&(ownerAccess()||canSubmitSupplement())){
  mountReportQuantityCorrections(sb,d,r,correctionPermissions);
 }
 if(ownerAccess())mountWorkReportHistory(d,r,{sb,canRead:()=>ownerAccess()&&projects.some(project=>project.id===r.project_id)});
-if(profile?.active&&r.worker_id===actor&&projects.some(project=>project.id===r.project_id)){const copy=document.createElement("button");copy.type="button";copy.textContent="Копіювати в новий звіт";copy.onclick=()=>copyExistingWorkReport(r).catch(error=>err(error.message));d.append(" ",copy)}if(manager&&!["owner_approved","returned"].includes(r.status)){const edit=document.createElement("button");edit.textContent="Редагувати";edit.onclick=async()=>{const desc=prompt("Вид робіт",r.description);if(desc===null)return;const qty=prompt("Кількість",String(r.quantity));if(qty===null)return;const q=Number(qty.replace(",","."));if(!desc.trim()||!Number.isFinite(q)||q<=0)return err("Невірні дані");const {error}=await sb.from("sbuild_work_reports").update({description:desc.trim(),quantity:q,status:"submitted",foreman_approved_by:null,owner_approved_by:null}).eq("id",r.id);if(error)return err(error);await loadReports();status("Звіт виправлено")};d.append(" ",edit)}if(manager&&r.status==="submitted"&&r.approval_route!=="direct"){const b=document.createElement("button");b.textContent="Погодити виконробом";b.onclick=()=>transitionReportApproval(b,r,actor,"foreman_approved","foreman_approved_by","Перший етап погоджено");d.append(" ",b)}if(owner&&r.status==="submitted"&&r.approval_route==="direct"&&r.worker_id!==user?.id){const b=document.createElement("button");b.textContent="Остаточно погодити напряму";b.onclick=async()=>{if(!confirm("Остаточно затвердити звіт?"))return;const {error}=await sb.rpc("sbuild_finalize_work_report",{p_report_id:r.id});if(error)return err(error);await loadReports();status("Звіт затверджено директором")};d.append(" ",b)}if(owner&&r.status==="foreman_approved"){const b=document.createElement("button");b.textContent="Затвердити директором";b.onclick=()=>{if(confirm("Остаточно затвердити звіт?"))return transitionReportApproval(b,r,actor,"owner_approved","owner_approved_by","Звіт затверджено директором")};d.append(" ",b)}return d}));filterReportCards()}
+if(profile?.active&&r.worker_id===actor&&projects.some(project=>project.id===r.project_id)){const copy=document.createElement("button");copy.type="button";i18n.setText(copy,"reportReview.copy");copy.onclick=()=>copyExistingWorkReport(r).catch(error=>err(error.message));d.append(" ",copy)}if(manager&&!["owner_approved","returned"].includes(r.status)){const edit=document.createElement("button");i18n.setText(edit,"reportReview.edit");edit.type="button";edit.onclick=async()=>{const desc=prompt(i18n.translate("reportReview.editDescription"),r.description);if(desc===null)return;const qty=prompt(i18n.translate("reportReview.editQuantity"),String(r.quantity));if(qty===null)return;const q=Number(qty.replace(",","."));if(!desc.trim()||!Number.isFinite(q)||q<=0)return i18n.setText($("status"),"reportReview.invalidEdit");const {error}=await sb.from("sbuild_work_reports").update({description:desc.trim(),quantity:q,status:"submitted",foreman_approved_by:null,owner_approved_by:null}).eq("id",r.id);if(error)return err(error);await loadReports();i18n.setText($("status"),"reportReview.edited")};d.append(" ",edit)}if(manager&&r.status==="submitted"&&r.approval_route!=="direct"){const b=document.createElement("button");i18n.setText(b,"reportReview.approveForeman");b.type="button";b.onclick=()=>transitionReportApproval(b,r,actor,"foreman_approved","foreman_approved_by","reportReview.foremanComplete");d.append(" ",b)}if(owner&&r.status==="submitted"&&r.approval_route==="direct"&&r.worker_id!==user?.id){const b=document.createElement("button");i18n.setText(b,"reportReview.approveDirect");b.type="button";b.onclick=async()=>{if(!confirm(i18n.translate("reportReview.confirmFinal")))return;const {error}=await sb.rpc("sbuild_finalize_work_report",{p_report_id:r.id});if(error)return err(error);await loadReports();i18n.setText($("status"),"reportReview.finalApproved")};d.append(" ",b)}if(owner&&r.status==="foreman_approved"){const b=document.createElement("button");i18n.setText(b,"reportReview.approveOwner");b.type="button";b.onclick=()=>{if(confirm(i18n.translate("reportReview.confirmFinal")))return transitionReportApproval(b,r,actor,"owner_approved","owner_approved_by","reportReview.finalApproved")};d.append(" ",b)}return d}));filterReportCards()}
 
 function updateDashboard(){
 const isOwner=profile?.active===true&&profile.role==="owner";
