@@ -113,3 +113,14 @@ test('explicit Ukrainian halves remain exact quantities while approximate wordin
     [1.5,'м.п.','storage','flooring',[]],
   ]);
 });
+
+test('explicit pipe fields preserve punctuation inside dictated work descriptions', () => {
+  const preview = prepareDictatedWork('Комора | Контроль: стіна — біля дверей | 2 шт', scope);
+  const [row] = preview.lines;
+  assert.equal(row.zoneId, 'storage');
+  assert.equal(row.workText, 'Контроль: стіна — біля дверей');
+  assert.equal(row.quantity, 2);
+  assert.equal(row.unit, 'шт');
+  assert.equal(row.issues.includes('structure_unknown'), false);
+  assert.equal(preview.requiresConfirmation, true);
+});

@@ -81,6 +81,8 @@ function quantityOf(raw) {
 function fieldsOf(source) {
   const spoken = /^зона\s+(.+?)\s+робота\s+(.+?)\s+обсяг\s+(.+)$/iu.exec(source);
   if (spoken) return spoken.slice(1);
+  const pipes = source.split('|');
+  if (pipes.length === 3) return pipes;
   const explicit = source.split(/\||\s+[—–-]\s+|\s*:\s*/u);
   if (explicit.length > 1) return explicit.length === 3 ? explicit : null;
   const commas = source.split(/(?<!\d),|,(?!\d)/u);
