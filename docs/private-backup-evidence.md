@@ -30,3 +30,24 @@ a live Supabase Storage/Auth/HTTPS check.
    proposed tolerance as a passing target until the owner ratifies it. Bind the
    restricted evidence to the exact Git SHA and artifact hash. An isolated or
    skipped restore does not pass the managed private HTTPS gate.
+
+## Record the checkpoint evidence
+
+Keep one immutable checkpoint record in the restricted evidence store. Bind the
+checkpoint time and database marker to the exact database dump and object
+manifest by recording both artifact references and their SHA-256 digests. The
+DB restore log and the Storage verification report must each reference that
+same record and record its SHA-256 from the same saved bytes, after verifying
+its respective artifact digest. Retain the log and report separately. Use their
+independently verified checkpoint digests for `databaseCheckpointSha256` and
+`storageCheckpointSha256`, and the verified artifact digests for
+`databaseDumpSha256` and `storageManifestSha256`. Do not fill these fields by
+copying an unverified digest between reports.
+
+The [object byte verifier](backup-restore-acceptance.md#звірка-відновлених-байтів-для-всіх-приватних-бакетів)
+checks the manifest's file list and byte hashes. Its output does not identify a
+checkpoint, verify the database dump, or prove hosted role access. A passing
+[private role smoke](private-https-role-smoke.md) only confirms login and role
+screens; it does not replace reading all four restored file classes through the
+app as their allowed synthetic roles. For each file, also record denial for an
+approved synthetic actor from another object and for an unauthenticated session.

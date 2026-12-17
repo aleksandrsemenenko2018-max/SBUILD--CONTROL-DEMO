@@ -2407,9 +2407,32 @@ $("reportForm").onsubmit=async e=>{
     updateReportSubmitButton();
   }
 };
-$("inviteForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {data,error}=await sb.functions.invoke("sbuild-invitations",{body:{action:"create",role:f.get("role"),project_id:$("inviteProject").value||null}});if(error||data?.error){let detail=data?.error||error?.message||"Невідома помилка";if(error?.context?.json){try{const body=await error.context.json();detail=body?.error||JSON.stringify(body)}catch{}}return err(detail)}$("inviteResult").textContent="Код: "+data.code+" · діє 48 годин";$("inviteLink").value=location.origin+location.pathname+"#invite="+encodeURIComponent(data.token);$("inviteShare").classList.remove("hidden");status("Запрошення створено. Надішліть посилання працівникові")};
-$("copyInvite").onclick=async()=>{try{await navigator.clipboard.writeText($("inviteLink").value);status("Посилання скопійовано")}catch{ $("inviteLink").select();status("Скопіюйте виділене посилання")}};
-$("sendTelegram").onclick=()=>{const url=$("inviteLink").value;window.open("https://t.me/share/url?url="+encodeURIComponent(url)+"&text="+encodeURIComponent("Запрошення до S-BUILD Control. Відкрийте посилання, зареєструйтеся та подайте заявку."),"_blank","noopener")};
+let inviteCreateSequence=0;
+$("inviteForm").onsubmit=async e=>{
+  e.preventDefault();
+  const generation=++inviteCreateSequence;
+  $("inviteResult").textContent="";
+  $("inviteLink").value="";
+  $("inviteShare").classList.add("hidden");
+  status("Створюємо запрошення…");
+  const f=new FormData(e.target);
+  try{
+    const {data,error}=await sb.functions.invoke("sbuild-invitations",{body:{action:"create",role:f.get("role"),project_id:$("inviteProject").value||null}});
+    if(generation!==inviteCreateSequence)return;
+    if(error||data?.error){
+      let detail=data?.error||error?.message||"Невідома помилка";
+      if(error?.context?.json){try{const body=await error.context.json();detail=body?.error||JSON.stringify(body)}catch{}}
+      if(generation===inviteCreateSequence)err(detail);
+      return;
+    }
+    $("inviteResult").textContent="Код: "+data.code+" · діє 48 годин";
+    $("inviteLink").value=location.origin+location.pathname+"#invite="+encodeURIComponent(data.token);
+    $("inviteShare").classList.remove("hidden");
+    status("Запрошення створено. Надішліть посилання працівникові");
+  }catch(error){if(generation===inviteCreateSequence)err(error)}
+};
+$("copyInvite").onclick=async()=>{const url=$("inviteLink").value;if(!url)return;try{await navigator.clipboard.writeText(url);status("Посилання скопійовано")}catch{if($("inviteLink").value!==url)return;$("inviteLink").select();status("Скопіюйте виділене посилання")}};
+$("sendTelegram").onclick=()=>{const url=$("inviteLink").value;if(!url)return;window.open("https://t.me/share/url?url="+encodeURIComponent(url)+"&text="+encodeURIComponent("Запрошення до S-BUILD Control. Відкрийте посилання, зареєструйтеся та подайте заявку."),"_blank","noopener")};
 $("redeemForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {data,error}=await sb.functions.invoke("sbuild-invitations",{body:{action:"redeem",...(inviteToken?{token:inviteToken}:{code:f.get("code")}),name:f.get("name")}});if(error||data?.error)return err(error||data.error);status("Заявку подано: "+data.status)};
 const privateDrawingProject=$("privateDrawingProject");
 const privateDrawingArchive=$("privateDrawingArchive");

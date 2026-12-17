@@ -27,7 +27,8 @@ export function mountReportEvidencePreflight(sb, parent, report, canRead) {
       if (current !== request || !panel.open || !canRead()) return;
       const facts = Array.isArray(data) && data.length === 1 ? data[0] : null;
       const entries = Object.entries(evidenceLabels);
-      if (error || !facts || entries.some(([key]) => typeof facts[key] !== 'boolean')) {
+      if (error || !facts || entries.some(([key]) => typeof facts[key] !== 'boolean') ||
+          (facts.linked_checklists_approved && !facts.has_linked_checklist)) {
         result.textContent = 'Комплектність доказів недоступна. Закрийте й відкрийте розділ, щоб повторити перевірку.';
         return;
       }
