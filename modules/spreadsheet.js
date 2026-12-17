@@ -22,6 +22,22 @@ export function spreadsheetSum(column, firstRow, lastRow, value) {
   return { [sumFormula]: `ROUND(SUM(${column}${firstRow}:${column}${lastRow}),2)`, value };
 }
 
+// Keep numeric cells numeric, but spell out the decimal so the estimate
+// importer also accepts the exact quantities exported by this workbook.
+function plainCellNumber(value) {
+  const raw = String(value);
+  const [mantissa, exponent] = raw.split('e');
+  if (exponent === undefined) return raw;
+  const negative = mantissa.startsWith('-');
+  const [whole, fraction = ''] = (negative ? mantissa.slice(1) : mantissa).split('.');
+  const digits = whole + fraction;
+  const point = whole.length + Number(exponent);
+  const magnitude = point <= 0 ? '0.' + '0'.repeat(-point) + digits
+    : point >= digits.length ? digits + '0'.repeat(point - digits.length)
+    : digits.slice(0, point) + '.' + digits.slice(point);
+  return (negative ? '-' : '') + magnitude;
+}
+
 function worksheetXml(rows) {
   if (rows.length > 1048576 || rows.some(row => row.length > 16384)) {
     throw new Error('Рядки або стовпці перевищують ліміт Excel.');
@@ -33,7 +49,7 @@ function worksheetXml(rows) {
         column = String.fromCharCode(65 + (n - 1) % 26) + column;
       }
       const position = ' r="' + column + (index + 1) + '"';
-      if (typeof value === 'number' && Number.isFinite(value)) return '<c' + position + '><v>' + value + '</v></c>';
+      if (typeof value === 'number' && Number.isFinite(value)) return '<c' + position + '><v>' + plainCellNumber(value) + '</v></c>';
       if (value?.[sumFormula]) return '<c' + position + '><f>' + value[sumFormula] + '</f><v>' + value.value + '</v></c>';
       if (value == null || value === '') return '<c' + position + '/>';
       return '<c' + position + ' t="inlineStr"><is><t xml:space="preserve">' + xml(value) + '</t></is></c>';

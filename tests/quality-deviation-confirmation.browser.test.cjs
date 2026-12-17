@@ -46,3 +46,51 @@ test('quality deviation keeps its explanation until the server acknowledges the 
     flow.assertClean();
   } finally {await flow.context.close();await browser.close();}
 });
+
+test('quality deviation acknowledgement retains newer unsent edits',async()=>{
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No real backend request expected');});
+  try {
+    const {page}=flow;
+    await page.route(siteOrigin+'/qa-deviation.html',route=>route.fulfill({
+      contentType:'text/html; charset=utf-8',body:'<!doctype html><main></main>'
+    }));
+    await page.goto(siteOrigin+'/qa-deviation.html');
+    await page.evaluate(async()=>{
+      const {mountQualityDeviations}=await import('/modules/quality-deviations.js');
+      const rows=[];
+      window.sent=[];
+      const sb={
+        from(){return {select(){return this;},eq(){return this;},async limit(){return {data:rows};}};},
+        async rpc(name,args){
+          if(name!=='sbuild_propose_quality_deviation')throw Error('Unexpected call');
+          window.sent.push(args);
+          if(window.sent.length===1) await new Promise(resolve=>{window.completeFirst=resolve;});
+          rows.push({id:args.p_id,description:args.p_description,status:'proposed'});
+          return {data:args.p_id};
+        }
+      };
+      mountQualityDeviations({sb,host:document.querySelector('main'),checklist:{id:'synthetic-checklist'},mayPropose:true,
+        manager:false,actor:'synthetic-worker',isCurrent:()=>true});
+    });
+    await page.getByText('Відхилення від технології',{exact:true}).click();
+    await page.getByRole('status').filter({hasText:'Заявлених відхилень немає.'}).waitFor();
+    const description=page.getByLabel('Пояснення відхилення');
+    const submit=page.getByRole('button',{name:'Подати відхилення'});
+    await description.fill('Початкове пояснення');
+    await submit.click();
+    await page.waitForFunction(()=>typeof window.completeFirst==='function');
+    await description.fill('Нове пояснення');
+    await page.evaluate(()=>window.completeFirst());
+    await page.getByRole('listitem').filter({hasText:'Початкове пояснення'}).waitFor();
+    assert.equal(await description.inputValue(),'Нове пояснення');
+    await submit.click();
+    await page.getByRole('listitem').filter({hasText:'Нове пояснення'}).waitFor();
+    const [first,second]=await page.evaluate(()=>window.sent);
+    assert.equal(first.p_description,'Початкове пояснення');
+    assert.equal(second.p_description,'Нове пояснення');
+    assert.notEqual(first.p_id,second.p_id);
+    assert.equal(await description.inputValue(),'');
+    flow.assertClean();
+  } finally {await flow.context.close();await browser.close();}
+});

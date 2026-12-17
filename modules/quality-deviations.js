@@ -90,7 +90,8 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
   proposal.onsubmit = async event => {
     event.preventDefault();
     const request = generation;
-    const text = description.value.trim();
+    const submittedValue = description.value;
+    const text = submittedValue.trim();
     if (!text || !mayPropose || send.disabled || !current(request)) return;
     if (pending?.text !== text) pending = { text, id: crypto.randomUUID() };
     send.disabled = true;
@@ -102,7 +103,7 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
       if (error || data !== operation) throw error || new Error();
       pending = null;
       if (current(request)) {
-        description.value = '';
+        if (description.value === submittedValue) description.value = '';
         await load();
       }
     } catch {
