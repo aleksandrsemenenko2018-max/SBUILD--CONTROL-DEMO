@@ -703,6 +703,7 @@ const translations = Object.freeze({
   'materialForms.save': ["Записати рух","Записать движение","Record movement"],
   'materialForms.chooseZone': ["Оберіть зону","Выберите зону","Choose a zone"],
   'materialForms.requestCreated': ["Заявку створено","Заявка создана","Request created"],
+  'materialForms.requestCreatedDraftKept': ["Заявку створено. Нова чернетка не надіслана.","Заявка создана. Новый черновик не отправлен.","Request created. The newer draft has not been sent."],
   'materialForms.chooseDestination': ["Оберіть об'єкт призначення","Выберите объект назначения","Choose a destination project"],
   'materialForms.receiptReceiptOnly': ["Додавайте чек лише до приходу або закупівлі","Добавляйте чек только к поступлению или закупке","Attach a receipt only to a receipt or purchase"],
   'materialForms.receiptSize': ["Чек має бути до 10 МБ","Чек должен быть не более 10 МБ","Receipt must be no larger than 10 MB"],

@@ -3005,6 +3005,9 @@ const fill=(id,rows,placeholder)=>{const x=e(id),old=x.value;x.replaceChildren()
  x.add(option);
  }for(const r of rows)x.add(new Option(r.name,r.id));if([...x.options].some(o=>o.value===old))x.value=old;};
 let version=0, displayedProject=null, custodyRequests=[], interruptedMaterialZone=null;
+let materialRequestVisit=0;
+const pendingMaterialRequests=new Set();
+const materialRequestKey=(actor,epoch,project)=>JSON.stringify([actor,epoch,project]);
 const custodySection=document.createElement("details");
 const custodySummary=document.createElement("summary");
 custodySummary.textContent="Матеріали у працівників";
@@ -3171,7 +3174,8 @@ async function load(refreshCustodyPanel=true){
  refreshProcurement();
  refreshWarehousePrices();
  e("matZone").disabled=false;
- for(const id of ["matRequestForm","matMoveForm"])e(id).querySelector("button").disabled=false;
+ e("matRequestForm").querySelector("button").disabled=pendingMaterialRequests.has(materialRequestKey(actor,epoch,pid));
+ e("matMoveForm").querySelector("button").disabled=false;
  fill("matZone",z.data||[],"Оберіть зону");
  if(remembered&&(z.data||[]).some(zone=>zone.id===remembered.zone))e("matZone").value=remembered.zone;
  interruptedMaterialZone=null;
@@ -3242,13 +3246,40 @@ async function uploadReceipt(file,project){
  if(result.error)throw result.error;
  return path;
 }
-e("matProject").onchange=()=>{resetPrivateReceiptRows();load().catch(x=>writeMaterialStatus(x.message))};
+e("matProject").onchange=()=>{materialRequestVisit++;resetPrivateReceiptRows();load().catch(x=>writeMaterialStatus(x.message))};
 e("matReload").onclick=()=>load().catch(x=>writeMaterialStatus(x.message));
 const refreshMaterials=()=>{if(e("sbuildMaterials").open)load().catch(error=>writeMaterialStatus(error.message))};
 e("sbuildMaterials").addEventListener("toggle",refreshMaterials);
 document.addEventListener("sbuild:projects-loaded",refreshMaterials);
-e("matRequestForm").onsubmit=async ev=>{ev.preventDefault();const f=ev.currentTarget,d=new FormData(f);if(displayedProject!==e("matProject").value||!e("matZone").value){translateMaterialStatus("chooseZone");return}
-const x=await sb.from("sbuild_material_requests").insert({project_id:e("matProject").value,zone_id:e("matZone").value,work_type:d.get("work"),material_name:d.get("material"),unit:d.get("unit"),quantity:Number(d.get("qty")),requested_by:user.id,status:"requested"});x.error?writeMaterialStatus(x.error.message):translateMaterialStatus("requestCreated");if(!x.error){f.reset();load()}};
+e("matRequestForm").onsubmit=async ev=>{
+ ev.preventDefault();
+ const form=ev.currentTarget,button=form.querySelector('button[type="submit"],button:not([type])');
+ const actor=user?.id,epoch=authEpoch,project=e("matProject").value,zone=e("matZone").value;
+ if(!actor||displayedProject!==project||!zone){translateMaterialStatus("chooseZone");return}
+ const visit=materialRequestVisit,key=materialRequestKey(actor,epoch,project);
+ if(pendingMaterialRequests.has(key))return;
+ const data=new FormData(form),submitted=JSON.stringify([...data]);
+ const current=()=>actor===user?.id&&epoch===authEpoch&&visit===materialRequestVisit&&project===e("matProject").value;
+ pendingMaterialRequests.add(key);
+ button.disabled=true;
+ try{
+  const result=await sb.from("sbuild_material_requests").insert({project_id:project,zone_id:zone,
+   work_type:data.get("work"),material_name:data.get("material"),unit:data.get("unit"),
+   quantity:Number(data.get("qty")),requested_by:actor,status:"requested"});
+  if(!current())return;
+  if(result.error)throw result.error;
+  if(e("matZone").value===zone&&JSON.stringify([...new FormData(form)])===submitted){
+   form.reset();
+   translateMaterialStatus("requestCreated");
+  }else translateMaterialStatus("requestCreatedDraftKept");
+  void load().catch(error=>{if(current())writeMaterialStatus(error.message)});
+ }catch(error){
+  if(current())writeMaterialStatus(error.message);
+ }finally{
+  pendingMaterialRequests.delete(key);
+  if(actor===user?.id&&epoch===authEpoch&&displayedProject===project&&project===e("matProject").value)button.disabled=false;
+ }
+};
 const recordInventory=createInventoryOperation(payload=>sb.rpc("sbuild_record_inventory_once",payload));
 e("matMoveForm").onsubmit=async ev=>{
  ev.preventDefault();

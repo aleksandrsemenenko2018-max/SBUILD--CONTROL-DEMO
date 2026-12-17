@@ -398,3 +398,135 @@ test('requires consent to stage calculator output and a separate submit for proc
     await browser.close();
   }
 });
+
+test('on a narrow screen a pending material request cannot erase a newer calculator draft', async () => {
+  const browser = await launchBrowser();
+  const user = {id:'00000000-0000-4000-8000-000000000001',aud:'authenticated'};
+  const project = {id:'00000000-0000-4000-8000-000000000010',name:'Синтетичний об’єкт',status:'active'};
+  const zone = {id:'00000000-0000-4000-8000-000000000011',name:'Кімната QA'};
+  const submissions = [];
+  let announce, release;
+  const started = new Promise(resolve=>{announce=resolve;});
+  const delay = new Promise(resolve=>{release=resolve;});
+  const flow = await openPage(browser,({method,pathname,body})=>{
+    if(method==='POST'&&pathname==='/auth/v1/token')
+      return {json:{access_token:'mock-access',refresh_token:'mock-refresh',expires_in:3600,token_type:'bearer',user}};
+    if(method==='GET'&&pathname==='/auth/v1/user')return {json:user};
+    if(pathname==='/rest/v1/sbuild_material_requests'&&method==='POST'){
+      submissions.push(body);
+      if(submissions.length===1){
+        announce();
+        return delay.then(()=>({status:201,json:{}}));
+      }
+      return {status:201,json:{}};
+    }
+    if(method==='GET'&&pathname.startsWith('/rest/v1/')){
+      if(pathname.endsWith('/sbuild_profiles'))return {json:[{full_name:'QA Owner',role:'owner',active:true}]};
+      if(pathname.endsWith('/sbuild_projects'))return {json:[project]};
+      if(pathname.endsWith('/sbuild_zones'))return {json:[zone]};
+      return {json:[]};
+    }
+  },{viewport:{width:390,height:844}});
+  try {
+    const {page}=flow;
+    await page.goto(siteOrigin+'/app.html');
+    await page.waitForFunction(()=>typeof document.querySelector('#login').onsubmit==='function');
+    await page.locator('#email').fill('warehouse@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('[data-open="materials"]').click();
+    const request=page.locator('#matRequestForm');
+    const material=request.locator('[name="material"]');
+    const quantity=request.locator('[name="qty"]');
+    const projectZone=page.locator('#matZone');
+    const submit=request.getByRole('button',{name:'Надіслати заявку'});
+    await projectZone.selectOption(zone.id);
+    await material.fill('Синтетична стара заявка');
+    await quantity.fill('4');
+    await request.locator('[name="work"]').fill('Оздоблення');
+    await request.locator('[name="unit"]').fill('шт');
+    await submit.click();
+    await started;
+    try {
+      await page.locator('#sbuildMaterialCalculator > summary').click();
+      const calculator=page.locator('#materialCalculatorForm');
+      for(const [field,value] of [['area','10'],['thickness','2'],['rate','0.93'],['packageSize','25']])
+        await calculator.locator('[name="'+field+'"]').fill(value);
+      await calculator.getByRole('button',{name:'Розрахувати'}).click();
+      await page.locator('#materialCalculatorRequestMode').selectOption('packaged');
+      page.once('dialog',dialog=>dialog.accept());
+      await calculator.getByRole('button',{name:'Перенести в чернетку заявки'}).click();
+      assert.equal(await material.inputValue(),'Штукатурка');
+      assert.equal(await quantity.inputValue(),'1');
+      assert.equal(await projectZone.inputValue(),'');
+      assert.equal(submissions.length,1);
+    } finally { release(); }
+    await page.locator('#matStatus').filter({hasText:/Заявку створено/}).waitFor();
+    assert.equal(await material.inputValue(),'Штукатурка');
+    assert.equal(await quantity.inputValue(),'1');
+    assert.equal(await request.locator('[name="unit"]').inputValue(),'міш.');
+    assert.equal(await projectZone.inputValue(),'');
+    assert.match(await page.locator('#matStatus').textContent(),/нова чернетка не надіслана/i);
+    await projectZone.selectOption(zone.id);
+    await submit.click();
+    await page.waitForFunction(()=>document.querySelector('#matRequestForm [name=material]').value==='');
+    assert.deepEqual(submissions.map(row=>[row.material_name,row.quantity,row.zone_id]),[
+      ['Синтетична стара заявка',4,zone.id],['Штукатурка',1,zone.id],
+    ]);
+    flow.assertClean();
+  }finally{release();await flow.context.close();await browser.close();}
+});
+
+test('changing only the zone keeps the unsent material draft after an earlier request completes',async()=>{
+  const browser=await launchBrowser();
+  const user={id:'00000000-0000-4000-8000-000000000001',aud:'authenticated'};
+  const project={id:'00000000-0000-4000-8000-000000000010',name:'Синтетичний об’єкт',status:'active'};
+  const zones=[
+    {id:'00000000-0000-4000-8000-000000000011',name:'Синтетична кімната A'},
+    {id:'00000000-0000-4000-8000-000000000012',name:'Синтетична кімната B'},
+  ];
+  let announce,release;
+  const started=new Promise(resolve=>{announce=resolve;});
+  const blocked=new Promise(resolve=>{release=resolve;});
+  const writes=[];
+  const flow=await openPage(browser,({method,pathname,body})=>{
+    if(method==='POST'&&pathname==='/auth/v1/token')
+      return {json:{access_token:'mock-access',refresh_token:'mock-refresh',expires_in:3600,token_type:'bearer',user}};
+    if(method==='GET'&&pathname==='/auth/v1/user')return {json:user};
+    if(method==='POST'&&pathname==='/rest/v1/sbuild_material_requests'){
+      writes.push(body);
+      announce();
+      return blocked.then(()=>({status:201,json:{}}));
+    }
+    if(method==='GET'&&pathname.startsWith('/rest/v1/')){
+      if(pathname.endsWith('/sbuild_profiles'))return {json:[{full_name:'QA Owner',role:'owner',active:true}]};
+      if(pathname.endsWith('/sbuild_projects'))return {json:[project]};
+      if(pathname.endsWith('/sbuild_zones'))return {json:zones};
+      return {json:[]};
+    }
+  },{viewport:{width:390,height:844}});
+  try {
+    const {page}=flow;
+    await page.goto(siteOrigin+'/app.html');
+    await page.waitForFunction(()=>typeof document.querySelector('#login').onsubmit==='function');
+    await page.locator('#email').fill('warehouse@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('[data-open="materials"]').click();
+    const request=page.locator('#matRequestForm');
+    const zone=page.locator('#matZone');
+    await zone.selectOption(zones[0].id);
+    const values={material:'Синтетична ґрунтівка',work:'Оздоблення',unit:'л',qty:'2'};
+    for(const [name,value] of Object.entries(values))await request.locator('[name="'+name+'"]').fill(value);
+    await request.getByRole('button',{name:'Надіслати заявку'}).click();
+    await started;
+    await zone.selectOption(zones[1].id);
+    release();
+    await page.locator('#matStatus').filter({hasText:/Заявку створено/}).waitFor();
+    for(const [name,value] of Object.entries(values))assert.equal(await request.locator('[name="'+name+'"]').inputValue(),value);
+    assert.equal(await zone.inputValue(),zones[1].id);
+    assert.match(await page.locator('#matStatus').textContent(),/нова чернетка не надіслана/i);
+    assert.deepEqual(writes.map(row=>row.zone_id),[zones[0].id]);
+    flow.assertClean();
+  }finally{release();await flow.context.close();await browser.close();}
+});

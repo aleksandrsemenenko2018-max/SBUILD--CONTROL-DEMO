@@ -58,13 +58,14 @@ export function mountClientReportPayments({ sb, panel, getScope }) {
     const button = event.submitter;
     if (!scope || !current(scope, request) || !form.elements.confirm.checked || !picker.value || button.disabled) return;
     const { actor, ...filters } = scope;
+    const paymentId = picker.value;
     button.disabled = true;
     try {
-      const { error } = await sb.rpc('sbuild_confirm_client_report_payment', {
-        ...filters, p_payment_id: picker.value, p_confirm: true
+      const { data, error } = await sb.rpc('sbuild_confirm_client_report_payment', {
+        ...filters, p_payment_id: paymentId, p_confirm: true
       });
       if (!current(scope, request)) return;
-      if (error) throw error;
+      if (error || data !== paymentId) throw error || new Error('Payment attribution was not confirmed');
       await load();
     } catch {
       if (current(scope, request)) status.textContent = 'Прив’язку не підтверджено. Перевірте період і платіж.';
