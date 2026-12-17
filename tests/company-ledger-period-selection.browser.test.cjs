@@ -86,7 +86,14 @@ test('desktop ledger keeps amount headings visible while keyboard paging reaches
     assert.equal(await region.evaluate(el=>el===document.activeElement),true);
     assert.equal(await region.evaluate(el=>el.scrollHeight>el.clientHeight),true,'ledger needs an internal desktop scroll region');
     await page.keyboard.press('PageDown');
-    await page.waitForFunction(()=>document.querySelector('[data-company-ledger-result]').scrollTop>0);
+    // A PageDown animation reports scrollTop > 0 before it has passed the
+    // caption. Check geometry only after the header would have scrolled away.
+    await page.waitForFunction(()=>{
+      const ledger=document.querySelector('[data-company-ledger-result]');
+      const caption=ledger.querySelector('caption');
+      const heading=ledger.querySelector('thead');
+      return ledger.scrollTop > caption.offsetHeight + heading.offsetHeight;
+    });
     const header=region.getByRole('columnheader').first();
     assert.ok(await header.evaluate(el=>Math.abs(el.getBoundingClientRect().top-
       el.closest('[data-company-ledger-result]').getBoundingClientRect().top)<3));
