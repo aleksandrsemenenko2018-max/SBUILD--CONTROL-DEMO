@@ -2,8 +2,10 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
 
-const fixture = `<!doctype html><html lang="uk"><meta charset="utf-8"><form id="outer"><section id="preview"></section></form>
+const fixture = `<!doctype html><html lang="uk"><meta charset="utf-8"><select data-app-language><option value="uk">UA</option><option value="en">EN</option><option value="ru">RU</option></select><form id="outer"><section id="preview"></section></form>
 <script type="module">
+import { mountAppLanguage } from '/modules/app-language.js';
+mountAppLanguage({storage:null});
 import { mountDictatedWorkPreview } from '/modules/dictated-work-ui.js';
 const projectA = { actor:'worker',projectId:'project-a',
   zones:[{id:'room-a',project_id:'project-a',name:'Кімната 1'},{id:'room-b',project_id:'project-a',name:'Комора'}],
@@ -168,4 +170,33 @@ test('a user can cancel a pending local speech probe before it starts the microp
     assert.deepEqual(await page.evaluate(()=>window.started),[]);
     assert.equal(await page.getByLabel('Український текст робіт').inputValue(),'Робочий текст до перевірки');
   },{wait:true});
+});
+
+
+test('dictated report review fully switches language without resetting verified rows or starting speech', async()=>{
+  await withPreview(async page=>{
+    const selector=page.locator('[data-app-language]');
+    await selector.selectOption('en');
+    assert.equal(await page.getByRole('button',{name:'Review text',exact:true}).count(),1);
+    const transcript=page.getByLabel('Ukrainian work text');
+    const typed='Кімната 1 | Фарбування | 12 м²';
+    await transcript.fill(typed);
+    await page.getByRole('button',{name:'Review text',exact:true}).click();
+    const row=page.getByRole('group',{name:'Work item 1'});
+    await row.getByLabel('Quantity').fill('13.25');
+    await page.getByLabel('I have checked the rows').check();
+    await selector.selectOption('ru');
+    const russianRow=page.getByRole('group',{name:'Работа 1'});
+    assert.equal(await russianRow.getByLabel('Объём').inputValue(),'13.25');
+    assert.equal(await russianRow.getByLabel('Зона').inputValue(),'room-a');
+    assert.equal(await page.getByLabel('Украинский текст работ').inputValue(),typed);
+    assert.equal(await page.getByLabel('Подтверждаю проверенные строки').isChecked(),true);
+    await page.getByRole('button',{name:'Перенести в черновик',exact:true}).click();
+    await page.getByRole('status').getByText('Строки перенесены в черновик. Отчёт ещё не отправлен.',{exact:true}).waitFor();
+    assert.deepEqual(await page.evaluate(()=>({applied:window.applied,outer:window.outerSubmits,probes:window.probes,started:window.started})),{
+      applied:[{actor:'worker',projectId:'project-a',zoneId:'room-a',rows:[{
+        description:'Фарбування',quantity:13.25,unit:'м²',catalogId:'paint'
+      }]}],outer:0,probes:[],started:[]
+    });
+  });
 });
