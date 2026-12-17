@@ -121,6 +121,8 @@ export function mountLocalConstructionHelper(db, panel, getScope) {
     }
   }
 
+  question.addEventListener('input', () => { answer.replaceChildren(); });
+
   form.onsubmit = event => {
     event.preventDefault();
     const ticket = ++revision;

@@ -13,17 +13,23 @@ export function mountPlanAnalysisCaps(db, panel, getActor) {
   let revision = 0;
   let busy = false;
 
+  function setBusy(pending) {
+    busy = pending;
+    save.disabled = pending;
+    form.elements.deployment.disabled = pending;
+    form.elements.personal.disabled = pending;
+  }
+
   function sync() {
     const actor = getActor();
     panel.hidden = !actor;
     if (actor === active) return;
     active = actor;
     revision++;
-    busy = false;
+    setBusy(false);
     panel.open = false;
     form.reset();
     form.hidden = true;
-    save.disabled = false;
     status.textContent = '';
     counts.textContent = '';
   }
@@ -33,8 +39,7 @@ export function mountPlanAnalysisCaps(db, panel, getActor) {
     if (!actor || getActor() !== actor || !panel.open || busy) return;
     const ticket = ++revision;
     const current = () => ticket === revision && getActor() === actor && panel.open;
-    busy = true;
-    save.disabled = true;
+    setBusy(true);
     status.textContent = settings ? 'Зберігаємо ліміти…' : 'Завантажуємо ліміти…';
     try {
       const { data, error } = settings
@@ -57,17 +62,14 @@ export function mountPlanAnalysisCaps(db, panel, getActor) {
     } catch {
       if (current()) status.textContent = 'Не вдалося підтвердити ліміти аналізу.';
     } finally {
-      if (ticket === revision) {
-        busy = false;
-        save.disabled = false;
-      }
+      if (ticket === revision) setBusy(false);
     }
   }
   panel.ontoggle = () => {
     if (panel.open) void update();
     else {
       revision++;
-      busy = false;
+      setBusy(false);
       form.hidden = true;
       counts.textContent = '';
     }

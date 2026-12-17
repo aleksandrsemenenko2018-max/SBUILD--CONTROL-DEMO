@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { localConstructionAnswer } from '../modules/local-construction-helper.js';
+import { localConstructionAnswer, mountLocalConstructionHelper } from '../modules/local-construction-helper.js';
 
 test('local helper refuses financial requests without echoing the query or producing figures', () => {
   for (const query of ['Ціна матеріалу CT 17 500 грн', 'Покажи зарплату бригади', 'How much profit in USD?',
@@ -66,4 +66,26 @@ test('a manufacturer case study does not certify that two materials are compatib
  assert.match(example.text,/не підтверджує сумісність/u);
  assert.match(example.source,/\/objects\/tserkvi-kovcheg\.html$/u);
  assert.deepEqual(localConstructionAnswer('Чи сумісні CT 190 і CT 325?'),{kind:'unknown'});
+});
+
+
+test('editing a new help question clears the previous answer before submission', () => {
+  const question = { value: '', addEventListener(event, handler) { this[event] = handler; } };
+  const form = { elements: { question } };
+  const answer = { textContent: '', parts: [], replaceChildren() { this.textContent = ''; this.parts = []; },
+    append(...parts) { this.parts.push(...parts); }, ownerDocument: { createElement: () => ({}) } };
+  const ownerLog = { querySelector: () => ({ replaceChildren() {} }) };
+  const panel = { querySelector: selector => ({ form, '[data-helper-answer]': answer,
+    '[data-helper-owner-log]': ownerLog })[selector] };
+  const db = { rpc() { throw new Error('A local material lookup does not call the server'); } };
+  const helper = mountLocalConstructionHelper(db, panel, () => ({ actor: 'worker', project: 'project', owner: false }));
+  helper.sync();
+  panel.open = true;
+  question.value = 'Як застосувати CT17?';
+  form.onsubmit({ preventDefault() {} });
+  assert.match(answer.textContent, /Ceresit CT 17/u);
+  question.value = 'Інший матеріал';
+  question.input?.();
+  assert.equal(answer.textContent, '');
+  assert.equal(question.value, 'Інший матеріал');
 });
