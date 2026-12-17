@@ -115,3 +115,27 @@ test('breaker preview distinguishes devices and poles, refuses invalid rows, and
     assert.equal(await apply.isDisabled(),true);
   });
 });
+
+test('catalog amounts follow the report zone and stay available when returning to it', async()=>{
+  await withCatalog(async page=>{
+    await page.getByLabel('Пошук роботи').fill('Маркування груп щита');
+    const operation=page.locator('article').filter({hasText:'Маркування груп щита'});
+    const amount=operation.getByLabel('Обсяг, шт');
+    const transfer=operation.getByRole('button',{name:'Перенести операцію в чернетку'});
+    await amount.fill('4');
+    await page.evaluate(()=>window.switchZone('room-b'));
+    await transfer.click();
+    assert.deepEqual(await page.evaluate(()=>window.applied),[]);
+    assert.equal(await amount.inputValue(),'');
+    await amount.fill('2');
+    await transfer.click();
+    await page.evaluate(()=>window.switchZone('room-a'));
+    assert.equal(await amount.inputValue(),'4');
+    await transfer.click();
+    assert.deepEqual(await page.evaluate(()=>window.applied),[
+      {actor:'worker',projectId:'project-a',zoneId:'room-b',description:'Маркування груп щита',unit:'шт',quantity:2},
+      {actor:'worker',projectId:'project-a',zoneId:'room-a',description:'Маркування груп щита',unit:'шт',quantity:4},
+    ]);
+    assert.equal(await page.evaluate(()=>window.outerSubmits),0);
+  });
+});

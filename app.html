@@ -3295,8 +3295,9 @@ const recordInventory=createInventoryOperation(payload=>sb.rpc("sbuild_record_in
 e("matMoveForm").onsubmit=async ev=>{
  ev.preventDefault();
  const form=ev.currentTarget,button=form.querySelector('button[type="submit"],button:not([type])');
- const d=new FormData(form),project=e("matProject").value,kind=d.get("kind");
- if(!project||displayedProject!==project)return;
+ const d=new FormData(form),project=e("matProject").value,kind=d.get("kind"),actor=user?.id,epoch=authEpoch;
+ const current=()=>actor===user?.id&&epoch===authEpoch&&displayedProject===project&&project===e("matProject").value;
+ if(!actor||!project||!current())return;
  const destination=kind==="transfer"?e("matDest").value:null;
  if(kind==="transfer"&&!destination){translateMaterialStatus("chooseDestination");return}
  const file=d.get("receiptFile"),receipt=d.get("receipt")?.trim()||null;
@@ -3314,9 +3315,9 @@ e("matMoveForm").onsubmit=async ev=>{
   if(file?.size>10485760){translateMaterialStatus("receiptSize");return}
   const digest=file?.size?Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await file.arrayBuffer()))):null;
   const result=await recordInventory({
-   payload,receipt,file:digest
-  },()=>file?.size?uploadReceipt(file,project):receipt);
-  if(result.busy)return;
+   actor,payload,receipt,file:digest
+  },()=>file?.size?uploadReceipt(file,project):receipt,current);
+  if(!current()||result.busy)return;
   if(result.error){
    result.error.code==="PGRST202"?translateMaterialStatus("apiMissing"):writeMaterialStatus(result.error.message);
    return;
@@ -3324,7 +3325,7 @@ e("matMoveForm").onsubmit=async ev=>{
   translateMaterialStatus("moveSaved");
   form.reset();
   await load();
- }catch(error){writeMaterialStatus(error.message)}
+ }catch(error){if(current())writeMaterialStatus(error.message)}
  finally{button.disabled=false}
 };
 e("matBudgetForm").onsubmit=async ev=>{ev.preventDefault();if(profile?.role!=="owner")return;const value=Number(new FormData(ev.currentTarget).get("budget"));const {error}=await sb.from("sbuild_material_budgets").upsert({project_id:e("matProject").value,budget_amount:value,updated_by:user.id},{onConflict:"project_id"});writeMaterialStatus(error?.message||"Ліміт збережено");if(!error)load()};

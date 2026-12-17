@@ -47,6 +47,7 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
   const apply = panel.querySelector('[data-breaker-apply]');
   const modes = getCatalogWork('electrical.breaker-count').quantityModes;
   const inputs = [];
+  const operationAmounts = new Map();
   let scope = null;
   let preview = null;
   let pending = null;
@@ -57,6 +58,7 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
   for (const option of modes) mode.add(new Option(option.label,option.id));
 
   function renderWork() {
+    const renderedScope = scope;
     const hits = searchWorkCatalog({ specialtyId: specialty.value || null,query:search.value });
     list.replaceChildren(...hits.map(work => {
       const card = element('article');
@@ -69,6 +71,15 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
       if (work.unit) {
         const discrete = ['шт', 'комплект', 'полюс'].includes(work.unit);
         const count = quantityInput(card, 'Обсяг, ' + work.unit);
+        const draftKey = renderedScope && JSON.stringify([
+          renderedScope.actor, renderedScope.projectId, renderedScope.zoneId, work.id
+        ]);
+        count.value = operationAmounts.get(draftKey) ?? '';
+        count.oninput = () => {
+          if (!draftKey || !sameScope(renderedScope,readScope())) return;
+          if (count.value) operationAmounts.set(draftKey,count.value);
+          else operationAmounts.delete(draftKey);
+        };
         if (!discrete) {
           count.inputMode = 'decimal';
           count.maxLength = 13;
@@ -79,6 +90,7 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
         feedback.setAttribute('role','status');
         use.onclick = () => {
           sync();
+          if (!sameScope(renderedScope,scope)) return;
           if (!scope) {
             feedback.textContent = 'Спочатку виберіть об’єкт і зону звіту.';
             return;
@@ -129,10 +141,11 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
   function sync() {
     const current = readScope();
     if (!sameScope(scope,current)) {
+      scope = current;
       pending = null;
       invalidate();
+      renderWork();
     }
-    scope = current;
   }
 
   function updateGroups() {
@@ -216,13 +229,14 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
   };
 
   function reset() {
-    scope = pending = null;
+    scope = readScope();
+    pending = null;
+    operationAmounts.clear();
     search.value = specialty.value = mode.value = '';
     inputs.length = 0;
     groups.replaceChildren();
     appendGroup();
     renderWork();
-    sync();
   }
 
   search.oninput = specialty.onchange = renderWork;
