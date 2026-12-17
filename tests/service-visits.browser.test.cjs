@@ -211,3 +211,62 @@ test('scheduling keeps the visit draft and operation id until the exact UUID is 
     flow.assertClean();
   } finally { await flow.context.close(); await browser.close(); }
 });
+
+test('while completing a service visit, cancellation cannot race it, including after a list refresh', async()=>{
+  const browser=await launchBrowser();
+  const attempts=[];
+  const visits=[{id:'visit-a',title:'Огляд A',scheduled_on:'2026-12-22',status:'scheduled'},
+    {id:'visit-b',title:'Огляд B',scheduled_on:'2026-12-22',status:'scheduled'}];
+  let finishA;
+  const closeA=new Promise(resolve=>{finishA=resolve;});
+  const flow=await openPage(browser,async({method,pathname,body})=>{
+    const endpoint=pathname.split('/').at(-1);
+    const user={id:ownerId,aud:'authenticated',email:'service@example.invalid'};
+    if(endpoint==='token')return {json:{user,access_token:'qa-access',refresh_token:'qa-refresh',expires_in:3600}};
+    if(endpoint==='user')return {json:user};
+    if(endpoint==='sbuild_profiles')return {json:[{user_id:ownerId,role:'owner',active:true}]};
+    if(endpoint==='sbuild_projects')return {json:[completed]};
+    if(endpoint==='sbuild_service_projects')return {json:[{project_id:completed.id}]};
+    if(endpoint==='sbuild_work_assignment_roster')return {json:[]};
+    if(endpoint==='sbuild_service_visits')return {json:visits.map(visit=>({...visit}))};
+    if(endpoint==='sbuild_close_service_visit'){
+      attempts.push(body);
+      if(body.p_visit_id==='visit-a'){
+        if(body.p_status==='completed')await closeA;
+        else return {status:409,json:{message:'Synthetic conflicting transition'}};
+      }
+      const visit=visits.find(row=>row.id===body.p_visit_id);
+      visit.status=body.p_status;
+      return {json:visit.id};
+    }
+    if(method==='GET'&&pathname.startsWith('/rest/v1/'))return {json:[]};
+  });
+  try {
+    const {page}=flow;
+    await page.goto(siteOrigin+'/app.html');
+    await page.waitForFunction(()=>typeof document.querySelector('#login').onsubmit==='function');
+    await page.locator('#email').fill('service@example.invalid');
+    await page.locator('#password').fill('mock-password');
+    await page.locator('#login button').first().click();
+    await page.locator('nav [data-tab=reports]').click();
+    const panel=page.locator('#sbuildServiceVisits');
+    await panel.locator(':scope > summary').click();
+    const a=panel.locator('article').filter({hasText:'Огляд A'});
+    const b=panel.locator('article').filter({hasText:'Огляд B'});
+    const cancel=a.getByRole('button',{name:'Скасувати виїзд'});
+    await a.getByRole('button',{name:'Позначити виконаним'}).click();
+    assert.equal(await cancel.isDisabled(),true);
+    await cancel.evaluate(button=>button.click());
+    assert.equal(await cancel.isDisabled(),true);
+    await b.getByRole('button',{name:'Позначити виконаним'}).click();
+    await b.getByText(/Виконано/).waitFor();
+    await cancel.evaluate(button=>button.click());
+    assert.equal(await cancel.isDisabled(),true);
+    assert.deepEqual(attempts,[{p_visit_id:'visit-a',p_status:'completed'},{p_visit_id:'visit-b',p_status:'completed'}]);
+    assert.equal(typeof finishA,'function');
+    finishA();
+    await a.getByText(/Виконано/).waitFor();
+    assert.equal(await cancel.count(),0);
+    flow.assertClean();
+  } finally {finishA?.();await flow.context.close();await browser.close();}
+});

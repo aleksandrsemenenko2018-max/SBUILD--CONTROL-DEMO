@@ -34,7 +34,8 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
   let revision = 0;
   let selectedReceipts = [];
   let loaded = null;
-  const receiptSelector = mountClientReportReceipts(root.querySelector('[data-publication-receipts]'), {
+  const receiptPanel = root.querySelector('[data-publication-receipts]');
+  const receiptSelector = mountClientReportReceipts(receiptPanel, {
     isOwner: () => Boolean(getContext()),
     list: async (project, start) => {
       const args = { project, start_day: start, end_day: loaded.end };
@@ -54,6 +55,7 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
     loaded = null;
     workType.value = '';
     operations.replaceChildren(new Option('Оберіть операцію', ''));
+    operations.disabled = false;
     charges.replaceChildren();
     receiptSelector.setContext(null);
     status.textContent = '';
@@ -110,6 +112,17 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
     }
   };
 
+  operations.addEventListener('change', () => {
+    if (!loaded || operations.disabled) return;
+    const hasExtras = workType.value.trim() || charges.querySelector('input:checked') ||
+      selectedReceipts.length || receiptPanel.open;
+    workType.value = '';
+    for (const box of charges.querySelectorAll('input:checked')) box.checked = false;
+    // An approval of a document copy belongs to the operation it was reviewed for.
+    receiptSelector.setContext({ projectId: loaded.project, start: loaded.start });
+    if (hasExtras) status.textContent = 'Операцію змінено. За потреби виберіть вид роботи, доплати й документи знову.';
+  });
+
   submit.onclick = async () => {
     if (!loaded || !operations.value || submit.disabled) return;
     const context = loaded;
@@ -122,7 +135,7 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
       return;
     }
     const chargeIds = [...charges.querySelectorAll('input:checked')].map(input => input.value);
-    submit.disabled = load.disabled = true;
+    submit.disabled = load.disabled = operations.disabled = true;
     try {
       const receipts = await Promise.all(receiptSelection.map(async ({ id, blob }) => ({
         receipt_id: id, image_base64: await asBase64(blob),
@@ -151,7 +164,7 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
     } catch (error) {
       if (stillCurrent(request, context)) status.textContent = error.message;
     } finally {
-      if (request === revision) submit.disabled = load.disabled = false;
+      if (request === revision) submit.disabled = load.disabled = operations.disabled = false;
     }
   };
   reset();

@@ -38,6 +38,8 @@ export function mountServiceVisits({ sb, panel, getState }) {
   let current;
   let rosterScope;
   const pendingVisits = new Map();
+  const closingVisits = new Map();
+  const closeKey = (actor, projectId, visitId) => JSON.stringify([actor, projectId, visitId]);
 
   function reset() {
     sequence++;
@@ -123,9 +125,9 @@ export function mountServiceVisits({ sb, panel, getState }) {
           const button = document.createElement('button');
           button.type = 'button';
           label(button,caption);
-          button.onclick = () => write(button, 'sbuild_close_service_visit', {
-            p_visit_id: visit.id, p_status: status
-          });
+          button.dataset.serviceCloseKey = closeKey(actor, projectId, visit.id);
+          button.disabled = closingVisits.has(button.dataset.serviceCloseKey);
+          button.onclick = () => closeVisit(visit.id, status);
           card.append(button);
         }
       }
@@ -145,6 +147,44 @@ export function mountServiceVisits({ sb, panel, getState }) {
     return completion.catch(() => {
       if (request === sequence && getState().user?.id === actor) label(feedback,'loadProjects');
     });
+  }
+
+  async function closeVisit(visitId, status) {
+    const context = current;
+    if (!context) return;
+    const { actor, projectId } = context;
+    const key = closeKey(actor, projectId, visitId);
+    const active = () => {
+      const { user, profile } = getState();
+      return panel.open && user?.id === actor && project.value === projectId &&
+        profile?.active && ['owner','foreman'].includes(profile.role);
+    };
+    if (!active() || closingVisits.has(key)) return;
+
+    const operation = {};
+    closingVisits.set(key, operation);
+    const syncButtons = () => {
+      for (const button of list.querySelectorAll('[data-service-close-key]')) {
+        if (button.dataset.serviceCloseKey === key) button.disabled = closingVisits.has(key);
+      }
+    };
+    syncButtons();
+    try {
+      const { data, error } = await sb.rpc('sbuild_close_service_visit', {
+        p_visit_id: visitId, p_status: status
+      });
+      if (closingVisits.get(key) !== operation || !active()) return;
+      if (error || data !== visitId) { label(feedback,'writeFailure'); return; }
+      // An independent visit can have refreshed the board while this RPC ran.
+      await refresh();
+    } catch {
+      if (closingVisits.get(key) === operation && active()) label(feedback,'interrupted');
+    } finally {
+      if (closingVisits.get(key) === operation) {
+        closingVisits.delete(key);
+        syncButtons();
+      }
+    }
   }
 
   async function write(button, rpc, params, onSuccess) {
@@ -200,6 +240,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
       clearSections();
       urgent.reset();
       pendingVisits.clear();
+      closingVisits.clear();
       rosterScope = undefined;
       form.reset();
       project.replaceChildren();
