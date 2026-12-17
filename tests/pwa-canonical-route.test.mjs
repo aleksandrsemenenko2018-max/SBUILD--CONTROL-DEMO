@@ -10,7 +10,7 @@ test('extensionless hosted cabinet navigation retains the offline fallback', asy
   const source = await readFile(new URL('../service-worker.js', import.meta.url), 'utf8');
   runInNewContext(source, {
     self: { registration: { scope }, addEventListener(name, handler) { if (name === 'fetch') handle = handler; } },
-    URL, Response,
+    URL, Response, AbortController, setTimeout, clearTimeout,
     fetch: async (request, options) => { lastFetch = [request, options]; throw new Error('offline'); }
   });
   function navigation(path, options = {}) {
