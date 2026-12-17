@@ -38,6 +38,7 @@ const translations = Object.freeze({
   'technicalDecision.needReason': ["Вкажіть причину повернення.","Укажите причину возврата.","Enter the reason for returning this decision."],
   'technicalDecision.reviewed': ["Рішення розглянуто.","Решение рассмотрено.","Decision reviewed."],
   'technicalDecision.loading': ["Завантаження технічних рішень…","Загрузка технических решений…","Loading technical decisions…"],
+  'technicalDecision.selectionUnavailable': ['Попередній вибір недоступний. Виберіть заново.', 'Предыдущий выбор недоступен. Выберите заново.', 'Previous selection unavailable. Choose again.'],
   'technicalDecision.chooseReviewer': ["Оберіть незалежного рецензента","Выберите независимого рецензента","Choose an independent reviewer"],
   'technicalDecision.newProposal': ["Нова пропозиція","Новое предложение","New proposal"],
   'technicalDecision.rosterUnavailable': ["Список рецензентів недоступний.","Список рецензентов недоступен.","The reviewer list is unavailable."],

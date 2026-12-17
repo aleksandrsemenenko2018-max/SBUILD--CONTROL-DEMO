@@ -50,3 +50,21 @@ test('reference transfer and rollback reject changes to exact stored text', () =
     assert.equal(checkReferenceRollback(plan, [selected], before, [...before, edited], before), false);
   }
 });
+
+test('reference transfer refuses a destination size it could not verify or roll back', () => {
+  const below = Array.from({ length: 4999 }, (_, i) => row('existing-' + i));
+  const incoming = row('incoming');
+  const full = [...below, incoming];
+  assert.throws(() => reviewReferenceTransfer([row('overflow')], full), /destination.*5000/i);
+
+  const plan = reviewReferenceTransfer([incoming, below[0]], below);
+  assert.equal(plan.allowed, true);
+  assert.deepEqual(plan.insert.map(item => item.key), ['technology:incoming']);
+  assert.equal(checkReferenceTransfer(plan, [incoming, below[0]], below, full), true);
+  assert.equal(checkReferenceRollback(plan, [incoming, below[0]], below, full, below), true);
+
+  const noChanges = reviewReferenceTransfer([incoming], full);
+  assert.equal(noChanges.allowed, true);
+  assert.deepEqual(noChanges.insert, []);
+  assert.equal(checkReferenceTransfer(noChanges, [incoming], full, full), true);
+});

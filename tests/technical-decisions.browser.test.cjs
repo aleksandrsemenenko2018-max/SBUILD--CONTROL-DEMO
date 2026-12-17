@@ -192,3 +192,69 @@ test('technical decision review switches languages without resetting a typed rea
   flow.assertClean();
  }finally{await flow.context.close();await browser.close();}
 });
+
+test('a technical revision recovers from a failed read without losing its confirmed parent or reviewer',async()=>{
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>{throw Error('No hosted requests expected');});
+  try{
+    const {page}=flow;
+    const url=siteOrigin+'/qa-technical-revision-recovery.html';
+    await page.route(url,r=>r.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><details></details>'}));
+    await page.goto(url);
+    await page.evaluate(async()=>{
+      const {mountAppLanguage}=await import('/modules/app-language.js');
+      const {mountTechnicalDecisions}=await import('/modules/technical-decisions.js');
+      mountAppLanguage({storage:null});
+      window.mode='healthy';window.writes=[];
+      const proposals=[{id:'returned',proposal:'Перша пропозиція QA',proposed_by:'worker',reviewer_id:'foreman'}];
+      const sb={
+        from(){
+          return {select(){return this;},eq(){return this;},order(){return this;},
+            async limit(){return window.mode==='offline' ? {error:new Error('Synthetic read interruption')} : {data:proposals};},
+            async in(){return {data:[{proposal_id:'returned',outcome:window.mode==='withdrawn'?'approved':'returned',reason:'Уточнення QA'}]};}};
+        },
+        async rpc(name,payload){
+          if(name==='sbuild_technical_decision_reviewers')return {data:[{user_id:'foreman',full_name:'Виконроб QA',role:'foreman'}]};
+          window.writes.push({name,payload});
+          proposals.push({id:payload.p_id,proposal:payload.p_proposal,proposed_by:'worker',reviewer_id:'foreman',
+            previous_proposal_id:payload.p_previous_id});
+          return {data:payload.p_id};
+        }
+      };
+      const controller=mountTechnicalDecisions({sb,panel:document.querySelector('details'),
+        question:{id:'question',project_id:'project'},
+        getState:()=>({user:{id:'worker'},profile:{active:true,role:'worker'},projectId:'project'})});
+      window.reloadDecision=async mode=>{window.mode=mode;await controller.refresh();};
+    });
+    await page.locator('summary').click();
+    const previous=page.locator('select[name=previous]'), reviewer=page.locator('select[name=reviewer]');
+    const draft=page.locator('textarea[name=proposal]'), form=page.locator('form');
+    await previous.selectOption('returned');
+    await reviewer.selectOption('foreman');
+    await draft.fill('Уточнений текст QA');
+    await page.evaluate(()=>window.reloadDecision('offline'));
+    assert.equal(await form.isVisible(),false);
+    assert.deepEqual(await page.evaluate(()=>window.writes),[]);
+    await page.evaluate(()=>window.reloadDecision('healthy'));
+    assert.equal(await previous.inputValue(),'returned');
+    assert.equal(await reviewer.inputValue(),'foreman');
+    assert.equal(await draft.inputValue(),'Уточнений текст QA');
+    await page.evaluate(()=>window.reloadDecision('withdrawn'));
+    assert.equal(await previous.inputValue(),'returned');
+    assert.equal(await previous.locator('option:checked').evaluate(option=>option.disabled),true);
+    await page.getByRole('button',{name:'Подати технічне рішення'}).click();
+    assert.deepEqual(await page.evaluate(()=>window.writes),[]);
+    assert.equal(await draft.inputValue(),'Уточнений текст QA');
+    await page.evaluate(()=>window.reloadDecision('healthy'));
+    await page.getByRole('button',{name:'Подати технічне рішення'}).click();
+    await page.getByText('Уточнений текст QA',{exact:true}).waitFor();
+    const writes=await page.evaluate(()=>window.writes);
+    assert.equal(writes.length,1);
+    assert.equal(writes[0].name,'sbuild_propose_technical_decision');
+    const {p_id,...payload}=writes[0].payload;
+    assert.match(p_id,/^[0-9a-f-]{36}$/);
+    assert.deepEqual(payload,{p_project_id:'project',p_question_id:'question',p_reviewer_id:'foreman',
+      p_previous_id:'returned',p_proposal:'Уточнений текст QA'});
+    flow.assertClean();
+  }finally{await flow.context.close();await browser.close();}
+});

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const maxReferenceRows = 5000;
 const rowKeys = ['approved', 'body', 'kind', 'slug', 'title'];
 const kinds = new Set(['technology', 'checklist', 'catalogue']);
 
@@ -19,7 +20,7 @@ function normalize(row) {
 }
 
 function index(rows) {
-  if (!Array.isArray(rows) || rows.length > 5000) throw new Error('Expected at most 5000 reference records');
+  if (!Array.isArray(rows) || rows.length > maxReferenceRows) throw new Error('Expected at most ' + maxReferenceRows + ' reference records');
   const map = new Map();
   for (const source of rows) {
     const row = normalize(source), key = row.kind + ':' + row.slug;
@@ -41,6 +42,9 @@ export function reviewReferenceTransfer(source, target) {
     if (previous && previous !== hash) conflicts.push({ key, source: hash, target: previous });
     else if (previous) unchanged.push({ key, hash });
     else { insert.push({ key, hash }); expected.set(key, hash); }
+  }
+  if (!conflicts.length && expected.size > maxReferenceRows) {
+    throw new Error('The planned destination exceeds the ' + maxReferenceRows + ' reference record verification limit');
   }
   return {
     allowed: conflicts.length === 0,

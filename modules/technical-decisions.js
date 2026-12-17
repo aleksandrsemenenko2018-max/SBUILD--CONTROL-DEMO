@@ -35,6 +35,7 @@ export function mountTechnicalDecisions({ sb, panel, question, getState, pending
   let saving = false;
   let candidates = new Set();
   let revisable = new Set();
+  let choicesFor = null;
 
   function current() {
     const { user, profile, projectId: activeProject } = getState();
@@ -106,10 +107,23 @@ export function mountTechnicalDecisions({ sb, panel, question, getState, pending
     return item;
   }
 
+  function restoreChoices(select, options, previous) {
+    select.replaceChildren(...options);
+    if (!previous) return;
+    if (!options.some(option => option.value === previous)) {
+      // An unavailable revision is not the same as an explicit new proposal.
+      const unavailable = text(new Option('', previous), 'selectionUnavailable');
+      unavailable.disabled = true;
+      select.append(unavailable);
+    }
+    select.value = previous;
+  }
+
   async function refresh() {
     const active = current();
     const request = ++generation;
     panel.hidden = !active;
+    if (!active) choicesFor = null;
     form.hidden = true;
     list.replaceChildren();
     candidates = new Set();
@@ -142,10 +156,14 @@ export function mountTechnicalDecisions({ sb, panel, question, getState, pending
         proposal.proposed_by === active.actor && reviews.get(proposal.id)?.outcome === 'returned' && !changed.has(proposal.id));
       candidates = new Set(eligible.map(reviewer => reviewer.user_id));
       revisable = new Set(returned.map(proposal => proposal.id));
-      form.elements.reviewer.replaceChildren(text(new Option('', ''), 'chooseReviewer'),
-        ...eligible.map(reviewer => new Option(reviewer.full_name, reviewer.user_id)));
-      form.elements.previous.replaceChildren(text(new Option('', ''), 'newProposal'),
-        ...returned.map(proposal => new Option(proposal.proposal.slice(0, 100), proposal.id)));
+      const sameScope = choicesFor?.actor === active.actor && choicesFor.role === active.role;
+      const reviewer = form.elements.reviewer;
+      const previous = form.elements.previous;
+      restoreChoices(reviewer, [text(new Option('', ''), 'chooseReviewer'),
+        ...eligible.map(person => new Option(person.full_name, person.user_id))], sameScope ? reviewer.value : '');
+      restoreChoices(previous, [text(new Option('', ''), 'newProposal'),
+        ...returned.map(proposal => new Option(proposal.proposal.slice(0, 100), proposal.id))], sameScope ? previous.value : '');
+      choicesFor = active;
       form.hidden = Boolean(roster.error) || !eligible.length;
       list.replaceChildren(...proposals.map(proposal => render(proposal, reviews.get(proposal.id), active)));
       if (roster.error) ui.text(status, 'rosterUnavailable');
