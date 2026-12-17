@@ -1360,10 +1360,10 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p id="reportDraftStatus" role="status"></p></div>
 <button id="reportSubmit" type="submit" data-i18n="reportEditor.submit">Надіслати звіт на погодження</button>
 <button id="reportRetry" type="button" class="hidden" data-i18n="reportEditor.retry">Повторити надсилання звіту</button>
-<fieldset id="reportDraftIssueFields" hidden disabled><legend>Проблема для виконроба після подання звіту</legend>
-<label>Назва проблеми у звіті<input name="report_issue_title" maxlength="120"></label>
-<label>Опис проблеми у звіті<textarea name="report_issue_body" maxlength="2000"></textarea></label>
-<p>До надсилання ці поля є частиною чернетки й не показуються керівнику.</p></fieldset><p id="reportSubmissionStatus" role="status"></p></form><details id="workerReportIssues" class="sbuild-department-fold" hidden><summary data-i18n="workerIssue.heading">Відкриті питання під час звіту</summary>
+<fieldset id="reportDraftIssueFields" hidden disabled><legend data-i18n="reportEditor.issueLegend">Проблема для виконроба після подання звіту</legend>
+<label><span data-i18n="reportEditor.issueTitle">Назва проблеми у звіті</span><input name="report_issue_title" maxlength="120"></label>
+<label><span data-i18n="reportEditor.issueDescription">Опис проблеми у звіті</span><textarea name="report_issue_body" maxlength="2000"></textarea></label>
+<p data-i18n="reportEditor.issuePrivacy">До надсилання ці поля є частиною чернетки й не показуються керівнику.</p></fieldset><p id="reportSubmissionStatus" role="status"></p></form><details id="workerReportIssues" class="sbuild-department-fold" hidden><summary data-i18n="workerIssue.heading">Відкриті питання під час звіту</summary>
 <p role="status"></p><div data-worker-report-issues></div></details><details id="dictatedWorkFold" class="sbuild-department-fold">
 <summary data-i18n="reportEditor.voice">Ввід голосом або з тексту</summary>
 <div id="dictatedWorkPanel" hidden></div>

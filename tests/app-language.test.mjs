@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { appLanguageKeys, appLanguageOptions, appLanguageStorageKey,
@@ -149,6 +150,23 @@ test('customer progress heading and archive caption repaint together without cha
     i18n.setLanguage(language);
     assert.equal(heading.textContent, title);
     assert.equal(caption.textContent, label + ' · 2026-11-15');
+  }
+  i18n.destroy();
+});
+
+test('report issue draft labels switch together without clearing the unsent title or description', () => {
+  const markup = readFileSync(new URL('../app.html', import.meta.url), 'utf8')
+    .match(/<fieldset id="reportDraftIssueFields"[^>]*>.*?<\/fieldset>/s)[0];
+  const labels = [...markup.matchAll(/data-i18n="(reportEditor\.issue\w+)"/g)].map(match => element({'data-i18n':match[1]}));
+  assert.equal(labels.length, 4);
+  const title = element({}, {value:'Назва від працівника'});
+  const description = element({}, {value:'Незбережений опис'});
+  const { document } = documentFixture([...labels,title,description]);
+  const i18n = mountAppLanguage({document});
+  for (const [locale, expected] of [["uk",["Проблема для виконроба після подання звіту","Назва проблеми у звіті","Опис проблеми у звіті","До надсилання ці поля є частиною чернетки й не показуються керівнику."]],["ru",["Проблема для прораба после отправки отчёта","Название проблемы в отчёте","Описание проблемы в отчёте","До отправки эти поля остаются частью черновика и не видны руководителю."]],["en",["Issue for the foreman after report submission","Issue title in report","Issue description in report","Until you submit, these fields stay in the draft and are not visible to the manager."]]]) {
+    i18n.setLanguage(locale);
+    assert.deepEqual(labels.map(node=>node.textContent),expected);
+    assert.deepEqual([title.value,description.value],['Назва від працівника','Незбережений опис']);
   }
   i18n.destroy();
 });
