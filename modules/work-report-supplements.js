@@ -53,6 +53,7 @@ export function mountWorkReportSupplement(row, report, { sb, canSubmit, units, r
         feedback.textContent = 'Не вдалося підтвердити подання. Повторіть спробу.';
         return;
       }
+      operation = undefined;
       feedback.textContent = 'Окремий звіт подано на погодження.';
       form.reset();
       try {

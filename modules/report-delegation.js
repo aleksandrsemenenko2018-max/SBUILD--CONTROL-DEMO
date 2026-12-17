@@ -55,7 +55,9 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
     try {
       const { data, error } = await db.rpc(rpc, fields);
       if (request !== revision) return;
-      if (error || data === false) throw new Error('Operation refused');
+      // Grant returns the requested UUID, while revoke, route and final approval return boolean.
+      const expected = rpc === 'sbuild_grant_final_approval_delegation' ? fields.p_delegation_id : true;
+      if (error || data !== expected) throw new Error('Operation refused');
       after?.();
       await load();
       if (rpc === 'sbuild_finalize_work_report') await refreshReports();

@@ -365,3 +365,60 @@ test('switching approval language keeps selected reports and translates confirme
     await browser.close();
   }
 });
+
+test('a temporary report approval grant keeps the same request until its exact UUID is confirmed', async()=>{
+ const browser=await launchBrowser();
+ const owner={id:'10000000-0000-4000-8000-000000000511',aud:'authenticated'};
+ const project={id:'10000000-0000-4000-8000-000000000512',name:'Об’єкт делегування'};
+ const delegate='10000000-0000-4000-8000-000000000513';
+ const attempts=[];
+ let actual;
+ const flow=await openPage(browser,({method,pathname,body})=>{
+  if(pathname==='/auth/v1/token')return {json:{access_token:'synthetic',refresh_token:'synthetic',expires_in:3600,user:owner}};
+  if(pathname==='/auth/v1/user')return {json:owner};
+  if(pathname.endsWith('/sbuild_profiles'))return {json:[{full_name:'Власник QA',role:'owner',active:true}]};
+  if(pathname.endsWith('/sbuild_projects'))return {json:[project]};
+  if(pathname.endsWith('/sbuild_work_assignment_roster'))return {json:[{user_id:delegate,full_name:'Тестовий виконроб'}]};
+  if(pathname.endsWith('/sbuild_get_work_approval_route'))return {json:'two_stage'};
+  if(pathname.endsWith('/sbuild_final_approval_delegations'))return {json:actual?[actual]:[]};
+  if(pathname.endsWith('/sbuild_grant_final_approval_delegation')){
+   attempts.push(body);
+   if(attempts.length===1)return {json:null};
+   if(attempts.length===2)return {json:'10000000-0000-4000-8000-000000000599'};
+   actual={id:body.p_delegation_id,delegate_id:delegate,starts_at:body.p_starts_at,ends_at:body.p_ends_at,revoked_at:null};
+   return {json:actual.id};
+  }
+  if(method==='GET'&&pathname.startsWith('/rest/v1/'))return {json:[]};
+ });
+ try{
+  const {page}=flow;
+  await page.goto(siteOrigin+'/app.html');
+  await page.waitForFunction(()=>typeof document.querySelector('#login').onsubmit==='function');
+  await page.locator('#email').fill('delegation@example.invalid');
+  await page.locator('#password').fill('mock-password');
+  await page.locator('#login button').first().click();
+  await page.locator('nav [data-tab=reports]').click();
+  const panel=page.locator('#reportDelegation');
+  await panel.locator('summary').click();
+  const form=panel.locator('[data-delegation-grant]');
+  await form.locator('[name=delegate]').selectOption(delegate);
+  await form.locator('[name=starts]').fill('2027-01-02T09:00');
+  await form.locator('[name=ends]').fill('2027-01-02T17:00');
+  const reason=form.locator('[name=reason]');
+  await reason.fill('Черговий виконроб, синтетична перевірка');
+  const grant=form.getByRole('button',{name:'Надати повноваження'});
+  for(let i=0;i<2;i++){
+   await Promise.all([page.waitForResponse(response=>response.url().endsWith('/sbuild_grant_final_approval_delegation')),grant.click()]);
+   await page.waitForFunction(()=>!document.querySelector('[data-delegation-project]').disabled);
+   assert.equal(await reason.inputValue(),'Черговий виконроб, синтетична перевірка');
+   assert.match(await panel.getByRole('status').textContent(),/Не вдалося підтвердити/);
+   assert.equal(await panel.locator('[data-delegation-current] li').count(),0);
+  }
+  await grant.click();
+  await panel.locator('[data-delegation-current] li').filter({hasText:'Тестовий виконроб'}).waitFor();
+  assert.match(attempts[0].p_delegation_id,/^[0-9a-f-]{36}$/i);
+  assert.deepEqual(attempts,Array(3).fill(attempts[0]));
+  assert.equal(await reason.inputValue(),'');
+  flow.assertClean();
+ }finally{await flow.context.close();await browser.close();}
+});
