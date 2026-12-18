@@ -53,26 +53,31 @@ export function mountInternalWorkReport(panel, getScope) {
     if (!reports.length) { text(status,'empty'); return; }
     const table=element('table');
     table.append(text(element('caption'),'caption',{name:project.name}));
-    for (const span of [3,2]) {
+    for (const span of [4,2]) {
       const group=element('colgroup');
       group.span=span;
       table.append(group);
     }
-    function heading(row,key,scope='col',span=1) {
+    function separateCustomerSide(cell) {
+      cell.style.borderInlineStart='2px solid currentColor';
+      cell.style.paddingInlineStart='1rem';
+    }
+    function heading(row,key,scope='col',span=1,separate=false) {
       const cell=text(element('th'),key);
       cell.scope=scope;
       cell.colSpan=span;
+      if (separate) separateCustomerSide(cell);
       row.append(cell);
     }
     const head=table.createTHead();
     const groups=head.insertRow();
-    heading(groups,'workerGroup','colgroup',3);
-    heading(groups,'customerGroup','colgroup',2);
+    heading(groups,'workerGroup','colgroup',4);
+    heading(groups,'customerGroup','colgroup',2,true);
     const columns=head.insertRow();
-    for (const key of ['work','quantity','accrued','rate','customerAmount']) heading(columns,key);
+    for (const key of ['work','quantity','workerRate','accrued','rate','customerAmount']) heading(columns,key,'col',1,key==='rate');
 
     const body=table.createTBody();
-    heading(body.insertRow(),'unclassified','rowgroup',5);
+    heading(body.insertRow(),'unclassified','rowgroup',6);
     let accruedTotal=0n, customerTotal=0n, missingAccrual=false, missingCustomer=false;
     const moneyCell = (row,cents) => {
       const cell=row.insertCell();
@@ -89,15 +94,18 @@ export function mountInternalWorkReport(panel, getScope) {
       title.scope='row';
       row.append(title);
       row.insertCell().textContent=String(report.quantity ?? '') + ' ' + String(report.unit ?? '');
+      const workerRate=row.insertCell();
+      if (accrued===null) text(workerRate,'unknown'); else workerRate.textContent=String(report.worker_rate);
       moneyCell(row,accrued);
       const rate=row.insertCell();
+      separateCustomerSide(rate);
       if (customer===null) text(rate,'unknown'); else rate.textContent=String(report.client_rate);
       moneyCell(row,customer);
     }
     function addTotal(row,label) {
-      heading(row,label,'row',2);
+      heading(row,label,'row',3);
       moneyCell(row,missingAccrual ? null : accruedTotal);
-      row.insertCell();
+      separateCustomerSide(row.insertCell());
       moneyCell(row,missingCustomer ? null : customerTotal);
     }
     addTotal(body.insertRow(),'groupTotal');

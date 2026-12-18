@@ -333,6 +333,14 @@ export function clientReportRows(report, subtotalCell = value => value) {
   const addSubtotal = (zone, { label, cents }, startRow) => rows.push([
     report.project, report.period.start, report.period.end, zone, '', label, '', '', '', subtotalCell(cents / 100, startRow, rows.length)
   ]);
+  for (const row of report.financialBalance ?? []) {
+    rows.push([report.project, report.period.start, report.period.end, 'Фінансовий баланс за журналом',
+      report.period.end, row.label, '', '', '', row.cents / 100]);
+  }
+  for (const row of report.foreignPayments ?? []) {
+    rows.push([report.project, report.period.start, report.period.end, 'Підтверджені оплати: оригінальна валюта',
+      row.date,row.original+' · облік: '+row.booked+' (вже у балансі)','','','','']);
+  }
   const firstBillableRow = rows.length + 1;
   const charges = report.charges ?? [];
   const hasUnitPrices = charges.some(row => row.unit);
@@ -362,14 +370,6 @@ export function clientReportRows(report, subtotalCell = value => value) {
   addCharges(charges.filter(row => row.kind !== 'material'), 'Разом додаткові позиції');
   if (report.publishedTotal !== undefined && charges.length) {
     addSubtotal('', { label: 'Разом до оплати', cents: report.publishedTotal }, firstBillableRow);
-  }
-  for (const row of report.financialBalance ?? []) {
-    rows.push([report.project, report.period.start, report.period.end, 'Фінансовий баланс за журналом',
-      report.period.end, row.label, '', '', '', row.cents / 100]);
-  }
-  for (const row of report.foreignPayments ?? []) {
-    rows.push([report.project, report.period.start, report.period.end, 'Підтверджені оплати: оригінальна валюта',
-      row.date,row.original+' · облік: '+row.booked+' (вже у балансі)','','','','']);
   }
   if (hasUnitPrices) {
     rows[0].push('Ціна за одиницю, UAH');

@@ -216,3 +216,29 @@ test('exports approved material quantities and unit prices without changing the 
   assert.doesNotMatch(sheet, /purchase_price|100000/);
   assert.throws(() => buildClientReport('Об’єкт', period, [], [], [{ ...material, subtotal: 1 }]), /сума/i);
 });
+
+test('client CSV and XLSX start with existing financial facts and exclude them from payable formulas', () => {
+  const report=buildClientReport('Об’єкт QA',period,[
+    {id:'work',date:period.start,work_date:period.start,description:'Робота QA',quantity:'1',unit:'м²',status:'owner_approved',client_rate:7.01,worker_rate:98765}
+  ],[],[
+    {date:period.start,kind:'material',description:'Матеріал QA',quantity:'2',unit:'шт',unitPriceCents:123,subtotal:246},
+    {date:period.start,kind:'other',description:'Сервіс QA',subtotal:101}
+  ]);
+  report.financialBalance=[{label:'Отримано QA',cents:12345}];
+  report.foreignPayments=[{date:period.end,original:'3.00 EUR',booked:'127.00 UAH'}];
+  report.publishedTotal=1048;
+  report.purchasePlan=[{planned_on:period.end,description:'Майбутня закупівля QA',quantity:'3',unit:'шт'}];
+  const rows=clientReportRows(report);
+  assert.deepEqual(rows.slice(1,5).map(row=>row[5]),['Отримано QA','3.00 EUR · облік: 127.00 UAH (вже у балансі)','Матеріали · Матеріал QA','Разом матеріали']);
+  assert.deepEqual(rows[3].slice(6),['2','шт',2.46,'',1.23]);
+  assert.equal(rows[1][9],123.45);
+  assert.equal(rows.at(-1)[5],'Майбутня закупівля QA');
+  const payable=rows.findIndex(row=>row[5]==='Разом до оплати');
+  assert.equal(rows[payable][9],10.48);
+  const sheet=workbookParts(clientReportXlsxRows(report))['xl/worksheets/sheet1.xml'];
+  assert.match(sheet,new RegExp('<c r="J'+(payable+1)+'"><f>ROUND\\(SUM\\(I4:I'+payable+'\\),2\\)</f><v>10\\.48</v>'));
+  assert.doesNotMatch(sheet,/98765/);
+  const csv=clientReportCsv(report);
+  assert.ok(csv.indexOf('Отримано QA')<csv.indexOf('Матеріали · Матеріал QA'));
+  assert.ok(csv.indexOf('Майбутня закупівля QA')>csv.indexOf('Разом до оплати'));
+});

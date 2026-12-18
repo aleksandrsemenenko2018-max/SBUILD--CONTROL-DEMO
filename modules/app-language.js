@@ -1084,6 +1084,7 @@ const translations = Object.freeze({
   "internalWork.customerGroup": ["Ціна замовника", "Цена заказчика", "Customer pricing"],
   "internalWork.work": ["Дата й робота", "Дата и работа", "Date and work"],
   "internalWork.quantity": ["Обсяг", "Объём", "Quantity"],
+  "internalWork.workerRate": ["Ставка виконавця, грн", "Ставка исполнителя, грн", "Worker rate, UAH"],
   "internalWork.accrued": ["Нараховано виконавцю", "Начислено исполнителю", "Accrued to worker"],
   "internalWork.rate": ["Ставка замовника, грн", "Ставка заказчика, грн", "Customer rate, UAH"],
   "internalWork.customerAmount": ["Сума замовника", "Сумма заказчика", "Customer amount"],
