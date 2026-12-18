@@ -1568,6 +1568,7 @@ import { mountQualityDefects } from "./modules/quality-defects.js";
 import { mountFinanceRules } from "./modules/finance-rules-ui.js";
 import { mountFinanceAdjustment } from "./modules/finance-adjustment-ui.js";
 import {createInventoryOperation} from "./modules/inventory-operation.js";
+import {createMaterialRequestSubmission} from "./modules/material-request-submission.js";
 import { mountMaterialCustody } from "./modules/material-custody-ui.js";
 import { mountProcurementRouting } from "./modules/procurement-routing-ui.js";
 import { mountWarehousePriceHistory } from "./modules/warehouse-price-history.js";
@@ -3298,23 +3299,23 @@ e("matReload").onclick=()=>load().catch(x=>writeMaterialStatus(x.message));
 const refreshMaterials=()=>{if(e("sbuildMaterials").open)load().catch(error=>writeMaterialStatus(error.message))};
 e("sbuildMaterials").addEventListener("toggle",refreshMaterials);
 document.addEventListener("sbuild:projects-loaded",refreshMaterials);
+const submitMaterialRequest=createMaterialRequestSubmission(sb);
 e("matRequestForm").onsubmit=async ev=>{
  ev.preventDefault();
  const form=ev.currentTarget,button=form.querySelector('button[type="submit"],button:not([type])');
- const actor=user?.id,epoch=authEpoch,project=e("matProject").value,zone=e("matZone").value;
+ const actor=user?.id,epoch=authEpoch,role=profile?.role,project=e("matProject").value,zone=e("matZone").value;
  if(!actor||displayedProject!==project||!zone){translateMaterialStatus("chooseZone");return}
  const visit=materialRequestVisit,key=materialRequestKey(actor,epoch,project);
  if(pendingMaterialRequests.has(key))return;
  const data=new FormData(form),submitted=JSON.stringify([...data]);
- const current=()=>actor===user?.id&&epoch===authEpoch&&visit===materialRequestVisit&&project===e("matProject").value;
+ const current=()=>actor===user?.id&&epoch===authEpoch&&role===profile?.role&&visit===materialRequestVisit&&project===e("matProject").value;
  pendingMaterialRequests.add(key);
  button.disabled=true;
  try{
-  const result=await sb.from("sbuild_material_requests").insert({project_id:project,zone_id:zone,
+  await submitMaterialRequest({project_id:project,zone_id:zone,
    work_type:data.get("work"),material_name:data.get("material"),unit:data.get("unit"),
-   quantity:Number(data.get("qty")),requested_by:actor,status:"requested"});
+   quantity:Number(data.get("qty")),requested_by:actor,status:"requested"},{epoch,role,isCurrent:current});
   if(!current())return;
-  if(result.error)throw result.error;
   if(e("matZone").value===zone&&JSON.stringify([...new FormData(form)])===submitted){
    form.reset();
    translateMaterialStatus("requestCreated");

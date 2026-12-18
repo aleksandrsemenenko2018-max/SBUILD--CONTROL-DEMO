@@ -44,7 +44,8 @@ export async function checkStagingAvailability({ preview, project, publishableKe
 
   return Promise.all([
     check('preview', appPage, {}, async res =>
-      contentType(res) === 'text/html' && /id=["']login["']/.test(await res.text())),
+      contentType(res) === 'text/html' && /<form\b[^>]*\sid\s*=\s*(["'])login\1(?=[\s/>])[^>]*>/i
+        .test((await res.text()).replace(/<!--[\s\S]*?(?:-->|$)/g, ''))),
     check('staging_config', new URL('sbuild-config.json', appPage), {}, async res =>
       (await readJsonResponse(res))?.supabase_project === ref),
     check('supabase_auth', new URL('auth/v1/health', backend), { apikey: publishableKey }, async res => {
