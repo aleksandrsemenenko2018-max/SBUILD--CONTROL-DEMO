@@ -27,7 +27,8 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
   const status = element('p');
   status.setAttribute('role', 'status');
   const list = element('div');
-  panel.append(translated('summary','title'), status, list);
+  const title = translated('summary','title');
+  panel.append(title, status, list);
   row.append(panel);
   let revision = 0;
   let sending = false;
@@ -45,7 +46,7 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
       const button = translated('button', next === 'in_transit' ? 'markSent' : 'markDelivered');
       button.type = 'button';
       button.onclick = () => void save('sbuild_advance_material_shipment',
-        { p_id: ship.id, p_expected_revision: ship.revision, p_status: next }, Number.isInteger);
+        { p_id: ship.id, p_expected_revision: ship.revision, p_status: next }, Number.isInteger, button);
       item.append(button);
     }
     return item;
@@ -118,7 +119,7 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
     }
   }
 
-  async function save(operation, values, confirms) {
+  async function save(operation, values, confirms, sourceControl) {
     if (sending || !isCurrent() || !panel.open) return;
     const ticket = revision;
     const live = () => ticket === revision && isCurrent() && panel.open;
@@ -127,6 +128,8 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
       const { data, error } = await db.rpc(operation, values);
       if (!live()) return;
       if (error || !confirms(data)) throw error || new Error();
+      // Only move focus if the confirmed refresh will remove the still-active control.
+      if (sourceControl && doc.activeElement === sourceControl) title.focus();
       void onChange?.();
       await load(operation === 'sbuild_advance_material_shipment'
         ? 'saved' : 'scheduled');

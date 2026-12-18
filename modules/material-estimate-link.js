@@ -94,21 +94,39 @@ export function mountMaterialEstimateLink(db, row, { project, request, isCurrent
         }
         result.append(make('h4', 'Рухи після прив’язування'), list);
         if (!list.children.length) list.append(make('li', 'Рухів поки немає.'));
-        const warning = make('p', 'Ліміт за фактичним використанням ще не підтверджено.');
-        result.append(warning);
-        try {
-          const { data: limits, error: limitError } = await db.rpc('sbuild_material_estimate_consumption_warning', {
-            p_project_id: project, p_request_id: request,
-          }, { get: true });
-          if (!current() || limitError || !Array.isArray(limits) || limits.length !== 1) return;
-          const { planned_quantity, consumed_quantity, unit, level } = limits[0];
-          const limitText = { normal: '', near: ' · Досягнуто 90% ліміту', over: ' · Перевитрата' };
-          if (!Object.hasOwn(limitText, level)) return;
-          warning.textContent = 'Підтверджене використання після прив’язування: ' + consumed_quantity + ' / ' +
-            planned_quantity + ' ' + unit + limitText[level];
-        } catch {
-          // Keep the scoped movement history visible when the independent limit query is unavailable.
+        const unknown='Ліміт за фактичним використанням ще не підтверджено.';
+        const warning = make('p', unknown);
+        warning.setAttribute('role','status');
+        const refreshWarning = make('button','Оновити підтверджене використання');
+        refreshWarning.type='button';
+        result.append(warning, refreshWarning);
+        let warningRevision=0;
+        async function loadWarning() {
+          if (!current()) return;
+          const latest=++warningRevision;
+          const currentWarning=()=>current()&&latest===warningRevision;
+          warning.textContent='Звіряємо підтверджене використання…';
+          try {
+            const { data: limits, error: limitError } = await db.rpc('sbuild_material_estimate_consumption_warning', {
+              p_project_id: project, p_request_id: request,
+            }, { get: true });
+            if (!currentWarning()) return;
+            if (limitError || !Array.isArray(limits) || limits.length !== 1) {
+              warning.textContent=unknown;
+              return;
+            }
+            const { planned_quantity, consumed_quantity, unit, level } = limits[0];
+            const limitText = { normal: '', near: ' · Досягнуто 90% ліміту', over: ' · Перевитрата' };
+            warning.textContent=Object.hasOwn(limitText, level)
+              ? 'Підтверджене використання після прив’язування: ' + consumed_quantity + ' / ' +
+                planned_quantity + ' ' + unit + limitText[level]
+              : unknown;
+          } catch {
+            if(currentWarning()) warning.textContent=unknown;
+          }
         }
+        refreshWarning.onclick=loadWarning;
+        await loadWarning();
 
         return;
       }

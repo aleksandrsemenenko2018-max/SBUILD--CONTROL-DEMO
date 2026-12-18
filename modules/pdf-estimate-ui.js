@@ -233,6 +233,7 @@ analyse.addEventListener('click', async () => {
   }
   const current = ++selection;
   analyse.disabled = true;
+  pdfInput.dispatchEvent(new Event('sbuild:pdf-reading'));
   showUnappliedPdfStatus('readingPdf');
   const read = {loading:null,disposal:null};
   activePdfRead = read;
@@ -405,6 +406,7 @@ export function mountPlanClassification(invoke) {
   }
 
   pdfInput.addEventListener('change', clear);
+  pdfInput.addEventListener('sbuild:pdf-reading', clear);
   pdfInput.addEventListener('sbuild:pdf-read', fillLines);
   project.addEventListener('change', () => {
     version++;

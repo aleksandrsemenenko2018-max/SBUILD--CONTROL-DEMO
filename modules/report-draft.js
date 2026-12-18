@@ -168,16 +168,18 @@ export function mountReportDraft({
       return;
     }
 
-    sync('Чернетку відновлено. Завантажуємо зону.');
+    const loadingZone = 'Чернетку відновлено. Завантажуємо зону.';
+    sync(loadingZone);
     await loadZones().catch(() => {});
     if (unconfirmedZone !== pending || key() !== id) return;
     if (!hasSavedZone()) {
-      sync(zoneRequired);
+      if (status.textContent === loadingZone) sync(zoneRequired);
       return;
     }
     zone.value = pending.value;
     unconfirmedZone = null;
-    sync('Зону чернетки підтверджено. Перевірте дані перед поданням.');
+    // Keep feedback from a newer action, particularly a failed explicit save.
+    if (status.textContent === loadingZone) sync('Зону чернетки підтверджено. Перевірте дані перед поданням.');
   };
 
   remove.onclick = () => { revision++; complete(); };
