@@ -482,7 +482,10 @@ test('saves an XLSX review draft with an idempotent retry and reopens after a ve
     await control('title').fill('Перевірка XLSX');
 
     await control('save').click();
-    await status.filter({ hasText: 'Тимчасова помилка' }).waitFor();
+    await status.filter({ hasText: /^Не вдалося виконати операцію з чернеткою\.$/u }).waitFor();
+    assert.equal(saves.length, 1);
+    assert.equal(await control('save').isEnabled(), true);
+    assert.doesNotMatch(await status.textContent(), /Тимчасова помилка|Збережено версію/u);
     await control('save').click();
     await status.filter({ hasText: 'Збережено версію 1.' }).waitFor();
     assert.equal(saves.length, 2);
