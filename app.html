@@ -4102,16 +4102,16 @@ e("clientShowForeignPayments").onclick=async()=>{
   if(error)throw error;
   exact.foreignPayments=normalizeForeignReportPayments(data);
   renderClientPreview();
-  state.textContent=exact.foreignPayments.length?"Валютні суми додано довідково, без перерахунку балансу.":"Підтверджених валютних оплат у цьому періоді немає.";
+  i18n.setText(state,exact.foreignPayments.length?"clientForeignPayment.loaded":"clientForeignPayment.empty");
  }catch{if(current()){
   delete exact.foreignPayments;
   renderClientPreview();
-  state.textContent="Не вдалося підтвердити валютні оплати для цього виданого звіту.";
+  i18n.setText(state,"clientForeignPayment.failed");
  }}finally{if(current())button.disabled=false;}
 };
 function clearClientReport(){
  e("clientShowForeignPayments").disabled=false;
- e("clientForeignPaymentStatus").textContent="";
+ i18n.setPlainText(e("clientForeignPaymentStatus"),"");
  reportPayments.reset();
  resetCustomerSharing();
  customerRecheckInbox.reset();
