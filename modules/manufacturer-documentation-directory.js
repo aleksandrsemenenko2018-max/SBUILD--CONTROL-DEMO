@@ -1,7 +1,7 @@
 import { localizedUi } from './app-language.js';
 
 const documentation = Object.freeze([
-  Object.freeze({name:'Mapei',aliases:Object.freeze(['mapei','мапей']),url:'https://www.mapei.com/it/en/tools-and-downloads/documentation/products-library'}),
+  Object.freeze({name:'Mapei',aliases:Object.freeze(['mapei','мапей']),url:'https://www.mapei.com/ua/uk/materialy-i-tekhnichni-rishennia/spysok-materialiv'}),
   Object.freeze({name:'Baumit',aliases:Object.freeze(['baumit','бауміт','баумит']),url:'https://baumit.ua/produkti'}),
   Object.freeze({name:'Ceresit',aliases:Object.freeze(['ceresit','церезіт','церезит']),url:'https://www.ceresit.ua/documents.html'}),
   Object.freeze({name:'Knauf',aliases:Object.freeze(['knauf','кнауф']),url:'https://knauf.com/uk-UA/tools/download-center?language%5B0%5D=uk'}),

@@ -10,7 +10,6 @@ test('unknown model can be searched on one named official catalogue without shar
   assert.equal(new URL(found.url).hostname,'knauf.com');
   assert.doesNotMatch(found.url,/model|QA|Невідома/u);
   assert.equal(new URL(manufacturerDocumentationForQuery('СІ́КА запит').url).hostname,'ukr.sika.com');
-  assert.equal(new URL(manufacturerDocumentationForQuery('Мапей невідома модель').url).hostname,'www.mapei.com');
   assert.equal(new URL(manufacturerDocumentationForQuery('Бауміт невідома модель').url).hostname,'baumit.ua');
   assert.equal(manufacturerDocumentationForQuery('Mapei або Baumit'),null);
   assert.equal(manufacturerDocumentationForQuery('Knauf або Sika'),null);
@@ -66,5 +65,13 @@ test('manufacturer fallback switches labels in place without changing destinatio
     assert.equal(root.children[0].children[0],anchor);
     assert.equal(anchor.href,url);
     assert.equal(query.value,'Knauf QA незнана модель');
+  }
+});
+
+test('Mapei fallback opens the verified Ukrainian catalogue without passing the model query', () => {
+  const catalogue = 'https://www.mapei.com/ua/uk/materialy-i-tekhnichni-rishennia/spysok-materialiv';
+  for (const query of ['Mapei QA unnamed product', 'Мапей невідома модель QA']) {
+    const result = manufacturerDocumentationForQuery(query);
+    assert.deepEqual(result, { name: 'Mapei', url: catalogue });
   }
 });
