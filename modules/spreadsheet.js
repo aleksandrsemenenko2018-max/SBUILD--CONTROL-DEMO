@@ -24,7 +24,7 @@ export function spreadsheetSum(column, firstRow, lastRow, value) {
 
 // Keep numeric cells numeric, but spell out the decimal so the estimate
 // importer also accepts the exact quantities exported by this workbook.
-function plainCellNumber(value) {
+export function plainCellNumber(value) {
   const raw = String(value);
   const [mantissa, exponent] = raw.split('e');
   if (exponent === undefined) return raw;

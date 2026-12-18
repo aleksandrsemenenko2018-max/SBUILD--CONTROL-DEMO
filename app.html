@@ -4563,6 +4563,7 @@ const templates={
 };
 let availableQualityReports=new Map();
 const pendingChecklistCreates=new Set();
+const checklistActionStates=new Map();
 let readyChecklistScope=null, checklistDraftRevision=0, checklistReportContext=null;
 const checklistScope=(actor,pid)=>actor&&pid?actor+":"+pid:null;
 function syncChecklistCreate(){
@@ -4679,12 +4680,21 @@ async function load(){
   sb,host:wrap,checklist:x,mayPropose:canEdit,manager,actor,
   isCurrent:()=>actor===user?.id&&profile?.active&&version===analyticsVersion&&pid===e("controlProject").value
  });
- let submitOrdered, saveOrdered, updating=false;
+ const actionIdentity=JSON.stringify([authEpoch,actor,pid,x.id]);
+ const actionEpoch=authEpoch;
+ const sameActionScope=()=>actionEpoch===authEpoch&&actor===user?.id&&pid===e("controlProject").value;
+ const currentActionRow=()=>sameActionScope()&&version===analyticsVersion&&wrap.isConnected;
+ const actionButtons=[];
+ const actionFeedback=document.createElement("p");actionFeedback.setAttribute("role","status");wrap.append(actionFeedback);
+ let submitOrdered;
  function syncOrdered(){
+  const state=checklistActionStates.get(actionIdentity);
+  const busy=state?.pending===true;
+  for(const button of actionButtons)button.disabled=busy;
   let ready=true;
-  for(const cb of checkboxes){cb.disabled=updating||!canEdit||!ready;ready=ready&&cb.checked}
-  if(saveOrdered)saveOrdered.disabled=updating;
-  if(submitOrdered)submitOrdered.disabled=updating||!ready;
+  if(ordered)for(const cb of checkboxes){cb.disabled=busy||!canEdit||!ready;ready=ready&&cb.checked}
+  if(submitOrdered)submitOrdered.disabled=busy||!ready;
+  actionFeedback.textContent=state?.error||"";
  }
  if(ordered){
   const hint=document.createElement("p");i18n.setText(hint,"checklistUi.orderedHint");wrap.append(hint);
@@ -4694,24 +4704,28 @@ async function load(){
   });
  }
  const action=(label,build)=>{const button=document.createElement("button");button.type="button";i18n.setText(button,"checklistUi."+label);
+ actionButtons.push(button);button.disabled=checklistActionStates.get(actionIdentity)?.pending===true;
  button.onclick=async()=>{
- const current=()=>actor===user?.id&&pid===e("controlProject").value;
- if(updating||!current())return;
+ if(checklistActionStates.get(actionIdentity)?.pending||!currentActionRow())return;
  const fields=build();if(!fields)return;
- updating=true;button.disabled=true;if(ordered)syncOrdered();
+ const state={pending:true,sync:syncOrdered};
+ checklistActionStates.set(actionIdentity,state);syncOrdered();
  try{const result=await sb.from("sbuild_quality_checklists").update(fields).eq("id",x.id).eq("project_id",pid).select("id,status").maybeSingle();
- if(!current())return;
- if(result.error){message.textContent=result.error.message||"Не вдалося підтвердити дію";return}
- if(result.data?.id!==x.id||result.data.status!==fields.status){message.textContent="Не вдалося підтвердити дію";return}
+ if(!sameActionScope())return;
+ if(result.error){state.error=result.error.message||"Не вдалося підтвердити дію";return}
+ if(result.data?.id!==x.id||result.data.status!==fields.status){state.error="Не вдалося підтвердити дію";return}
  message.textContent="Збережено";await load()}
- catch{if(current())message.textContent="Не вдалося підтвердити дію"}
- finally{updating=false;button.disabled=false;if(ordered)syncOrdered()}};wrap.append(button);return button};
+ catch{if(sameActionScope())state.error="Не вдалося підтвердити дію"}
+ finally{
+  state.pending=false;
+  if(!state.error)checklistActionStates.delete(actionIdentity);
+  state.sync()
+ }};wrap.append(button);return button};
  const checkedItems=()=>items.map((item,i)=>({...item,done:checkboxes[i].checked}));
  if(canEdit&&ordered){
-  saveOrdered=action("draftSave",()=>({items:checkedItems(),status:"draft"}));
+  action("draftSave",()=>({items:checkedItems(),status:"draft"}));
   submitOrdered=action("submit",()=>checkboxes.every(cb=>cb.checked)?({items:checkedItems(),status:"submitted"}):null);
  }else if(canEdit)action("save",()=>({items:checkedItems(),status:"submitted"}));
- if(ordered)syncOrdered();
  mountChecklistPause(sb,wrap,{checklist:x,items,canEdit,canManage:manager,
   isCurrent:()=>actor===user?.id&&pid===e("controlProject").value&&version===analyticsVersion});
  mountChecklistAmbient(sb,wrap,{checklist:x,items,canEdit,canManage:manager,
@@ -4723,6 +4737,9 @@ async function load(){
   action("return",()=>{const note=prompt(i18n.translate("checklistUi.returnReason"))?.trim();
   return note?{status:"returned",review_note:note}:null});
  }
+ const activeActionState=checklistActionStates.get(actionIdentity);
+ if(activeActionState?.pending)activeActionState.sync=syncOrdered;
+ syncOrdered();
  list.append(wrap)}
  if(!q.data?.length)i18n.setText(list,"checklistUi.empty");
 

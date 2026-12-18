@@ -1,3 +1,4 @@
+import { plainCellNumber } from './spreadsheet.js';
 import { isDrawingScheduleMeasure, readDrawingScheduleHeader, readDrawingScheduleRow } from './drawing-schedule.js';
 
 const number = '[0-9]+(?:[.,][0-9]+)?';
@@ -317,7 +318,7 @@ export function buildReviewedEstimate(candidates, audience) {
 
 export function estimateCsv(rows) {
   const cell = value => {
-    const raw = value == null ? '' : String(value);
+    const raw = value == null ? '' : typeof value === 'number' && Number.isFinite(value) ? plainCellNumber(value) : String(value);
     const text = typeof value === 'string' && /^[\s\uFEFF]*[=+\-@\t\r\n]/u.test(raw) ? "'" + raw : raw;
     return '"' + text.replaceAll('"', '""') + '"';
   };

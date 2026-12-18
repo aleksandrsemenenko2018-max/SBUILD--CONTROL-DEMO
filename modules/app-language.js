@@ -354,6 +354,8 @@ const translations = Object.freeze({
   'transportAnalytics.loading': ["Завантажуємо прогноз…","Загружаем прогноз…","Loading forecast…"],
   'transportAnalytics.item': ["{date} · {name} · План {start} · Факт {end} · Залишок {message}","{date} · {name} · План {start} · Факт {end} · Остаток {message}","{date} · {name} · Planned {start} · Actual {end} · Remaining {message}"],
   'transportAnalytics.empty': ["Підтверджених планів немає.","Подтверждённых планов нет.","No confirmed plans."],
+  'transportAnalytics.forecastOnly': ["{date} · {name} · План {start}","{date} · {name} · План {start}","{date} · {name} · Planned {start}"],
+  'transportAnalytics.actualUnavailable': ["Прогноз завантажено. Фактичні витрати не вдалося звірити.","Прогноз загружен. Фактические расходы не удалось сверить.","Forecast loaded. Actual expenses could not be verified."],
   'transportAnalytics.unavailable': ["Звірка транспорту недоступна.","Сверка транспорта недоступна.","Transport reconciliation is unavailable."],
   'transportAnalytics.unconfirmed': ["Дію не підтверджено. Перевірте дані й повторіть.","Действие не подтверждено. Проверьте данные и повторите.","Action not confirmed. Check the details and try again."],
   'estimateLabour.section': ["Вартість робіт за кошторисом","Стоимость работ по смете","Labour cost by estimate"],

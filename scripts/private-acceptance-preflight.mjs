@@ -56,7 +56,12 @@ function appBootstrapModules(html) {
 
 async function getPinned(request,url,file) {
   const response=await request(url,{method:'GET',redirect:'error',signal:AbortSignal.timeout(8000)});
-  if (response?.status!==200 || response.redirected || (response.url && response.url!==url.href)) throw Error('response');
+  if (response?.status!==200 || response.redirected || (response.url && response.url!==url.href)) {
+    const error=Error('response');
+    if (response?.status>=300 && response.status<400) error.httpFailure='redirect';
+    else if (response?.status===404) error.httpFailure='not-found';
+    throw error;
+  }
   const advertised=response.headers.get('content-length');
   const compressed=response.headers.get('content-encoding');
   if (advertised && !compressed && Number(advertised)!==file.bytes) throw Error('size');
@@ -106,10 +111,12 @@ export async function preflightPrivateAcceptance(raw, {
 
   const recorded=new Map(), declaredFiles=new Set(files.map(file=>file.path)), scriptTypes=new Map();
   let bootstrapModules=[], recoveryRequested=false;
+  let pinnedPath='sbuild-build-manifest.json';
   try{
     const manifestUrl=new URL('sbuild-build-manifest.json',preview);
     await getPinned(request,manifestUrl,{bytes:manifestBytes.length,sha256:raw.expectedManifestSha256});
     for(const file of files){
+      pinnedPath=file.path;
       const url=new URL(file.path,preview),record=await getPinned(request,url,file);
       const mime=contentType(record.headers);
       if(((file.path==='app.html'||file.path===recoveryPage)&&mime!=='text/html') ||
@@ -139,7 +146,11 @@ export async function preflightPrivateAcceptance(raw, {
       }
       if(file.path==='app.html'||file.path==='sbuild-config.json') recorded.set(url.href,record);
     }
-  }catch{return blocked('ARTIFACT_NOT_MATCHED');}
+  }catch(error){
+    if(pinnedPath==='app.html' && error?.httpFailure==='redirect')return blocked('PINNED_APP_REDIRECT');
+    if(pinnedPath==='app.html' && error?.httpFailure==='not-found')return blocked('PINNED_APP_NOT_FOUND');
+    return blocked('ARTIFACT_NOT_MATCHED');
+  }
 
   const invalidMimeFiles=bootstrapModules.filter(path=>!javascriptMime.test(scriptTypes.get(path)??''));
   if(invalidMimeFiles.length)return { ...blocked('APP_BOOTSTRAP_UNUSABLE_MIME'),invalidMimeFiles };

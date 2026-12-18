@@ -31,7 +31,7 @@ export function mountTransportForecast({ sb, panel, getScope }) {
     if (!scope || !panel.open) return;
     ui.text(status, 'loading');
     try {
-      const [forecasts, actuals] = await Promise.all([
+      const [forecastResult, actualResult] = await Promise.allSettled([
         sb.from('sbuild_project_transport_reconciliation').select('id,planned_on,description,planned_cents,actual_cents,remaining_cents')
           .eq('project_id', scope.projectId).order('planned_on', { ascending: false }).limit(100),
         sb.from('sbuild_project_finance_history').select('id,occurred_on,description,amount_cents')
@@ -39,8 +39,21 @@ export function mountTransportForecast({ sb, panel, getScope }) {
           .order('occurred_on', { ascending: false }).limit(100)
       ]);
       if (!current(request, scope)) return;
-      if (forecasts.error || actuals.error) throw new Error();
-      for (const row of forecasts.data || []) {
+      const forecasts = forecastResult.status === 'fulfilled' ? forecastResult.value : null;
+      const actuals = actualResult.status === 'fulfilled' ? actualResult.value : null;
+      if (!forecasts || forecasts.error || !Array.isArray(forecasts.data)) throw new Error();
+      if (!actuals || actuals.error || !Array.isArray(actuals.data)) {
+        if (forecasts.data.some(row => typeof row?.planned_cents !== 'string' || !/^\d+$/.test(row.planned_cents))) throw new Error();
+        for (const row of forecasts.data) {
+          const item = panel.ownerDocument.createElement('li');
+          ui.text(item, 'forecastOnly', { date: row.planned_on, name: row.description,
+            start: money.format(Number(row.planned_cents) / 100) });
+          result.append(item);
+        }
+        ui.text(status, 'actualUnavailable');
+        return;
+      }
+      for (const row of forecasts.data) {
         const item = panel.ownerDocument.createElement('li');
         ui.text(item, 'item', {
           date: row.planned_on, name: row.description, start: money.format(Number(row.planned_cents) / 100),
@@ -49,7 +62,7 @@ export function mountTransportForecast({ sb, panel, getScope }) {
         result.append(item);
         match.elements.forecast.add(new Option(row.planned_on + ' · ' + row.description, row.id));
       }
-      for (const row of actuals.data || []) {
+      for (const row of actuals.data) {
         match.elements.actual.add(new Option(row.occurred_on + ' · ' + row.description +
           ' · ' + money.format(Number(row.amount_cents) / 100), row.id));
       }

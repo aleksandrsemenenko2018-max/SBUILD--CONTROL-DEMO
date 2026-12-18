@@ -89,3 +89,18 @@ test('estimate reimport preserves explicitly exported room labels without granti
   assert.throws(()=>readEstimateCsv('Name;Unit;Qty;Приміщення з PDF;Приміщення з PDF\nTile;m2;2;A;B'),/окремі стовпці/);
   assert.deepEqual(readEstimateCsv('Name;Unit;Qty;Приміщення з PDF\nTile;m2;2;'+ 'A'.repeat(121)).issues,[2]);
 });
+
+
+test('a small exact decimal survives a UTF-8 BOM estimate CSV exchange', () => {
+  const received=readEstimateCsv('\uFEFFПозиція,Одиниця,Обсяг,Тип\r\nПеревірка,м²,"0,0000001",Робота\r\nВеликий обсяг,м²,"999999999999,5",Робота\r\n');
+  assert.deepEqual(received.issues,[]);
+  assert.equal(received.rows[0].quantity,0.0000001);
+  const output=estimateCsv(buildReviewedEstimate(received.rows.map(row=>({...row,approved:true})), 'worker'));
+  assert.equal(output.codePointAt(0),0xFEFF);
+  assert.match(output,/"0\.0000001"/u);
+  const reopened=readEstimateCsv(output);
+  assert.deepEqual(reopened.issues,[]);
+  assert.deepEqual(reopened.rows.map(row=>row.quantity),[0.0000001,999999999999.5]);
+  assert.equal(reopened.rows[0].unit,'м²');
+  assert.equal(reopened.rows[0].approved,false);
+});
