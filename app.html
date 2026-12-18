@@ -1268,7 +1268,8 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <details id="materialReference" class="sbuild-department-fold">
 <summary>Технічні листи та сумісність матеріалів</summary>
 <div>
-<div class="grid" data-reference-pair><label>Матеріал для підготовки<select><option value="">Оберіть матеріал</option></select></label><label>Другий матеріал<select><option value="">Оберіть матеріал</option></select></label></div>
+<p id="materialPairOrderHint">Порядок вибору матеріалів не визначає порядок нанесення. Послідовність шарів звіряйте з описом системи та джерелом виробника.</p>
+<div class="grid" data-reference-pair><label>Матеріал 1<select aria-describedby="materialPairOrderHint"><option value="">Оберіть матеріал</option></select></label><label>Матеріал 2<select aria-describedby="materialPairOrderHint"><option value="">Оберіть матеріал</option></select></label></div>
 <p role="status" data-reference-result></p>
 <details data-reference-primer>
 <summary>Основа та ґрунтівка</summary>
@@ -3111,7 +3112,7 @@ const fill=(id,rows,placeholder)=>{const x=e(id),old=x.value;x.replaceChildren()
  if(key)i18n.setText(option,"materialForms."+key);
  x.add(option);
  }for(const r of rows)x.add(new Option(r.name,r.id));if([...x.options].some(o=>o.value===old))x.value=old;};
-let version=0, displayedProject=null, custodyRequests=[], interruptedMaterialZone=null;
+let version=0, displayedProject=null, custodyRequests=[], interruptedMaterialSelection=null;
 let materialRequestVisit=0;
 const pendingMaterialRequests=new Set();
 const materialRequestKey=(actor,epoch,project)=>JSON.stringify([actor,epoch,project]);
@@ -3215,7 +3216,7 @@ function clearMaterialProject(){
 }
 resetPrivateReceiptRows=()=>{
  version++;
- interruptedMaterialZone=null;
+ interruptedMaterialSelection=null;
  clearMaterialProject();
  for(const id of ["matExpenses","matBudgetStatus"]){
   e(id).replaceChildren();
@@ -3242,9 +3243,9 @@ function renderMaterialExpenseRows(expenses,pid,actor){
 async function load(refreshCustodyPanel=true){
  const actor=user?.id,epoch=authEpoch;
  fill("matProject",actor?projects:[]);const pid=e("matProject").value;
- const remembered=interruptedMaterialZone?.actor===actor&&interruptedMaterialZone?.project===pid&&
-  interruptedMaterialZone?.epoch===epoch?interruptedMaterialZone:null;
- if(pid!==displayedProject||!pid){resetPrivateReceiptRows();interruptedMaterialZone=remembered;}
+ const remembered=interruptedMaterialSelection?.actor===actor&&interruptedMaterialSelection?.project===pid&&
+  interruptedMaterialSelection?.epoch===epoch?interruptedMaterialSelection:null;
+ if(pid!==displayedProject||!pid){resetPrivateReceiptRows();interruptedMaterialSelection=remembered;}
  const current=++version;
  if(!actor||!pid)return;
  const canReadExpenses=hasPrivateExpenseAccess();
@@ -3266,8 +3267,8 @@ async function load(refreshCustodyPanel=true){
  const [z,r,inv,expenses,bal,budget,progress]=results;
  const bad=[z,r,inv,bal].find(v=>v.error);
  if(bad){
-  const zone=displayedProject===pid?e("matZone").value:"";
-  if(zone)interruptedMaterialZone={actor,epoch,project:pid,zone};
+  if(displayedProject===pid)interruptedMaterialSelection={actor,epoch,project:pid,
+   zone:e("matZone").value,destination:e("matDest").value,request:e("matMoveRequest").value};
   clearMaterialProject();
   for(const id of ["matExpenseForm","matBudgetForm","matBudgetStatus"])e(id).classList.add("hidden");
   e("matExpenses").replaceChildren();
@@ -3289,9 +3290,14 @@ async function load(refreshCustodyPanel=true){
  e("matRequestForm").querySelector("button").disabled=pendingMaterialRequests.has(materialRequestKey(actor,epoch,pid));
  e("matMoveForm").querySelector("button").disabled=false;
  fill("matZone",z.data||[],"Оберіть зону");
- if(remembered&&(z.data||[]).some(zone=>zone.id===remembered.zone))e("matZone").value=remembered.zone;
- interruptedMaterialZone=null;
  fill("matDest",projects.filter(p=>p.id!==pid),"Інший об'єкт");fill("matMoveRequest",(r.data||[]).filter(q=>["approved","ordered","delivered"].includes(q.status)).map(q=>({id:q.id,name:q.material_name+" · "+q.quantity+" "+q.unit+" ("+q.status+")"})),"Без заявки");
+ if(remembered)for(const [id,value] of [
+  ["matZone",remembered.zone],["matDest",remembered.destination],["matMoveRequest",remembered.request]
+ ]){
+  const select=e(id);
+  if(value&&Array.from(select.options).some(option=>option.value===value))select.value=value;
+ }
+ interruptedMaterialSelection=null;
  const requests=e("matRequests");requests.replaceChildren();
  const progressByRequest=new Map((progress.data||[]).map(row=>[row.request_id,row]));
  for(const q of r.data||[]){const line=document.createElement("div");line.className="item";const span=document.createElement("span");span.textContent=q.material_name+" · "+q.quantity+" "+q.unit+" · "+q.work_type+" · "+q.status;line.append(span);

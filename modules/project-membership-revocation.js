@@ -10,7 +10,7 @@ export function mountProjectMembershipRevocation(sb, panel, getScope) {
   let retry;
   let loadedActor;
 
-  async function load(preferred, message = '') {
+  async function load(preferred, revokedMember) {
     const scope = getScope();
     const current = ++sequence;
     const guard = () => current === sequence && panel.open && getScope()?.actor === scope.actor;
@@ -38,7 +38,11 @@ export function mountProjectMembershipRevocation(sb, panel, getScope) {
       if (result.error || !Array.isArray(result.data)) throw result.error || new Error();
       for (const row of result.data) member.add(new Option(row.full_name, row.member_id));
       submit.disabled = !result.data.length;
-      status.textContent = message || (result.data.length ? '' : 'Учасників для відкликання немає.');
+      status.textContent = revokedMember
+        ? (result.data.some(row => row.member_id === revokedMember)
+          ? 'Операцію підтверджено, але учасник ще є у списку цього об’єкта. Оновіть список.'
+          : 'Доступ до об’єкта відкликано.')
+        : (result.data.length ? '' : 'Учасників для відкликання немає.');
     } catch {
       if (guard()) status.textContent = 'Не вдалося завантажити учасників.';
     }
@@ -75,7 +79,7 @@ export function mountProjectMembershipRevocation(sb, panel, getScope) {
       if (error || data !== retry.id) throw error || new Error();
       reason.value = '';
       retry = undefined;
-      await load(params.p_project_id, 'Доступ до об’єкта відкликано.');
+      await load(params.p_project_id, selectedMember);
     } catch {
       if (valid()) status.textContent = 'Не вдалося підтвердити відкликання. Повторіть спробу.';
     } finally {
