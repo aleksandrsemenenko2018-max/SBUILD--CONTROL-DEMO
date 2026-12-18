@@ -1458,9 +1458,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label><span data-i18n="analysisCaps.personal">На обліковий запис за 24 години</span><input type="number" name="personal" min="0" max="3" step="1" required></label>
 <button type="submit" data-i18n="analysisCaps.save">Зберегти ліміти аналізу</button></form><p role="status"></p>
 </details><label>PDF<input id="pdf" type="file" accept="application/pdf"></label><label><span data-i18n="pdfPreview.pageNumber">Номер сторінки</span><input id="page" type="number" value="1" min="1"></label><button id="openPdf" data-i18n="pdfPreview.openPage">Відкрити сторінку</button><button id="openPdfNative" type="button" data-i18n="pdfPreview.openWindow">Відкрити PDF в окремому вікні</button><p id="drawingOpenedName"></p><p id="drawingPageStatus" role="status"></p><div id="drawingPagePreview"></div><section id="drawingPageRemarks" hidden></section><details class="sbuild-department-fold">
-<summary>Попередній кошторис із PDF</summary>
-<p class="muted">Текст і таблиці обробляються в браузері. Перевірте обсяги за кресленням, введіть розцінки та погодьте потрібні рядки.</p>
-<div class="grid"><button type="button" id="analysePdf">Прочитати PDF</button><button type="button" id="addPdfEstimateRow">Додати позицію</button></div>
+<summary data-i18n="estimateEditor.title">Попередній кошторис із PDF</summary>
+<p class="muted" data-i18n="estimateEditor.help">Текст і таблиці обробляються в браузері. Перевірте обсяги за кресленням, введіть розцінки та погодьте потрібні рядки.</p>
+<div class="grid"><button type="button" id="analysePdf" data-i18n="estimateEditor.read">Прочитати PDF</button><button type="button" id="addPdfEstimateRow" data-i18n="estimateEditor.add">Додати позицію</button></div>
 <details id="estimateCsvImport">
 <summary>Імпортувати кошторис CSV або XLSX</summary>
 <label>CSV у UTF-8 або XLSX<input id="estimateCsvFile" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
@@ -1498,12 +1498,12 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </div>
 <details><summary>Розміри та позначення для перевірки</summary><pre id="pdfEstimateReferences" style="white-space:pre-wrap"></pre></details>
 <details id="pdfClassification" class="hidden">
-<summary>Серверна класифікація рядків</summary>
+<summary data-i18n="estimateClassifier.title">Серверна класифікація рядків</summary>
 <form>
-<label>Об’єкт<select name="project" required><option value="">Оберіть об’єкт</option></select></label>
+<label><span data-i18n="estimateClassifier.project">Об’єкт</span><select name="project" required><option value="" data-i18n="estimateClassifier.chooseProject">Оберіть об’єкт</option></select></label>
 <div data-classification-lines style="max-height:18rem;overflow:auto"></div>
-<label><input name="consent" type="checkbox" required> Дозволяю передати вибрані текстові рядки сервісу класифікації</label>
-<button type="submit" disabled>Класифікувати вибрані рядки</button>
+<label><input name="consent" type="checkbox" required> <span data-i18n="estimateClassifier.consent">Дозволяю передати вибрані текстові рядки сервісу класифікації</span></label>
+<button type="submit" disabled data-i18n="estimateClassifier.submit">Класифікувати вибрані рядки</button>
 </form>
 <p role="status" style="white-space:pre-wrap"></p>
 </details>

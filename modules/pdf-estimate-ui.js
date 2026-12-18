@@ -96,14 +96,16 @@ function drawRows() {
     const item = document.createElement('tr');
     const addField = (key, label, type) => {
       const cell = item.insertCell();
-      cell.append(field(type, row[key], label + ' · ' + (index + 1), value => {
+      const control = field(type, row[key], label + ' · ' + (index + 1), value => {
         row[key] = value;
         if (['label', 'quantity', 'unit'].includes(key) && row.approved) {
           row.approved = false;
           item.querySelector('input[type="checkbox"]').checked = false;
         }
         if (['approved', 'label', 'quantity', 'unit'].includes(key)) updateEstimateChoices();
-      }));
+      });
+      getAppLanguage(document)?.setLabel(control, 'estimateEditor.' + key, { count:index + 1 });
+      cell.append(control);
     };
     for (const [key, label, type] of [
       ['approved', 'Погодити позицію', 'checkbox'], ['label', 'Назва', 'text'],
@@ -113,9 +115,13 @@ function drawRows() {
     const approval = item.querySelector('input[type="checkbox"]');
     const kind = document.createElement('select');
     kind.setAttribute('aria-label', 'Тип · ' + (index + 1));
-    kind.add(new Option('Оберіть тип', ''));
-    kind.add(new Option('Робота', 'work'));
-    kind.add(new Option('Матеріал', 'material'));
+    const language = getAppLanguage(document);
+    language?.setLabel(kind, 'estimateEditor.kind', { count:index + 1 });
+    for (const [name,value,key] of [['Оберіть тип','','chooseKind'],['Робота','work','work'],['Матеріал','material','material']]) {
+      const option = new Option(name,value);
+      language?.setText(option, 'estimateEditor.'+key);
+      kind.add(option);
+    }
     kind.value = row.kind;
     approval.disabled = !kind.value;
     kind.onchange = () => {
@@ -381,6 +387,7 @@ export function mountPlanClassification(invoke) {
   const form = panel.querySelector('form');
   const lineList = panel.querySelector('[data-classification-lines]');
   const result = panel.querySelector('[role="status"]');
+  const ui = () => localizedUi(panel.ownerDocument, 'estimateClassifier');
   const project = form.elements.project;
   const submit = form.querySelector('button');
   let version = 0;
@@ -388,7 +395,7 @@ export function mountPlanClassification(invoke) {
   function clear() {
     version++;
     lineList.replaceChildren();
-    result.textContent = '';
+    ui().clear(result);
     form.elements.consent.checked = false;
     submit.disabled = true;
   }
@@ -409,7 +416,9 @@ export function mountPlanClassification(invoke) {
       box.dataset.page = page;
       box.value = source;
       const label = document.createElement('label');
-      label.append(box, ' С. ' + page + ' · ' + source);
+      const caption = document.createElement('span');
+      ui().text(caption,'source',{page,message:source});
+      label.append(box,caption);
       lineList.append(label);
     }
     submit.disabled = !seen.size;
@@ -421,7 +430,7 @@ export function mountPlanClassification(invoke) {
   project.addEventListener('change', () => {
     version++;
     form.elements.consent.checked = false;
-    result.textContent = '';
+    ui().clear(result);
     submit.disabled = !lineList.childElementCount;
   });
   form.addEventListener('submit', async event => {
@@ -430,27 +439,25 @@ export function mountPlanClassification(invoke) {
     const lines = [...lineList.querySelectorAll('input:checked')]
       .map(input => ({ page: Number(input.dataset.page), text: input.value }));
     if (!projectId || !lines.length || !form.elements.consent.checked) {
-      result.textContent = 'Оберіть об’єкт, позначте рядки та підтвердьте передачу.';
+      ui().text(result,'missingSelection');
       return;
     }
     const current = ++version;
     submit.disabled = true;
-    result.textContent = 'Класифікуємо вибрані рядки…';
+    ui().text(result,'pending');
     try {
       const { data, error } = await invoke({ projectId, lines });
       if (current !== version || project.value !== projectId) return;
-      if (error || !Array.isArray(data?.items)) throw new Error('Серверна класифікація недоступна.');
-      const labels = {
-        painting: 'фарбування', plaster: 'штукатурення', electrical: 'електрика', plumbing: 'сантехніка',
-        concrete: 'бетонні роботи', roofing: 'покрівля', flooring: 'підлоги', masonry: 'мурування',
-        material: 'матеріал', other: 'інше'
-      };
-      const classified = data.items.filter(item => Object.hasOwn(labels, item?.category) &&
+      if (error || !Array.isArray(data?.items)) throw new Error();
+      const categories = new Set(['painting','plaster','electrical','plumbing','concrete','roofing','flooring','masonry','material','other']);
+      const classified = data.items.filter(item => categories.has(item?.category) &&
         lines.some(line => line.page === item.page && line.text === item.text));
-      result.textContent = classified.map(item => 'С. ' + item.page + ' · ' + labels[item.category] + ' · ' + item.text).join('\n')
-        || 'Класифікацію для вибраних рядків не отримано.';
-    } catch (error) {
-      if (current === version) result.textContent = error.message;
+      if (!classified.length) ui().text(result,'empty');
+      else ui().text(result,'results',translate=>({message:classified.map(item=>
+        translate('estimateClassifier.resultLine',{page:item.page,message:item.text,
+          name:translate('estimateClassifier.'+item.category)})).join('\n')}));
+    } catch {
+      if (current === version) ui().text(result,'unavailable');
     } finally {
       if (current === version) submit.disabled = false;
     }
@@ -459,7 +466,9 @@ export function mountPlanClassification(invoke) {
   return function update(availableProjects) {
     const pending = project.value;
     panel.classList.toggle('hidden', !availableProjects.length);
-    project.replaceChildren(new Option('Оберіть об’єкт', ''), ...availableProjects.map(row => new Option(row.name, row.id)));
+    const placeholder = new Option('Оберіть об’єкт', '');
+    ui().text(placeholder,'chooseProject');
+    project.replaceChildren(placeholder, ...availableProjects.map(row => new Option(row.name, row.id)));
     const retainsSelected = availableProjects.some(row => row.id === pending);
     if (retainsSelected) project.value = pending;
     if (!availableProjects.length || (pending && !retainsSelected)) clear();
