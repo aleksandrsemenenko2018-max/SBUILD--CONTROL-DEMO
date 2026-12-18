@@ -175,6 +175,11 @@ test('CN 69 handoff separates foot traffic from finishing and refuses unsupporte
     await handoff.getByRole('radio', { name: 'Керамічна плитка' }).check();
     await status.getByText(/Ще не минуло 48 годин/).waitFor();
     await hours.fill('48');
+    const ceramicRoom = handoff.getByLabel('Приміщення для облицювання плиткою');
+    await status.getByText(/уточніть, чи це приміщення з високим зволоженням/).waitFor();
+    await ceramicRoom.selectOption('wet-unconfirmed');
+    await status.getByText(/потрібна підтверджена додаткова гідроізоляція/).waitFor();
+    await ceramicRoom.selectOption('wet-confirmed');
     await status.getByText(/Строк для обраного покриття минув.*огляд/).waitFor();
     await handoff.getByRole('radio', { name: 'Покриття на водно-дисперсійному клеї' }).check();
     await hours.fill('72');

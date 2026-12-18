@@ -372,3 +372,10 @@ test('reference-only PDF quantities keep their source page without becoming exac
   assert.deepEqual(candidates.map(({page,quantity})=>[page,quantity]),[[4,18]]);
   assert.deepEqual(references.map(({page,source,reason})=>[page,source,reason]),notes.map(note=>[2,note,'number']));
 });
+
+test('PDF quantities whose decimal digits would be silently lost remain review evidence', () => {
+  const uncertain='Painting 123456789012.12345 m2';
+  const {candidates,references}=estimateCandidates([{page:7,lines:[uncertain,'Finishing 0.0000001 m2','Plaster 12.500 m2']}]);
+  assert.deepEqual(candidates.map(row=>[row.label,row.quantity]),[['Finishing',0.0000001],['Plaster',12.5]]);
+  assert.deepEqual(references.map(({page,source,reason})=>[page,source,reason]),[[7,uncertain,'number']]);
+});

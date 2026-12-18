@@ -7,6 +7,14 @@ const rectangleRow = new RegExp('^(.+?)\\s*[|;]\\s*(' + number + ')\\s*(м|m|с�
 const dimension = new RegExp('(?:^|\\s)' + number + '\\s*(?:мм|mm|см|cm|м|m)(?=\\s|$|[×xх])', 'iu');
 
 const decimal = value => Number(value.replace(',', '.'));
+export function decimalIdentity(value) {
+  const [mantissa, exponent = '0'] = value.replace(',', '.').toLowerCase().split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const coefficient = (whole + fraction).replace(/^0+/u, '');
+  const significant = coefficient.replace(/0+$/u, '');
+  return significant + 'e' + (Number(exponent) - fraction.length + coefficient.length - significant.length);
+}
+
 const meters = (value, unit) => decimal(value) / ({ мм: 1000, mm: 1000, см: 100, cm: 100 }[unit.toLowerCase()] ?? 1);
 const finitePositive = value => Number.isFinite(value) && value > 0;
 const maxPositionedRowGap = 48;
@@ -251,8 +259,10 @@ export function estimateCandidates(pages) {
       const quantity = rectangle
         ? meters(rect[2], rect[3]) * meters(rect[4], rect[5])
         : match ? decimal(match[2]) : null;
+      const inexactQuantity = Boolean(match && !rectangle &&
+        (!finitePositive(quantity) || decimalIdentity(match[2]) !== decimalIdentity(String(quantity))));
       const evidence = coordinates ? coordinates.source + ' · ' + source : source;
-      if (label && finitePositive(quantity) && /\p{L}/u.test(label) &&
+      if (!inexactQuantity && label && finitePositive(quantity) && /\p{L}/u.test(label) &&
           !aggregateLabel.test(label) && (rectangle || !dimension.test(label))) {
         const candidateUnit = rectangle ? 'м²' : canonicalEstimateUnit(match[3]);
         const description = rectangle
@@ -261,8 +271,8 @@ export function estimateCandidates(pages) {
         const basis = sourceBasis(label, quantity, candidateUnit, description);
         candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, basis, ...room,
           kind: /^(матеріал|material)\s*:/iu.test(label) ? 'material' : 'work' });
-      } else if (coordinates || ambiguousNumber || qualified || (label && aggregateLabel.test(label)) || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
-        const reason = ambiguousNumber || qualified ? 'number' : label && aggregateLabel.test(label) ? 'total' : nonrectangular ? 'geometry' : null;
+      } else if (coordinates || ambiguousNumber || qualified || inexactQuantity || (label && aggregateLabel.test(label)) || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
+        const reason = ambiguousNumber || qualified || inexactQuantity ? 'number' : label && aggregateLabel.test(label) ? 'total' : nonrectangular ? 'geometry' : null;
         references.push({ page, source: evidence, ...(reason ? {reason} : {}) });
       }
       if (coordinates) coordinates.y = row.y;

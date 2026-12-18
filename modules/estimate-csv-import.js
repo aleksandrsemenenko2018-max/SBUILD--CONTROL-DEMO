@@ -1,4 +1,4 @@
-import { canonicalEstimateUnit } from './pdf-estimate.js';
+import { canonicalEstimateUnit, decimalIdentity } from './pdf-estimate.js';
 
 export const maxEstimateCsvBytes = 2 * 1024 * 1024;
 const maxRecords = 1000;
@@ -85,14 +85,6 @@ export function readEstimateWorksheet(records) {
 
 // Compare decimal coefficients, not floating-point arithmetic. Source fields accept
 // plain decimals only; Number's serialization can use an exponent for small inputs.
-function decimalIdentity(value) {
-  const [mantissa, exponent = '0'] = value.replace(',', '.').toLowerCase().split('e');
-  const [whole, fraction = ''] = mantissa.split('.');
-  const coefficient = (whole + fraction).replace(/^0+/u, '');
-  const significant = coefficient.replace(/0+$/u, '');
-  return significant + 'e' + (Number(exponent) - fraction.length + coefficient.length - significant.length);
-}
-
 function reviewEstimateRecords(records, mapping, format) {
   const rows = [];
   const issues = [];

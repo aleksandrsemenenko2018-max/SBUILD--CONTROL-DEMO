@@ -146,6 +146,8 @@ export function mountCashProjection(panel, db) {
     if (!saving && dirty && !window.confirm(translate('replace'))) return;
     const ticket = scope;
     const edit = edits;
+    const movementEntry = () => JSON.stringify(['date','direction','amount'].map(name => form.elements[name].value));
+    const entry = saving ? null : movementEntry();
     const current = () => scope === ticket;
     busy = true;
     load.disabled = save.disabled = true;
@@ -172,7 +174,7 @@ export function mountCashProjection(panel, db) {
         label(status,dirty?'savedDirty':'saved');
         return;
       }
-      if (edit !== edits) {
+      if (edit !== edits || entry !== movementEntry()) {
         label(status,'editedDuringLoad');
         return;
       }

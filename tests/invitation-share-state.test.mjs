@@ -58,3 +58,56 @@ async function verifyInviteFlow(app, assert) {
 test('a pending or refused Telegram invitation does not leave the previous link available to share', async () => {
   await verifyInviteFlow(readFileSync(new URL('../app.html', import.meta.url), 'utf8'), assert);
 });
+
+async function verifyRoleChangeInvalidatesInvite(app, assert) {
+  const handlers = app.slice(app.indexOf('let inviteCreateSequence=0;'), app.indexOf('$("redeemForm").onsubmit='));
+  const hidden = new Set(['hidden']);
+  const nodes = {
+    inviteForm: {}, inviteProject: { value: 'same-project' },
+    inviteLink: { value: '' }, inviteResult: { textContent: '' },
+    inviteShare: { classList: { add: key => hidden.add(key), remove: key => hidden.delete(key) } },
+    copyInvite: {}, sendTelegram: {},
+  };
+  const requests = [], notices = [], opened = [];
+  let resolveOld;
+  const oldResponse = new Promise(resolve => { resolveOld = resolve; });
+  const sb = { functions: { invoke(_name, request) {
+    requests.push(request.body);
+    return requests.length === 1 ? oldResponse : Promise.resolve({ data: { code: 'NEW', token: 'mock-new-role' } });
+  } } };
+  const fields = { role: 'worker' };
+  const FormData = class { constructor(target) { this.target = target; } get(key) { return this.target[key]; } };
+  new Function('$','sb','status','err','location','FormData','navigator','window',handlers)(
+    id => nodes[id], sb, x => notices.push(x), x => assert.fail(String(x)),
+    { origin: 'https://example.invalid', pathname: '/app.html' }, FormData,
+    {}, { open: (...args) => opened.push(args) },
+  );
+  const submit = () => nodes.inviteForm.onsubmit({ preventDefault() {}, target: fields });
+  const first = submit();
+  fields.role = 'foreman';
+  nodes.inviteForm.onchange?.({ target: { name: 'role' } });
+  nodes.inviteProject.value = 'another-project';
+  nodes.inviteForm.onchange?.({ target: nodes.inviteProject });
+  nodes.inviteProject.value = 'same-project';
+  nodes.inviteForm.onchange?.({ target: nodes.inviteProject });
+  resolveOld({ data: { code: 'OLD', token: 'mock-old-role' } });
+  await first;
+  nodes.sendTelegram.onclick();
+  assert.equal(nodes.inviteLink.value, '');
+  assert.equal(nodes.inviteResult.textContent, '');
+  assert.equal(hidden.has('hidden'), true);
+  assert.equal(opened.length, 0);
+  assert.equal(notices.some(x => x.startsWith('Запрошення створено.')), false);
+  await submit();
+  assert.deepEqual(requests.map(({ role, project_id }) => [role, project_id]), [
+    ['worker', 'same-project'], ['foreman', 'same-project'],
+  ]);
+  assert.equal(
+    nodes.inviteLink.value, 'https://example.invalid/app.html#invite=mock-new-role',
+  );
+  assert.equal(hidden.has('hidden'), false);
+}
+
+test('returning to the original project after changing invitation role cannot publish the old response', async () => {
+  await verifyRoleChangeInvalidatesInvite(readFileSync(new URL('../app.html', import.meta.url), 'utf8'), assert);
+});

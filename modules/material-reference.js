@@ -456,12 +456,25 @@ export function renderMaterialReference(root) {
         radio.value = value;
         label.append(text);
       }
+      const roomLabel = add(fields,'label','Приміщення для облицювання плиткою ');
+      const ceramicRoom = add(roomLabel,'select','');
+      for (const [value,text] of [
+        ['', 'Оберіть умови приміщення'],
+        ['normal', 'Приміщення без високого зволоження'],
+        ['wet-unconfirmed', 'Вологе приміщення: додаткову гідроізоляцію не підтверджено'],
+        ['wet-confirmed', 'Вологе приміщення: додаткову гідроізоляцію підтверджено'],
+      ]) {
+        const option = add(ceramicRoom,'option',text);
+        option.value = value;
+      }
       const advice=add(details,'p','');
       advice.setAttribute('role','status');
       const update = () => {
+        const next = nextStep.querySelector('input:checked')?.value;
+        roomLabel.hidden = next !== 'ceramic';
         advice.textContent = checkCn69Handoff({
           conditions: conditions.checked, thickness: thickness.valueAsNumber, hours: hours.valueAsNumber,
-          moisture: moisture.valueAsNumber, next: nextStep.querySelector('input:checked')?.value,
+          moisture: moisture.valueAsNumber, next, ceramicRoom: ceramicRoom.value,
         });
       };
       fields.addEventListener('input',update);

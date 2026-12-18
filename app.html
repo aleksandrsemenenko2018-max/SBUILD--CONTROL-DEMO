@@ -2092,7 +2092,12 @@ $("addMeasure").onclick=()=>{
   remove.className="remove-measure";
   remove.setAttribute("aria-label","Видалити позицію");
   remove.textContent="×";
-  remove.onclick=()=>row.remove();
+  remove.onclick=()=>{
+    const focused=document.activeElement===remove;
+    const neighbor=focused?(row.nextElementSibling??row.previousElementSibling):null;
+    row.remove();
+    if(focused)(neighbor?.querySelector('[name="measureDescription"]')??$("addMeasure")).focus();
+  };
   row.append(remove);
   measureBox.append(row);
 };
@@ -2408,12 +2413,20 @@ $("reportForm").onsubmit=async e=>{
   }
 };
 let inviteCreateSequence=0;
-$("inviteForm").onsubmit=async e=>{
-  e.preventDefault();
-  const generation=++inviteCreateSequence;
+function clearInviteShare(){
   $("inviteResult").textContent="";
   $("inviteLink").value="";
   $("inviteShare").classList.add("hidden");
+}
+$("inviteForm").onchange=()=>{
+  inviteCreateSequence++;
+  clearInviteShare();
+  status("Роль або об’єкт змінено. Згенеруйте нове запрошення.");
+};
+$("inviteForm").onsubmit=async e=>{
+  e.preventDefault();
+  const generation=++inviteCreateSequence;
+  clearInviteShare();
   status("Створюємо запрошення…");
   const f=new FormData(e.target);
   try{
