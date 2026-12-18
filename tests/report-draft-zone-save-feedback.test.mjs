@@ -4,13 +4,17 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../modules/report-draft.js', import.meta.url), 'utf8');
 
-async function scenario(mountReportDraft, check) {
+async function scenario(mountReportDraft, check, storageFails) {
   const id = 'sbuild:report-draft:v1:worker:project';
   const original = JSON.stringify({ description: 'Original draft', zone: 'z1',
     measures: [{ unit: 'м²', quantity: '2' }] });
+  let stored = original;
   const sessionStorage = {
-    getItem: key => key === id ? original : null,
-    setItem: () => { throw Error('QuotaExceededError'); }
+    getItem: key => key === id ? stored : null,
+    setItem: (_key, value) => {
+      if (storageFails) throw Error('QuotaExceededError');
+      stored = value;
+    }
   };
   class FormData {
     get() { return ''; }
@@ -39,18 +43,32 @@ async function scenario(mountReportDraft, check) {
   quantity.value = '3';
   save.onclick();
   const message = 'Браузер не дозволив зберегти чернетку.';
-  check(status.textContent, message);
+  if (storageFails) check(status.textContent, message);
+  else {
+    check(JSON.parse(stored).description, 'New unsaved text');
+    check(draft.beginSubmission(), null);
+    check(status.textContent.includes('ще не підтверджено'), true);
+  }
   zone.options = [{ value: 'z1' }];
   resolve();
   await restoring;
   check(zone.value, 'z1');
   check(form.elements.description.value, 'New unsaved text');
   check(quantity.value, '3');
-  check(sessionStorage.getItem(id), original);
-  check(status.textContent, message);
+  if (storageFails) {
+    check(sessionStorage.getItem(id), original);
+    check(status.textContent, message);
+  } else {
+    check(JSON.parse(stored).zone, 'z1');
+    check(status.textContent.includes('Зону чернетки підтверджено'), true);
+  }
 }
 
-test('late zone confirmation does not hide a failed save of the edited report draft', () =>
-  scenario((globals, props) => new Function('sessionStorage', 'FormData', 'crypto',
+const mount = (globals, props) => new Function('sessionStorage', 'FormData', 'crypto',
   source.replace(/^export /gm, '') + '\nreturn mountReportDraft;')(
-    globals.sessionStorage, globals.FormData, globals.crypto)(props), assert.equal));
+    globals.sessionStorage, globals.FormData, globals.crypto)(props);
+
+test('late zone confirmation does not hide a failed save of the edited report draft', () =>
+  scenario(mount, assert.equal, true));
+test('late zone confirmation replaces the blocked-submit notice after a successful draft save', () =>
+  scenario(mount, assert.equal, false));

@@ -21,6 +21,8 @@ export function mountReportDraft({
   let actor = null;
   let revision = 0;
   let unconfirmedZone = null;
+  let showingSaveFailure = false;
+  const saveFailed = 'Браузер не дозволив зберегти чернетку.';
   const zoneRequired = 'Зону чернетки ще не підтверджено. Дочекайтеся завантаження або виберіть доступну зону.';
 
   function key(scope = project.value) {
@@ -43,7 +45,8 @@ export function mountReportDraft({
     return null;
   }
 
-  function sync(message = '') {
+  function sync(message = '', saveFailure = false) {
+    showingSaveFailure = saveFailure;
     const exists = Boolean(read());
     save.disabled = !key();
     restore.hidden = remove.hidden = !exists;
@@ -135,7 +138,7 @@ export function mountReportDraft({
       revision++;
       sync('Чернетку збережено в цій вкладці без розцінок і файлів.');
     } catch {
-      sync('Браузер не дозволив зберегти чернетку.');
+      sync(saveFailed, true);
     }
   };
 
@@ -168,18 +171,18 @@ export function mountReportDraft({
       return;
     }
 
-    const loadingZone = 'Чернетку відновлено. Завантажуємо зону.';
-    sync(loadingZone);
+    sync('Чернетку відновлено. Завантажуємо зону.');
     await loadZones().catch(() => {});
     if (unconfirmedZone !== pending || key() !== id) return;
+    const preserveSaveError = showingSaveFailure;
     if (!hasSavedZone()) {
-      if (status.textContent === loadingZone) sync(zoneRequired);
+      if (!preserveSaveError) sync(zoneRequired);
       return;
     }
     zone.value = pending.value;
     unconfirmedZone = null;
-    // Keep feedback from a newer action, particularly a failed explicit save.
-    if (status.textContent === loadingZone) sync('Зону чернетки підтверджено. Перевірте дані перед поданням.');
+    // A zone read must not mask an explicit storage failure.
+    if (!preserveSaveError) sync('Зону чернетки підтверджено. Перевірте дані перед поданням.');
   };
 
   remove.onclick = () => { revision++; complete(); };
