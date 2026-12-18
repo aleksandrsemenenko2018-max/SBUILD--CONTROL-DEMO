@@ -4,8 +4,8 @@ const { join } = require('node:path');
 const { test } = require('node:test');
 const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
 
-function fixture(secondPage = false) {
-  const commands = 'BT /F1 12 Tf 40 150 Td (Painting 12 m2) Tj ET';
+function fixture(secondPage = false, line = 'Painting 12 m2') {
+  const commands = 'BT /F1 12 Tf 40 150 Td (' + line + ') Tj ET';
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -839,4 +839,44 @@ test('a replacement PDF cannot discard reviewed estimate rows before a successfu
    assert.equal(await label.inputValue(),'Збережений вручну рядок');
    flow.assertClean();
  }finally{await flow.context.close();await browser.close();}
+});
+
+test('a reference-only replacement PDF shows its source page without changing the draft or enabling AI', async () => {
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>undefined);
+  try {
+    const {page}=flow;
+    await openPdfComponent(page,`
+      <section id="pdfClassification"><form><select name="project"></select>
+        <div data-classification-lines></div><input name="consent" type="checkbox"><button>Classify</button>
+      </form><p role="status"></p></section>
+      <script type="module">
+      import {mountPlanClassification} from '/modules/pdf-estimate-ui.js';
+      window.aiCalls=0;
+      window.readEvents=0;
+      document.querySelector('#pdf').addEventListener('sbuild:pdf-read',()=>window.readEvents++);
+      mountPlanClassification(()=>{window.aiCalls++; throw Error('Unexpected AI call');})([{id:'A',name:'A'}]);
+      window.referenceTestReady=true;
+      </script>`);
+    await page.waitForFunction(()=>window.referenceTestReady);
+    await page.locator('#addPdfEstimateRow').click();
+    const field=key=>page.getByLabel(key+' · 1',{exact:true});
+    await field('Назва').fill('Збережений вручну рядок');
+    await field('Обсяг').fill('9.75');
+    await field('Погодити позицію').check();
+    await page.locator('#pdf').setInputFiles({name:'notes.pdf',mimeType:'application/pdf',
+      buffer:fixture(false,'Finish area reference only 18 m2')});
+    await page.locator('#analysePdf').click();
+    await page.locator('#pdfEstimateStatus').filter({hasText:'Однозначних обсягів не знайдено.'}).waitFor();
+    assert.match(await page.locator('#pdfEstimateReferences').textContent(),/^С\. 1 · .*Finish area reference only 18 m2$/u);
+    assert.equal(await field('Назва').count(),1);
+    assert.equal(await field('Назва').inputValue(),'Збережений вручну рядок');
+    assert.equal(await field('Обсяг').inputValue(),'9.75');
+    assert.equal(await field('Погодити позицію').isChecked(),true);
+    assert.equal(await page.locator('[data-classification-lines] input').count(),0);
+    assert.equal(await page.locator('#pdfClassification button').isDisabled(),true);
+    assert.deepEqual(await page.evaluate(()=>[window.readEvents,window.aiCalls]),[0,0]);
+    assert.ok(!flow.seen.some(({method})=>['POST','PUT','PATCH','DELETE'].includes(method)));
+    flow.assertClean();
+  } finally { await flow.context.close(); await browser.close(); }
 });

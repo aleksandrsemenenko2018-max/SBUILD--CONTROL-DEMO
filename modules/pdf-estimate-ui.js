@@ -238,7 +238,11 @@ analyse.addEventListener('click', async () => {
     const result = estimateCandidates(pages);
     const noItems = pages.some(page => page.rows.length) ? 'pdfNoQuantities' : 'pdfNoText';
     if (rows.length) {
-      if (!result.candidates.length) { statusUi().text(status,noItems); return; }
+      if (!result.candidates.length) {
+        references.textContent = result.references.map(describeEstimateReference).join('\n');
+        statusUi().text(status,noItems);
+        return;
+      }
       const language = getAppLanguage(status.ownerDocument)?.language ?? 'uk';
       if (!window.confirm(translateAppText(language,'estimateAnalysis.replacePdf'))) {
         statusUi().text(status,'pdfDraftKept');
