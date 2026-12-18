@@ -49,6 +49,7 @@ export function mountPlanAnalysisCaps(db, panel, getActor) {
       const row = Array.isArray(data) && data.length === 1 ? data[0] : null;
       if (error || !row || !isCap(row.deployment_cap, 30) || !isCap(row.actor_cap, 3) ||
           !isCount(row.deployment_reserved) || !isCount(row.actor_reserved) ||
+          Number(row.actor_reserved) > Number(row.deployment_reserved) ||
           (settings && (row.deployment_cap !== settings.p_deployment_cap || row.actor_cap !== settings.p_actor_cap))) {
         throw error || new Error();
       }
