@@ -29,7 +29,7 @@ test('a delayed photo acknowledgement cannot clear a replacement draft after cha
   project.value='B';report.value='report-B';project.value='A';report.value='report-A';
   form.elements.photo.files=[replacement];form.fields={stage:'after',note:'нова нотатка'};
   msg.textContent='нове фото ще не надіслано';
-  resolve({error:null});
+  resolve({data:'00000000-0000-4000-8000-000000000091',error:null});
   await pending;
   assert.equal(writes[0].p_report_id,'report-A');
   assert.equal(writes[0].p_note,'старе фото');
@@ -39,9 +39,45 @@ test('a delayed photo acknowledgement cannot clear a replacement draft after cha
   assert.equal(msg.textContent,'нове фото ще не надіслано');
   const current=submit();
   await Promise.resolve();
-  resolve({error:null});
+  resolve({data:'00000000-0000-4000-8000-000000000091',error:null});
   await current;
   assert.equal(writes[1].p_note,'нова нотатка');
   assert.equal(form.resets,1);
+  assert.match(msg.textContent,/^Фото збережено/);
+});
+
+test('ordinary photo registration waits for a confirmed ID and explicit retry reuses one path',async()=>{
+  const selected={type:'image/png',size:8};
+  const form={elements:{photo:{files:[selected]}},fields:{stage:'after',note:'синтетичне фото'},button:{},resets:0,
+    querySelector(){return this.button;},reset(){this.resets++;this.elements.photo.files=[];this.fields={};}};
+  const project={value:'A'},report={value:'report-A'},msg={textContent:''},stored=[],registered=new Set(),writes=[];
+  const e=id=>({photoUploadForm:form,photoProject:project,photoReport:report})[id];
+  const formData=class {constructor(x){this.fields=x.fields;}get(key){return this.fields[key]??null;}};
+  let serial=0,reads=0;
+  const sb={storage:{from:()=>({upload:async path=>{stored.push(path);return {error:null};}})},
+    async rpc(_name,args){
+      writes.push(args);
+      registered.add(args.p_storage_path);
+      return {data:writes.length===1?null:'00000000-0000-4000-8000-000000000091',error:null};
+    }};
+  new Function('e','FormData','crypto','sb','msg','loadPhotos',`
+    const user={id:'actor'},authEpoch=1,reports=[{id:'report-A'}],photoSubjects=new Set();
+    let pendingPhoto=null;
+    ${source}
+  `)(e,formData,{randomUUID:()=>String(++serial)},sb,msg,async()=>{reads++;msg.textContent='список';});
+  const submit=()=>form.onsubmit({preventDefault(){},currentTarget:form});
+  await submit();
+  assert.match(msg.textContent,/Сервер не підтвердив запис фото/);
+  assert.doesNotMatch(msg.textContent,/Фото збережено/);
+  assert.equal(form.resets,0);
+  assert.equal(form.elements.photo.files[0],selected);
+  assert.equal(reads,0);
+  assert.equal(writes.length,1);
+  await submit();
+  assert.deepEqual(writes[1],writes[0]);
+  assert.equal(stored.length,1);
+  assert.equal(registered.size,1);
+  assert.equal(form.resets,1);
+  assert.equal(reads,1);
   assert.match(msg.textContent,/^Фото збережено/);
 });

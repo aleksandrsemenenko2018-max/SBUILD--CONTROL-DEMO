@@ -552,6 +552,7 @@ test('worker can view report photos and cannot change their approval requirement
 });
 
 test('worker uploads an allowed photo once and retries its report registration', async () => {
+  const confirmedPhotoId = '00000000-0000-4000-8000-000000000091';
   const registerPath = '/rest/v1/rpc/sbuild_register_work_photo_v2';
   const objectPrefix = '/storage/v1/object/sbuild-work-photos/';
   const picture = Buffer.from(
@@ -572,7 +573,7 @@ test('worker uploads an allowed photo once and retries its report registration',
       assert.match(path, new RegExp('^' + projectId + '/' + reportId + '/[0-9a-f-]{36}\\.png$'));
       assert.match(contentType, /^multipart\/form-data/);
       assert.ok(rawBody.includes(picture));
-      return { json: { Key: 'sbuild-work-photos/' + path, Id: 'mock-photo-id' } };
+      return { json: { Key: 'sbuild-work-photos/' + path, Id: confirmedPhotoId } };
     }
     if (method === 'POST' && pathname === registerPath) {
       registrations.push(body);
@@ -581,7 +582,7 @@ test('worker uploads an allowed photo once and retries its report registration',
       assert.equal(body.p_note, '');
       assert.equal(body.p_subject, 'electrical_wiring');
       if (registrations.length === 1) return { status: 503, json: { message: 'Повторіть збереження' } };
-      photo = { id: 'mock-photo-id', stage: body.p_stage, evidence_subject: body.p_subject, storage_path: body.p_storage_path };
+      photo = { id: confirmedPhotoId, stage: body.p_stage, evidence_subject: body.p_subject, storage_path: body.p_storage_path };
       return { json: photo.id };
     }
     if (pathname.startsWith('/storage/v1/object/sign/sbuild-work-photos/')) {
@@ -589,14 +590,14 @@ test('worker uploads an allowed photo once and retries its report registration',
       if (method === 'GET') return { contentType: 'image/png', body: picture };
     }
     if (pathname.endsWith('/sbuild_private_work_photo_context')) {
-      assert.equal(searchParams.get('p_photo_id'), 'mock-photo-id');
-      return { json: [{ photo_id: 'mock-photo-id', project_id: projectId, report_id: reportId,
+      assert.equal(searchParams.get('p_photo_id'), confirmedPhotoId);
+      return { json: [{ photo_id: confirmedPhotoId, project_id: projectId, report_id: reportId,
         room_name: 'Кімната 1', assignment_title: 'Монтаж' }] };
     }
     if (pathname.endsWith('/sbuild_work_photo_measurements')) return { json: measurements };
     if (pathname.endsWith('/sbuild_record_work_photo_measurement')) {
       measurementWrites += 1;
-      assert.equal(body.p_photo_id, 'mock-photo-id');
+      assert.equal(body.p_photo_id, confirmedPhotoId);
       assert.equal(body.p_value, 2.125);
       assert.equal(body.p_unit, 'm');
       measurements.push({ photo_id: body.p_photo_id, label: body.p_label, value: body.p_value, unit: body.p_unit });

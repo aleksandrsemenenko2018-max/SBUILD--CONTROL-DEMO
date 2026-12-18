@@ -23,18 +23,29 @@ export function bindPdfPagePreview({
   const ui = localizedUi(status.ownerDocument, 'pdfPreview');
   let selection = 0;
   let activeRender;
+  let busy = false;
+  const setBusy = (value) => {
+    busy = value;
+    if (value && button.ownerDocument.activeElement === button) {
+      button.setAttribute('aria-disabled', 'true');
+    } else {
+      button.removeAttribute('aria-disabled');
+      button.disabled = value;
+    }
+  };
   const clear = () => {
     selection++;
     activeRender?.cancel();
     output.replaceChildren();
     onClear();
     ui.clear(status);
-    button.disabled = false;
+    setBusy(false);
   };
   input.addEventListener('change', clear);
   number.addEventListener('input', clear);
 
   button.addEventListener('click', async () => {
+    if (busy) return;
     clear();
     const current = selection;
     const pageNumber = number.valueAsNumber;
@@ -42,7 +53,7 @@ export function bindPdfPagePreview({
       ui.text(status, 'invalid');
       return;
     }
-    button.disabled = true;
+    setBusy(true);
     ui.text(status, 'loading');
     const file = getFile();
     let loading;
@@ -83,7 +94,7 @@ export function bindPdfPagePreview({
       if (current === selection) ui.plain(status, error.message);
     } finally {
       if (render === activeRender) activeRender = undefined;
-      if (current === selection) button.disabled = false;
+      if (current === selection) setBusy(false);
       await loading?.destroy().catch(() => {});
     }
   });

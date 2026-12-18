@@ -3914,12 +3914,16 @@ e("photoUploadForm").onsubmit=async ev=>{
    if(!selected())return;
    if(error){if(matchesDraft(submitted))msg.textContent=error.message;return}
   }
-  const {error}=await sb.rpc(subject?"sbuild_register_work_photo_v2":"sbuild_register_work_photo",{
+  const {data,error}=await sb.rpc(subject?"sbuild_register_work_photo_v2":"sbuild_register_work_photo",{
    p_report_id:rid,p_storage_path:path,p_stage:stage,p_note:note,...(subject?{p_subject:subject}:{})
   });
-  if(!error&&pendingPhoto?.path===path)pendingPhoto=null;
+  const confirmed=!error&&typeof data==="string"&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu.test(data);
+  if(confirmed&&pendingPhoto?.path===path)pendingPhoto=null;
   if(!matchesDraft(submitted))return;
-  if(error){msg.textContent="Фото завантажено. Спробуйте ще раз зберегти запис: "+error.message;return}
+  if(!confirmed){
+   msg.textContent="Фото завантажено. Спробуйте ще раз зберегти запис: "+(error?.message||"Сервер не підтвердив запис фото.");
+   return;
+  }
   form.reset();
   const cleared=draftFields();
   await loadPhotos();

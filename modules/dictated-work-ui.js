@@ -241,6 +241,11 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
     if (current(ticket.scope) && message) text(status,message);
   }
 
+  function interruptAudio(ticket) {
+    stopAudio(ticket,'interrupted');
+    try { ticket.recognizer?.abort(); } catch {}
+  }
+
   start.onclick = async () => {
     sync();
     if (!current(context) || audio || application) return;
@@ -289,10 +294,7 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
         transcript.value = combined;
         emptyPreview();
       };
-      recognizer.onerror = () => {
-        stopAudio(ticket,'interrupted');
-        try { recognizer.abort(); } catch {}
-      };
+      recognizer.onerror = () => interruptAudio(ticket);
       recognizer.onend = () => stopAudio(ticket,'ended');
       recognizer.start();
       if (!available()) return;
@@ -308,8 +310,9 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
       stopAudio(audio,'probeCancelled');
       return;
     }
+    const ticket = audio;
     stop.disabled = true;
-    try { audio.recognizer.stop(); } catch { clearAudio(); }
+    try { ticket.recognizer.stop(); } catch { interruptAudio(ticket); }
   };
 
   // Text fields in a parent report form must not trigger that form's implicit submission.
