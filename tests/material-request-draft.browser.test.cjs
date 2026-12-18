@@ -77,10 +77,13 @@ test('requires consent to stage calculator output and a separate submit for proc
     await projectZone.selectOption(zone.id);
     await request.getByRole('button', { name: 'Надіслати заявку' }).click();
     await page.locator('#matStatus').filter({ hasText: 'Заявку створено' }).waitFor();
-    assert.deepEqual(submissions, [{
+    assert.equal(submissions.length,1);
+    const {id,...requestData}=submissions[0];
+    assert.match(id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    assert.deepEqual(requestData, {
       project_id: project.id, zone_id: zone.id, work_type: 'Оздоблення',
       material_name: 'Штукатурка', unit: 'міш.', quantity: 1, requested_by: user.id, status: 'requested'
-    }]);
+    });
     const kind = calculator.locator('[name="kind"]');
     const mode = page.locator('#materialCalculatorRequestMode');
     const result = page.locator('#materialCalculatorResult');

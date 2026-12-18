@@ -92,3 +92,25 @@ test('availability never reports partial preview or non-JSON and empty health re
     ]);
   }
 });
+
+test('preview outage HTML with a commented-out login form is not healthy', async () => {
+  const ref = 'abcdefghijklmnopqrst';
+  const result = await checkStagingAvailability({
+    preview: 'https://preview.example.invalid/private/app.html',
+    project: 'https://' + ref + '.supabase.co',
+    publishableKey: 'sb_publishable_synthetic_test_key_12345',
+    request: async url => {
+      if (url.pathname.endsWith('app.html')) return new Response(
+        '<h1>Maintenance</h1><!-- <form id="login"></form> -->',
+        {headers: {'content-type': 'text/html'}},
+      );
+      if (url.pathname.endsWith('sbuild-config.json')) return Response.json({supabase_project: ref});
+      return Response.json({version: 'synthetic'});
+    },
+  });
+  assert.deepEqual(result, [
+    {module: 'preview', code: 'UNEXPECTED_RESPONSE'},
+    {module: 'staging_config', code: 'OK'},
+    {module: 'supabase_auth', code: 'OK'},
+  ]);
+});

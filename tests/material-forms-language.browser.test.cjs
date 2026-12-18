@@ -8,9 +8,10 @@ test('mobile material forms translate accessible labels and feedback without cha
   const root=join(__dirname,'..');
   const app=await readFile(join(root,'app.html'),'utf8');
   const dict=await readFile(join(root,'modules/app-language.js'));
+  const submission=await readFile(join(root,'modules/material-request-submission.js'));
   const start=app.indexOf('<details id="sbuildMaterials">');
   const end=app.indexOf('<h3>Інші витрати</h3>',start);
-  const handler=app.slice(app.indexOf('e("matRequestForm").onsubmit'),app.indexOf('e("matBudgetForm").onsubmit'));
+  const handler=app.slice(app.indexOf('const submitMaterialRequest=createMaterialRequestSubmission(sb);'),app.indexOf('e("matBudgetForm").onsubmit'));
   const declarations=app.split('\n').filter(line=>/^(?:let materialRequestVisit=|const (?:pendingMaterialRequests|materialRequestKey)=)/.test(line)).join('\n');
   assert.equal(declarations.split('\n').length,3);
   const presentation=app.split('\n').filter(line=>/^const (?:writeMaterialStatus|translateMaterialStatus)=/.test(line)).join('\n');
@@ -24,12 +25,16 @@ test('mobile material forms translate accessible labels and feedback without cha
    const picker='<select data-app-language><option value="uk">Українська</option><option value="en">English</option><option value="ru">Русский</option></select>';
    const forms=app.slice(start,end).replace('id="sbuildMaterials"','id="sbuildMaterials" open')+
       '<p id="matStatus" role="status"></p></div></details>';
-   await page.setContent('<!doctype html><html><head><style>'+css+'</style></head><body>'+picker+forms+'</body></html>');
-   await page.evaluate(async ({dictionary,handler,presentation,declarations})=>{
+   const url='https://material-forms.example.invalid/';
+   await page.route(url+'**', route=>route.fulfill({contentType:'text/html; charset=utf-8',
+     body:'<!doctype html><html><head><style>'+css+'</style></head><body>'+picker+forms+'</body></html>'}));
+   await page.goto(url);
+   await page.evaluate(async ({dictionary,submission,handler,presentation,declarations})=>{
      const {mountAppLanguage}=await import(dictionary);
+     const {createMaterialRequestSubmission}=await import(submission);
      const i18n=mountAppLanguage({storage:null});
      const e=id=>document.getElementById(id),m=e('matStatus');
-     const displayedProject='project-a',user={id:'worker-a'},authEpoch=1;
+     const displayedProject='project-a',user={id:'worker-a'},authEpoch=1,profile={role:'worker'};
      const load=async()=>{};
      e('matProject').add(new Option('Об’єкт QA','project-a'));
      e('matZone').add(new Option('',''));
@@ -40,7 +45,7 @@ test('mobile material forms translate accessible labels and feedback without cha
      const sb={from(table){return {insert(data){window.sent.push({table,data});return Promise.resolve({error:null})}}}};
      const createInventoryOperation=()=>async ({payload})=>{window.sent.push({payload});return {error:null}};
      eval(presentation+'\n'+declarations+'\n'+handler);
-   },{dictionary:'data:text/javascript;base64,'+dict.toString('base64'),handler,presentation,declarations});
+   },{dictionary:'data:text/javascript;base64,'+dict.toString('base64'),submission:'data:text/javascript;base64,'+submission.toString('base64'),handler,presentation,declarations});
    const request=page.locator('#matRequestForm');
    const move=page.locator('#matMoveForm');
    const status=page.locator('#matStatus');
@@ -74,7 +79,9 @@ test('mobile material forms translate accessible labels and feedback without cha
    await move.getByRole('button',{name:'Записать движение'}).click();
    await page.getByText('Движение сохранено',{exact:true}).waitFor();
    const sent=await page.evaluate(()=>window.sent);
-   assert.deepEqual(sent[0],{table:'sbuild_material_requests',data:{project_id:'project-a',zone_id:'zone-a',work_type:'Стіна QA',material_name:'Цегла QA',unit:'шт',quantity:2.5,requested_by:'worker-a',status:'requested'}});
+   const {id,...requestData}=sent[0].data;
+   assert.match(id,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+   assert.deepEqual({...sent[0],data:requestData},{table:'sbuild_material_requests',data:{project_id:'project-a',zone_id:'zone-a',work_type:'Стіна QA',material_name:'Цегла QA',unit:'шт',quantity:2.5,requested_by:'worker-a',status:'requested'}});
    assert.equal(sent.length,2);
    assert.equal(sent[1].payload.p_kind,'transfer');
    assert.equal(sent[1].payload.p_quantity,1.25);
