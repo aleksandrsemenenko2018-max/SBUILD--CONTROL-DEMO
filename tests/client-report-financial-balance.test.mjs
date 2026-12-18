@@ -13,7 +13,14 @@ test('exports the frozen ledger balance without adding the report total a second
     transport_cents: '99999'
   });
   assert.equal(report.financialBalance.at(-1).cents, -801);
-  assert.equal(clientReportXlsxRows(report).at(-1)[9], -8.01);
+  const rows = clientReportXlsxRows(report);
+  const frozen = rows.findIndex(row => row[5] === 'Залишок за фінансовим журналом');
+  const charge = rows.findIndex(row => String(row[5]).endsWith(' · Погоджена позиція'));
+  assert.ok(frozen > 0 && charge > frozen);
+  assert.equal(rows.filter(row => row[5] === 'Залишок за фінансовим журналом').length, 1);
+  assert.equal(rows[frozen][9], -8.01);
+  assert.equal(rows[frozen][8], '');
+  assert.equal(rows[charge][8], 100);
   const csv = clientReportCsv(report);
   assert.match(csv, /"Залишок за фінансовим журналом","","","","-8\.01"/);
   assert.doesNotMatch(csv, /99999|transport/);

@@ -738,11 +738,26 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     assert.match(locationSheet, /<c r="C3"><v>12500\.01<\/v><\/c>/u);
     assert.doesNotMatch(locationSheet, /12510\.51|Погоджена доплата|PRIVATE|9999/u);
     assert.equal(sheet.split(label).length, 2);
-    assert.match(sheet, /<c r="I2"><v>12500\.01<\/v><\/c>/);
-    assert.match(sheet, /Погоджена доплата/);
-    assert.match(sheet, /<v>12510\.51<\/v>/);
-    assert.match(sheet, /<v>11010\.51<\/v>/);
-    assert.match(sheet, /Ґрунтовка/);
+    const exportRows = [...sheet.matchAll(/<row r="(\d+)">([\s\S]*?)<\/row>/g)]
+      .map(([, line, xml]) => ({line:Number(line),xml}));
+    function rowWith(text) {
+      const matches=exportRows.filter(row=>row.xml.includes(text));
+      assert.equal(matches.length,1,'one workbook row for '+text);
+      return matches[0];
+    }
+    const operation=rowWith(label), payable=rowWith('Разом до оплати');
+    const frozenBalance=rowWith('Залишок за фінансовим журналом'), planRow=rowWith('Ґрунтовка');
+    const chargeRow=rowWith('Погоджена доплата');
+    assert.ok(frozenBalance.line < operation.line && operation.line < chargeRow.line &&
+      chargeRow.line < payable.line && payable.line < planRow.line);
+    assert.equal(exportRows.find(row => /<c r="I\d+"><v>/.test(row.xml)).line,operation.line);
+    assert.ok(operation.xml.includes('<c r="G'+operation.line+'"><v>100</v></c>'));
+    assert.ok(operation.xml.includes('<c r="I'+operation.line+'"><v>12500.01</v></c>'));
+    assert.ok(chargeRow.xml.includes('<c r="I'+chargeRow.line+'"><v>10.5</v></c>'));
+    assert.ok(payable.xml.includes('<c r="J'+payable.line+'"><f>ROUND(SUM(I'+operation.line+':I'+
+      (payable.line-1)+'),2)</f><v>12510.51</v></c>'));
+    assert.ok(frozenBalance.xml.includes('<c r="J'+frozenBalance.line+'"><v>11010.51</v></c>'));
+    assert.ok(!/<c r="I\d+"><v>/.test(planRow.xml));
     assert.doesNotMatch(sheet, /9999|PRIVATE/);
 
     await page.locator('#clientWeek').fill('2026-11-30');
