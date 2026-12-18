@@ -2472,7 +2472,9 @@ let privateDrawingRooms=[];
 let privateDrawingScopeKey="";
 let storedDrawingProject=null;
 let storedDrawing=null;
+let nativePdfSelection=0;
 $("pdf").addEventListener("change",()=>{
+  nativePdfSelection++;
   storedDrawingProject=null;
   storedDrawing=null;
   $("drawingOpenedName").textContent="";
@@ -2553,7 +2555,9 @@ document.addEventListener("sbuild:projects-loaded",schedulePrivateDrawings);
 $("openPdfNative").onclick=async()=>{
   const file=getSelectedPdf();
   if(!file)return status("Оберіть PDF");
-  try{await openPdfPreview(file,$("page").value)}catch(error){status(error.message)}
+  const epoch=authEpoch, selection=nativePdfSelection;
+  const current=()=>epoch===authEpoch&&selection===nativePdfSelection&&getSelectedPdf()===file;
+  try{await openPdfPreview(file,$("page").value,current)}catch(error){if(current())status(error.message)}
 };
 $("loadApprovals").onclick=async()=>{const {data,error}=await sb.functions.invoke("sbuild-approvals",{body:{action:"list"}});if(error||data?.error)return err(error||data.error);$("approvalList").replaceChildren(...(data.requests||[]).map(r=>{const d=document.createElement("div");d.className="item";const t=document.createElement("span");t.textContent=r.requested_name+" · "+r.requested_role+" ";d.append(t);for(const [action,label] of [["approve","Підтвердити"],["reject","Відхилити"]]){const b=document.createElement("button");b.textContent=label;b.onclick=async()=>{const {data,error}=await sb.functions.invoke("sbuild-approvals",{body:{action,user_id:r.user_id}});if(error||data?.error)return err(error||data.error);status("Заявку опрацьовано");$("loadApprovals").click()};d.append(b)}return d}))};
 

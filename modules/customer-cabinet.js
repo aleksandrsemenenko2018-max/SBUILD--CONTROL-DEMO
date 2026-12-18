@@ -144,6 +144,7 @@ export function mountCustomerCabinet({ db, panel, getActor, getEpoch = () => nul
           image.loading = 'lazy';
           image.src = src;
           image.alt = 'Прихована робота · ' + date;
+          getAppLanguage(panel.ownerDocument)?.setLabel(image, 'customer.hiddenWorkCaption', { date });
           image.style.maxWidth = '100%';
           item.append(image, caption);
           archiveList.append(item);

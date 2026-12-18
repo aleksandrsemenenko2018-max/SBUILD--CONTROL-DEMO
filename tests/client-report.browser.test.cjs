@@ -1090,6 +1090,17 @@ test('customer opens only shared weekly reports and refresh clears a revoked sha
     const sharedCopy = cabinet.getByRole('img', { name: 'Прихована робота · 2026-11-29' });
     await sharedCopy.waitFor();
     assert.match(await sharedCopy.getAttribute('src'), /^blob:/);
+    const sharedSrc = await sharedCopy.getAttribute('src');
+    const archiveLanguage = page.locator('[data-app-language]');
+    const archiveReads = () => flow.seen.filter(request => request.pathname.endsWith('/sbuild_customer_hidden_work_archive')).length;
+    const readsBeforeLanguageSwitch = archiveReads();
+    await archiveLanguage.selectOption('en');
+    assert.equal(await cabinet.getByRole('img', { name: 'Concealed work · 2026-11-29' }).getAttribute('src'), sharedSrc);
+    await archiveLanguage.selectOption('ru');
+    assert.equal(await cabinet.getByRole('img', { name: 'Скрытая работа · 2026-11-29' }).getAttribute('src'), sharedSrc);
+    await archiveLanguage.selectOption('uk');
+    assert.equal(await sharedCopy.getAttribute('src'), sharedSrc);
+    assert.equal(archiveReads(), readsBeforeLanguageSwitch);
     assert.equal(await page.locator('#workspace').isVisible(), false);
     assert.equal(await cabinet.getByRole('combobox', { name: 'Об’єкт' }).locator('option').count(), 2);
     await cabinet.getByRole('combobox', { name: 'Об’єкт' }).selectOption(another);
