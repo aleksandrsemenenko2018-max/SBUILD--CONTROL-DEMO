@@ -51,3 +51,42 @@ test('private recovery requires the exact versioned script as usable HTTPS JavaS
  assert.ok(calls.includes(recovery+'?v=2'));
  assert.ok(calls.every(path=>!path.includes('auth/')));
 });
+
+test('artifact-only report distinguishes an omitted recovery pair, a missing module and a verified pair',async()=>{
+ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const gitSha='1'.repeat(40), preview='https://fixture-only.example.invalid';
+ const authOrigin='https://abcdefghijklmnopqrst.supabase.co';
+ const publishableKey='sb_publishable_local_fixture_recovery', module='modules/password-recovery.js';
+ const page="<!doctype html><script type='module'>\nimport { mountPasswordRecovery } from './modules/password-recovery.js?v=2';\n</script>";
+ for(const [extras,state,ok] of [
+  [{},'not-in-artifact',true],
+  [{[module]:'export const stable=1;'},'not-verified',true],
+  [{'password-reset.html':page},'not-verified',false],
+  [{'password-reset.html':page,[module]:'export const stable=1;'},'pinned-pair-verified',true],
+ ]){
+  const files={
+   'app.html':'<!doctype html><!-- '+authOrigin+' '+publishableKey+' -->',
+   'sbuild-config.json':'{}','manifest.webmanifest':'{}','service-worker.js':'/* fixture */',...extras,
+  };
+  const manifestBytes=Buffer.from(JSON.stringify({version:1,sourceSha:gitSha,files:Object.entries(files).map(([path,body])=>({
+   path,bytes:Buffer.byteLength(body),sha256:hash(body),
+  }))}));
+  const input={preview:preview+'/app.html',authOrigin,syntheticOnly:true,gitSha,publishableKey,
+   expectedManifestSha256:hash(manifestBytes),expectedAppSha256:hash(files['app.html'])};
+  const calls=[];
+  const result=await preflightPrivateAcceptance(input,{manifestBytes,artifactOnly:true,async request(url){
+   assert.equal(url.origin,preview);
+   const path=url.pathname.slice(1);
+   calls.push(path+url.search);
+   if(path==='sbuild-build-manifest.json')return new Response(manifestBytes);
+   assert.ok(Object.hasOwn(files,path));
+   return new Response(files[path],{headers:{'content-type':path.endsWith('.js')?'text/javascript':path.endsWith('.html')?'text/html':'text/plain'}});
+  }});
+  assert.equal(result.code,ok?'PINNED_ARTIFACT_VERIFIED':'RECOVERY_IMPORT_NOT_PINNED');
+  assert.equal(result.recoveryArtifact,state);
+  assert.equal(result.artifactVerified===true,ok);
+  assert.equal(result.ready,false);
+  assert.equal(result.acceptanceGranted,false);
+  assert.equal(calls.includes(module+'?v=2'),state==='pinned-pair-verified');
+ }
+});

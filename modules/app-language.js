@@ -1216,6 +1216,7 @@ const translations = Object.freeze({
   "shipmentUi.unconfirmed": ["Не вдалося підтвердити запис. Повторіть спробу.", "Не удалось подтвердить запись. Повторите попытку.", "Could not confirm the record. Try again."],
   "estimateAnalysis.materialAdded": ["Розрахунок матеріалу додано. Перевірте та погодьте позицію.", "Расчёт материала добавлен. Проверьте и согласуйте позицию.", "Material calculation added. Review and approve the line."],
   "estimateAnalysis.importSize": ["Оберіть CSV або XLSX до 2 МБ.", "Выберите CSV или XLSX до 2 МБ.", "Choose a CSV or XLSX file up to 2 MB."],
+  "estimateAnalysis.importSkipped": ["Пропущено записів: {count} (№ {message}).", "Пропущено записей: {count} (№ {message}).", "Skipped records: {count} (Nos. {message})."],
   "estimateAnalysis.imported": ["Імпортовано позицій: {count}. Перевірте типи, обсяги й погодження.{skipped}", "Импортировано позиций: {count}. Проверьте типы, объёмы и согласование.{skipped}", "Imported lines: {count}. Review types, quantities and approvals.{skipped}"],
   "estimateAnalysis.pdfSize": ["Оберіть PDF до 20 МБ.", "Выберите PDF до 20 МБ.", "Choose a PDF file up to 20 MB."],
   "estimateAnalysis.readingPdf": ["Читаємо текст PDF…", "Читаем текст PDF…", "Reading PDF text…"],

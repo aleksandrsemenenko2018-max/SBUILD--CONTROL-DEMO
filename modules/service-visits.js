@@ -37,6 +37,8 @@ export function mountServiceVisits({ sb, panel, getState }) {
   let sequence = 0;
   let current;
   let rosterScope;
+  let draftRevision=0;
+  form.addEventListener('input',()=>{draftRevision++;});
   const pendingVisits = new Map();
   const closingVisits = new Map();
   const closeKey = (actor, projectId, visitId) => JSON.stringify([actor, projectId, visitId]);
@@ -211,7 +213,10 @@ export function mountServiceVisits({ sb, panel, getState }) {
   enable.onclick = () => write(enable, 'sbuild_enable_service_project', { p_project_id: project.value });
   form.onsubmit = event => {
     event.preventDefault();
-    const values = Object.fromEntries(new FormData(form));
+    const revision = draftRevision;
+    const submitted = new FormData(form);
+    const fingerprint = JSON.stringify([...submitted]);
+    const values = Object.fromEntries(submitted);
     const params = {
       p_project_id: project.value, p_specialist_id: values.specialist,
       p_title: values.title.trim(), p_scheduled_on: values.date
@@ -222,7 +227,7 @@ export function mountServiceVisits({ sb, panel, getState }) {
       ...params, p_visit_id: pendingVisits.get(key)
     }, () => {
       pendingVisits.delete(key);
-      form.reset();
+      if (draftRevision === revision && JSON.stringify([...new FormData(form)]) === fingerprint) form.reset();
     });
   };
   const changeSelection = () => {

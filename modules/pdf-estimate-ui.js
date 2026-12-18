@@ -203,9 +203,12 @@ csvImport.addEventListener('click', async () => {
     resetPdfEstimate();
     rows.push(...imported.rows);
     drawRows();
-    const skipped = imported.issues.length
-      ? ' Пропущено записів: ' + imported.issues.length + ' (№ ' + imported.issues.slice(0, 12).join(', ') + ').' : '';
-    statusUi().text(status,'imported',{count:imported.rows.length,skipped});
+    statusUi().text(status,'imported',translate=>({
+      count:imported.rows.length,
+      skipped:imported.issues.length ? ' '+translate('estimateAnalysis.importSkipped',{
+        count:imported.issues.length,message:imported.issues.slice(0, 12).join(', '),
+      }) : '',
+    }));
   } catch (error) {
     if (current === csvVersion && priorSelection === selection) {
       statusUi().plain(status,error.message);

@@ -217,3 +217,30 @@ test('report replacement asks in the active language before a populated draft ca
   assert.equal(prompts.length, 1);
   i18n.destroy();
 });
+
+
+test('mixed estimate import announces the full rejected count and the same line numbers in all languages',()=>{
+  const source=readFileSync(new URL('../modules/pdf-estimate-ui.js', import.meta.url),'utf8');
+  const handler=source.match(/^csvImport\.addEventListener\('click'.*?(?=^function disposePdfRead)/ms)?.[0];
+  const output=handler?.match(/^    drawRows\(\);\n([^\r]+?statusUi\(\)\.text\(status,'imported',.*?)(?=^  \} catch \(error\))/ms)?.[1];
+  assert.ok(output);
+  const status=element({}, {role:'status'});
+  const {document}=documentFixture([status]);
+  const language=mountAppLanguage({document});
+  const issues=Array.from({length:14},(_,index)=>index+2);
+  const imported={rows:[{label:'Valid',quantity:12}],issues};
+  new Function('status','statusUi','imported',output)(status,()=>localizedUi(document,'estimateAnalysis'),imported);
+  for(const [locale,accepted,skipped] of [
+    ['uk','Імпортовано позицій: 1','Пропущено записів: 14 (№ '],
+    ['ru','Импортировано позиций: 1','Пропущено записей: 14 (№ '],
+    ['en','Imported lines: 1','Skipped records: 14 (Nos. '],
+  ]){
+    language.setLanguage(locale);
+    assert.ok(status.textContent.startsWith(accepted));
+    assert.ok(status.textContent.endsWith(skipped+issues.slice(0,12).join(', ')+').'));
+    assert.equal(status.role,'status');
+  }
+  assert.deepEqual(imported.rows,[{label:'Valid',quantity:12}]);
+  assert.deepEqual(imported.issues,Array.from({length:14},(_,index)=>index+2));
+  language.destroy();
+});

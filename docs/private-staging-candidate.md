@@ -52,4 +52,7 @@ recorded app and manifest hashes, exact Git SHA, staging publishable key and
 `syntheticOnly: true` in the config. Omit `fixtures` and `schemaEvidence`;
 do not enable role smoke. This mode requests only the pinned preview files,
 not Auth or backend health, and returns `PINNED_ARTIFACT_VERIFIED` with
-`ready: false`. It verifies the package, not database readiness or acceptance.
+`ready: false`. Its `recoveryArtifact` field distinguishes a verified pinned
+page and versioned module (`pinned-pair-verified`) from an omitted pair
+(`not-in-artifact`) or an incomplete pair (`not-verified`). This describes
+package contents, not the reset flow, database readiness or acceptance.

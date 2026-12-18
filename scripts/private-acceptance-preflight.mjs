@@ -22,6 +22,7 @@ const contentType=headers=>(headers.get('content-type')??'').split(';',1)[0].tri
 const baselineFiles=['app.html','sbuild-config.json','service-worker.js','manifest.webmanifest'];
 const mainGates=['signIn','workReport','customerReport','procurement','estimateReview'];
 const blocked=code=>({ready:false,code,roles:[],acceptanceGranted:false,externalMessaging:false,productionApproved:false});
+const recoveryBlocked=code=>({...blocked(code),recoveryArtifact:'not-verified'});
 const checkoutConfig=JSON.parse(await readFile(new URL('../sbuild-config.json',import.meta.url),'utf8'));
 const productionRef=checkoutConfig.supabase_project;
 
@@ -135,7 +136,7 @@ export async function preflightPrivateAcceptance(raw, {
           // The recovery build has one fixed, versioned import. Do not follow
           // arbitrary query strings present in the HTML or in other modules.
           recoveryRequested=content.split(/\r?\n/u).some(line=>line.trim()===recoveryImport);
-          if(!recoveryRequested||!declaredFiles.has(recoveryModule))return blocked('RECOVERY_IMPORT_NOT_PINNED');
+          if(!recoveryRequested||!declaredFiles.has(recoveryModule))return recoveryBlocked('RECOVERY_IMPORT_NOT_PINNED');
         }
         if(file.path==='app.html'){
           if(!content.includes(auth.origin)||!content.includes(raw.publishableKey))throw Error('auth-binding');
@@ -157,16 +158,18 @@ export async function preflightPrivateAcceptance(raw, {
 
   if(recoveryRequested){
     const pinned=files.find(file=>file.path===recoveryModule);
-    if(!javascriptMime.test(scriptTypes.get(recoveryModule)??''))return blocked('RECOVERY_IMPORT_UNUSABLE_MIME');
+    if(!javascriptMime.test(scriptTypes.get(recoveryModule)??''))return recoveryBlocked('RECOVERY_IMPORT_UNUSABLE_MIME');
     const versionedUrl=new URL(recoveryModule+'?v=2',preview);
     try{
       const record=await getPinned(request,versionedUrl,pinned);
-      if(!javascriptMime.test(contentType(record.headers)))return blocked('RECOVERY_IMPORT_UNUSABLE_MIME');
-    }catch{return blocked('RECOVERY_IMPORT_NOT_MATCHED');}
+      if(!javascriptMime.test(contentType(record.headers)))return recoveryBlocked('RECOVERY_IMPORT_UNUSABLE_MIME');
+    }catch{return recoveryBlocked('RECOVERY_IMPORT_NOT_MATCHED');}
   }
 
   if(artifactOnly)return { ...blocked('PINNED_ARTIFACT_VERIFIED'),
-    artifactVerified:true,gitSha:raw.gitSha,verifiedFiles:files.length };
+    artifactVerified:true,gitSha:raw.gitSha,verifiedFiles:files.length,
+    recoveryArtifact:recoveryRequested?'pinned-pair-verified':
+      declaredFiles.has(recoveryModule)?'not-verified':'not-in-artifact' };
 
   // Reuse the availability checks without a second request for pinned assets.
   const availability=await checkStagingAvailability({
