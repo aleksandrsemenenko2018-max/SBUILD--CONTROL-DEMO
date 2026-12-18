@@ -848,6 +848,7 @@ const translations = Object.freeze({
   'workPhotos.before': ["До початку","До начала","Before work"],
   'workPhotos.during': ["У процесі","В процессе","During work"],
   'workPhotos.after': ["Після завершення","После завершения","After work"],
+  'clientPrint.photoRecheckBeforeClose': ['Повторна перевірка перед закриттям', 'Повторная проверка перед закрытием', 'Recheck before closure'],
   'workPhotos.beforeClose': ["Прихована робота перед закриттям","Скрытая работа до закрытия","Concealed work before closure"],
   'workPhotos.file': ["Фото","Фото","Photo"],
   'workPhotos.subject': ["Що зафіксовано","Что зафиксировано","What does the photo show?"],

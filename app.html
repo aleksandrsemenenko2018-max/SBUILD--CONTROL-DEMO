@@ -4209,7 +4209,7 @@ function addClientPhoto(photo,work,caption,version){
    message.textContent="";
    include.onchange=()=>{
     const previous=selectedPhotos.get(work.id)||[];
-    const next=include.checked?[...previous,{src,caption}]:previous.filter(x=>x.src!==src);
+    const next=include.checked?[...previous,{src,caption,stage:photo.stage}]:previous.filter(x=>x.src!==src);
     selectedPhotos.set(work.id,next);
     clientPhotoVersion++;
     renderClientPreview();

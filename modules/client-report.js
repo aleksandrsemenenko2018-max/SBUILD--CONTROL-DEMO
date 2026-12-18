@@ -165,8 +165,14 @@ const photoCaptions = new Map([
   ['hidden_recheck', 'Повторна перевірка перед закриттям']
 ]);
 
-export function clientPhotoCaption(stage) {
-  return photoCaptions.get(stage);
+const photoCaptionKeys = new Map([
+  ['before', 'workPhotos.before'], ['after', 'workPhotos.after'],
+  ['hidden_before_close', 'workPhotos.beforeClose'], ['hidden_recheck', 'clientPrint.photoRecheckBeforeClose']
+]);
+
+export function clientPhotoCaption(stage, locale = 'uk') {
+  const caption = photoCaptions.get(stage);
+  return caption && locale !== 'uk' ? translateAppText(locale, photoCaptionKeys.get(stage)) : caption;
 }
 
 export function canAttachClientPhoto(projectId, photo) {
@@ -254,7 +260,8 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
         ui('p','workAmountLine',translate=>({date:row.date,quantity:row.quantity,unit:row.unit,
           message:row.subtotal===null ? translate(token('noPrice')) : amount.format(row.subtotal / 100)}))
       );
-      for (const { src, caption } of selectedPhotos.get(row.id) ?? []) {
+      for (const { src, caption: originalCaption, stage } of selectedPhotos.get(row.id) ?? []) {
+        const caption = clientPhotoCaption(stage, locale) ?? originalCaption;
         const figure = make('figure');
         const image = make('img');
         image.src = src;
