@@ -219,6 +219,28 @@ test('report replacement asks in the active language before a populated draft ca
 });
 
 
+test('PDF page and reopen controls switch language without changing the chosen page', () => {
+  const markup=readFileSync(new URL('../app.html', import.meta.url),'utf8');
+  const output=markup.match(/<label>(?:(?!<\/label>).)*<input id="page"[^>]*><\/label><button id="openPdf"[^>]*>[^<]*<\/button><button id="openPdfNative"[^>]*>[^<]*<\/button>/s)?.[0];
+  assert.ok(output);
+  const markers=[...output.matchAll(/data-i18n="(pdfPreview\.[a-zA-Z]+)"/g)];
+  const labels=markers.map(m=>element({'data-i18n':m[1]}));
+  assert.equal(labels.length,3);
+  const page=element({}, {value:'7'}), {document}=documentFixture([...labels,page]);
+  const i18n=mountAppLanguage({document});
+  for (const [locale,names] of [
+    ['uk',['Номер сторінки','Відкрити сторінку','Відкрити PDF в окремому вікні']],
+    ['ru',['Номер страницы','Открыть страницу','Открыть PDF в отдельном окне']],
+    ['en',['Page number','Open page','Open PDF in a separate window']],
+  ]) {
+    i18n.setLanguage(locale);
+    assert.deepEqual(labels.map(node=>node.textContent),names);
+    assert.equal(page.value,'7');
+  }
+  i18n.destroy();
+});
+
+
 test('mixed estimate import announces the full rejected count and the same line numbers in all languages',()=>{
   const source=readFileSync(new URL('../modules/pdf-estimate-ui.js', import.meta.url),'utf8');
   const handler=source.match(/^csvImport\.addEventListener\('click'.*?(?=^function disposePdfRead)/ms)?.[0];

@@ -43,6 +43,19 @@ Even `PREFLIGHT_READY` grants no acceptance or production approval. The
 uses one loopback TLS listener with synthetic fixture routes. It does not
 authenticate to private Supabase, run any HTTPS load or deploy the candidate.
 
+### Record signup confirmation and password recovery separately (№340/341/344)
+
+The role smoke checks sign-in to existing synthetic accounts, not signup,
+confirmation or recovery. Record `isolated-auth-confirmation` separately with
+the exact Git SHA, artifact SHA-256 and a dated private evidence reference.
+That record must point to the pinned manifest and its verified app/recovery
+routes (including the versioned recovery module), plus the authorized
+operator's check of the test Auth origin, synthetic account controls and
+app/confirmation/recovery redirect allowlist. Record the functional outcome
+separately; static verification or a role sign-in alone is not a pass.
+Do not record passwords, keys, tokens, recovery links or email addresses.
+Mark an unexecuted journey `not-run`, or `blocked` if a prerequisite is missing.
+
 ### Verify only the private static package
 
 For a scoped review such as the estimate draft, set

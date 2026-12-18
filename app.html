@@ -1456,7 +1456,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label>Загалом за 24 години<input type="number" name="deployment" min="0" max="30" step="1" required></label>
 <label>На обліковий запис за 24 години<input type="number" name="personal" min="0" max="3" step="1" required></label>
 <button type="submit">Зберегти ліміти аналізу</button></form><p role="status"></p>
-</details><label>PDF<input id="pdf" type="file" accept="application/pdf"></label><label>Номер сторінки<input id="page" type="number" value="1" min="1"></label><button id="openPdf">Відкрити сторінку</button><button id="openPdfNative" type="button">Відкрити PDF в окремому вікні</button><p id="drawingOpenedName"></p><p id="drawingPageStatus" role="status"></p><div id="drawingPagePreview"></div><section id="drawingPageRemarks" hidden></section><details class="sbuild-department-fold">
+</details><label>PDF<input id="pdf" type="file" accept="application/pdf"></label><label><span data-i18n="pdfPreview.pageNumber">Номер сторінки</span><input id="page" type="number" value="1" min="1"></label><button id="openPdf" data-i18n="pdfPreview.openPage">Відкрити сторінку</button><button id="openPdfNative" type="button" data-i18n="pdfPreview.openWindow">Відкрити PDF в окремому вікні</button><p id="drawingOpenedName"></p><p id="drawingPageStatus" role="status"></p><div id="drawingPagePreview"></div><section id="drawingPageRemarks" hidden></section><details class="sbuild-department-fold">
 <summary>Попередній кошторис із PDF</summary>
 <p class="muted">Текст і таблиці обробляються в браузері. Перевірте обсяги за кресленням, введіть розцінки та погодьте потрібні рядки.</p>
 <div class="grid"><button type="button" id="analysePdf">Прочитати PDF</button><button type="button" id="addPdfEstimateRow">Додати позицію</button></div>
@@ -3398,10 +3398,13 @@ e("matBudgetForm").onsubmit=async ev=>{ev.preventDefault();if(profile?.role!=="o
 e("matExpenseForm").onsubmit=async ev=>{
  ev.preventDefault();
  const form=ev.currentTarget, data=new FormData(form), actor=user?.id, project=e("matProject").value;
- const current=()=>actor===user?.id&&project===e("matProject").value&&hasPrivateExpenseAccess();
+ const visit=materialRequestVisit,epoch=authEpoch;
+ const current=()=>actor===user?.id&&epoch===authEpoch&&visit===materialRequestVisit&&
+  project===e("matProject").value&&hasPrivateExpenseAccess();
  const button=form.querySelector("button");
  if(!actor||!project||!current()||button.disabled)return;
  const file=data.get("receiptFile"), type=data.get("document_type");
+ const submitted=JSON.stringify([...data]),selectedFile=form.elements.receiptFile.files[0];
  if(!file?.size&&type!=="receipt"){writeMaterialStatus("Додайте файл рахунка або накладної.");return}
  button.disabled=true;
  try{
@@ -3413,8 +3416,11 @@ e("matExpenseForm").onsubmit=async ev=>{
    ...(file?.size&&type!=="receipt"?{document_type:type}:{})
   });
   if(!current())return;
-  writeMaterialStatus(result.error?.message||"Витрату збережено");
-  if(!result.error){form.reset();await load()}
+  if(result.error){writeMaterialStatus(result.error.message||"Не вдалося підтвердити витрату.");return}
+  const sameDraft=JSON.stringify([...new FormData(form)])===submitted&&form.elements.receiptFile.files[0]===selectedFile;
+  if(sameDraft)form.reset();
+  writeMaterialStatus(sameDraft?"Витрату збережено":"Витрату збережено. Нову чернетку не надіслано.");
+  await load();
  }catch(error){if(current())writeMaterialStatus(error.message)}
  finally{button.disabled=false}
 };
