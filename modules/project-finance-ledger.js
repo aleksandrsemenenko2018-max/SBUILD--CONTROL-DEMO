@@ -261,7 +261,11 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
       const kind = data.get('kind');
       const description = data.get('description').trim();
       if (!kindLabels.has(kind) || kind === 'reversal') throw new Error('Оберіть тип операції.');
-      if (!description) throw new Error('Додайте опис операції.');
+      if (!description) {
+        plain(status,'Додайте опис операції.');
+        form.elements.description.focus();
+        return;
+      }
       if (kind === 'customer_payment' && fxCodes.has(paymentCurrency?.value)) {
         const quote = selectedFx.get(quoteSelect.value);
         const day = data.get('occurredOn');

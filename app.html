@@ -1781,7 +1781,7 @@ projects=data||[];updateDashboard();document.dispatchEvent(new Event("sbuild:pro
   refresh:()=>loadProjects(),
   isCurrent:()=>actor===user?.id&&epoch===authEpoch&&profile?.active&&profile.role==="owner"
  });
-}list.append(card)}filterProjectCards();for(const id of ["reportProject","inviteProject"]){const select=$(id),previous=select.value;select.querySelectorAll("option[data-project]").forEach(x=>x.remove());projects.forEach(p=>{const option=new Option(p.name,p.id);option.dataset.project="1";select.append(option)});if(projects.some(p=>p.id===previous))select.value=previous;else if(id==="reportProject"&&previous)select.dispatchEvent(new Event("change"))}}
+}list.append(card)}filterProjectCards();for(const id of ["reportProject","inviteProject"]){const select=$(id),previous=select.value;select.querySelectorAll("option[data-project]").forEach(x=>x.remove());projects.forEach(p=>{const option=new Option(p.name,p.id);option.dataset.project="1";select.append(option)});if(projects.some(p=>p.id===previous))select.value=previous;else if(previous)select.dispatchEvent(new Event("change",{bubbles:id==="inviteProject"}))}}
 function appendWorkReportReturnControls(row,report,manager){
   const actor=user?.id;
   const eligible=Object.hasOwn(report,"return_reason");

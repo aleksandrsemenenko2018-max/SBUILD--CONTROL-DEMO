@@ -564,6 +564,12 @@ export function renderMaterialReference(root) {
   const photo = scan.querySelector('input[type="file"]');
   let scanVersion = 0;
   let photoOwnsResult = false;
+  codeForm.addEventListener('input', event => {
+    if (event.target !== codeForm.elements.code) return;
+    scanVersion++;
+    photoOwnsResult = false;
+    status.replaceChildren();
+  });
   codeForm.addEventListener('submit', event => {
     event.preventDefault();
     scanVersion++;

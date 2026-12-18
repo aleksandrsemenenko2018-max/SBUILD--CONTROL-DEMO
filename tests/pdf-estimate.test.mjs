@@ -386,3 +386,14 @@ test('written negative PDF deductions do not become positive estimate rows', () 
   assert.deepEqual(candidates.map(row=>[row.label,row.quantity]),[['Фарбування',5]]);
   assert.deepEqual(references.map(row=>[row.page,row.source,row.reason]),lines.slice(0,3).map(source=>[7,source,'number']));
 });
+
+test('slash-separated free-text measurements stay evidence without changing explicit quantity columns', () => {
+  const lines=['Painting 12 m2 / 2 m2','Облицювання 12 м² / 2 м','Ґрунтування 5 м²'];
+  const {candidates,references}=estimateCandidates([
+    {page:8,lines},
+    {page:9,lines:['Назва | Unit | Quantity | Price','Trim 12 m2 / 2 m2 | м² | 7 | 20']}
+  ]);
+  assert.deepEqual(candidates.map(row=>[row.label,row.quantity]),[['Ґрунтування',5],['Trim 12 m2 / 2 m2',7]]);
+  assert.deepEqual(references.map(row=>[row.page,row.source,row.reason]),
+    lines.slice(0,2).map(source=>[8,source,'number']));
+});

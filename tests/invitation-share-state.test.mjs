@@ -111,3 +111,58 @@ async function verifyRoleChangeInvalidatesInvite(app, assert) {
 test('returning to the original project after changing invitation role cannot publish the old response', async () => {
   await verifyRoleChangeInvalidatesInvite(readFileSync(new URL('../app.html', import.meta.url), 'utf8'), assert);
 });
+
+async function verifyInviteScopeOnProjectRefresh(app, assert) {
+  const inviteStart = app.indexOf('let inviteCreateSequence=0;');
+  const inviteEnd = app.indexOf('$("redeemForm").onsubmit=', inviteStart);
+  const marker = 'for(const id of ["reportProject","inviteProject"])';
+  const refreshStart = app.indexOf(marker);
+  const refreshEnd = app.indexOf('\n', refreshStart);
+  assert.ok(inviteStart >= 0 && inviteEnd > inviteStart && refreshStart >= 0 && refreshEnd > refreshStart);
+  const invite = app.slice(inviteStart,inviteEnd);
+  // The last closing brace belongs to the enclosing project list renderer.
+  const scopeRefresh = app.slice(refreshStart,refreshEnd).slice(0,-1);
+  const hidden = new Set(['hidden']);
+  const inviteForm = {};
+  const inviteProject = {
+    value: 'project-a',
+    querySelectorAll: () => [{remove() { inviteProject.value = ''; }}],
+    append() {},
+    dispatchEvent: event => { if(event.type === 'change' && event.bubbles) inviteForm.onchange(event); },
+  };
+  const nodes = {
+    inviteForm, inviteProject,
+    reportProject: {value:'',querySelectorAll:()=>[],append(){}},
+    inviteLink: {value:''}, inviteResult: {textContent:''},
+    inviteShare: {classList:{add:key=>hidden.add(key),remove:key=>hidden.delete(key)}},
+    copyInvite:{}, sendTelegram:{},
+  };
+  const requests = [];
+  const sb = {functions:{async invoke(_name, args) {
+    requests.push(args.body);
+    return {data:{code:'SYNTHETIC',token:'mock-project-a'}};
+  }}};
+  const harness = new Function('$','sb','status','err','location','FormData','Option','Event',`
+    ${invite}
+    return {refresh:projects=>{${scopeRefresh}}};
+  `)(
+    id=>nodes[id],sb,()=>{},e=>assert.fail(String(e)),
+    {origin:'https://example.invalid',pathname:'/app.html'},
+    class {get(key){return key==='role'?'worker':null;}},
+    class {dataset={};},class {constructor(type, options){this.type=type;this.bubbles=options?.bubbles;}},
+  );
+  await inviteForm.onsubmit({preventDefault(){},target:inviteForm});
+  assert.equal(nodes.inviteLink.value,'https://example.invalid/app.html#invite=mock-project-a');
+  harness.refresh([{id:'project-a',name:'A'},{id:'project-b',name:'B'}]);
+  assert.equal(nodes.inviteLink.value,'https://example.invalid/app.html#invite=mock-project-a');
+  harness.refresh([{id:'project-b',name:'B'}]);
+  assert.equal(inviteProject.value,'');
+  assert.equal(nodes.inviteLink.value,'');
+  assert.equal(nodes.inviteResult.textContent,'');
+  assert.equal(hidden.has('hidden'),true);
+  assert.deepEqual(requests,[{action:'create',role:'worker',project_id:'project-a'}]);
+}
+
+test('a refreshed project list clears the invitation preview if its selected project disappears',async()=>{
+  await verifyInviteScopeOnProjectRefresh(readFileSync(new URL('../app.html',import.meta.url),'utf8'),assert);
+});

@@ -135,6 +135,9 @@ const comparisonQuantity = new RegExp(
 // measures are printed; they may be a base/height or bounding dimensions.
 const nonrectangularArea = /(?:^|[^\p{L}])(?:трикутн\p{L}*|треугольн\p{L}*|triangle|triangular)(?!\p{L})/iu;
 
+const competingQuantities = new RegExp(
+  number + '\\s*' + unit + '\\s*/\\s*' + number + '\\s*' + unit + '$', 'iu');
+
 function positionedTableCells(row, layout) {
   const cells = Array.from({ length: layout.spatialColumnCount }, () => []);
   for (const block of row.blocks) {
@@ -250,7 +253,7 @@ export function estimateCandidates(pages) {
       // quantity column is needed to keep its amount unambiguous.
       const ambiguousNumber = !!freeMatch && trailingNumericToken.test(freeMatch[1].trim()) &&
         !labelledQuantity.test(line);
-      const qualified = !tableMatch && (qualifiedQuantity.test(line) || comparisonQuantity.test(line));
+      const qualified = !tableMatch && (qualifiedQuantity.test(line) || comparisonQuantity.test(line) || competingQuantities.test(line));
       const match = tableMatch ?? (ambiguousNumber || qualified ? null : freeMatch);
       const rect = coordinates ? null : rectangleRow.exec(line);
       const nonrectangular = rect && nonrectangularArea.test(rect[1]);
