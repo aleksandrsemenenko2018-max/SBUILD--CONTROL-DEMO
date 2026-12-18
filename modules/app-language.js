@@ -1416,6 +1416,7 @@ const translations = Object.freeze({
   'companyLedger.to': ['До', 'По', 'To'],
   'companyLedger.show': ['Показати операції компанії', 'Показать операции компании', 'Show company transactions'],
   'companyLedger.loading': ['Завантажуємо проведені операції…', 'Загружаем проведённые операции…', 'Loading posted transactions…'],
+  'companyLedger.reversalRefresh': ['Після сторно дані змінилися. Натисніть «Показати операції компанії».', 'После сторнирования данные изменились. Нажмите «Показать операции компании».', 'A reversal changed the data. Select “Show company transactions” to refresh.'],
   'companyLedger.empty': ['У вибраному періоді немає проведених операцій.', 'В выбранном периоде нет проведённых операций.', 'There are no posted transactions in this period.'],
   'companyLedger.error': ['Не вдалося звірити проведені операції або вибраний період.', 'Не удалось сверить проведённые операции или выбранный период.', 'Could not verify posted transactions or the selected period.'],
   'companyLedger.caption': ['Операції за журналом компанії, UAH', 'Операции по журналу компании, UAH', 'Company ledger transactions, UAH'],

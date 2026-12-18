@@ -54,7 +54,7 @@ function today() {
   return todayInKyiv();
 }
 
-export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
+export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId, onConfirmedReversal = () => {}) {
   const panel = document.getElementById('projectLedger');
   const language=getAppLanguage(panel.ownerDocument);
   const local=(node,key,params)=>{
@@ -149,10 +149,11 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId) {
     local(status,'saving');
     try {
       const method = input.p_currency ? 'sbuild_record_foreign_customer_payment' : 'sbuild_record_project_finance_entry';
-      const { error } = await supabase.rpc(method, { p_id: operation, ...input });
+      const { data, error } = await supabase.rpc(method, { p_id: operation, ...input });
       if (error) throw error;
       pending.delete(signature);
       if (version !== revision) return;
+      if (input.p_kind === 'reversal' && data === operation && hasOwnerAccess()) onConfirmedReversal();
       if (input.p_kind !== 'reversal') {
         form.elements.amount.value = '';
         form.elements.description.value = '';

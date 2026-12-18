@@ -4526,7 +4526,7 @@ const workerProductionFinance=mountWorkerProductionFinance({
    ?{actor:user.id,projectId}:null;
  }
 });
-const ledger=mountProjectLedger(sb,()=>Boolean(user&&profile?.active&&profile.role==="owner"),()=>e("controlProject").value);
+const ledger=mountProjectLedger(sb,()=>Boolean(user&&profile?.active&&profile.role==="owner"),()=>e("controlProject").value,companyRecordedLedger.invalidate);
 const transportTrips=mountProjectTransportTrips({
  sb,panel:e("projectTransportTrips"),getState:()=>({user,profile,projects}),getProjectId:()=>e("controlProject").value
 });

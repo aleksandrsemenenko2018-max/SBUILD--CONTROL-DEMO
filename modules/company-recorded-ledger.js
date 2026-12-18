@@ -130,5 +130,9 @@ export function mountCompanyRecordedLedger(db, panel, getActor) {
   panel.ontoggle = () => {
     if (!panel.open) clearPeriod();
   };
-  return { sync };
+  return { sync, invalidate() {
+    if (!panel.open || !owner || getActor() !== owner) return;
+    clearPeriod();
+    text(status, 'companyLedger.reversalRefresh');
+  } };
 }
