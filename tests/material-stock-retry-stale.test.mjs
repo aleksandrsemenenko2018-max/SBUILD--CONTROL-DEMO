@@ -5,13 +5,14 @@ import { test } from 'node:test';
 test('a rejected old stock read cannot report failure after retrying the same project', async () => {
   const app=await readFile(new URL('../app.html',import.meta.url),'utf8');
   const load=app.slice(app.indexOf('async function load(refreshCustodyPanel=true){'),app.indexOf('async function uploadReceipt('));
+  const bindings=app.split('\n').find(line=>line.startsWith('let version=0, displayedProject=null,'));
   const reload=app.split('\n').find(line=>line.startsWith('e("matReload").onclick='));
-  assert.ok(load.includes('sbuild_inventory_balances')&&reload);
+  assert.ok(load.includes('sbuild_inventory_balances')&&reload&&bindings);
   const statuses=[], requests=[];
   const mount=new Function('statuses','requests',`
    const user={id:'synthetic-worker'},authEpoch=1,profile={role:'worker',active:true};
    const projects=[{id:'a'},{id:'b'}], pendingMaterialRequests=new Set();
-   let version=0, displayedProject=null, interruptedMaterialZone=null, custodyRequests=[];
+   ${bindings}
    const materialRequestKey=(...parts)=>JSON.stringify(parts);
    const nodes=new Map();
    function e(id) {
