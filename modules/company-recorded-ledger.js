@@ -130,9 +130,12 @@ export function mountCompanyRecordedLedger(db, panel, getActor) {
   panel.ontoggle = () => {
     if (!panel.open) clearPeriod();
   };
-  return { sync, invalidate() {
+  return { sync, invalidate({ kind, occurredOn }) {
     if (!panel.open || !owner || getActor() !== owner) return;
+    const reversal = kind === 'reversal';
+    if (!reversal && (!/^\d{4}-\d{2}-\d{2}$/.test(occurredOn) ||
+      occurredOn < form.elements.from.value || occurredOn > form.elements.to.value)) return;
     clearPeriod();
-    text(status, 'companyLedger.reversalRefresh');
+    text(status, reversal ? 'companyLedger.reversalRefresh' : 'companyLedger.entryRefresh');
   } };
 }

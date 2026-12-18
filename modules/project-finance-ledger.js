@@ -54,7 +54,7 @@ function today() {
   return todayInKyiv();
 }
 
-export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId, onConfirmedReversal = () => {}) {
+export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId, onConfirmedEntry = () => {}) {
   const panel = document.getElementById('projectLedger');
   const language=getAppLanguage(panel.ownerDocument);
   const local=(node,key,params)=>{
@@ -153,7 +153,9 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId, onCon
       if (error) throw error;
       pending.delete(signature);
       if (version !== revision) return;
-      if (input.p_kind === 'reversal' && data === operation && hasOwnerAccess()) onConfirmedReversal();
+      if (data === operation && hasOwnerAccess()) {
+        onConfirmedEntry({ kind: input.p_kind, occurredOn: input.p_occurred_on });
+      }
       if (input.p_kind !== 'reversal') {
         form.elements.amount.value = '';
         form.elements.description.value = '';

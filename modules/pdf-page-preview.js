@@ -4,7 +4,6 @@ import { pdfPreviewBlob } from './upload-safety.js';
 import { loadPdfJs } from './local-pdfjs.js';
 
 async function loadLocalPdf(file) {
-  if (!file || file.size > 20 * 1024 * 1024) throw new Error('Оберіть PDF до 20 МБ.');
   const blob = await pdfPreviewBlob(file);
   const pdfjs = await loadPdfJs();
   return { loading: pdfjs.getDocument({
@@ -59,6 +58,10 @@ export function bindPdfPagePreview({
     let loading;
     let render;
     try {
+      if (!file || file.size > 20 * 1024 * 1024) {
+        ui.text(status, 'fileSize');
+        return;
+      }
       ({ loading } = await loadLocalPdf(file));
       const pdf = await loading.promise;
       if (current !== selection) return;

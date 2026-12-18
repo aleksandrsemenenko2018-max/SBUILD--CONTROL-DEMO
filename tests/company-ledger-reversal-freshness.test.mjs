@@ -115,3 +115,85 @@ function nodes(){
   for(const x of [...Object.values(els),company])x.ownerDocument=doc;
   return {doc,company,companyForm,companyResult,companyStatus,projectHistory};
 }
+
+test('confirmed new payment invalidates only an affected company period', async () => {
+  const source=readFileSync(new URL('../app.html',import.meta.url),'utf8');
+  const wiring=source.split('\n').find(line=>line.startsWith('const ledger=mountProjectLedger('));
+  const fixture=nodes();
+  const oldDocument=globalThis.document,oldOption=globalThis.Option,oldFormData=globalThis.FormData;
+  globalThis.document=fixture.doc;
+  globalThis.Option=function Option(text,value){ Object.assign(this,{textContent:text,value}); };
+  globalThis.FormData=function FormData(form){this.get=key=>form.elements[key].value;};
+  let companyReads=0,posted='2500',result='error';
+  const companyRow=()=>({project_id:'project-a',project_name:'Fixture',currency:'UAH',
+    charged_cents:'10000',paid_cents:posted,advance_cents:'0',refunded_cents:'0',transport_cents:'0'});
+  const calls=[];
+  const db={
+    from() {
+      return {select(){return this;},eq(){return this;},order(){return this;},
+        async maybeSingle(){return {data:companyRow()};}, async range(){return {data:[]};}};
+    },
+    async rpc(name,params) {
+      if(name==='sbuild_owner_company_ledger_period') {
+        companyReads++;
+        assert.deepEqual(params,{p_from:'2026-12-01',p_to:'2026-12-31'});
+        return {data:[companyRow()]};
+      }
+      assert.equal(name,'sbuild_record_project_finance_entry');
+      assert.equal(params.p_kind,'customer_payment');
+      calls.push(params.p_occurred_on);
+      if(result==='error') return {error:{message:'Synthetic unconfirmed write'}};
+      if(result==='noId') return {data:null};
+      if(params.p_occurred_on==='2026-12-31') posted='3000';
+      return {data:params.p_id};
+    },
+  };
+  try {
+    const company=mountCompanyRecordedLedger(db,fixture.company,()=> 'owner');
+    company.sync();
+    fixture.company.open=true;
+    const project=Function('mountProjectLedger','sb','user','profile','e','companyRecordedLedger',
+      wiring+'\nreturn ledger;')(mountProjectLedger,db,{id:'owner'},{active:true,role:'owner'},
+      ()=>({value:'project-a'}),company);
+    await project.load();
+    const {from,to}=fixture.companyForm.elements;
+    from.value='2026-12-01';to.value='2026-12-31';
+    const event={preventDefault(){}};
+    await fixture.companyForm.onsubmit(event);
+    const initial=fixture.companyResult.children[0];
+    const form=fixture.doc.getElementById('projectLedgerForm');
+    const settle=()=>new Promise(resolve=>setImmediate(resolve));
+    const save=async day=>{
+      form.elements.kind.value='customer_payment';
+      form.elements.amount.value='5.00';
+      form.elements.occurredOn.value=day;
+      form.elements.description.value='Synthetic payment';
+      form.onsubmit(event);
+      await settle();
+    };
+    await save('2026-12-31');
+    assert.equal(fixture.companyResult.children[0],initial);
+    assert.equal(fixture.companyStatus.textContent,'');
+    result='noId';
+    await save('2026-12-31');
+    assert.equal(fixture.companyResult.children[0],initial);
+    assert.equal(fixture.companyStatus.textContent,'');
+    result='confirmed';
+    await save('2027-01-01');
+    assert.equal(fixture.companyResult.children[0],initial);
+    assert.equal(fixture.companyStatus.textContent,'');
+
+    await save('2026-12-31');
+    assert.deepEqual(calls,['2026-12-31','2026-12-31','2027-01-01','2026-12-31']);
+    assert.equal(companyReads,1);
+    assert.equal(fixture.companyResult.children.length,0);
+    assert.match(fixture.companyStatus.textContent,/Дані журналу змінилися/u);
+
+    await fixture.companyForm.onsubmit(event);
+    const body=fixture.companyResult.children[0].children[2];
+    assert.match(body.children[0].children[2].textContent,/^30,00/u);
+    assert.equal(fixture.companyStatus.textContent,'');
+  } finally {
+    globalThis.document=oldDocument;globalThis.Option=oldOption;globalThis.FormData=oldFormData;
+  }
+});

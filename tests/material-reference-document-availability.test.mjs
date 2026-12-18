@@ -49,6 +49,17 @@ function assertDocumentAvailability(renderMaterialReference, mountAppLanguage, a
     ['Технічний лист','https://knauf.com/api/download-center/v1/assets/c33ccbf3-c6e3-4ac0-ae50-cb19caddda4c?country=ua&download=true'],
   ]);
   assert.equal(hasMissing(polymer),false);
+  for (const [name, url] of [
+    ['Ceresit CT 16 Quartzcontact ·', 'https://datasheets.tdx.henkel.com/CERESIT-CT-16-uk_UA.pdf'],
+    ['Ceresit CT 19 Бетонконтакт ·', 'https://datasheets.tdx.henkel.com/CERESIT-CT-19-uk_UA.pdf'],
+  ]) {
+    const entry = card(name);
+    const [page, sheet] = entry.children.filter(node=>node?.tag==='a');
+    assert.equal(page.textContent,'Сторінка виробника');
+    assert.equal(sheet?.textContent,'Технічний лист');
+    assert.equal(sheet.href,url);
+    assert.equal(hasMissing(entry),false);
+  }
   assert.equal(hasMissing(card('Knauf Rotband ·')),false);
   assert.equal(hasMissing(card('Mapei Topcem Pronto ·')),false);
 }
