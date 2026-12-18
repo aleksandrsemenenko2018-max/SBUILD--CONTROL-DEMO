@@ -52,6 +52,7 @@ function assertDocumentAvailability(renderMaterialReference, mountAppLanguage, a
   for (const [name, url] of [
     ['Ceresit CT 16 Quartzcontact ·', 'https://datasheets.tdx.henkel.com/CERESIT-CT-16-uk_UA.pdf'],
     ['Ceresit CT 19 Бетонконтакт ·', 'https://datasheets.tdx.henkel.com/CERESIT-CT-19-uk_UA.pdf'],
+    ['Ceresit CT 48 Silicone Self Clean ·', 'https://datasheets.tdx.henkel.com/CERESIT-CT-48-uk_UA.pdf'],
   ]) {
     const entry = card(name);
     const [page, sheet] = entry.children.filter(node=>node?.tag==='a');
