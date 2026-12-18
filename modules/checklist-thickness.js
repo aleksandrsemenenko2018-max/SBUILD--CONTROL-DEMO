@@ -20,6 +20,8 @@ export function mountChecklistThickness(db, container, { checklist, items, canEd
   const table = 'sbuild_quality_thickness_rules';
   let revision = 0;
   let busy = false;
+  const measurementDrafts = new Map();
+  let mountedMeasurement;
   function field(form, name, label, type) {
     const caption = make('label', label);
     const input = make('input');
@@ -44,6 +46,7 @@ export function mountChecklistThickness(db, container, { checklist, items, canEd
     const editable = canEdit && !items[stepNumber - 1]?.done;
     const scope = { p_checklist_id: checklist.id, p_step_number: stepNumber };
     status.textContent = 'Завантаження замірів…';
+    mountedMeasurement = undefined;
     work.replaceChildren();
     try {
       const rule = await db.from(table).select('min_mm,max_mm,project_reference')
@@ -52,6 +55,7 @@ export function mountChecklistThickness(db, container, { checklist, items, canEd
       if (rule.error) throw rule.error;
       const form = make('form');
       let send;
+      let measured;
       if (rule.data) {
         const { min_mm, max_mm, project_reference } = rule.data;
         work.append(make('p', 'Допуск: ' + min_mm + '–' + max_mm + ' мм · ' + project_reference));
@@ -65,7 +69,12 @@ export function mountChecklistThickness(db, container, { checklist, items, canEd
             (measured >= Number(min_mm) && measured <= Number(max_mm) ? 'у межах допуску' : 'поза допуском')));
         }
         if (editable) {
-          const measured = field(form, 'measured', 'Виміряна товщина, мм', 'number');
+          measured = field(form, 'measured', 'Виміряна товщина, мм', 'number');
+          measured.value = measurementDrafts.get(stepNumber)?.value ?? '';
+          mountedMeasurement = { stepNumber, input: measured, valid };
+          measured.addEventListener('input', () => {
+            if (valid()) measurementDrafts.set(stepNumber, { value: measured.value });
+          });
           send = () => db.rpc('sbuild_record_checklist_thickness', { ...scope, p_measured_mm: measured.valueAsNumber });
           form.append(make('button', 'Записати замір'));
         }
@@ -87,13 +96,24 @@ export function mountChecklistThickness(db, container, { checklist, items, canEd
         if (!valid() || busy) return;
         busy = true;
         form.querySelector('button').disabled = true;
+        const submitted = measured ? measurementDrafts.get(stepNumber) : undefined;
         try {
           const result = await send();
-          if (!valid()) return;
           if (result.error || typeof result.data !== 'boolean' || (!rule.data && result.data !== true)) {
             throw result.error || new Error('Сервер не підтвердив запис.');
           }
-          await load(result.data ? 'Збережено.' : 'Замір поза допуском збережено. Крок ще не можна завершити.');
+          const message = result.data ? 'Збережено.' : 'Замір поза допуском збережено. Крок ще не можна завершити.';
+          if (measured && submitted && measurementDrafts.get(stepNumber) === submitted) {
+            measurementDrafts.delete(stepNumber);
+            const mounted = mountedMeasurement;
+            if (!valid() && mounted?.stepNumber === stepNumber && mounted.valid() &&
+                mounted.input.value === submitted.value) {
+              mounted.input.value = '';
+              status.textContent = message;
+            }
+          }
+          if (!valid()) return;
+          await load(message);
         } catch (error) {
           if (valid()) status.textContent = error?.message || 'Не вдалося зберегти замір.';
         } finally {

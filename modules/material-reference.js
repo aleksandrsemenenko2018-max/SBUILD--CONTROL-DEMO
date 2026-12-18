@@ -1,3 +1,4 @@
+import { localizedUi } from './app-language.js';
 import { renderManufacturerDirectory } from './manufacturer-documentation-directory.js';
 import { renderCableReference } from './cable-reference-table.js';
 import { checkCn69Handoff, cn69 } from './cn69-specification.js';
@@ -357,6 +358,7 @@ export function topcemPipeMeshCheck({sheetConfirmed=false, layout='', meshConfir
 
 export function renderMaterialReference(root) {
   const doc = root.ownerDocument;
+  const ui = localizedUi(doc, 'manufacturerDocs');
   const add = (parent, tag, text) => {
     const node = doc.createElement(tag);
     node.textContent = text;
@@ -544,6 +546,8 @@ export function renderMaterialReference(root) {
     if (product.technicalSheet) {
       section.append(' · ');
       link(section, 'Технічний лист', product.technicalSheet);
+    } else if (!/\.pdf(?:[?#]|$)/i.test(product.source)) {
+      ui.text(add(section, 'p', ''), 'sheetNotIndexed');
     }
   }
   query?.addEventListener('input', () => {

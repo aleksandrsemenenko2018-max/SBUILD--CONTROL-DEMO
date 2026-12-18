@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { renderMaterialReference } from '../modules/material-reference.js';
+import { mountAppLanguage } from '../modules/app-language.js';
+
+function assertDocumentAvailability(renderMaterialReference, mountAppLanguage, assert) {
+  const all=[];
+  class Node {
+    constructor(tag='div') { this.tag=tag; this.children=[]; this.value=''; this.attrs=new Map(); all.push(this); }
+    get childElementCount() { return this.children.filter(n=>n instanceof Node).length; }
+    append(...items) { this.children.push(...items); }
+    setAttribute(key,value) { this.attrs.set(key,value); }
+    getAttribute(key) { return this.attrs.get(key)??null; }
+    removeAttribute(key) { this.attrs.delete(key); }
+    addEventListener(name,cb) { this[name]=cb; }
+    querySelector(query) { return this.refs?.[query] ?? null; }
+  }
+  const root=new Node(), products=new Node(), search=new Node(), scan=new Node(), empty=new Node();
+  scan.refs={'[role="status"]':new Node(),form:new Node(),'input[type="file"]':new Node()};
+  root.ownerDocument={documentElement:{},addEventListener(){},createElement:tag=>new Node(tag),
+    querySelectorAll:selector=>all.filter(node=>node.getAttribute(selector.slice(1,-1))!==null)};
+  root.refs={'[data-reference-products]':products,'[data-reference-search]':search,
+    '[data-reference-empty]':empty,'[data-reference-scan]':scan};
+  root.querySelectorAll=()=>[];
+  const i18n=mountAppLanguage({document:root.ownerDocument,storage:null});
+  renderMaterialReference(root);
+  search.value='Knauf Polymer Finish';
+  search.input();
+  const product=products.children.find(card=>card.children[0]?.textContent.includes('Knauf Polymer Finish'));
+  assert.equal(product.hidden,false);
+  assert.equal(empty.hidden,true);
+  const links=product.children.filter(node=>node?.tag==='a');
+  assert.equal(links.length,1);
+  assert.equal(links[0].textContent,'Сторінка виробника');
+  assert.equal(links[0].href,'https://knauf.com/uk-UA/p/produkt/shpaklivka-polymer-finish-20875_0150');
+  const note=product.children.find(node=>node?.getAttribute?.('data-i18n')==='manufacturerDocs.sheetNotIndexed');
+  assert.ok(note);
+  for (const [locale,message] of Object.entries({"uk":"У довіднику немає окремого посилання на технічний лист.","ru":"В справочнике нет отдельной ссылки на технический лист.","en":"The directory has no separate link to a technical data sheet."})) {
+    i18n.setLanguage(locale);
+    assert.equal(note.textContent,message);
+    assert.equal(search.value,'Knauf Polymer Finish');
+  }
+  const card=prefix=>products.children.find(row=>row.children[0]?.textContent.startsWith(prefix));
+  const hasMissing=entry=>entry.children.some(node=>node?.getAttribute?.('data-i18n')==='manufacturerDocs.sheetNotIndexed');
+  assert.equal(hasMissing(card('Knauf Rotband ·')),false);
+  assert.equal(hasMissing(card('Mapei Topcem Pronto ·')),false);
+}
+
+test('material cards distinguish a manufacturer page from a missing direct technical data sheet',()=>{
+  assertDocumentAvailability(renderMaterialReference,mountAppLanguage,assert);
+});
