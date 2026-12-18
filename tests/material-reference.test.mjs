@@ -256,3 +256,12 @@ test('CL 51 waits for the first coat to harden when tape was already installed i
   assert.match(waiting.source,/CERESIT-CL-51-uk_UA[.]pdf$/);
   assert.match(evaluateCl51Sequence({...staged,firstCured:true}).text,/Нанесіть другий шар/u);
 });
+
+test('Knauf Polymer Finish exact lookup links its P514-2.ua technical passport', () => {
+  const [polymer] = searchMaterialDocumentation('Knauf Polymer Finish');
+  const [rotband] = searchMaterialDocumentation('Knauf Rotband Finish');
+  assert.equal(polymer.id, 'knauf-polymer-finish');
+  assert.equal(polymer.technicalSheet, 'https://knauf.com/api/download-center/v1/assets/c33ccbf3-c6e3-4ac0-ae50-cb19caddda4c?country=ua&download=true');
+  assert.equal(rotband.id, 'rotband-finish');
+  assert.notEqual(rotband.technicalSheet, polymer.technicalSheet);
+});
