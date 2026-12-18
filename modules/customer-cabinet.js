@@ -2,9 +2,10 @@ import { mountCustomerRequests } from "./customer-requests.js";
 import { customerHiddenPhotoBlob } from "./customer-hidden-archive.js";
 import { appendCustomerRechecks } from "./customer-volume-recheck.js";
 import { readClientReportSnapshot, renderClientReport } from './client-report.js';
-import { localizedUi } from './app-language.js';
+import { getAppLanguage, localizedUi } from './app-language.js';
 
-const quantityFormat = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 6 });
+const quantityFormats = Object.fromEntries(Object.entries({ uk: 'uk-UA', ru: 'ru-RU', en: 'en-GB' })
+  .map(([language, locale]) => [language, new Intl.NumberFormat(locale, { maximumFractionDigits: 6 })]));
 
 function renderPublishedProgress(doc, reports, ui) {
   const section = doc.createElement('section');
@@ -21,8 +22,11 @@ function renderPublishedProgress(doc, reports, ui) {
     }
     if (!amounts.size) continue;
     const item = doc.createElement('li');
-    item.textContent = [report.period.start + ' — ' + report.period.end,
-      ...Array.from(amounts, ([unit, quantity]) => quantityFormat.format(quantity) + ' ' + unit)].join(' · ');
+    ui.text(item, 'publishedProgressRow', () => {
+      const format = quantityFormats[getAppLanguage(doc)?.language] ?? quantityFormats.uk;
+      return { message: [report.period.start + ' — ' + report.period.end,
+        ...Array.from(amounts, ([unit, quantity]) => format.format(quantity) + ' ' + unit)].join(' · ') };
+    });
     list.append(item);
   }
   if (!list.childElementCount) return doc.createDocumentFragment();

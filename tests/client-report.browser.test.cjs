@@ -1461,3 +1461,51 @@ test('pending client print does not send a stale language after image decoding',
     flow.assertClean();
   } finally {await flow.context.close();await browser.close();}
 });
+
+
+test('changing customer language reformats published progress without fetching another snapshot', async () => {
+  const browser = await launchBrowser();
+  let snapshotReads = 0;
+  const flow = await openPage(browser, request => {
+    const { pathname } = request;
+    if (pathname.endsWith('/sbuild_customer_visible_projects')) {
+      return { json: [{ project_id: projectId, name: 'Дозволений об’єкт' }] };
+    }
+    if (/\/sbuild_customer_(?:request_projects|hidden_work_projects|hidden_work_archive)$/.test(pathname)) return { json: [] };
+    if (pathname.endsWith('/sbuild_customer_report_snapshots')) {
+      snapshotReads++;
+      return { json: [{ week_start: '2026-11-23', report: {
+        project: 'Дозволений об’єкт', period: { start: '2026-11-23', end: '2026-11-29' },
+        groups: [['Кімната', [{ date: '2026-11-27', description: 'Робота', quantity: '1234,5', unit: 'м²', subtotal: 25000 }]]]
+      } }] };
+    }
+    return mock(request, 'client');
+  });
+  try {
+    const { page } = flow;
+    await page.goto(siteOrigin + '/app.html');
+    await page.waitForFunction(() => typeof document.querySelector('#login').onsubmit === 'function');
+    await page.locator('#email').fill(user.email);
+    await page.locator('#password').fill('synthetic-secret');
+    await page.locator('#login button').first().click();
+    const cabinet = page.locator('#sbuildCustomerCabinet');
+    const progress = cabinet.locator('section').filter({ has: page.getByRole('heading', { name: /Хід робіт|Ход работ|Work progress/ }) }).locator('li');
+    const row = '2026-11-23 — 2026-11-29 · ';
+    await progress.waitFor();
+    assert.match(await progress.innerText(), /^2026-11-23 — 2026-11-29 · 1\s234,5 м²$/u);
+    const originalReads = snapshotReads;
+    const project = await cabinet.locator('select').first().inputValue();
+    const language = page.locator('[data-app-language]');
+    await language.selectOption('ru');
+    await cabinet.getByRole('heading', { name: 'Ход работ по доступным отчётам' }).waitFor();
+    assert.match(await progress.innerText(), /^2026-11-23 — 2026-11-29 · 1\s234,5 м²$/u);
+    await language.selectOption('en');
+    await cabinet.getByRole('heading', { name: 'Work progress from available reports' }).waitFor();
+    assert.equal(await progress.innerText(), row + '1,234.5 м²');
+    assert.equal(await cabinet.locator('select').first().inputValue(), project);
+    assert.equal(snapshotReads, originalReads);
+    flow.assertClean();
+  } finally {
+    await browser.close();
+  }
+});

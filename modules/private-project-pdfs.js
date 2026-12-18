@@ -43,6 +43,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
       <button type="button" data-pdf-retry hidden data-i18n="privatePdf.retry">Повторити завантаження PDF</button>
     </fieldset>
     <p data-pdf-status role="status"></p>
+    <button type="button" data-pdf-refresh-list hidden data-i18n="privatePdf.refreshList">Оновити список PDF</button>
     <ul data-pdf-list></ul>
     <button type="button" data-pdf-next hidden data-i18n="privatePdf.more">Показати більше PDF</button>
   `;
@@ -56,6 +57,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
   const retry = panel.querySelector('[data-pdf-retry]');
   const status = panel.querySelector('[data-pdf-status]');
   const list = panel.querySelector('[data-pdf-list]');
+  const retryList = panel.querySelector('[data-pdf-refresh-list]');
   const nextPage = panel.querySelector('[data-pdf-next]');
   const attempts = new Map();
   let context = null;
@@ -94,7 +96,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     ui.clear(status);
     upload.hidden = true;
     panel.hidden = true;
-    nextPage.hidden = true;
+    nextPage.hidden = retryList.hidden = true;
   }
 
   function reset() {
@@ -145,7 +147,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     const next = scope();
     context = null;
     list.replaceChildren();
-    nextPage.hidden = true;
+    nextPage.hidden = retryList.hidden = true;
     ui.clear(status);
     panel.hidden = !next;
     upload.hidden = true;
@@ -172,7 +174,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
     renderUpload(expected);
     const pending = attempts.get(key(expected));
     ui.text(status,pending?'resume':'loading');
-    await loadPage(expected, false);
+    return loadPage(expected, false);
   }
 
   async function loadPage(expected, append) {
@@ -208,13 +210,23 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
         if(list.childElementCount) ui.clear(status);
         else ui.text(status,expected.cursor ? 'emptyPage' : 'empty');
       }
+      retryList.hidden = true;
+      return true;
     } catch {
-      if (current(expected)) ui.text(status,'loadFailed');
+      if (current(expected)) {
+        retryList.hidden = false;
+        ui.text(status,'loadFailed');
+      }
+      return false;
     } finally {
       expected.loading = false;
       if (current(expected)) nextPage.disabled = false;
     }
   }
+
+  retryList.onclick = () => {
+    if (context && current(context) && !context.loading) return refresh();
+  };
 
   nextPage.onclick = () => {
     if (context) void loadPage(context,true);
@@ -257,9 +269,9 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
       title.value = picker.value = '';
       const reading = refresh();
       const refreshed = context;
-      await reading;
+      const listed = await reading;
       if (refreshed && key(refreshed) === identity && current(refreshed,null,true)) {
-        ui.text(status,'registered');
+        ui.text(status,listed ? 'registered' : 'registeredLoadFailed');
       }
     } catch {
       if (current(expected,attempt.roomId,true)) ui.text(status,'unconfirmed');
