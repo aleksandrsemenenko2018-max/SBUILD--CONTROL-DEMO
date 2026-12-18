@@ -84,7 +84,7 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
       await page.locator('#openPdf').click();
       await page.locator('#drawingPageStatus').filter({ hasText: 'У PDF сторінок: 2.' }).waitFor();
       assert.equal(await page.locator('#drawingPagePreview canvas').count(), 0);
-      await page.locator('#pdf').setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: fixture() });
+      await page.locator('#pdf').setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: fixture(true) });
       await page.getByText('Попередній кошторис із PDF', { exact: true }).click();
       await page.locator('#analysePdf').click();
       await page.locator('#pdfEstimateStatus').filter({ hasText: 'Знайдено позицій: 1' }).waitFor({ timeout: 20000 });
