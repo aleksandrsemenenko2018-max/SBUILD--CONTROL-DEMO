@@ -45,6 +45,8 @@ export function mountEstimateFixedWorkerRate(db, host, getContext, onApply) {
       const { data, error } = await db.rpc('sbuild_get_estimate_fixed_worker_rate', keys, { get: true });
       if (!current()) return;
       if (error) throw error;
+      if (data !== null && typeof data !== 'number' &&
+          !(typeof data === 'string' && /^\d+(?:\.\d+)?$/.test(data))) throw new Error();
       const rate = data === null ? null : Number(data);
       if (rate !== null && (!Number.isFinite(rate) || rate < 0)) throw new Error();
       status.textContent = message;
@@ -56,7 +58,7 @@ export function mountEstimateFixedWorkerRate(db, host, getContext, onApply) {
         apply.onclick = () => { if (current()) onApply(rate); };
         content.append(apply);
       }
-      if (scope.role !== 'owner') return;
+      if (scope.role !== 'owner' || rate !== null) return;
       const amount = make('input');
       Object.assign(amount, { type: 'number', min: '0', step: '0.01', value: rate ?? '' });
       const reason = make('input');

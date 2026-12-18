@@ -27,6 +27,11 @@ function showUnappliedPdfStatus(key) {
 }
 const readError = key => Object.assign(new Error(key), { estimateAnalysisKey:key });
 const readErrorKeys = new Set(['pdfFormat','pdfPageLimit','pdfItemLimit']);
+const importReadErrorKeys = new Set(['importCsvColumns','importXlsxColumns','importNoUsableRows']);
+function showEstimateImportError(error) {
+  if (importReadErrorKeys.has(error?.estimateAnalysisKey)) statusUi().text(status,error.estimateAnalysisKey);
+  else statusUi().plain(status,error.message);
+}
 const references = document.getElementById('pdfEstimateReferences');
 const rows = [];
 const materialForm = document.getElementById('pdfEstimateMaterialForm');
@@ -203,7 +208,7 @@ csvImport.addEventListener('click', async () => {
       imported = readEstimateCsv(text);
     } else throw new Error('Підтримуються файли CSV та XLSX.');
     if (current !== csvVersion || priorSelection !== selection) return;
-    if (!imported.rows.length) throw new Error('У файлі немає придатних позицій.');
+    if (!imported.rows.length) throw readError('importNoUsableRows');
     if (rows.length && !window.confirm('Замінити відкритий кошторис імпортованими рядками?')) return;
 
     resetPdfEstimate();
@@ -217,7 +222,7 @@ csvImport.addEventListener('click', async () => {
     }));
   } catch (error) {
     if (current === csvVersion && priorSelection === selection) {
-      statusUi().plain(status,error.message);
+      showEstimateImportError(error);
       focusImportFileForCorrection();
     }
   } finally {

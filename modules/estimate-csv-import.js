@@ -73,13 +73,13 @@ export function readEstimateCsv(source) {
       if (columns) { records = parsed; mapping = columns; break; }
     } catch (error) { syntaxError ??= error; }
   }
-  if (!mapping) throw syntaxError ?? new Error('У CSV потрібні окремі стовпці назви, одиниці та обсягу.');
+  if (!mapping) throw syntaxError ?? Object.assign(new Error('У CSV потрібні окремі стовпці назви, одиниці та обсягу.'), { estimateAnalysisKey:'importCsvColumns' });
   return reviewEstimateRecords(records.map((cells, index) => ({ cells, position: index + 1 })), mapping, 'CSV');
 }
 
 export function readEstimateWorksheet(records) {
   const mapping = columnMap(records[0]?.cells || []);
-  if (!mapping) throw new Error('У першому заповненому рядку XLSX потрібні стовпці назви, одиниці та обсягу.');
+  if (!mapping) throw Object.assign(new Error('У першому заповненому рядку XLSX потрібні стовпці назви, одиниці та обсягу.'), { estimateAnalysisKey:'importXlsxColumns' });
   return reviewEstimateRecords(records, mapping, 'XLSX');
 }
 
