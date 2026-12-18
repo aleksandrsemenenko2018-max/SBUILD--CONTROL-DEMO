@@ -333,9 +333,14 @@ function estimateWorkbookWidths(header) {
 }
 for (const [id, audience] of [['exportPdfWorkerXlsx', 'worker'], ['exportPdfCustomerXlsx', 'customer']]) {
   const button = document.getElementById(id);
+  let exporting = false;
   button.addEventListener('click', async () => {
+    if (exporting || button.disabled) return;
+    exporting = true;
     const selected = selection;
-    button.disabled = true;
+    const preserveFocus = document.activeElement === button;
+    if (preserveFocus) button.setAttribute('aria-disabled','true');
+    else button.disabled = true;
     try {
       const estimate = buildReviewedEstimate(rows, audience);
       if (!estimate.length) throw new Error('Позначте погоджені позиції.');
@@ -347,7 +352,9 @@ for (const [id, audience] of [['exportPdfWorkerXlsx', 'worker'], ['exportPdfCust
     } catch (error) {
       if (selected === selection) statusUi().plain(status,error.message);
     } finally {
-      button.disabled = false;
+      exporting = false;
+      if (preserveFocus) button.removeAttribute('aria-disabled');
+      else button.disabled = false;
     }
   });
 }

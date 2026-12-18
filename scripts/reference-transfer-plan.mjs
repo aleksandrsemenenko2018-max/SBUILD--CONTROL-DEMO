@@ -14,6 +14,9 @@ function normalize(row) {
       typeof row.body !== 'string' || !row.body.trim() || row.body.length > 16000) {
     throw new Error('Only explicitly approved reference records with the permitted fields can be reviewed');
   }
+  if (row.title.includes('\u0000') || row.body.includes('\u0000')) {
+    throw new Error('Reference title and body cannot contain NUL for PostgreSQL text fields');
+  }
   // Commit to the exact text the reviewed insert stores. Canonicalizing here would
   // hide later changes in a supposedly unchanged destination or rollback row.
   return { kind: row.kind, slug: row.slug, title: row.title, body: row.body, approved: true };

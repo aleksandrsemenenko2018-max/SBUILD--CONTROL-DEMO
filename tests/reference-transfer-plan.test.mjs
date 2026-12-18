@@ -68,3 +68,14 @@ test('reference transfer refuses a destination size it could not verify or roll 
   assert.deepEqual(noChanges.insert, []);
   assert.equal(checkReferenceTransfer(noChanges, [incoming], full, full), true);
 });
+
+test('refuses reference text PostgreSQL cannot store before making a transfer plan', () => {
+  const clean = { ...row('incoming'), title: 'Порада', body: 'Éтап 1\r\nКрок 2' };
+  for (const field of ['title', 'body']) {
+    const invalid = { ...clean, [field]: clean[field] + '\u0000tail' };
+    assert.throws(() => reviewReferenceTransfer([invalid], []), /NUL/);
+    assert.throws(() => reviewReferenceTransfer([], [invalid]), /NUL/);
+  }
+  const plan = reviewReferenceTransfer([clean], []);
+  assert.equal(checkReferenceTransfer(plan, [clean], [], [clean]), true);
+});

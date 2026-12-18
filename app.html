@@ -2047,7 +2047,13 @@ $("verifyPhoneForm").onsubmit=async e=>{
     await refresh();
   }finally{button.disabled=false}
 };
-$("logout").onclick=async()=>{authEpoch++;await sb.auth.signOut();await refresh()};
+$("logout").onclick=async()=>{
+ authEpoch++;
+ $("email").value="";
+ $("password").value="";
+ await sb.auth.signOut();
+ await refresh();
+};
 const sectionTabs=[...document.querySelectorAll("[data-tab]")];
 const workspaceSections=["dashboard","projects","reports","invite","drawings"];
 const sectionTrail=[];
