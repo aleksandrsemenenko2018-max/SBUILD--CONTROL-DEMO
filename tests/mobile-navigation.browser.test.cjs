@@ -202,9 +202,9 @@ test(`${device} project navigation isolates contacts and questions across 15 pro
 }
 
 test('mock Telegram reply moves a sent question into the archive without a resend action', async () => {
-  const question = { ...questions[0], status: 'draft' };
+  const question = { ...questions[0], id: '00000000-0000-4000-8000-000000009341', status: 'draft' };
   const reply = {
-    id: 'mock-reply',
+    id: '00000000-0000-4000-8000-000000009342',
     question_id: question.id,
     author_contact_id: question.recipient_contact_id,
     body: 'Тестова відповідь на звернення',

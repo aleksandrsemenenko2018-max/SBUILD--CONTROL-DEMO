@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mountEstimateImportPanel } from '../modules/estimate-import-panel.js';
 
+function withElementAttributes(node) {
+  const attributes = new Map();
+  return Object.assign(node, {
+    setAttribute(name, value) { attributes.set(name, String(value)); },
+    getAttribute(name) { return attributes.get(name) ?? null; },
+    removeAttribute(name) { attributes.delete(name); },
+  });
+}
+
 test('an owner project loads drafts before the approved-work mapping is enabled', async () => {
   const controls = new Map();
   const node = () => ({ value:'', disabled:false, textContent:'', dataset:{}, listeners:{}, children:[],
@@ -9,8 +18,8 @@ test('an owner project loads drafts before the approved-work mapping is enabled'
     addEventListener(event, fn) { this.listeners[event]=fn; } });
   const priorOption=globalThis.Option;
   globalThis.Option = class { constructor(text,value) { this.text=text; this.value=value; } };
-  const panel={ querySelector(selector) {
-    if(!controls.has(selector)) controls.set(selector,node());
+  const panel={ ownerDocument:{activeElement:null}, querySelector(selector) {
+    if(!controls.has(selector)) controls.set(selector,withElementAttributes(node()));
     return controls.get(selector);
   } };
   const calls=[];
@@ -41,8 +50,8 @@ test('switching estimate projects must not discard unsaved rows without confirma
   globalThis.Option=class { constructor(text,value) { this.text=text; this.value=value; } };
   let allow=false, shown=0;
   globalThis.window={confirm(){shown++;return allow;}};
-  const panel={querySelector(selector) {
-    if(!controls.has(selector)) controls.set(selector,node());
+  const panel={ownerDocument:{activeElement:null},querySelector(selector) {
+    if(!controls.has(selector)) controls.set(selector,withElementAttributes(node()));
     return controls.get(selector);
   }};
   const projects=[{id:'qa-a',name:'А'},{id:'qa-b',name:'Б'}], calls=[];
@@ -83,8 +92,8 @@ test('draft actions cannot discard an estimate title entered before its first ro
   globalThis.Option = class { constructor(text,value) { this.text=text; this.value=value; } };
   const prompts = [];
   globalThis.window = { confirm(message) { prompts.push(message); return false; } };
-  const panel = { querySelector(selector) {
-    if (!controls.has(selector)) controls.set(selector,node());
+  const panel = { ownerDocument:{activeElement:null}, querySelector(selector) {
+    if (!controls.has(selector)) controls.set(selector,withElementAttributes(node()));
     return controls.get(selector);
   }};
   const control = name => panel.querySelector('[data-estimate-' + name + ']');
