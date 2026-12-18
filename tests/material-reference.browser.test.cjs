@@ -64,7 +64,7 @@ test('shows a conditional manufacturer rate, compatibility, and a verified packa
     await primer.getByLabel('Стан основи').selectOption('prepared');
     await primer.getByRole('button', { name: 'Звірити умови застосування' }).click();
     await primer.getByText(/Підготовлена мінеральна основа під декоративну штукатурку/).waitFor();
-    assert.match(await primer.getByRole('link').getAttribute('href'), /ceresit-ct-16/);
+    assert.equal(await primer.getByRole('link').getAttribute('href'), 'https://datasheets.tdx.henkel.com/CERESIT-CT-16-uk_UA.pdf');
 
     const sequence = catalog.locator('[data-reference-cl51-sequence]');
     await sequence.locator('summary').click();
