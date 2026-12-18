@@ -1545,6 +1545,7 @@ const translations = Object.freeze({
   'reportReview.approveOwner': ["Затвердити директором", "Утвердить директором", "Approve as director"],
   'reportReview.confirmFinal': ["Остаточно затвердити звіт?", "Окончательно утвердить отчёт?", "Give the report final approval?"],
   'reportReview.finalApproved': ["Звіт затверджено директором", "Отчёт утверждён директором", "Report approved by the director."],
+  'reportReview.replaceDirtyDraft': ["Замінити дані поточного звіту? Збережену чернетку можна відновити окремо.", "Заменить данные текущего отчёта? Сохранённый черновик можно восстановить отдельно.", "Replace the current report data? You can restore a saved draft separately."],
   'reportReview.copy': ["Копіювати в новий звіт", "Копировать в новый отчёт", "Copy to a new report"],
   'reportReview.edit': ["Редагувати", "Редактировать", "Edit"],
   'reportReview.editDescription': ["Вид робіт", "Вид работ", "Type of work"],

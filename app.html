@@ -2264,7 +2264,7 @@ function canReplaceReportFields(form){
   const data=new FormData(form);
   const fields=["description","quantity","measureDescription","worker_rate","client_rate"];
   return !fields.some(name=>data.getAll(name).some(value=>String(value).trim()))||
-    window.confirm("Замінити дані поточного звіту? Збережену чернетку можна відновити окремо.");
+    window.confirm(i18n.translate("reportReview.replaceDirtyDraft"));
 }
 function fillNewReportFields({description,zoneId,rows}){
   const form=$("reportForm");

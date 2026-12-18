@@ -170,3 +170,50 @@ test('report issue draft labels switch together without clearing the unsent titl
   }
   i18n.destroy();
 });
+
+
+test('report replacement asks in the active language before a populated draft can be replaced', () => {
+  const markup = readFileSync(new URL('../app.html', import.meta.url), 'utf8');
+  const source = markup.match(/^function canReplaceReportFields\(form\)\{.*?^\}/ms)?.[0];
+  assert.ok(source);
+  const applyFlows = markup.match(/^const reportVoice=mountDictatedWorkPreview\(\{.*?^function canReplaceReportFields/ms)?.[0]
+    .replace(/\nfunction canReplaceReportFields$/, '');
+  assert.ok(applyFlows);
+  const { document } = documentFixture([]);
+  const i18n = mountAppLanguage({ document });
+  const values = new Map([['description', ['Незбережений звіт']], ['quantity', ['7,5']]]);
+  const formData = class { constructor(form) { this.form = form; } getAll(key) { return this.form.get(key) ?? []; } };
+  const prompts = [];
+  let response = false;
+  const window = { confirm: message => { prompts.push(message); return response; } };
+  const scope = { actor: 'worker', projectId: 'site', zoneId: 'room' };
+  let replacements = 0;
+  const controls = id => id === 'reportForm' ? values : { value: 'room', addEventListener() {} };
+  const { check, reportVoice, workCatalog } = new Function(
+    'FormData', 'window', 'i18n', '$', 'maxReportMeasures', 'getReportSubmissionScope',
+    'reportVoiceZones', 'reportEstimateLink', 'fillNewReportFields',
+    'mountDictatedWorkPreview', 'mountWorkCatalog',
+    source + '\n' + applyFlows + '\nreturn { check: canReplaceReportFields, reportVoice, workCatalog };'
+  )(formData, window, i18n, controls, 30, () => scope,
+    [{ id: 'room', project_id: 'site' }], { dataForChoice: () => null }, () => { replacements++; },
+    options => options, options => options);
+  for (const [locale, expected] of [
+    ['uk', 'Замінити дані поточного звіту? Збережену чернетку можна відновити окремо.'],
+    ['ru', 'Заменить данные текущего отчёта? Сохранённый черновик можно восстановить отдельно.'],
+    ['en', 'Replace the current report data? You can restore a saved draft separately.'],
+  ]) {
+    i18n.setLanguage(locale);
+    assert.equal(reportVoice.onApply({ ...scope, rows: [{ description: 'Диктування', quantity: 3, unit: 'м²' }] }), false);
+    assert.equal(prompts.pop(), expected);
+    assert.equal(workCatalog.onApply({ ...scope, description: 'Каталог', quantity: 3, unit: 'м²' }), false);
+    assert.equal(prompts.pop(), expected);
+    assert.equal(replacements, 0);
+    assert.deepEqual([...values.values()], [['Незбережений звіт'], ['7,5']]);
+  }
+  assert.equal(check(new Map()), true);
+  assert.equal(prompts.length, 0);
+  response = true;
+  assert.equal(check(values), true);
+  assert.equal(prompts.length, 1);
+  i18n.destroy();
+});
