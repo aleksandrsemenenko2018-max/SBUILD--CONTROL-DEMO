@@ -212,7 +212,10 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
     button.disabled = true;
     const sameScope = () => scope === active && panel.open && (!visitId || visitSelect.value === visitId);
     try {
-      const { error } = await sb.rpc(rpc, idParameter ? { ...params, [idParameter]: pending.get(ticket) } : params);
+      const { data, error } = await sb.rpc(rpc, idParameter ? { ...params, [idParameter]: pending.get(ticket) } : params);
+      if (!error && rpc === 'sbuild_prepare_service_visit_recognition' && data !== visitId) {
+        throw new Error('Service visit recognition was not confirmed');
+      }
       if (!error) pending.delete(ticket);
       if (!sameScope()) return;
       if (error) throw error;

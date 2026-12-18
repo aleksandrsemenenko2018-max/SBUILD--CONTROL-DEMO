@@ -96,11 +96,14 @@ async function sendQuestion(request, gateway, telegram, logError) {
       try {
         const url = await gateway.attachmentUrl(attachment.media_path);
         if (!url) continue;
-        await telegram.call(method, {
+        const deliveredAttachment = await telegram.call(method, {
           chat_id: contact.telegram_chat_id,
           [field]: url,
           reply_to_message_id: message.message_id,
         });
+        if (!Number.isSafeInteger(deliveredAttachment?.message_id) || deliveredAttachment.message_id < 1) {
+          throw new Error('Provider did not return a valid attachment message ID');
+        }
         attachmentsSent++;
       } catch {
         logError('Telegram attachment was not confirmed');

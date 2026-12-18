@@ -264,6 +264,24 @@ test('routes a project question with a photo and PDF to its linked external desi
   assert.equal(calls.length, 3);
 });
 
+test('counts only outgoing attachments with a valid provider message ID', async () => {
+  const { handle, gateway, telegram, calls } = fixture();
+  gateway.attachments = async () => [
+    { media_path: 'synthetic/photo.jpg', media_type: 'image/jpeg' },
+    { media_path: 'synthetic/drawing.pdf', media_type: 'application/pdf' },
+  ];
+  gateway.attachmentUrl = async path => 'https://files.example.invalid/' + path;
+  const sendTelegram = telegram.call;
+  telegram.call = async (method, payload) => {
+    const result = await sendTelegram(method, payload);
+    return method === 'sendPhoto' ? {} : result;
+  };
+  const response = await handle(send());
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).attachments_sent, 1);
+  assert.deepEqual(calls.map(({ method }) => method), ['sendMessage', 'sendPhoto', 'sendDocument']);
+});
+
 test('records the external designer’s photo and PDF replies against the original project question', async () => {
   const { handle, gateway, telegram, contact, question, calls } = fixture();
   const designerChat = 812;

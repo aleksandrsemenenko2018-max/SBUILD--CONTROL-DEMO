@@ -101,6 +101,7 @@ test('owner retries rates and quotes and prepares completed visit amounts once',
                   prepareLost = false;
                   return { error: new Error('Synthetic lost preparation response') };
                 }
+                return { data: params.p_visit_id };
               }
               return { data: true };
             }
