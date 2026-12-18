@@ -1452,11 +1452,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <summary>Приватний архів креслень</summary>
 <label>Об’єкт архіву<select id="privateDrawingProject"></select></label>
 <section id="sbuildPrivateProjectPdfs"></section>
-</details><details id="planAnalysisCaps" hidden><summary>Ліміти серверного аналізу</summary>
+</details><details id="planAnalysisCaps" hidden><summary data-i18n="analysisCaps.title">Ліміти серверного аналізу</summary>
 <p data-plan-analysis-counts></p><form hidden>
-<label>Загалом за 24 години<input type="number" name="deployment" min="0" max="30" step="1" required></label>
-<label>На обліковий запис за 24 години<input type="number" name="personal" min="0" max="3" step="1" required></label>
-<button type="submit">Зберегти ліміти аналізу</button></form><p role="status"></p>
+<label><span data-i18n="analysisCaps.deployment">Загалом за 24 години</span><input type="number" name="deployment" min="0" max="30" step="1" required></label>
+<label><span data-i18n="analysisCaps.personal">На обліковий запис за 24 години</span><input type="number" name="personal" min="0" max="3" step="1" required></label>
+<button type="submit" data-i18n="analysisCaps.save">Зберегти ліміти аналізу</button></form><p role="status"></p>
 </details><label>PDF<input id="pdf" type="file" accept="application/pdf"></label><label><span data-i18n="pdfPreview.pageNumber">Номер сторінки</span><input id="page" type="number" value="1" min="1"></label><button id="openPdf" data-i18n="pdfPreview.openPage">Відкрити сторінку</button><button id="openPdfNative" type="button" data-i18n="pdfPreview.openWindow">Відкрити PDF в окремому вікні</button><p id="drawingOpenedName"></p><p id="drawingPageStatus" role="status"></p><div id="drawingPagePreview"></div><section id="drawingPageRemarks" hidden></section><details class="sbuild-department-fold">
 <summary>Попередній кошторис із PDF</summary>
 <p class="muted">Текст і таблиці обробляються в браузері. Перевірте обсяги за кресленням, введіть розцінки та погодьте потрібні рядки.</p>

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { mountAppLanguage } from '../modules/app-language.js';
 import { mountPlanAnalysisCaps } from '../modules/plan-analysis-caps.js';
 
 test('the submitted quota is not editable until a matching save result returns', async () => {
@@ -71,4 +72,46 @@ test('impossible reservation counts do not confirm quota save or overwrite pendi
   requests[1].resolve({data:[{...previous,deployment_cap:1,actor_cap:1}]});
   await turn();
   assert.equal(status.textContent,'Ліміти збережено.');
+});
+
+test('analysis limits repaint live confirmation and errors without submitting or changing input', async () => {
+  function node() {
+    const attrs = new Map();
+    return { textContent:'', getAttribute:key=>attrs.get(key), setAttribute:(key,value)=>attrs.set(key,value),
+      removeAttribute:key=>attrs.delete(key) };
+  }
+  const status=node(), counts=node(), save={};
+  const ownerDocument={ documentElement:{}, addEventListener() {},
+    querySelectorAll(selector) { return selector==='[data-i18n]' ? [status,counts].filter(n=>n.getAttribute('data-i18n')) : []; } };
+  const language=mountAppLanguage({document:ownerDocument,storage:null});
+  const fields={deployment:{valueAsNumber:0},personal:{valueAsNumber:1}};
+  const form={elements:fields,querySelector:()=>save,reset(){},checkValidity:()=>true};
+  const panel={ownerDocument,querySelector:key=>({form,'[role=status]':status,'[data-plan-analysis-counts]':counts})[key]};
+  const row={deployment_cap:0,actor_cap:1,deployment_reserved:'4',actor_reserved:'2'};
+  let calls=0, complete;
+  mountPlanAnalysisCaps({rpc(name){
+    calls++;
+    if (name==='sbuild_get_plan_analysis_caps') return Promise.resolve({data:[row]});
+    return new Promise(resolve=>{complete=resolve});
+  }},panel,()=> 'owner').sync();
+  panel.open=true;
+  panel.ontoggle();
+  const tick=()=>new Promise(resolve=>setImmediate(resolve));
+  await tick();
+  language.setLanguage('en');
+  assert.equal(counts.textContent,'Reserved calls in the last 24 hours: 4 total, 2 for your account. New calls are paused.');
+  form.onsubmit({preventDefault(){}});
+  assert.equal(status.textContent,'Saving limits…');
+  complete({data:[{...row,deployment_reserved:'1'}]});
+  await tick();
+  language.setLanguage('ru');
+  assert.equal(status.textContent,'Не удалось подтвердить лимиты анализа.');
+  assert.match(counts.textContent,/4 всего, 2/);
+  assert.deepEqual([fields.deployment.value,fields.personal.value,calls],['0','1',2]);
+  form.onsubmit({preventDefault(){}});
+  complete({data:[row]});
+  await tick();
+  language.setLanguage('uk');
+  assert.equal(status.textContent,'Ліміти збережено.');
+  assert.deepEqual([fields.deployment.value,fields.personal.value,calls],['0','1',3]);
 });

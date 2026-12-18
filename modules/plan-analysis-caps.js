@@ -1,3 +1,5 @@
+import { localizedUi } from './app-language.js';
+
 const isCount = value => (
   (typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))) &&
   Number.isSafeInteger(Number(value)) && Number(value) >= 0
@@ -5,6 +7,7 @@ const isCount = value => (
 const isCap = (value, max) => Number.isInteger(value) && value >= 0 && value <= max;
 
 export function mountPlanAnalysisCaps(db, panel, getActor) {
+  const ui = localizedUi(panel.ownerDocument, 'analysisCaps');
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
   const counts = panel.querySelector('[data-plan-analysis-counts]');
@@ -30,8 +33,8 @@ export function mountPlanAnalysisCaps(db, panel, getActor) {
     panel.open = false;
     form.reset();
     form.hidden = true;
-    status.textContent = '';
-    counts.textContent = '';
+    ui.clear(status);
+    ui.clear(counts);
   }
 
   async function update(settings) {
@@ -40,7 +43,7 @@ export function mountPlanAnalysisCaps(db, panel, getActor) {
     const ticket = ++revision;
     const current = () => ticket === revision && getActor() === actor && panel.open;
     setBusy(true);
-    status.textContent = settings ? 'Зберігаємо ліміти…' : 'Завантажуємо ліміти…';
+    ui.text(status, settings ? 'saving' : 'loading');
     try {
       const { data, error } = settings
         ? await db.rpc('sbuild_set_plan_analysis_caps', settings)
@@ -55,13 +58,13 @@ export function mountPlanAnalysisCaps(db, panel, getActor) {
       }
       form.elements.deployment.value = String(row.deployment_cap);
       form.elements.personal.value = String(row.actor_cap);
-      counts.textContent = 'Зарезервовані виклики за 24 години: ' +
-        row.deployment_reserved + ' загалом, ' + row.actor_reserved + ' для вашого облікового запису.';
-      if (row.deployment_cap === 0 || row.actor_cap === 0) counts.textContent += ' Нові виклики призупинено.';
+      ui.text(counts, row.deployment_cap === 0 || row.actor_cap === 0 ? 'pausedCounts' : 'counts',
+        { count: row.deployment_reserved, message: row.actor_reserved });
       form.hidden = false;
-      status.textContent = settings ? 'Ліміти збережено.' : '';
+      if (settings) ui.text(status, 'saved');
+      else ui.clear(status);
     } catch {
-      if (current()) status.textContent = 'Не вдалося підтвердити ліміти аналізу.';
+      if (current()) ui.text(status, 'unconfirmed');
     } finally {
       if (ticket === revision) setBusy(false);
     }
@@ -72,7 +75,7 @@ export function mountPlanAnalysisCaps(db, panel, getActor) {
       revision++;
       setBusy(false);
       form.hidden = true;
-      counts.textContent = '';
+      ui.clear(counts);
     }
   };
   form.onsubmit = event => {
