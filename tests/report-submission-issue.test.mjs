@@ -69,3 +69,18 @@ test('going offline during the capability probe preserves the submitted report f
  assert.equal(flow.acknowledgements.length,1);
  assert.equal(flow.map.size,0);
 });
+
+test('an unreachable capability probe preserves explicit submission while the browser is still online',async()=>{
+ const flow=fixture({error:{message:'Failed to fetch'},status:0},()=>({data:[reportId]}));
+ await flow.submission.submit(rows,ticket,issue);
+ assert.deepEqual(flow.calls,[]);
+ assert.equal(flow.map.size,1);
+ const saved=JSON.parse([...flow.map.values()][0]).args;
+ assert.equal(flow.states.at(-1).messageKey,'reportSubmit.retry');
+ assert.equal(flow.states.at(-1).pending,true);
+ await flow.submission.retry();
+ assert.deepEqual(flow.calls,[{name:'sbuild_submit_work_report_with_issue',args:saved}]);
+ assert.deepEqual(saved.p_issue,issue);
+ assert.equal(flow.acknowledgements.length,1);
+ assert.equal(flow.map.size,0);
+});

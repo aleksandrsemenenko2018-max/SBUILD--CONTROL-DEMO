@@ -51,7 +51,9 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
 
   async function getCapability(actor) {
     if (capability?.actor === actor) return capability.value;
-    const { data, error } = await sb.rpc(versionRpc, {}, { get: true });
+    const { data, error, status } = await sb.rpc(versionRpc, {}, { get: true });
+    // The bundled client reports a fetch failure without an HTTP response as status 0.
+    if (error && status === 0) return null;
     if (error && error.code !== 'PGRST202') throw error;
     if (!error && data !== 1) throw Error('Сервер повернув невідому версію подання звітів.');
     const value = !error;
@@ -139,9 +141,12 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
       // Queue an explicitly submitted report before the network is available.
       // An offline command never takes the legacy INSERT path on reconnect.
       let staged = !isOnline();
+      let deferred = false;
       if (!staged) {
         try {
-          staged = await getCapability(scope.actor);
+          const supported = await getCapability(scope.actor);
+          deferred = supported === null;
+          staged = deferred || supported;
         } catch (error) {
           if (isOnline()) throw error;
           // The read-only probe was interrupted after the user submitted.
@@ -158,6 +163,10 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
       if (!staged) return { legacy: true };
       const item = queue(scope, rows, ticket.saved, issue);
       tickets.set(item.itemKey, ticket);
+      if (deferred) {
+        sync(notice('retry'));
+        return;
+      }
       await send(scope, item, ticket, true);
     },
     async retry() {
