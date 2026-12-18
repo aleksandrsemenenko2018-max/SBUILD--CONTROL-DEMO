@@ -230,6 +230,8 @@ export function evaluateCl51Sequence(input) {
     return result('hold', 'Перший шар уже затвердів, а потрібну стрічку не закладено. Не закривайте примикання другим шаром до огляду.');
   if (input.junctions === 'required-pending')
     return result('next', 'Укладіть CL 152 у перший шар у потрібних стиках і примиканнях. Стрічку має покривати другий шар.', tape);
+  if (input.junctions === 'taped' && !input.firstCured)
+    return result('hold', 'Стрічку вже закладено. Дочекайтеся твердіння першого шару; не наносіть другий до твердіння.');
   if (!input.firstCured)
     return result('next', 'Нанесіть перший шар рівномірно. Не починайте другий, доки перший не затвердіє.');
   if (!input.secondStarted)

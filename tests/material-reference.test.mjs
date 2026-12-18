@@ -245,3 +245,14 @@ test('Rotband Finish exact search exposes its Ukrainian technical passport, not 
   assert.equal(finish.technicalSheet, 'https://knauf.com/api/download-center/v1/assets/ef516514-9266-48cb-8cb3-79eee4291a50?country=ua&download=true&locale=uk-UA');
   assert.notEqual(materialReference.find(product=>product.id==='rotband').technicalSheet,finish.technicalSheet);
 });
+
+test('CL 51 waits for the first coat to harden when tape was already installed in it', () => {
+  const staged = {scope:'interior-tiled-wet-room',substrate:'prepared-mineral',primed:true,
+    junctions:'taped',firstCured:false,secondStarted:false};
+  const waiting = evaluateCl51Sequence(staged);
+  assert.equal(waiting.state,'hold');
+  assert.match(waiting.text,/Дочекайтеся твердіння першого шару/u);
+  assert.doesNotMatch(waiting.text,/Нанесіть перший шар/u);
+  assert.match(waiting.source,/CERESIT-CL-51-uk_UA[.]pdf$/);
+  assert.match(evaluateCl51Sequence({...staged,firstCured:true}).text,/Нанесіть другий шар/u);
+});

@@ -379,3 +379,10 @@ test('PDF quantities whose decimal digits would be silently lost remain review e
   assert.deepEqual(candidates.map(row=>[row.label,row.quantity]),[['Finishing',0.0000001],['Plaster',12.5]]);
   assert.deepEqual(references.map(({page,source,reason})=>[page,source,reason]),[[7,uncertain,'number']]);
 });
+
+test('written negative PDF deductions do not become positive estimate rows', () => {
+  const lines=['Фарбування мінус 6 м²','Покраска минус 4 м²','Painting minus 3 m2','Фарбування 5 м²'];
+  const {candidates,references}=estimateCandidates([{page:7,lines}]);
+  assert.deepEqual(candidates.map(row=>[row.label,row.quantity]),[['Фарбування',5]]);
+  assert.deepEqual(references.map(row=>[row.page,row.source,row.reason]),lines.slice(0,3).map(source=>[7,source,'number']));
+});

@@ -1546,7 +1546,7 @@ import { clientFinancialBalanceRows } from "./modules/client-report-financial-ba
 import { mountConsumptionClientCharge } from "./modules/consumption-client-charge.js";
 import { buildClientReport, buildPublishedClientReport, frozenPublicationHeadings, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, clientLocationRows, clientLocationCsv, readClientReportSnapshot, renderClientReport, reportPeriod, reportWeek } from "./modules/client-report.js";
 import { normalizeForeignReportPayments } from "./modules/client-report-foreign-payments.js";
-import { summarizeProjectFinance } from "./modules/estimate-finance.js";
+import { reportRateAmount, summarizeProjectFinance } from "./modules/estimate-finance.js";
 import {downloadSpreadsheet,spreadsheetBlob} from "./modules/spreadsheet.js";
 import { mountProjectCostPlan } from "./modules/project-cost-plan.js";
 import { mountProjectTransportTrips } from "./modules/project-transport-trips.js";
@@ -1920,7 +1920,7 @@ async function transitionReportApproval(button, report, actor, next, approvedBy,
   }catch(error){if(current())i18n.setText($("status"),"reportReview.failure")}
   finally{if(current())button.disabled=false}
 }
-async function loadReports(){const actor=user?.id;reportDelegation.sync();const reportColumns="id,project_id,zone_id,worker_id,description,quantity,unit,status,work_date,worker_rate";const fetchReports=columns=>sb.from("sbuild_work_reports").select(columns).order("created_at",{ascending:false}).limit(50);let {data,error}=await fetchReports(reportColumns+",approval_route,return_reason");if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns+",approval_route"));if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns));if(!actor||actor!==user?.id)return;if(error)return err(error);const ownerAccess=()=>actor===user?.id&&hasPrivateExpenseAccess();let clientRates=new Map();if(ownerAccess()&&data?.length){try{const rows=await readOwnerWorkReportRates(sb,ownerAccess,{reportIds:data.map(report=>report.id),finalOnly:false});clientRates=new Map(rows.map(row=>[row.id,row.client_rate]))}catch(error){console.warn("Owner report rates",error)}if(actor!==user?.id)return}window.sbuildReportCount=(data||[]).length;window.sbuildPendingCount=(data||[]).filter(r=>r.status==="submitted"||r.status==="foreman_approved").length;updateDashboard();$("reportList").replaceChildren(...(data||[]).map((r,order)=>{const d=document.createElement("div");d.className="item";d.dataset.reportOrder=String(order);d.dataset.reportState=r.status||"";d.dataset.reportDate=r.work_date||"";d.dataset.reportSearch=normalizedSearchText((r.description||"")+" "+(r.work_date||""));const t=document.createElement("span");t.textContent=r.work_date+" · "+r.description+" · "+r.quantity+" "+r.unit+(r.worker_rate!=null?" · Робітнику "+(Number(r.quantity)*Number(r.worker_rate)).toFixed(2)+" грн":"")+(ownerAccess()&&clientRates.get(r.id)!=null?" · Замовнику "+(Number(r.quantity)*Number(clientRates.get(r.id))).toFixed(2)+" грн":"")+" · ";const lifecycle=document.createElement("span");if(["submitted","foreman_approved","owner_approved","returned"].includes(r.status))i18n.setText(lifecycle,"workerReports.status."+r.status);else lifecycle.textContent=r.status??"";t.append(lifecycle);d.append(t);const owner=profile?.role==="owner",manager=["owner","foreman","technical_director"].includes(profile?.role);appendWorkReportReturnControls(d,r,manager);
+async function loadReports(){const actor=user?.id;reportDelegation.sync();const reportColumns="id,project_id,zone_id,worker_id,description,quantity,unit,status,work_date,worker_rate";const fetchReports=columns=>sb.from("sbuild_work_reports").select(columns).order("created_at",{ascending:false}).limit(50);let {data,error}=await fetchReports(reportColumns+",approval_route,return_reason");if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns+",approval_route"));if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns));if(!actor||actor!==user?.id)return;if(error)return err(error);const ownerAccess=()=>actor===user?.id&&hasPrivateExpenseAccess();let clientRates=new Map();if(ownerAccess()&&data?.length){try{const rows=await readOwnerWorkReportRates(sb,ownerAccess,{reportIds:data.map(report=>report.id),finalOnly:false});clientRates=new Map(rows.map(row=>[row.id,row.client_rate]))}catch(error){console.warn("Owner report rates",error)}if(actor!==user?.id)return}window.sbuildReportCount=(data||[]).length;window.sbuildPendingCount=(data||[]).filter(r=>r.status==="submitted"||r.status==="foreman_approved").length;updateDashboard();$("reportList").replaceChildren(...(data||[]).map((r,order)=>{const d=document.createElement("div");d.className="item";d.dataset.reportOrder=String(order);d.dataset.reportState=r.status||"";d.dataset.reportDate=r.work_date||"";d.dataset.reportSearch=normalizedSearchText((r.description||"")+" "+(r.work_date||""));const t=document.createElement("span");t.textContent=r.work_date+" · "+r.description+" · "+r.quantity+" "+r.unit+(r.worker_rate!=null?" · Робітнику "+reportRateAmount(r.quantity,r.worker_rate):"")+(ownerAccess()&&clientRates.get(r.id)!=null?" · Замовнику "+reportRateAmount(r.quantity,clientRates.get(r.id)):"")+" · ";const lifecycle=document.createElement("span");if(["submitted","foreman_approved","owner_approved","returned"].includes(r.status))i18n.setText(lifecycle,"workerReports.status."+r.status);else lifecycle.textContent=r.status??"";t.append(lifecycle);d.append(t);const owner=profile?.role==="owner",manager=["owner","foreman","technical_director"].includes(profile?.role);appendWorkReportReturnControls(d,r,manager);
 const canSubmitSupplement=()=>actor===user?.id&&profile?.active&&r.worker_id===actor&&projects.some(project=>project.id===r.project_id);
 const canReadEvidence=()=>d.isConnected&&actor===user?.id&&profile?.active&&
  projects.some(project=>project.id===r.project_id)&&(r.worker_id===actor||manager);
@@ -2351,7 +2351,10 @@ async function retryReportOnReconnect({actor,epoch}){
  const result=await foregroundAccess.refresh().catch(()=>null);
  if(result?.status!=="active"||actor!==user?.id||epoch!==authEpoch)return;
  const scope=getReportSubmissionScope();
- if(scope&&result.projects.some(project=>project.id===scope.projectId))void retryReportSubmission();
+ if(scope&&result.projects.some(project=>project.id===scope.projectId)){
+  void workerReportIssues.retryFailedList();
+  void retryReportSubmission();
+ }
 }
 window.addEventListener("online",()=>{
  const context={actor:user?.id,epoch:authEpoch};
@@ -2725,8 +2728,9 @@ async function sbuildSendTelegramQuestion(question){
   if(user?.id!==currentUser||sbuildTelegramSends.get(question.id)!==sending)return;
   sbuildTelegramSends.set(question.id,next);
   if(next.phase==="delivered"){
-    sbuildQuestions=sbuildQuestions.map(item=>item.id===question.id?{...item,status:"sent"}:item);
-    status("Питання відправлено");
+    const alreadyAnswered=sbuildQuestions.some(item=>item.id===question.id&&item.status==="answered");
+    sbuildQuestions=sbuildQuestions.map(item=>item.id===question.id&&item.status==="draft"?{...item,status:"sent"}:item);
+    if(!alreadyAnswered)status("Питання відправлено");
   }
   await sbuildRenderQuestions();
 }

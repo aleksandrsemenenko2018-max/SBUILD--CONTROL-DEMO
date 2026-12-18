@@ -11,8 +11,10 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
   const headingPrefix='sbuild-worker-issue-'+ ++panelCount +'-';
   const drafts = new Map();
   let draftScope;
+  let failedRead;
   function clearView(scope) {
     epoch++;
+    failedRead=undefined;
     list.replaceChildren(); ui.clear(status);
     panel.hidden=!scope;
   }
@@ -36,10 +38,12 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
     const sameView=()=>panel.open && visit===scopedVisit && getScope()?.projectId===scope.projectId && getScope()?.actor===scope.actor;
     const current=()=>epoch===snapshot && sameView();
     ui.text(status,'loading');
+    let readSucceeded=false;
     try {
       const { data, error }=await db.rpc('sbuild_worker_report_issues',{p_project_id:scope.projectId});
       if (!current()) return;
       if (error || !Array.isArray(data)) throw Error();
+      readSucceeded=true;
       if (data.length) ui.clear(status);
       else ui.text(status,'empty');
       for (const [index, issue] of data.entries()) {
@@ -91,8 +95,19 @@ export function mountWorkerReportIssues({ panel, db, getScope }) {
           }
         };
       }
-    } catch { if (current()) ui.text(status,'loadFailed'); }
+    } catch {
+      if (current()) {
+        if (!readSucceeded) failedRead={actor:scope.actor,projectId:scope.projectId};
+        ui.text(status,'loadFailed');
+      }
+    }
+  }
+  function retryFailedList() {
+    const scope=getScope();
+    if (panel.open && failedRead && scope?.actor===failedRead.actor && scope.projectId===failedRead.projectId) {
+      return sync();
+    }
   }
   panel.addEventListener('toggle',sync);
-  return { sync, reset };
+  return { sync, reset, retryFailedList };
 }

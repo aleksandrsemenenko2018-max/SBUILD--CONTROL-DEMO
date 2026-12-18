@@ -5,9 +5,14 @@ export function identifyMaterialLabel(source) {
   const codes = [...new Set(text.match(/(?<!\d)\d{13}(?!\d)/g) || [])];
   const catalog = new Map(materialReference.map(item => [item.id, item]));
   const matches = new Map();
+  const packages = new Map();
   for (const code of codes) {
     const match = findMaterialByBarcode(code);
-    if (match) matches.set(match.product.id, { id: match.product.id, text: code, packageSize: match.packageSize });
+    if (!match) continue;
+    const { id } = match.product;
+    if (packages.has(id) && packages.get(id) !== match.packageSize) return { state: 'ambiguous' };
+    packages.set(id, match.packageSize);
+    matches.set(id, { id, text: code, packageSize: match.packageSize });
   }
 
   const lines = text.split(/\r?\n/u).map(line => line.replace(/\s+/gu, ' ').trim()).filter(Boolean);

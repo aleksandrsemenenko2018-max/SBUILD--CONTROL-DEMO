@@ -28,6 +28,13 @@ function costingCents(quantity, rate) {
 export function approvedWorkAccrualCents(quantity, rate) {
  return costingCents(quantity,rate);
 }
+// Mirror the accrual rule on report cards while retaining the old unavailable-rate display.
+export function reportRateAmount(quantity, rate) {
+ try {
+  const cents=approvedWorkAccrualCents(quantity,rate);
+  return (cents/100n).toString()+'.'+String(cents%100n).padStart(2,'0')+' грн';
+ } catch { return (Number(quantity)*Number(rate)).toFixed(2)+' грн'; }
+}
 function amountFromCents(cents) {
  const value = Number(cents);
  if (!Number.isSafeInteger(value)) throw new Error('Invalid monetary range');

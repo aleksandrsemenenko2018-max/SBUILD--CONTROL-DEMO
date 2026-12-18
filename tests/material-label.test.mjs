@@ -15,3 +15,8 @@ test('preserves barcode evidence and keeps conflicting label evidence unresolved
   assert.deepEqual(identifyMaterialLabel('4820113531378\nKNAUF ROTBAND').packageSize, '30 кг');
   assert.equal(identifyMaterialLabel('4820113531378\nKNAUF ROTBAND FINISH').state, 'ambiguous');
 });
+
+test('different known package sizes of the same product remain ambiguous after OCR', () => {
+  assert.deepEqual(identifyMaterialLabel('4003982245694\n4003982245687'),{state:'ambiguous'});
+  assert.equal(identifyMaterialLabel('4003982245694\n4003982245694').packageSize,'5 кг');
+});
