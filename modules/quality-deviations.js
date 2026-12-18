@@ -28,18 +28,22 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
   host.append(panel);
   let generation = 0;
   let pending;
+  const decisionDrafts = new Map();
   const current = request => generation === request && panel.open && panel.isConnected && isCurrent();
 
   async function review(event, decision, outcome, reason, request) {
     event.preventDefault();
     const button = event.submitter;
     if (!button || button.disabled || !current(request) || !reason.value.trim()) return;
+    const submittedReason = reason.value;
+    const submittedDraft = decisionDrafts.get(decision.id);
     button.disabled = true;
     try {
-      const { error } = await sb.rpc('sbuild_review_quality_deviation', {
-        p_id: decision.id, p_outcome: outcome, p_reason: reason.value.trim()
+      const { data, error } = await sb.rpc('sbuild_review_quality_deviation', {
+        p_id: decision.id, p_outcome: outcome, p_reason: submittedReason.trim()
       });
-      if (error) throw error;
+      if (error || data === false) throw error || new Error();
+      if (decisionDrafts.get(decision.id) === submittedDraft) decisionDrafts.delete(decision.id);
       if (current(request)) await load();
     } catch {
       if (current(request)) ui.text(status, 'decisionFailed');
@@ -59,11 +63,18 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
       for (const row of data) {
         const item = doc.createElement('li');
         const line = doc.createElement('span');
+        line.style.whiteSpace = 'pre-wrap';
         ui.text(line, 'line', t => ({message: [row.description, t('checklistUi.' + row.status), row.reason].filter(Boolean).join(' · ')}));
         item.append(line);
         if (manager && row.status === 'proposed' && row.proposed_by !== actor) {
           const response = doc.createElement('form');
-          const reason = doc.createElement('input');
+          const reason = doc.createElement('textarea');
+          reason.value = decisionDrafts.get(row.id)?.text ?? '';
+          reason.addEventListener('input', () => {
+            if (!current(request)) return;
+            if (reason.value) decisionDrafts.set(row.id, {text: reason.value});
+            else decisionDrafts.delete(row.id);
+          });
           reason.required = true;
           reason.maxLength = 2000;
           const tag = doc.createElement('label');

@@ -24,6 +24,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
   let actor = null;
   let generation = 0;
   let busy = false;
+  let openKeepsFocus = false;
   let active = null;
   let pending = null;
   let conflict = false;
@@ -35,8 +36,10 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
     const available = Boolean(actor && project.value);
     const exactVersion = active && imports.value === active.id &&
       (!version.value || Number(version.value) === active.version);
-    for (const item of [imports, version, title, create, open, save]) item.disabled = busy || !available;
-    open.disabled ||= !imports.value;
+    for (const item of [imports, version, title, create, save]) item.disabled = busy || !available;
+    open.disabled = !available || !imports.value || (busy && !openKeepsFocus);
+    if (busy && openKeepsFocus) open.setAttribute('aria-disabled','true');
+    else open.removeAttribute('aria-disabled');
     save.disabled ||= conflict || Boolean(imports.value && imports.value !== active?.id);
     version.disabled ||= !imports.value;
     if (linkWork) {
@@ -59,6 +62,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
   function reset(clearRows) {
     generation++;
     busy = false;
+    openKeepsFocus = false;
     active = pending = null;
     cleanDraft = null;
     conflict = false;
@@ -77,12 +81,13 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       projects.some(item => item.id === project.value) ? project.value : null;
   }
 
-  async function run(operation) {
+  async function run(operation, keepOpenFocus = false) {
     const pid = scope();
     if (!pid || busy) return;
     const request = ++generation;
     const current = () => request === generation && scope() === pid;
     busy = true;
+    openKeepsFocus = keepOpenFocus;
     controls();
     try { await operation(pid, current); }
     catch (error) {
@@ -95,7 +100,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
         status.textContent = error.message || 'Не вдалося виконати операцію з чернеткою.';
       }
     } finally {
-      if (current()) { busy = false; controls(); }
+      if (current()) { busy = false; openKeepsFocus = false; controls(); }
     }
   }
 
@@ -181,7 +186,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
 
   open.addEventListener('click', () => {
     const id = imports.value;
-    if (!id) return;
+    if (!id || busy) return;
     const requested = version.value ? Number(version.value) : undefined;
     const before = draftFingerprint();
     void run(async (pid, current) => {
@@ -205,7 +210,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       pending = null;
       conflict = false;
       status.textContent = 'Відкрито версію ' + active.version + '.';
-    });
+    }, panel.ownerDocument.activeElement === open);
   });
 
   save.addEventListener('click', () => {

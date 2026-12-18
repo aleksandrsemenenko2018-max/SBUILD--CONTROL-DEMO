@@ -1784,7 +1784,7 @@ projects=data||[];updateDashboard();document.dispatchEvent(new Event("sbuild:pro
  });
 }list.append(card)}filterProjectCards();for(const id of ["reportProject","inviteProject"]){const select=$(id),previous=select.value;select.querySelectorAll("option[data-project]").forEach(x=>x.remove());projects.forEach(p=>{const option=new Option(p.name,p.id);option.dataset.project="1";select.append(option)});if(projects.some(p=>p.id===previous))select.value=previous;else if(previous)select.dispatchEvent(new Event("change",{bubbles:id==="inviteProject"}))}}
 function appendWorkReportReturnControls(row,report,manager){
-  const actor=user?.id;
+  const actor=user?.id,epoch=authEpoch;
   const eligible=Object.hasOwn(report,"return_reason");
   if(!eligible)return;
   if(report.status==="returned"&&report.return_reason){
@@ -1800,7 +1800,7 @@ function appendWorkReportReturnControls(row,report,manager){
   i18n.setText(button,returning?"reportReview.returnButton":"reportReview.correctButton");
   let returnPending=false;
   button.onclick=async()=>{
-    if(!actor||actor!==user?.id||button.disabled||returnPending)return;
+    if(!actor||actor!==user?.id||epoch!==authEpoch||button.disabled||returnPending)return;
     const args={p_report_id:report.id};
     if(returning){
       const reason=prompt(i18n.translate("reportReview.returnPrompt"));
@@ -1820,21 +1820,24 @@ function appendWorkReportReturnControls(row,report,manager){
       returnPending=true;
       button.setAttribute('aria-disabled','true');
     }else button.disabled=true;
+    let correctionConfirmed=false;
     try{
       const {data,error}=await sb.rpc(returning?"sbuild_return_work_report":"sbuild_resubmit_work_report",args);
-      if(actor!==user?.id)return;
+      if(actor!==user?.id||epoch!==authEpoch)return;
       if(error)return i18n.setText($("status"),"reportReview.failure");
+      correctionConfirmed=!returning&&data===true;
+      if(correctionConfirmed)i18n.setText(button,"reportReview.resubmitted");
       if(returning&&data===true&&document.activeElement===button)$("reportListStatus").focus();
-      await loadReports();
-      if(actor!==user?.id)return;
+      const refreshed=await loadReports();
+      if(actor!==user?.id||epoch!==authEpoch)return;
       if(data!==true)return i18n.setText($("status"),"reportReview.changed");
-      i18n.setText($("status"),returning?"reportReview.returned":"reportReview.resubmitted");
-    }catch(error){if(actor===user?.id)i18n.setText($("status"),"reportReview.failure")}
+      i18n.setText($("status"),returning?"reportReview.returned":refreshed===false?"reportSubmit.refresh":"reportReview.resubmitted");
+    }catch(error){if(actor===user?.id&&epoch===authEpoch)i18n.setText($("status"),correctionConfirmed?"reportSubmit.refresh":"reportReview.failure")}
     finally{
       if(returning){
         returnPending=false;
         button.setAttribute('aria-disabled','false');
-      }else button.disabled=false;
+      }else if(!correctionConfirmed)button.disabled=false;
     }
   };
   row.append(button);
@@ -1931,7 +1934,7 @@ async function transitionReportApproval(button, report, actor, next, approvedBy,
   }catch(error){if(current())i18n.setText($("status"),"reportReview.failure")}
   finally{if(current())button.disabled=false}
 }
-async function loadReports(){const actor=user?.id;reportDelegation.sync();const reportColumns="id,project_id,zone_id,worker_id,description,quantity,unit,status,work_date,worker_rate";const fetchReports=columns=>sb.from("sbuild_work_reports").select(columns).order("created_at",{ascending:false}).limit(50);let {data,error}=await fetchReports(reportColumns+",approval_route,return_reason");if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns+",approval_route"));if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns));if(!actor||actor!==user?.id)return;if(error)return err(error);const ownerAccess=()=>actor===user?.id&&hasPrivateExpenseAccess();let clientRates=new Map();if(ownerAccess()&&data?.length){try{const rows=await readOwnerWorkReportRates(sb,ownerAccess,{reportIds:data.map(report=>report.id),finalOnly:false});clientRates=new Map(rows.map(row=>[row.id,row.client_rate]))}catch(error){console.warn("Owner report rates",error)}if(actor!==user?.id)return}window.sbuildReportCount=(data||[]).length;window.sbuildPendingCount=(data||[]).filter(r=>r.status==="submitted"||r.status==="foreman_approved").length;updateDashboard();$("reportList").replaceChildren(...(data||[]).map((r,order)=>{const d=document.createElement("div");d.className="item";d.dataset.reportOrder=String(order);d.dataset.reportState=r.status||"";d.dataset.reportDate=r.work_date||"";d.dataset.reportSearch=normalizedSearchText((r.description||"")+" "+(r.work_date||""));const t=document.createElement("span");t.textContent=r.work_date+" · "+r.description+" · "+r.quantity+" "+r.unit+(r.worker_rate!=null?" · Робітнику "+reportRateAmount(r.quantity,r.worker_rate):"")+(ownerAccess()&&clientRates.get(r.id)!=null?" · Замовнику "+reportRateAmount(r.quantity,clientRates.get(r.id)):"")+" · ";const lifecycle=document.createElement("span");if(["submitted","foreman_approved","owner_approved","returned"].includes(r.status))i18n.setText(lifecycle,"workerReports.status."+r.status);else lifecycle.textContent=r.status??"";t.append(lifecycle);d.append(t);const owner=profile?.role==="owner",manager=["owner","foreman","technical_director"].includes(profile?.role);appendWorkReportReturnControls(d,r,manager);
+async function loadReports(){const actor=user?.id;reportDelegation.sync();const reportColumns="id,project_id,zone_id,worker_id,description,quantity,unit,status,work_date,worker_rate";const fetchReports=columns=>sb.from("sbuild_work_reports").select(columns).order("created_at",{ascending:false}).limit(50);let {data,error}=await fetchReports(reportColumns+",approval_route,return_reason");if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns+",approval_route"));if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns));if(!actor||actor!==user?.id)return;if(error){err(error);return false}const ownerAccess=()=>actor===user?.id&&hasPrivateExpenseAccess();let clientRates=new Map();if(ownerAccess()&&data?.length){try{const rows=await readOwnerWorkReportRates(sb,ownerAccess,{reportIds:data.map(report=>report.id),finalOnly:false});clientRates=new Map(rows.map(row=>[row.id,row.client_rate]))}catch(error){console.warn("Owner report rates",error)}if(actor!==user?.id)return}window.sbuildReportCount=(data||[]).length;window.sbuildPendingCount=(data||[]).filter(r=>r.status==="submitted"||r.status==="foreman_approved").length;updateDashboard();$("reportList").replaceChildren(...(data||[]).map((r,order)=>{const d=document.createElement("div");d.className="item";d.dataset.reportOrder=String(order);d.dataset.reportState=r.status||"";d.dataset.reportDate=r.work_date||"";d.dataset.reportSearch=normalizedSearchText((r.description||"")+" "+(r.work_date||""));const t=document.createElement("span");t.textContent=r.work_date+" · "+r.description+" · "+r.quantity+" "+r.unit+(r.worker_rate!=null?" · Робітнику "+reportRateAmount(r.quantity,r.worker_rate):"")+(ownerAccess()&&clientRates.get(r.id)!=null?" · Замовнику "+reportRateAmount(r.quantity,clientRates.get(r.id)):"")+" · ";const lifecycle=document.createElement("span");if(["submitted","foreman_approved","owner_approved","returned"].includes(r.status))i18n.setText(lifecycle,"workerReports.status."+r.status);else lifecycle.textContent=r.status??"";t.append(lifecycle);d.append(t);const owner=profile?.role==="owner",manager=["owner","foreman","technical_director"].includes(profile?.role);appendWorkReportReturnControls(d,r,manager);
 const canSubmitSupplement=()=>actor===user?.id&&profile?.active&&r.worker_id===actor&&projects.some(project=>project.id===r.project_id);
 const canReadEvidence=()=>d.isConnected&&actor===user?.id&&profile?.active&&
  projects.some(project=>project.id===r.project_id)&&(r.worker_id===actor||manager);
@@ -2576,7 +2579,29 @@ panel.addEventListener("toggle",event=>{
 function sbuildRenderProjectNav(){const nav=$("sbuildObjectNav"),panel=$("sbuildObjectPanel");if(!nav||!panel)return;nav.replaceChildren();for(const p of projects){const btn=document.createElement("button");btn.type="button";btn.className="sbuild-object-tile"+(sbuildSelectedProject===p.id?" selected":"");const pending=sbuildQuestions.filter(q=>q.project_id===p.id&&q.status!=="answered").length;btn.textContent=(sbuildSelectedProject===p.id?"▾ ":"▸ ")+p.name+(pending?" · "+pending+" активних":"");btn.onclick=async()=>{if(sbuildSelectedProject===p.id){sbuildSelectedProject=null;panel.hidden=true;for(const d of panel.querySelectorAll("details"))d.open=false}else{sbuildSelectedProject=p.id;panel.hidden=false;for(const d of panel.querySelectorAll("details"))d.open=false;for(const id of ["sbuildContactProject","sbuildQuestionProject"])$(id).value=p.id;sbuildUpdateRecipients();sbuildRenderContacts();await sbuildRenderQuestions()}sbuildRenderProjectNav()};nav.append(btn)}panel.hidden=!sbuildSelectedProject}
 
 let sbuildSeenReplies=new Set(),sbuildRepliesInitialized=false;
-async function sbuildCheckTelegramReplies(){if(!user||document.hidden)return;const {data,error}=await sb.from("sbuild_question_messages").select("id,question_id,body,created_at").not("author_contact_id","is",null).order("created_at",{ascending:false}).limit(30);if(error||!data)return;const fresh=data.filter(m=>!sbuildSeenReplies.has(m.id));for(const m of data)sbuildSeenReplies.add(m.id);if(sbuildRepliesInitialized&&fresh.length){const message="📩 Отримано "+fresh.length+" відповідь(і) з Telegram";status(message);if("Notification" in window&&Notification.permission==="granted")new Notification("S-BUILD Control",{body:message});await sbuildLoadComms()}sbuildRepliesInitialized=true;}
+async function sbuildCheckTelegramReplies(){
+ if(!user||document.hidden)return;
+ const {data,error}=await sb.from("sbuild_question_messages").select("id,question_id,body,created_at").not("author_contact_id","is",null).order("created_at",{ascending:false}).limit(30);
+ if(error||!Array.isArray(data))return;
+ const validId=value=>typeof value==="string"&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+ let fresh=0, identified=0;
+ for(const row of data){
+  if(!validId(row?.id)||!validId(row?.question_id))continue;
+  identified++;
+  if(sbuildSeenReplies.has(row.id))continue;
+  sbuildSeenReplies.add(row.id);
+  fresh++;
+ }
+ // A malformed nonempty batch does not establish the first historical baseline.
+ if(data.length&&!identified)return;
+ if(sbuildRepliesInitialized&&fresh){
+  const message="📩 Отримано "+fresh+" відповідь(і) з Telegram";
+  status(message);
+  if("Notification" in window&&Notification.permission==="granted")new Notification("S-BUILD Control",{body:message});
+  await sbuildLoadComms();
+ }
+ sbuildRepliesInitialized=true;
+}
 setInterval(()=>sbuildCheckTelegramReplies().catch(console.warn),30000);
 
 const sbuildRole={designer:"Дизайнер",foreman:"Виконроб",director:"Директор",customer:"Замовник",architect:"Архітектор",other:"Спеціаліст"};

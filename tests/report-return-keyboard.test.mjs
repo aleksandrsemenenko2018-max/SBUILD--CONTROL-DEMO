@@ -21,7 +21,7 @@ test('returning a reviewed report keeps the keyboard on the still-visible status
   const calls=[];
   let release;
   const sb={rpc(method,args){calls.push({method,args});return new Promise(resolve=>{release=resolve;});}};
-  const mount=new Function('document','user','i18n','prompt','sb','loadReports','$',source+'\nreturn appendWorkReportReturnControls;')(
+  const mount=new Function('document','user','i18n','prompt','sb','loadReports','$','const authEpoch=0;\n'+source+'\nreturn appendWorkReportReturnControls;')(
     document,owner,{translate:k=>k,setText(node,k){node.textContent=k;}},()=> 'Перевірити обсяг',
     sb,async()=>{if(document.activeElement===row.button)document.activeElement=null;row.button=null;},
     id=>id==='reportListStatus'?filter:status);
