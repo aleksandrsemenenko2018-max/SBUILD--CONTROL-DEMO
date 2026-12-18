@@ -33,6 +33,7 @@ export const materialReference = [
     id: 'rotband-finish', name: 'Knauf Rotband Finish', type: 'Фінішна шпаклівка',
     packageCodes: { '5901793357355': '8 кг' },
     source: 'https://knauf.com/uk-UA/p/produkt/shpaklivka-rotband-finish-20928_0150',
+    technicalSheet: 'https://knauf.com/api/download-center/v1/assets/ef516514-9266-48cb-8cb3-79eee4291a50?country=ua&download=true&locale=uk-UA',
     note: 'Перед розрахунком звірте тип суміші та фасування з технічною документацією.'
   },
   {

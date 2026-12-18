@@ -238,3 +238,10 @@ test('CE 40 instructions distinguish regular tile joints from movement joints an
   assert.match(ce40.note,/деформаційних швів і примикань сантехніки.*CS 25 MicroProtect, а не CE 40/u);
   assert.equal(ce40.technicalSheet,'https://datasheets.tdx.henkel.com/CERESIT-CE-40-uk_UA.pdf');
 });
+
+test('Rotband Finish exact search exposes its Ukrainian technical passport, not the Rotband plaster sheet', () => {
+  const [finish] = searchMaterialDocumentation('Knauf Rotband Finish');
+  assert.equal(finish.id, 'rotband-finish');
+  assert.equal(finish.technicalSheet, 'https://knauf.com/api/download-center/v1/assets/ef516514-9266-48cb-8cb3-79eee4291a50?country=ua&download=true&locale=uk-UA');
+  assert.notEqual(materialReference.find(product=>product.id==='rotband').technicalSheet,finish.technicalSheet);
+});
