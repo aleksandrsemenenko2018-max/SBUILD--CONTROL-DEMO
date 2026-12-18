@@ -24,24 +24,31 @@ function assertDocumentAvailability(renderMaterialReference, mountAppLanguage, a
   root.querySelectorAll=()=>[];
   const i18n=mountAppLanguage({document:root.ownerDocument,storage:null});
   renderMaterialReference(root);
-  search.value='Knauf Polymer Finish';
+  search.value='Farbex фінішна акрилова шпаклівка';
   search.input();
-  const product=products.children.find(card=>card.children[0]?.textContent.includes('Knauf Polymer Finish'));
+  const product=products.children.find(card=>card.children[0]?.textContent.includes('Farbex фінішна акрилова шпаклівка'));
   assert.equal(product.hidden,false);
   assert.equal(empty.hidden,true);
   const links=product.children.filter(node=>node?.tag==='a');
   assert.equal(links.length,1);
   assert.equal(links[0].textContent,'Сторінка виробника');
-  assert.equal(links[0].href,'https://knauf.com/uk-UA/p/produkt/shpaklivka-polymer-finish-20875_0150');
+  assert.equal(links[0].href,'https://farbex.ua/products/shpaklivka-finishna-akrilova/');
   const note=product.children.find(node=>node?.getAttribute?.('data-i18n')==='manufacturerDocs.sheetNotIndexed');
   assert.ok(note);
   for (const [locale,message] of Object.entries({"uk":"У довіднику немає окремого посилання на технічний лист.","ru":"В справочнике нет отдельной ссылки на технический лист.","en":"The directory has no separate link to a technical data sheet."})) {
     i18n.setLanguage(locale);
     assert.equal(note.textContent,message);
-    assert.equal(search.value,'Knauf Polymer Finish');
+    assert.equal(search.value,'Farbex фінішна акрилова шпаклівка');
   }
   const card=prefix=>products.children.find(row=>row.children[0]?.textContent.startsWith(prefix));
   const hasMissing=entry=>entry.children.some(node=>node?.getAttribute?.('data-i18n')==='manufacturerDocs.sheetNotIndexed');
+  const polymer = card('Knauf Polymer Finish ·');
+  const polymerLinks = polymer.children.filter(node=>node?.tag==='a');
+  assert.deepEqual(polymerLinks.map(link=>[link.textContent,link.href]), [
+    ['Сторінка виробника','https://knauf.com/uk-UA/p/produkt/shpaklivka-polymer-finish-20875_0150'],
+    ['Технічний лист','https://knauf.com/api/download-center/v1/assets/c33ccbf3-c6e3-4ac0-ae50-cb19caddda4c?country=ua&download=true'],
+  ]);
+  assert.equal(hasMissing(polymer),false);
   assert.equal(hasMissing(card('Knauf Rotband ·')),false);
   assert.equal(hasMissing(card('Mapei Topcem Pronto ·')),false);
 }
