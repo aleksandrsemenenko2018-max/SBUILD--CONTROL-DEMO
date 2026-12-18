@@ -173,6 +173,7 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
       }
       const isCurrent = () => version === queueVersion && getSession()?.id === session.id;
       const note = field.value.trim();
+      const matchesDraft = () => isCurrent() && input.files[0] === file && field.value.trim() === note;
       const pending = pendingUploads.get(item.report_id);
       const attempt = pending?.file === file && pending?.note === note ? pending : {
         file, note, path: item.project_id + '/' + item.report_id + '/' + crypto.randomUUID() + '.' + extension,
@@ -183,14 +184,21 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
         if (!attempt.uploaded) {
           const storage = sb.storage.from('sbuild-work-photos');
           const { error } = await storage.upload(attempt.path, file, { contentType: file.type, upsert: false });
-          if (!isCurrent()) return;
-          if (error && !(await storage.exists(attempt.path)).data) {
-            ui.text(message,'uploadFailed');
-            return;
+          if (!matchesDraft()) return;
+          if (error) {
+            const { data: exists } = await storage.exists(attempt.path);
+            if (!matchesDraft()) return;
+            if (!exists) {
+              ui.text(message,'uploadFailed');
+              return;
+            }
           }
           attempt.uploaded = true;
         }
-        if (!isCurrent()) return;
+        if (!matchesDraft()) return;
+        // Once registration starts, this submission can no longer be replaced.
+        input.disabled = field.disabled = true;
+        form.setAttribute('aria-busy', 'true');
         const { error } = await sb.rpc('sbuild_submit_work_photo_recheck', {
           p_report_id: item.report_id, p_storage_path: attempt.path, p_note: note,
         });
@@ -202,9 +210,10 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
         pendingUploads.delete(item.report_id);
         await loadQueue();
       } catch {
-        if (isCurrent()) ui.text(message,'submitFailed');
+        if (matchesDraft()) ui.text(message,'submitFailed');
       } finally {
-        submit.disabled = false;
+        input.disabled = field.disabled = submit.disabled = false;
+        form.setAttribute('aria-busy', 'false');
       }
     };
     row.append(form);

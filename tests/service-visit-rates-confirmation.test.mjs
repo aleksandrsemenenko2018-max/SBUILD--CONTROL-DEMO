@@ -69,12 +69,82 @@ function fixturePanel() {
   const fields = node();
   const rate = { elements: { currency: node() }, reset() {}, querySelector: () => fields };
   const quote = { elements: { rate: node() }, reset() {} };
-  const visit = node(), recognition = node(), status = node();
+  const visit = node(), recognition = node(), status = node(), history = node();
   const nodes = {
     '[data-service-rate-form]':rate, '[data-service-quote-form]':quote,
-    '[name="visit"]':visit, '[data-service-quotes]':node(), '[data-service-recognition]':recognition,
+    '[name="visit"]':visit, '[data-service-quotes]':history, '[data-service-recognition]':recognition,
     '[data-service-uah-guide]':node(), '[role="status"]':status,
   };
   const panel = { ownerDocument: { createElement: node }, open: false, querySelector: query => nodes[query], addEventListener() {} };
-  return { panel, visit, recognition, status };
+  return { panel, visit, recognition, status, history };
 }
+
+test('a pending quote acceptance survives refresh without blocking another visit or a manual retry', async () => {
+  const fixture = fixturePanel();
+  const visits = ['a','b'].map(id => ({ id, status: 'scheduled', scheduled_on: '2026-12-18', title: id }));
+  const calls = [];
+  const db = {
+    from(table) {
+      let rows;
+      return {
+        select() { return this; },
+        eq(_key, id) {
+          rows = { sbuild_service_rate_versions: [], sbuild_service_visits: visits,
+            sbuild_service_visit_quotes: [{ id: 'quote-' + id, currency: 'UAH', worker_minor: '26000',
+              client_minor: '44000', revision: 1 }], sbuild_service_visit_quote_acceptances: [] }[table];
+          return this;
+        },
+        order() { return this; },
+        then(resolve, reject) { return Promise.resolve({ data: rows }).then(resolve, reject); },
+      };
+    },
+    rpc(name, params) {
+      assert.equal(name, 'sbuild_accept_service_visit_quote');
+      return new Promise(resolve => calls.push({ params, resolve }));
+    },
+  };
+  const previousDocument = globalThis.document;
+  const previousOption = globalThis.Option;
+  globalThis.document = fixture.panel.ownerDocument;
+  globalThis.Option = function Option(text, value) { Object.assign(this, { text, value }); };
+  try {
+    const controller = mountServiceVisitRates({ sb: db, panel: fixture.panel });
+    await controller.setScope({ actor: 'owner', projectId: 'project-a', enabled: true, profile: { active: true, role: 'owner' } });
+    fixture.panel.open = true;
+    await controller.refresh();
+    fixture.visit.value = 'a';
+    await controller.refresh();
+    const accept = () => fixture.history.children[0].children[2];
+    const settle = () => new Promise(resolve => setImmediate(resolve));
+    accept().onclick();
+    await controller.refresh();
+    const refreshedButton = accept();
+    refreshedButton.onclick();
+    assert.equal(calls.length, 1);
+    assert.equal(refreshedButton.disabled, true);
+
+    fixture.visit.value = 'b';
+    await controller.refresh();
+    assert.notEqual(accept().disabled, true);
+    accept().onclick();
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[1].params, { p_visit_id: 'b', p_quote_id: 'quote-b' });
+    calls[1].resolve({ error: new Error('synthetic failure for independent visit') });
+    await settle();
+
+    fixture.visit.value = 'a';
+    await controller.refresh();
+    assert.equal(accept().disabled, true);
+    calls[0].resolve({ error: new Error('synthetic failure') });
+    await settle();
+    assert.equal(accept().disabled, false);
+    accept().onclick();
+    assert.equal(calls.length, 3);
+    assert.deepEqual(calls[2].params, calls[0].params);
+    calls[2].resolve({ error: new Error('end synthetic retry') });
+    await settle();
+  } finally {
+    globalThis.document = previousDocument;
+    globalThis.Option = previousOption;
+  }
+});

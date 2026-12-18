@@ -69,6 +69,8 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
   const rates = new Map();
   const visits = new Map();
   const pending = new Map();
+  const accepting = new Map();
+  const acceptanceKey = (context, visitId, quoteId) => JSON.stringify([context.actor, context.projectId, visitId, quoteId]);
   let scope = null;
   let pendingActor = null;
   let generation = 0;
@@ -154,6 +156,11 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
           const accept = document.createElement('button');
           accept.type = 'button';
           accept.textContent = 'Погодити останній кошторис';
+          const inFlight = accepting.get(acceptanceKey(scope, selection.id, quote.id));
+          if (inFlight) {
+            accept.disabled = true;
+            inFlight.button = accept;
+          }
           accept.onclick = () => void submit(accept, 'sbuild_accept_service_visit_quote', {
             p_visit_id: selection.id, p_quote_id: quote.id
           }, null, 'Кошторис погоджено.', selection.id);
@@ -208,6 +215,11 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
     const active = scope;
     if (!active || !panel.open || button.disabled || (visitId && visitSelect.value !== visitId)) return;
     const ticket = JSON.stringify([active.actor, active.projectId, rpc, params]);
+    const acceptTicket = rpc === 'sbuild_accept_service_visit_quote'
+      ? acceptanceKey(active, visitId, params.p_quote_id) : null;
+    if (acceptTicket && accepting.has(acceptTicket)) return;
+    const acceptance = acceptTicket ? { button } : null;
+    if (acceptance) accepting.set(acceptTicket, acceptance);
     if (idParameter && !pending.has(ticket)) pending.set(ticket, crypto.randomUUID());
     button.disabled = true;
     const sameScope = () => scope === active && panel.open && (!visitId || visitSelect.value === visitId);
@@ -226,6 +238,10 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
     } catch {
       if (sameScope()) status.textContent = 'Зміни не підтверджено. Повторіть ті самі дані.';
     } finally {
+      if (acceptance) {
+        accepting.delete(acceptTicket);
+        acceptance.button.disabled = false;
+      }
       button.disabled = false;
     }
   }
