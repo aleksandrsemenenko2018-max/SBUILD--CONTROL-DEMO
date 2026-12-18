@@ -20,7 +20,24 @@ const artifactHash=/^[a-f0-9]{64}$/;
 const statuses = new Set(['pass','fail','blocked','not-run']);
 const scopes = new Set(['private-staging','isolated','mock','device']);
 const ownerDeviceGate='owner-device-acceptance';
+const privateHttpsLoadGate='approved-private-https-load';
 const evidenceReference=value=>typeof value==='string'&&/^[A-Za-z0-9/_:.-]{8,160}$/.test(value);
+
+// Check the operator's restricted #360 baseline record. Not a load runner or #361 evidence.
+function privateHttpsBaseline(record){
+ const load=record.httpsLoad;
+ if(!load || load.approvedPrivateOrigin!==true || load.transport!=='https' ||
+  load.auth!=='managed' || load.storage!=='managed' || !evidenceReference(load.sessionsEvidenceRef) ||
+  !Array.isArray(load.sessions) || load.sessions.length<20) return false;
+ const seen=new Set();
+ for(const session of load.sessions){
+  if(!session || typeof session.sampleId!=='string' || !/^[A-Za-z0-9_-]{8,80}$/.test(session.sampleId) ||
+   seen.has(session.sampleId) || session.completed!==true ||
+   !Number.isFinite(session.durationMs) || session.durationMs<=0) return false;
+  seen.add(session.sampleId);
+ }
+ return true;
+}
 
 function physicalOwnerEvidence(record){
  const evidence=record.ownerDevice;
@@ -30,6 +47,13 @@ function physicalOwnerEvidence(record){
 }
 
 const restoreGate='matching-database-and-four-bucket-restore';
+const restoredClasses=new Set(['work-photo','question-attachment','purchase-receipt','project-drawing']);
+
+function reopenedFileClasses(entries){
+ if(!Array.isArray(entries)||entries.length!==restoredClasses.size)return false;
+ const missing=new Set(restoredClasses);
+ return entries.every(entry=>entry?.status==='reopened'&&evidenceReference(entry.evidenceRef)&&missing.delete(entry.fileClass));
+}
 
 // Compare attestations, not object data. The operator retains the separately
 // produced DB restore log and Storage verification report in the private record.
@@ -37,7 +61,7 @@ function matchingRestoreEvidence(restore) {
  return !!restore && [restore.databaseCheckpointSha256,restore.storageCheckpointSha256,
   restore.databaseDumpSha256,restore.storageManifestSha256].every(value=>typeof value==='string'&&artifactHash.test(value)) &&
   restore.databaseCheckpointSha256===restore.storageCheckpointSha256 &&
-  restore.matchedPrivateBuckets===4 && restore.exactStorageBytes===true;
+  restore.matchedPrivateBuckets===4 && restore.exactStorageBytes===true && reopenedFileClasses(restore.fileClasses);
 }
 
 export function reviewPrivateEvidence(candidate) {
@@ -72,6 +96,9 @@ export function reviewPrivateEvidence(candidate) {
   }
   if(id===restoreGate && !matchingRestoreEvidence(record.restore)){
     pending.push({id,reason:'matching restore evidence required'});continue;
+  }
+  if(id===privateHttpsLoadGate && !privateHttpsBaseline(record)){
+    pending.push({id,reason:'approved managed HTTPS load baseline evidence required'});continue;
   }
   accepted.push(id);
  }

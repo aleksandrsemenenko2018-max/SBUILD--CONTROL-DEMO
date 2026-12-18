@@ -51,3 +51,10 @@ checkpoint, verify the database dump, or prove hosted role access. A passing
 screens; it does not replace reading all four restored file classes through the
 app as their allowed synthetic roles. For each file, also record denial for an
 approved synthetic actor from another object and for an unauthenticated session.
+
+The release evidence item `restore.fileClasses` has one record each for
+`work-photo`, `question-attachment`, `purchase-receipt`, and `project-drawing`.
+Record the `fileClass`, `status: "reopened"`, and an opaque `evidenceRef` to
+that class's private application check, only after the successful role-based
+reopen. A held or unavailable class leaves the restore check pending even
+when the checkpoint hashes and byte verification match.

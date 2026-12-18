@@ -1997,7 +1997,18 @@ function openDashboardTab(tab){if(tab==="quality"){
 document.querySelectorAll(".dash-tile").forEach(b=>b.onclick=()=>openDashboardTab(b.dataset.open||b.dataset.techOpen||b.dataset.commercialOpen));document.querySelectorAll(".dash-all").forEach(b=>b.onclick=()=>openDashboardTab("projects"));
 $("headerNotifications").onclick=()=>{const p=$("headerPopover");p.classList.toggle("hidden");i18n.setText(p,"dashboard.pendingReports",{count:String(window.sbuildPendingCount??0)})};$("headerProfile").onclick=()=>{const p=$("headerPopover");p.classList.toggle("hidden");i18n.setText(p,"account.identity",t=>({name:profile?.full_name||user?.email||t("account.user"),role:t("account.role."+profile?.role)||""}))};
 $("navMenu").onclick=()=>{$("navMore").classList.toggle("hidden")};$("closeNavMore").onclick=()=>{$("navMore").classList.add("hidden")};$("navExit").onclick=()=>{$("logout").click()};$("navAdd").onclick=()=>{document.querySelector('[data-tab="projects"]').click();const form=$("projectForm");if(profile?.role==="owner"){form.classList.remove("hidden");form.scrollIntoView({behavior:"smooth",block:"start"});form.querySelector('input[name="name"]')?.focus()}else status("Створення об'єкта доступне директору.")};
-$("login").onsubmit=async e=>{e.preventDefault();const {error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value});if(error)return err(error);await refresh()};
+$("login").onsubmit=async e=>{
+ e.preventDefault();
+ let error;
+ try{
+  ({error}=await sb.auth.signInWithPassword({email:$("email").value,password:$("password").value}));
+ }catch{
+  return i18n.setText($("status"),"auth.loginUnavailable");
+ }
+ if(error)return i18n.setText($("status"),error.message==="Invalid login credentials"
+  ?"auth.invalidCredentials":"auth.loginUnavailable");
+ await refresh();
+};
 $("showSignup").onclick=()=>{$("login").classList.add("hidden");$("showSignup").classList.add("hidden");$("signupForm").classList.remove("hidden");$("signupEmail").value=$("email").value;i18n.setText($("status"),"auth.signupHint")};
 const signupPhoneNumber=()=>$("signupPhone").value.replace(/[\s()-]/g,"");
 let phoneChallenge=null;

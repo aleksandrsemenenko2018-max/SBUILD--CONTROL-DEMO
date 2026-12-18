@@ -3,11 +3,18 @@ import test from 'node:test';
 import { requiredPrivateChecks, reviewPrivateEvidence } from '../scripts/review-private-release-evidence.mjs';
 const base={version:1,gitSha:'1'.repeat(40),artifactSha256:'2'.repeat(64),syntheticOnly:true,targetKind:'private-staging'};
 const physicalOwner={deviceKind:'physical',deviceEvidenceRef:'qa/device-install-record',ownerDecision:'accepted',ownerDecisionRef:'qa/owner-decision-record'};
+const fileClasses=['work-photo','question-attachment','purchase-receipt','project-drawing']
+ .map(fileClass=>({fileClass,status:'reopened',evidenceRef:'qa/reopen-'+fileClass}));
 const matchedRestore={databaseCheckpointSha256:'3'.repeat(64),storageCheckpointSha256:'3'.repeat(64),
- databaseDumpSha256:'4'.repeat(64),storageManifestSha256:'5'.repeat(64),matchedPrivateBuckets:4,exactStorageBytes:true};
+ databaseDumpSha256:'4'.repeat(64),storageManifestSha256:'5'.repeat(64),matchedPrivateBuckets:4,exactStorageBytes:true,fileClasses};
+const httpsBaseline={approvedPrivateOrigin:true,transport:'https',auth:'managed',storage:'managed',
+ sessionsEvidenceRef:'qa/private-synthetic-sessions',
+ sessions:Array.from({length:20},(_,index)=>({sampleId:'sample-'+index.toString().padStart(2,'0'),
+  completed:true,durationMs:150+index}))};
 function pass(id,scope='private-staging'){
  return {id,scope,status:'pass',gitSha:base.gitSha,artifactSha256:base.artifactSha256,
   verifiedAt:'2026-12-16T10:21:00Z',evidenceRef:'qa/evidence-001',
+  ...(id==='approved-private-https-load'?{httpsLoad:httpsBaseline}:{}),
   ...(id==='owner-device-acceptance'?{ownerDevice:physicalOwner}:{}),
   ...(id==='matching-database-and-four-bucket-restore'?{restore:matchedRestore}:{})};
 }
@@ -60,4 +67,31 @@ test('private restore gate requires both independently recorded parts of the sam
   assert.equal(result.pending.find(row=>row.id===id).reason,'matching restore evidence required');
  }
  assert.ok(reviewPrivateEvidence({...base,checks:[{...record,restore}]}).accepted.includes(id));
+});
+
+test('matching hashes and bytes do not substitute for reopening every restored file class',()=>{
+ const id='matching-database-and-four-bucket-restore';
+ const restore={...matchedRestore,fileClasses:fileClasses.map(entry=>
+  entry.fileClass==='project-drawing'?{...entry,status:'held'}:entry)};
+ const result=reviewPrivateEvidence({...base,checks:[{...pass(id),restore}]});
+ assert.deepEqual(result.accepted,[]);
+ assert.equal(result.pending.find(row=>row.id===id).reason,'matching restore evidence required');
+ assert.deepEqual(reviewPrivateEvidence({...base,checks:[pass(id)]}).accepted,[id]);
+});
+
+test('private load PASS requires the documented baseline and distinct complete HTTPS samples',()=>{
+ const id='approved-private-https-load';
+ const record=pass(id);
+ const sessions=httpsBaseline.sessions;
+ for(const invalid of [undefined,{...httpsBaseline,approvedPrivateOrigin:false},{...httpsBaseline,transport:'http'},
+   {...httpsBaseline,auth:'mock'},{...httpsBaseline,storage:'mock'},{...httpsBaseline,sessionsEvidenceRef:''},
+   {...httpsBaseline,sessions:sessions.slice(1)},{...httpsBaseline,sessions:[...sessions.slice(1),sessions[1]]},
+   {...httpsBaseline,sessions:[...sessions.slice(1),{...sessions[0],completed:false}]},
+   {...httpsBaseline,sessions:[...sessions.slice(1),{...sessions[0],durationMs:null}]}]){
+  const result=reviewPrivateEvidence({...base,checks:[{...record,httpsLoad:invalid}]});
+  assert.ok(!result.accepted.includes(id));
+  assert.equal(result.pending.find(row=>row.id===id).reason,'approved managed HTTPS load baseline evidence required');
+ }
+ assert.deepEqual(reviewPrivateEvidence({...base,checks:[record]}).accepted,[id]);
+ assert.equal(reviewPrivateEvidence({...base,checks:[record]}).productionApproved,false);
 });

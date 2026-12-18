@@ -1461,6 +1461,7 @@ const translations = Object.freeze({
   'auth.invalidCredentials': ['Невірний email або пароль. Якщо ви ще не реєструвалися, натисніть «Створити обліковий запис працівника».',
     'Неверная электронная почта или пароль. Если у вас нет учётной записи, создайте её.',
     'Incorrect email or password. Create an account if you do not already have one.'],
+  'auth.loginUnavailable': ['Не вдалося увійти. Спробуйте ще раз.', 'Не удалось войти. Попробуйте ещё раз.', 'Could not sign in. Try again.'],
   'auth.emailResent': ['Запит на повторний лист надіслано. Перевірте вхідні та «Спам».',
     'Запрос на повторное письмо отправлен. Проверьте входящие и папку «Спам».', 'Email resend requested. Check your inbox and spam folder.'],
   'auth.checkEmail': ['Реєстрацію подано. Підтвердьте email через лист. Якщо лист не прийшов, натисніть «Надіслати повторно».',
