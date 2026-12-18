@@ -789,6 +789,7 @@ const translations = Object.freeze({
   'materialForms.receiptSize': ["Чек має бути до 10 МБ","Чек должен быть не более 10 МБ","Receipt must be no larger than 10 MB"],
   'materialForms.apiMissing': ["Оновлення складського API ще не встановлено.","Обновление складского API ещё не установлено.","The stock API update is not installed yet."],
   'materialForms.moveSaved': ["Рух збережено","Движение сохранено","Movement saved"],
+  'materialForms.moveSavedDraftKept': ["Рух збережено. Нову чернетку не надіслано.", "Движение сохранено. Новый черновик не отправлен.", "Movement saved. The newer draft has not been sent."],
   'materialForms.destinationEmpty': ["Інший об'єкт","Другой объект","Another project"],
   'operations.section': ["Завдання, проблеми та відвідуваність","Задачи, проблемы и посещаемость","Tasks, issues and attendance"],
   'operations.project': ["Об'єкт","Объект","Project"],

@@ -3337,7 +3337,8 @@ e("matMoveForm").onsubmit=async ev=>{
  ev.preventDefault();
  const form=ev.currentTarget,button=form.querySelector('button[type="submit"],button:not([type])');
  const d=new FormData(form),project=e("matProject").value,kind=d.get("kind"),actor=user?.id,epoch=authEpoch;
- const current=()=>actor===user?.id&&epoch===authEpoch&&displayedProject===project&&project===e("matProject").value;
+ const visit=materialRequestVisit;
+ const current=()=>actor===user?.id&&epoch===authEpoch&&visit===materialRequestVisit&&displayedProject===project&&project===e("matProject").value;
  if(!actor||!project||!current())return;
  const destination=kind==="transfer"?e("matDest").value:null;
  if(kind==="transfer"&&!destination){translateMaterialStatus("chooseDestination");return}
@@ -3346,6 +3347,7 @@ e("matMoveForm").onsubmit=async ev=>{
   translateMaterialStatus("receiptReceiptOnly");
   return;
  }
+ const submitted=JSON.stringify([...d]),selectedFile=form.elements.receiptFile.files[0];
  const payload={
   p_project_id:project,p_kind:kind,p_material_name:d.get("material").trim(),p_unit:d.get("unit").trim(),
   p_quantity:Number(d.get("qty")),p_zone_id:e("matZone").value||null,p_request_id:e("matMoveRequest").value||null,
@@ -3363,11 +3365,14 @@ e("matMoveForm").onsubmit=async ev=>{
    result.error.code==="PGRST202"?translateMaterialStatus("apiMissing"):writeMaterialStatus(result.error.message);
    return;
   }
-  translateMaterialStatus("moveSaved");
-  form.reset();
+  const sameDraft=JSON.stringify([...new FormData(form)])===submitted&&form.elements.receiptFile.files[0]===selectedFile&&
+   (e("matZone").value||null)===payload.p_zone_id&&(e("matMoveRequest").value||null)===payload.p_request_id&&
+   (kind!=="transfer"||e("matDest").value===destination);
+  if(sameDraft)form.reset();
+  translateMaterialStatus(sameDraft?"moveSaved":"moveSavedDraftKept");
   await load();
  }catch(error){if(current())writeMaterialStatus(error.message)}
- finally{button.disabled=false}
+ finally{if(current())button.disabled=false}
 };
 e("matBudgetForm").onsubmit=async ev=>{ev.preventDefault();if(profile?.role!=="owner")return;const value=Number(new FormData(ev.currentTarget).get("budget"));const {error}=await sb.from("sbuild_material_budgets").upsert({project_id:e("matProject").value,budget_amount:value,updated_by:user.id},{onConflict:"project_id"});writeMaterialStatus(error?.message||"Ліміт збережено");if(!error)load()};
 e("matExpenseForm").onsubmit=async ev=>{
