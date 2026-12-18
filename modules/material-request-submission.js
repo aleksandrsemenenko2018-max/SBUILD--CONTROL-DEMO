@@ -1,5 +1,6 @@
 const table = 'sbuild_material_requests';
 const columns = 'id,project_id,zone_id,requested_by,work_type,material_name,unit,quantity';
+const ambiguousStatuses = new Set([0, 502, 503, 504]);
 const fields = ['id','project_id','zone_id','requested_by','work_type','material_name','unit'];
 
 // A click after a transport interruption must not allocate a second request ID.
@@ -21,7 +22,7 @@ export function createMaterialRequestSubmission(db) {
       attempts.delete(key);
       return;
     }
-    if (result.status === 0) attempts.set(key, request.id);
+    if (ambiguousStatuses.has(result.status)) attempts.set(key, request.id);
     if (retryId && result.error.code === '23505' && isCurrent()) {
       const found = await db.from(table).select(columns).eq('id', retryId).eq('project_id',request.project_id)
         .eq('requested_by',request.requested_by).maybeSingle();
