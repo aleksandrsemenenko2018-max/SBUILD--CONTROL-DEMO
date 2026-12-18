@@ -3307,18 +3307,33 @@ async function load(refreshCustodyPanel=true){
  const owner=profile?.active&&profile.role==="owner";
  const manager=profile?.active&&["owner","foreman","technical_director"].includes(profile.role);
  const next=q.status==="requested"&&owner?"approved":manager?({approved:"ordered",ordered:"delivered"}[q.status]):null;
+ let materialActionPending=false;
  for(const action of [next,owner&&["requested","approved"].includes(q.status)?"rejected":null].filter(Boolean)){
   const b=document.createElement("button");
   b.type="button";
   b.textContent={approved:"Погодити",ordered:"Замовлено",delivered:"Отримано",rejected:"Відхилити"}[action];
   b.onclick=async()=>{
-   for(const button of line.querySelectorAll("button"))button.disabled=true;
+   if(materialActionPending||b.disabled)return;
+   materialActionPending=true;
+   const preserveFocus=document.activeElement===b;
+   const buttons=[...line.querySelectorAll("button")].map(button=>[button,button.disabled]);
+   for(const [button] of buttons)if(!preserveFocus||button!==b)button.disabled=true;
+   if(preserveFocus)b.setAttribute("aria-disabled","true");
    try{
     const result=await sb.from("sbuild_material_requests").update({status:action}).eq("id",q.id).eq("status",q.status).select("id").maybeSingle();
     writeMaterialStatus(result.error?.message||(result.data?"Оновлено":"Статус уже змінився"));
-    if(!result.error)await load();
+    if(!result.error){
+     if(result.data?.id===q.id&&actor===user?.id&&epoch===authEpoch&&pid===e("matProject").value&&document.activeElement===b){
+      const status=e("matStatus");status.tabIndex=-1;status.focus();
+     }
+     await load();
+    }
    }catch(error){writeMaterialStatus(error.message)}
-   finally{for(const button of line.querySelectorAll("button"))button.disabled=false}
+   finally{
+    materialActionPending=false;
+    if(preserveFocus)b.removeAttribute("aria-disabled");
+    for(const [button,disabled] of buttons)button.disabled=disabled;
+   }
   };
   line.append(b);
  }
