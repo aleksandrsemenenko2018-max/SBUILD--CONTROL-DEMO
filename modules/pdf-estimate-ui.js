@@ -14,6 +14,10 @@ const csvImport = document.getElementById('readEstimateCsv');
 const output = document.getElementById('pdfEstimateRows');
 const status = document.getElementById('pdfEstimateStatus');
 const statusUi = () => localizedUi(status.ownerDocument,'estimateAnalysis');
+function showUnappliedPdfStatus(key) {
+  if (!rows.length) statusUi().text(status,key);
+  else statusUi().text(status,'pdfPreviousRows', translate => ({message:translate('estimateAnalysis.'+key)}));
+}
 const readError = key => Object.assign(new Error(key), { estimateAnalysisKey:key });
 const readErrorKeys = new Set(['pdfFormat','pdfPageLimit','pdfItemLimit']);
 const references = document.getElementById('pdfEstimateReferences');
@@ -153,7 +157,8 @@ pdfInput.addEventListener('change', () => {
   analyse.disabled = false;
   sourceReferences = [];
   references.replaceChildren();
-  statusUi().clear(status);
+  if (rows.length && pdfInput.files[0]) showUnappliedPdfStatus('pdfSelected');
+  else statusUi().clear(status);
 });
 
 csvInput.addEventListener('change', () => {
@@ -208,12 +213,12 @@ function disposePdfRead(read) {
 analyse.addEventListener('click', async () => {
   const file = getSelectedPdf();
   if (!file || file.size > 20 * 1024 * 1024) {
-    statusUi().text(status,'pdfSize');
+    showUnappliedPdfStatus('pdfSize');
     return;
   }
   const current = ++selection;
   analyse.disabled = true;
-  statusUi().text(status,'readingPdf');
+  showUnappliedPdfStatus('readingPdf');
   const read = {loading:null,disposal:null};
   activePdfRead = read;
   try {
@@ -240,12 +245,12 @@ analyse.addEventListener('click', async () => {
     if (rows.length) {
       if (!result.candidates.length) {
         references.textContent = result.references.map(describeEstimateReference).join('\n');
-        statusUi().text(status,noItems);
+        showUnappliedPdfStatus(noItems);
         return;
       }
       const language = getAppLanguage(status.ownerDocument)?.language ?? 'uk';
       if (!window.confirm(translateAppText(language,'estimateAnalysis.replacePdf'))) {
-        statusUi().text(status,'pdfDraftKept');
+        showUnappliedPdfStatus('pdfDraftKept');
         return;
       }
     }
@@ -257,7 +262,7 @@ analyse.addEventListener('click', async () => {
     references.textContent = result.references.map(describeEstimateReference).join('\n');
     statusUi().text(status, rows.length ? 'pdfFound' : noItems, {count:rows.length});
   } catch (error) {
-    if (current === selection) statusUi().text(status,readErrorKeys.has(error?.estimateAnalysisKey) ? error.estimateAnalysisKey : 'pdfFailed');
+    if (current === selection) showUnappliedPdfStatus(readErrorKeys.has(error?.estimateAnalysisKey) ? error.estimateAnalysisKey : 'pdfFailed');
   } finally {
     await disposePdfRead(read);
     if (activePdfRead === read) {

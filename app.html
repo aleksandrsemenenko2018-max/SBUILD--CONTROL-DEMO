@@ -2739,8 +2739,13 @@ async function sbuildQuestionMessage(message,prefix){
   row.className="sbuild-answer";
   row.textContent=prefix+(message.body||"Вкладення");
   if(isStorageObjectPath(message.media_path)){
-    const {data}=await sb.storage.from("sbuild-question-media").createSignedUrl(message.media_path,600);
-    const safeUrl=signedStorageUrl(data?.signedUrl,sbuildStorageOrigin,"sbuild-question-media");
+    let safeUrl;
+    try{
+      const {data,error}=await sb.storage.from("sbuild-question-media").createSignedUrl(message.media_path,600);
+      if(!error)safeUrl=signedStorageUrl(data?.signedUrl,sbuildStorageOrigin,"sbuild-question-media");
+    }catch{
+      // A failed attachment read must not suppress other replies or their files.
+    }
     if(safeUrl){
       const link=document.createElement("a");
       link.href=safeUrl;
@@ -2748,6 +2753,10 @@ async function sbuildQuestionMessage(message,prefix){
       link.rel="noopener noreferrer";
       link.textContent=" 📎 Відкрити файл";
       row.append(link);
+    }else{
+      const note=document.createElement("span");
+      note.textContent=" · Вкладення недоступне";
+      row.append(note);
     }
   }
   return row;
@@ -4007,6 +4016,7 @@ function clearClientReport(){
  locationCsv.hidden=true;
  locationCsv.classList.add("hidden");
  clientVersion++;
+ clientSnapshot.disabled=false;
  clientReport=null;
  clientReceiptSelection.setContext(null);
  clientPrint.disabled=true;
@@ -4379,7 +4389,7 @@ clientSnapshot.onclick=async()=>{
   clientXlsx.disabled=clientCsv.disabled;
   i18n.setText(clientStatus,"clientCharge.archiveOpened");
  }catch(error){if(version===clientVersion)i18n.setPlainText(clientStatus,error.message)}
- finally{clientSnapshot.disabled=false}
+ finally{if(version===clientVersion)clientSnapshot.disabled=false}
 };
 
 function downloadClientCsv(text,name){

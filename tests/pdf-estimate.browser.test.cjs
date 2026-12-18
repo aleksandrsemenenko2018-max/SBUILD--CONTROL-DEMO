@@ -822,8 +822,11 @@ test('a replacement PDF cannot discard reviewed estimate rows before a successfu
    await page.getByLabel('Обсяг · 1',{exact:true}).fill('9.75');
    await page.getByLabel('Погодити позицію · 1',{exact:true}).check();
    await input.setInputFiles({name:'invalid.pdf',mimeType:'application/pdf',buffer:Buffer.from('not a PDF fixture')});
+   await status.filter({hasText:'Новий PDF вибрано, але ще не застосовано.'}).waitFor();
+   assert.match(await status.textContent(),/Показані рядки залишено з попередньої чернетки/u);
    await analyse.click();
    await status.filter({hasText:'Невірний формат PDF.'}).waitFor();
+   assert.match(await status.textContent(),/Показані рядки залишено з попередньої чернетки/u);
    assert.equal(await label.count(),1);
    assert.equal(await label.inputValue(),'Збережений вручну рядок');
    assert.equal(await page.getByLabel('Обсяг · 1',{exact:true}).inputValue(),'9.75');
@@ -836,6 +839,7 @@ test('a replacement PDF cannot discard reviewed estimate rows before a successfu
    await confirm.dismiss();
    await clicking;
    await status.filter({hasText:'Попередній кошторис залишився без змін.'}).waitFor();
+   assert.match(await status.textContent(),/Показані рядки залишено з попередньої чернетки/u);
    assert.equal(await label.inputValue(),'Збережений вручну рядок');
    flow.assertClean();
  }finally{await flow.context.close();await browser.close();}
