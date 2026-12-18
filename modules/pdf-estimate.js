@@ -16,7 +16,18 @@ export function decimalIdentity(value) {
   return significant + 'e' + (Number(exponent) - fraction.length + coefficient.length - significant.length);
 }
 
-const meters = (value, unit) => decimal(value) / ({ мм: 1000, mm: 1000, см: 100, cm: 100 }[unit.toLowerCase()] ?? 1);
+function rectangleArea(first, firstUnit, second, secondUnit) {
+  // Combine the written decimal dimensions before converting to Number.
+  // Intermediate floating-point unit conversion can invent digits in the review row.
+  const scaled = (value, unit) => {
+    const [whole, fraction = ''] = value.split(/[.,]/u);
+    const unitScale = ({ мм: 3, mm: 3, см: 2, cm: 2 })[unit.toLowerCase()] ?? 0;
+    return { factor: BigInt(whole + fraction), scale: fraction.length + unitScale };
+  };
+  const left = scaled(first, firstUnit);
+  const right = scaled(second, secondUnit);
+  return Number((left.factor * right.factor) + 'e-' + (left.scale + right.scale));
+}
 const finitePositive = value => Number.isFinite(value) && value > 0;
 const maxPositionedRowGap = 48;
 
@@ -99,7 +110,7 @@ const exactUnit = new RegExp('^' + unit + '$', 'iu');
 const exactQuantity = new RegExp('^' + number + '$', 'u');
 const columnNames = {
   label: /^(назва|найменування|опис роботи|description|item|name)$/iu,
-  unit: /^(од|од вим|одиниця|одиниця виміру|unit|uom)$/iu,
+  unit: /^(од|од вим|одиниця|одиниця вим|одиниця виміру|unit|uom)$/iu,
   quantity: /^(обсяг|кількість|кільк|qty|quantity)$/iu
 };
 
@@ -261,7 +272,7 @@ export function estimateCandidates(pages) {
       const rectangle = rect && !nonrectangular && /^(площа|area)(?=\s|:)/iu.test(rect[1]);
       const label = (rectangle ? rect[1] : match?.[1])?.trim();
       const quantity = rectangle
-        ? meters(rect[2], rect[3]) * meters(rect[4], rect[5])
+        ? rectangleArea(rect[2], rect[3], rect[4], rect[5])
         : match ? decimal(match[2]) : null;
       const inexactQuantity = Boolean(match && !rectangle &&
         (!finitePositive(quantity) || decimalIdentity(match[2]) !== decimalIdentity(String(quantity))));

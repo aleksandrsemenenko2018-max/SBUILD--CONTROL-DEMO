@@ -106,6 +106,18 @@ async function verifyRoleChangeInvalidatesInvite(app, assert) {
     nodes.inviteLink.value, 'https://example.invalid/app.html#invite=mock-new-role',
   );
   assert.equal(hidden.has('hidden'), false);
+
+  // Inspect the composer destination through the stub; never navigate or send.
+  nodes.sendTelegram.onclick();
+  assert.equal(opened.length, 1);
+  const [target, disposition, features] = opened[0];
+  const composer = new URL(target);
+  assert.equal(composer.origin + composer.pathname, 'https://t.me/share/url');
+  assert.equal(composer.searchParams.get('url'), nodes.inviteLink.value);
+  const recipientLink = new URL(composer.searchParams.get('url'));
+  assert.equal(new URLSearchParams(recipientLink.hash.slice(1)).get('invite'), 'mock-new-role');
+  assert.equal(disposition, '_blank');
+  assert.equal(features, 'noopener');
 }
 
 test('returning to the original project after changing invitation role cannot publish the old response', async () => {

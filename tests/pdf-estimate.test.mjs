@@ -397,3 +397,27 @@ test('slash-separated free-text measurements stay evidence without changing expl
   assert.deepEqual(references.map(row=>[row.page,row.source,row.reason]),
     lines.slice(0,2).map(source=>[8,source,'number']));
 });
+
+test('written rectangle dimensions yield an exact decimal area without intermediate float digits', () => {
+  const { candidates, references } = estimateCandidates([{ page: 4, lines: [
+    'Площа вставки | 10 см × 200 mm',
+    'Площа малих деталей | 0,1 мм × 0,2 мм',
+    'Площа без ширини | 20 см × ? см',
+  ] }]);
+  assert.deepEqual(candidates.map(row => [row.quantity, row.unit, row.basis.quantity]), [
+    [0.02, 'м²', 0.02], [0.00000002, 'м²', 0.00000002],
+  ]);
+  assert.match(candidates[0].basis.description, /10 см × 200 mm/u);
+  assert.deepEqual(references.map(row => row.source), ['Площа без ширини | 20 см × ? см']);
+});
+
+test('the Ukrainian Одиниця вим. header keeps the decimal quantity in its column', () => {
+  const { candidates } = estimateCandidates([{ page: 2, lines: [
+    'Опис роботи | Одиниця вим. | Кількість | Ціна | Сума',
+    'Облицювання | м² | 12,75 | 150 | 1912,50',
+    'Робота без кількості | м² | | 150 | 1912,50',
+  ] }]);
+  assert.deepEqual(candidates.map(({page,label,quantity,unit,basis}) => [page,label,quantity,unit,basis.description]), [
+    [2,'Облицювання',12.75,'м²','Обсяг у PDF: 12,75 м²'],
+  ]);
+});
