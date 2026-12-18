@@ -2525,10 +2525,13 @@ const projectPdfs=mountPrivateProjectPdfs({
   sb,panel:$("sbuildPrivateProjectPdfs"),getScope:privateDrawingScope,localInput:$("pdf"),
   onOpen({blob,id,projectId,title}){
     if(privateDrawingScope()?.projectId!==projectId)return;
+    const page=$("page"),previous=page.valueAsNumber;
+    const sameDrawing=storedDrawing?.id===id&&storedDrawing.projectId===projectId;
+    const requestedPage=sameDrawing&&Number.isSafeInteger(previous)&&previous>=1?previous:1;
     setStoredPdf(blob);
     storedDrawingProject=projectId;
     storedDrawing={blob,id,projectId};
-    $("page").value="1";
+    page.value=String(requestedPage);
     $("drawingOpenedName").textContent=title;
     const viewer=$("openPdf").closest("details");
     if(viewer)viewer.open=true;
