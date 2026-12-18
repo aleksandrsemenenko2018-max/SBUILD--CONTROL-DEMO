@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { workbookParts } from '../modules/spreadsheet.js';
@@ -50,4 +51,35 @@ test('preserves five Cyrillic report positions with numeric quantities and exact
   assert.equal(cell('J', 7)[2], '<f>ROUND(SUM(I2:I6),2)</f><v>566.46</v>');
   assert.equal(cell('J', 8)[2], '<f>ROUND(SUM(I2:I7),2)</f><v>566.46</v>');
   assert.doesNotMatch(sheet, / t="d"/);
+});
+
+
+test('only the opt-in estimate worksheet gains bounded widths without changing any cell encoding', () => {
+  const ui=readFileSync(new URL('../modules/pdf-estimate-ui.js',import.meta.url),'utf8');
+  const literal=ui.match(/^function estimateWorkbookWidths\(header\) \{.*?^\}/ms)?.[0];
+  assert.ok(literal);
+  assert.match(ui,/spreadsheetBlob\(workbookRows,\s*\[\],\s*\{\s*columnWidths:\s*estimateWorkbookWidths\(workbookRows\[0\]\)\s*\}\)/u);
+  const widths=new Function(literal+'\nreturn estimateWorkbookWidths;')();
+  assert.deepEqual(widths(['Позиція','Одиниця','Обсяг','Тип']),[48,12,12,14]);
+  const rows=[
+    ['Позиція','Одиниця','Обсяг','Розцінка','Сума','Сторінка','Підстава обсягу','Тип','Приміщення з PDF'],
+    ['Монтаж гіпсокартонної перегородки в технічному приміщенні','м²',12.75,10,127.5,1,'З креслення','Робота','Комора'],
+  ];
+  const additional=[{name:'Another sheet',rows:[['Not estimate layout'],['Unchanged']]}];
+  const defaults=workbookParts(rows,additional);
+  const sized=workbookParts(rows,additional,{columnWidths:widths(rows[0])});
+  const main='xl/worksheets/sheet1.xml', companion='xl/worksheets/sheet2.xml';
+  const cols=sized[main].match(/<cols>(.*?)<\/cols>(?=<sheetData>)/u)?.[0];
+  assert.ok(cols);
+  assert.match(cols,/<col min="1" max="1" width="48" customWidth="1"\/>/u);
+  assert.match(cols,/<col min="2" max="2" width="12" customWidth="1"\/>/u);
+  assert.match(cols,/<col min="3" max="3" width="12" customWidth="1"\/>/u);
+  assert.match(cols,/<col min="8" max="8" width="14" customWidth="1"\/>/u);
+  assert.match(cols,/<col min="9" max="9" width="26" customWidth="1"\/>/u);
+  assert.equal(sized[main].replace(cols,''), defaults[main]);
+  assert.equal(sized[companion],defaults[companion]);
+  assert.doesNotMatch(defaults[main],/<cols>/u);
+  assert.match(sized[main],/<c r="A2" t="inlineStr"><is><t xml:space="preserve">Монтаж гіпсокартонної перегородки в технічному приміщенні<\/t>/u);
+  assert.match(sized[main],/<c r="C2"><v>12\.75<\/v><\/c>/u);
+  assert.throws(()=>workbookParts(rows,[],{columnWidths:[256]}),/ширина/u);
 });

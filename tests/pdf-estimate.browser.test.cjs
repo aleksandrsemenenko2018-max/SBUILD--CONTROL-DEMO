@@ -88,6 +88,7 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
       await page.getByText('Попередній кошторис із PDF', { exact: true }).click();
       await page.locator('#analysePdf').click();
       await page.locator('#pdfEstimateStatus').filter({ hasText: 'Знайдено позицій: 1' }).waitFor({ timeout: 20000 });
+      assert.match(await page.locator('#pdfEstimateStatus').textContent(), /частковий результат: сторінки без тексту: 2\./u);
       assert.equal(await page.getByLabel('Назва · 1').inputValue(), 'Painting');
       assert.equal(await page.getByLabel('Обсяг · 1').inputValue(), '12');
       const classify = page.locator('#pdfClassification');

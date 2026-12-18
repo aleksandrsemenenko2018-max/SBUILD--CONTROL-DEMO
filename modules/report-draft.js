@@ -22,6 +22,7 @@ export function mountReportDraft({
   let revision = 0;
   let unconfirmedZone = null;
   let showingSaveFailure = false;
+  let showingSaveConfirmation = false;
   const saveFailed = 'Браузер не дозволив зберегти чернетку.';
   const zoneRequired = 'Зону чернетки ще не підтверджено. Дочекайтеся завантаження або виберіть доступну зону.';
 
@@ -47,6 +48,7 @@ export function mountReportDraft({
 
   function sync(message = '', saveFailure = false) {
     showingSaveFailure = saveFailure;
+    showingSaveConfirmation = false;
     const exists = Boolean(read());
     save.disabled = !key();
     restore.hidden = remove.hidden = !exists;
@@ -137,6 +139,7 @@ export function mountReportDraft({
         description: description.value, zone: unconfirmedZone?.value ?? zone.value, measures, issue }));
       revision++;
       sync('Чернетку збережено в цій вкладці без розцінок і файлів.');
+      showingSaveConfirmation = true;
     } catch {
       sync(saveFailed, true);
     }
@@ -191,7 +194,13 @@ export function mountReportDraft({
     unconfirmedZone = null;
     sync('Зону чернетки вибрано. Перевірте дані перед поданням.');
   });
-  form.addEventListener('input', () => { revision++; });
+  form.addEventListener('input', ({ target }) => {
+    revision++;
+    if (showingSaveConfirmation && (target === zone ||
+        ['description', 'unit', 'quantity', 'measureDescription', 'report_issue_title', 'report_issue_body'].includes(target?.name))) {
+      sync('Попередню чернетку збережено. Нові зміни ще не збережено.');
+    }
+  });
   project.addEventListener('change', () => {
     const scope = project.value;
     revision++;

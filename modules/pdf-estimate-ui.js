@@ -276,7 +276,9 @@ analyse.addEventListener('click', async () => {
     sourceReferences = result.references;
     pdfInput.dispatchEvent(new Event('sbuild:pdf-read'));
     references.textContent = result.references.map(describeEstimateReference).join('\n');
-    statusUi().text(status, rows.length ? 'pdfFound' : noItems, {count:rows.length});
+    const pagesWithoutText = pages.filter(page => !page.rows.length).map(page => page.page);
+    const notice = rows.length ? (pagesWithoutText.length ? 'pdfFoundPartial' : 'pdfFound') : noItems;
+    statusUi().text(status, notice, {count:rows.length,message:pagesWithoutText.join(', ')});
   } catch (error) {
     if (current === selection) showUnappliedPdfStatus(readErrorKeys.has(error?.estimateAnalysisKey) ? error.estimateAnalysisKey : 'pdfFailed');
   } finally {
@@ -311,6 +313,13 @@ for (const [id, audience] of [['exportPdfWorkerEstimate', 'worker'], ['exportPdf
   });
 }
 
+function estimateWorkbookWidths(header) {
+  const widths = new Map([
+    ['Позиція',48], ['Одиниця',12], ['Обсяг',12], ['Розцінка',14], ['Сума',14],
+    ['Сторінка',12], ['Підстава обсягу',38], ['Тип',14], ['Приміщення з PDF',26],
+  ]);
+  return header.map(name=>widths.get(name)??14);
+}
 for (const [id, audience] of [['exportPdfWorkerXlsx', 'worker'], ['exportPdfCustomerXlsx', 'customer']]) {
   const button = document.getElementById(id);
   button.addEventListener('click', async () => {
@@ -319,7 +328,8 @@ for (const [id, audience] of [['exportPdfWorkerXlsx', 'worker'], ['exportPdfCust
     try {
       const estimate = buildReviewedEstimate(rows, audience);
       if (!estimate.length) throw new Error('Позначте погоджені позиції.');
-      const file = await spreadsheetBlob(estimateRows(estimate));
+      const workbookRows = estimateRows(estimate);
+      const file = await spreadsheetBlob(workbookRows, [], { columnWidths: estimateWorkbookWidths(workbookRows[0]) });
       if (selected !== selection) return;
       downloadSpreadsheet(file, 'sbuild-estimate-' + audience);
       statusUi().text(status,'exported',{count:estimate.length});

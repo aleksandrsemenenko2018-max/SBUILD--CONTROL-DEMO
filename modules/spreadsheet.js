@@ -38,9 +38,18 @@ export function plainCellNumber(value) {
   return (negative ? '-' : '') + magnitude;
 }
 
-function worksheetXml(rows) {
+function worksheetXml(rows, columnWidths) {
   if (rows.length > 1048576 || rows.some(row => row.length > 16384)) {
     throw new Error('Рядки або стовпці перевищують ліміт Excel.');
+  }
+  let columns = '';
+  if (columnWidths !== undefined) {
+    if (!Array.isArray(columnWidths) || columnWidths.length > (rows[0]?.length ?? 0) ||
+        Array.from(columnWidths).some(width => !Number.isInteger(width) || width < 1 || width > 255)) {
+      throw new Error('Некоректна ширина стовпців Excel.');
+    }
+    if (columnWidths.length) columns = '<cols>' + columnWidths.map((width, column) =>
+      '<col min="' + (column + 1) + '" max="' + (column + 1) + '" width="' + width + '" customWidth="1"/>').join('') + '</cols>';
   }
   const data = rows.map((row, index) => {
     const cells = row.map((value, col) => {
@@ -56,10 +65,10 @@ function worksheetXml(rows) {
     }).join('');
     return '<row r="' + (index + 1) + '">' + cells + '</row>';
   }).join('');
-  return prolog + '<worksheet xmlns="' + spreadsheet + '"><sheetData>' + data + '</sheetData></worksheet>';
+  return prolog + '<worksheet xmlns="' + spreadsheet + '">' + columns + '<sheetData>' + data + '</sheetData></worksheet>';
 }
 
-export function workbookParts(rows, additionalSheets = []) {
+export function workbookParts(rows, additionalSheets = [], { columnWidths } = {}) {
   const sheets = [{ name: 'S-BUILD', rows }, ...additionalSheets];
   const names = new Set();
   const parts = sheets.map((sheet, position) => {
@@ -68,7 +77,7 @@ export function workbookParts(rows, additionalSheets = []) {
         /[\\/:?*\[\]]/.test(name) || name.startsWith("'") || name.endsWith("'") ||
         names.has(name.toUpperCase())) throw new Error('Некоректна назва аркуша Excel.');
     names.add(name.toUpperCase());
-    return { name, index: position + 1, content: worksheetXml(sheet.rows) };
+    return { name, index: position + 1, content: worksheetXml(sheet.rows, position === 0 ? columnWidths : undefined) };
   });
   const workbook = {
     '[Content_Types].xml': prolog + '<Types xmlns="' + contentTypes + '">' +
@@ -90,10 +99,10 @@ export function workbookParts(rows, additionalSheets = []) {
   return workbook;
 }
 
-export async function spreadsheetBlob(rows, additionalSheets = []) {
+export async function spreadsheetBlob(rows, additionalSheets = [], options) {
   const { zipSync } = await import('./vendor-fflate.js');
   const encoder = new TextEncoder();
-  const files = Object.fromEntries(Object.entries(workbookParts(rows, additionalSheets)).map(([path, content]) => [path, encoder.encode(content)]));
+  const files = Object.fromEntries(Object.entries(workbookParts(rows, additionalSheets, options)).map(([path, content]) => [path, encoder.encode(content)]));
   return new Blob([zipSync(files)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
