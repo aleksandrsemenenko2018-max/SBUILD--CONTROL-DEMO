@@ -28,8 +28,8 @@ async function verifyApprovalListReadOrder(app,assert){
   approveCalls++;
   return {data:{status:'approved'}};
  }}};
- new Function('$','sb','document','err','status',app.slice(start,end))(
-  id=>nodes[id],sb,{createElement:make},error=>assert.fail(String(error)),msg=>notices.push(msg)
+ new Function('$','sb','document','err','i18n',app.slice(start,end))(
+  id=>nodes[id],sb,{createElement:make},error=>assert.fail(String(error)),{setText:(_node,key)=>notices.push(key)}
  );
  await nodes.loadApprovals.click();
  const approve=nodes.approvalList.children[0].children[1];
@@ -42,7 +42,7 @@ async function verifyApprovalListReadOrder(app,assert){
  assert.equal(nodes.approvalList.children.length,0);
  assert.equal(approveCalls,1);
  assert.equal(listReads,3);
- assert.deepEqual(notices,['Заявку опрацьовано']);
+ assert.deepEqual(notices,['invitationDecision.approved']);
 }
 
 test('late invitation list read does not revive an already processed invitation approval',async()=>{

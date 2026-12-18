@@ -295,7 +295,7 @@ it('keeps an invited user without project access until an owner approves the req
   await supervisor.page.locator('#loadApprovals').click();
   const request = supervisor.page.locator('#approvalList .item').filter({ hasText: approvedName });
   await request.getByRole('button', { name: 'Підтвердити' }).click();
-  await status(supervisor.page, 'Заявку опрацьовано');
+  await status(supervisor.page, 'Заявку погоджено.');
   await request.waitFor({ state: 'detached' });
 
   await candidate.page.reload();
