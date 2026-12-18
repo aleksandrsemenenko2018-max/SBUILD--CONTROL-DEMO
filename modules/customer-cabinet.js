@@ -34,7 +34,7 @@ function renderPublishedProgress(doc, reports, ui) {
   return section;
 }
 
-export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs = 12_000, contentTimeoutMs = 12_000 }) {
+export function mountCustomerCabinet({ db, panel, getActor, getEpoch = () => null, membershipTimeoutMs = 12_000, contentTimeoutMs = 12_000 }) {
   const ui = localizedUi(panel.ownerDocument, 'customer');
   const select = panel.querySelector('select');
   const status = panel.querySelector('[role=status]');
@@ -53,11 +53,12 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
   let confirmedArchiveProjects = new Set();
   const customerRequests = mountCustomerRequests(db, panel.querySelector('[data-customer-requests]'), () => {
     const actor = getActor();
-    return actor && requestProjects.has(select.value) ? { actor, project: select.value } : null;
+    return actor && requestProjects.has(select.value) ? { actor, project: select.value, epoch: getEpoch() } : null;
   });
   let urls = [];
   let generation = 0;
   let selectionIntent = null;
+  let unattachedRequestDraft;
 
   function clearArchive() {
     archive.hidden = true;
@@ -69,7 +70,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
     urls = [];
   }
 
-  function reset() {
+  function clearCabinet() {
     generation++;
     selectionIntent = null;
     panel.hidden = true;
@@ -84,10 +85,18 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
     result.replaceChildren();
   }
 
+  function reset() {
+    unattachedRequestDraft = undefined;
+    clearCabinet();
+  }
+
   async function loadReports() {
     const actor = getActor();
     const project = select.value;
     customerRequests.sync();
+    if (unattachedRequestDraft?.epoch === getEpoch() && customerRequests.restoreUnsentDraft(unattachedRequestDraft)) {
+      unattachedRequestDraft = undefined;
+    }
     clearArchive();
     const request = ++generation;
     result.replaceChildren();
@@ -215,8 +224,14 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
 
   async function open() {
     const actor = getActor();
+    const epoch = getEpoch();
     const intent = selectionIntent?.actor === actor ? selectionIntent : { actor, project: '', explicit: false };
-    reset();
+    if (!actor || unattachedRequestDraft?.actor !== actor || unattachedRequestDraft?.epoch !== epoch) {
+      unattachedRequestDraft = undefined;
+    }
+    const draft = customerRequests.getUnsentDraft();
+    if (draft?.actor === actor && draft?.epoch === epoch) unattachedRequestDraft = draft;
+    clearCabinet();
     if (!actor) return;
     selectionIntent = intent;
     const request = generation;
@@ -228,7 +243,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
         'sbuild_customer_hidden_work_projects',
         'sbuild_customer_request_projects',
       ].map(name => boundedCustomerRead(name, {}, membershipTimeoutMs)));
-      if (request !== generation || getActor() !== actor) return;
+      if (request !== generation || getActor() !== actor || getEpoch() !== epoch) return;
       const [reportProjects, archiveProjects, requestMemberships] = results.map(result => {
         const response = result.status === 'fulfilled' ? result.value : null;
         return !response?.error && Array.isArray(response?.data) ? response.data : null;
@@ -247,6 +262,9 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
       for (const row of requestMemberships ?? []) {
         visible.set(row.project_id, row);
         requestProjects.add(row.project_id);
+      }
+      if (requestMemberships && unattachedRequestDraft && !requestProjects.has(unattachedRequestDraft.project)) {
+        unattachedRequestDraft = undefined;
       }
       const data = [...visible.values()];
       select.replaceChildren(...data.map(row => new Option(row.name, row.project_id)));
@@ -276,6 +294,7 @@ export function mountCustomerCabinet({ db, panel, getActor, membershipTimeoutMs 
       selectionIntent.project = select.value;
       selectionIntent.explicit = false;
     }
+    if (unattachedRequestDraft && select.value !== unattachedRequestDraft.project) unattachedRequestDraft = undefined;
     void loadReports();
   });
   panel.querySelector('[data-customer-refresh]').addEventListener('click', open);

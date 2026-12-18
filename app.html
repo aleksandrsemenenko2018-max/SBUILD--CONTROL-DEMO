@@ -1620,7 +1620,8 @@ const materialCalculator=mountMaterialCalculator();
 let user=null,profile=null,projects=[];
 let authEpoch=0;
 const customerCabinet=mountCustomerCabinet({
- db:sb,panel:$("sbuildCustomerCabinet"),getActor:()=>profile?.active&&profile.role==="client"?user?.id:null
+ db:sb,panel:$("sbuildCustomerCabinet"),getEpoch:()=>authEpoch,
+ getActor:()=>profile?.active&&profile.role==="client"?user?.id:null
 });
 $("customerLogout").onclick=()=>$("logout").click();
 $("logout").addEventListener("click",customerCabinet.reset);
@@ -1797,8 +1798,9 @@ function appendWorkReportReturnControls(row,report,manager){
   const button=document.createElement("button");
   button.type="button";
   i18n.setText(button,returning?"reportReview.returnButton":"reportReview.correctButton");
+  let returnPending=false;
   button.onclick=async()=>{
-    if(!actor||actor!==user?.id||button.disabled)return;
+    if(!actor||actor!==user?.id||button.disabled||returnPending)return;
     const args={p_report_id:report.id};
     if(returning){
       const reason=prompt(i18n.translate("reportReview.returnPrompt"));
@@ -1814,17 +1816,26 @@ function appendWorkReportReturnControls(row,report,manager){
       args.p_quantity=Number(quantity.replace(",","."));
       if(!args.p_description||!Number.isFinite(args.p_quantity)||args.p_quantity<=0)return i18n.setText($("status"),"reportReview.invalidCorrection");
     }
-    button.disabled=true;
+    if(returning){
+      returnPending=true;
+      button.setAttribute('aria-disabled','true');
+    }else button.disabled=true;
     try{
       const {data,error}=await sb.rpc(returning?"sbuild_return_work_report":"sbuild_resubmit_work_report",args);
       if(actor!==user?.id)return;
       if(error)return i18n.setText($("status"),"reportReview.failure");
+      if(returning&&data===true&&document.activeElement===button)$("reportListStatus").focus();
       await loadReports();
       if(actor!==user?.id)return;
       if(data!==true)return i18n.setText($("status"),"reportReview.changed");
       i18n.setText($("status"),returning?"reportReview.returned":"reportReview.resubmitted");
     }catch(error){if(actor===user?.id)i18n.setText($("status"),"reportReview.failure")}
-    finally{button.disabled=false}
+    finally{
+      if(returning){
+        returnPending=false;
+        button.setAttribute('aria-disabled','false');
+      }else button.disabled=false;
+    }
   };
   row.append(button);
 }

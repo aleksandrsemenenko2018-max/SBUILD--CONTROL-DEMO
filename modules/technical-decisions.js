@@ -57,10 +57,11 @@ export function mountTechnicalDecisions({ sb, panel, question, getState, pending
     button.disabled = true;
     ui.text(status, 'saving');
     try {
-      const { error } = await sb.rpc(method, params);
-      if (!error && ticket) pending.delete(ticket);
+      const { data, error } = await sb.rpc(method, params);
+      const confirmed = !error && (ticket ? data === params.p_id : data === true);
+      if (confirmed && ticket) pending.delete(ticket);
       if (!isCurrent(active, request)) return;
-      if (error) throw error;
+      if (!confirmed) throw error || new Error('Unconfirmed technical decision');
       if (ticket) form.reset();
       const refreshed = generation + 1;
       await refresh();

@@ -160,7 +160,7 @@ test('technical decision review switches languages without resetting a typed rea
      if(name==='sbuild_technical_decision_reviewers'){++window.decisionReads;return {data:[]};}
      window.decisionWrites.push({name,params});
      outcome=params.p_outcome;
-     return {data:'proposal'};
+     return {data:true};
     },
    };
    mountTechnicalDecisions({sb:db,panel:document.querySelector('details'),question:{id:'question',project_id:'project'},

@@ -13,7 +13,7 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
   if (form && !managing) form.addEventListener('input', () => { draftRevision++; });
   const active = () => {
     const fresh = getScope();
-    return scope && fresh?.actor === scope.actor && fresh.project === scope.project;
+    return scope && fresh?.actor === scope.actor && fresh.project === scope.project && fresh.epoch === scope.epoch;
   };
 
   function reset() {
@@ -30,7 +30,7 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
 
   function sync() {
     const next = getScope();
-    if (next?.actor !== scope?.actor || next?.project !== scope?.project) reset();
+    if (next?.actor !== scope?.actor || next?.project !== scope?.project || next?.epoch !== scope?.epoch) reset();
     scope = next;
     panel.hidden = !scope;
     if (form) form.hidden = managing || !scope;
@@ -112,5 +112,22 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
     });
   };
   panel.ontoggle = () => { if (panel.open) void load(); else generation++; };
-  return { sync, reset };
+  function getUnsentDraft() {
+    if (managing || !form || !active() || writeToken || retry) return;
+    const { subject, body } = form.elements;
+    if (subject.value || body.value) return { ...scope, subject: subject.value, body: body.value };
+  }
+  function restoreUnsentDraft(draft) {
+    if (!draft || managing || !form || !active() || draft.actor !== scope.actor ||
+        draft.project !== scope.project || draft.epoch !== scope.epoch || writeToken || retry) return false;
+    const { subject, body } = form.elements;
+    if (!subject.value && !body.value) {
+      subject.value = draft.subject;
+      body.value = draft.body;
+      draftRevision++;
+      panel.open = true;
+    }
+    return true;
+  }
+  return { sync, reset, getUnsentDraft, restoreUnsentDraft };
 }
