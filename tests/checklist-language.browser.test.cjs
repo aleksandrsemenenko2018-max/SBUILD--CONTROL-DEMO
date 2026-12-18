@@ -27,6 +27,9 @@ test('checklists and deviations translate without changing the ordered controls 
     const e=id=>document.getElementById(id),actor='a',pid='p', user={id:'a'},profile={role:'owner',active:true};
     const version=1, analyticsVersion=1, mountChecklistPhotoLinks=()=>{}, mountChecklistPause=()=>{},
      mountChecklistAmbient=()=>{},mountChecklistThickness=()=>{};
+    const authEpoch=1,checklistActionStates=new Map();
+    const message=document.createElement('p');
+    async function load(){throw Error('Unexpected checklist reload');}
     const project=document.createElement('input');project.id='controlProject';project.value='p';document.body.append(project);
     const q={data:[{id:'q',status:'draft',created_by:'a',title:'Огляд QA',report_id:'r',ordered_steps:true,
      items:[{done:false,text:'Основа QA'},{done:false,text:'Покриття QA'}]}]};

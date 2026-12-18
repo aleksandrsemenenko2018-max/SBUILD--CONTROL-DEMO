@@ -21,6 +21,7 @@ test('a zero-row checklist update does not claim completion or discard the selec
     const e=id=>document.getElementById(id),actor='a',pid='p',user={id:'a'},profile={role:'worker',active:true};
     const version=1,analyticsVersion=1, mountChecklistPhotoLinks=()=>{},mountQualityDeviations=()=>{},
      mountChecklistPause=()=>{},mountChecklistAmbient=()=>{},mountChecklistThickness=()=>{};
+    const authEpoch=1,checklistActionStates=new Map();
     const q={data:[{id:'q',status:'draft',created_by:'a',title:'Огляд QA',ordered_steps:true,
      items:[{done:false,text:'Основа QA'}]}]}; const qualityById=new Map();
     const message=e('status'); window.calls=[]; window.reloads=0;
@@ -36,12 +37,15 @@ test('a zero-row checklist update does not claim completion or discard the selec
   const item=page.getByRole('checkbox',{name:'Основа QA'}), submit=page.getByRole('button',{name:'Подати чекліст'});
   await item.check();
   await submit.click();
-  assert.equal(await page.locator('#status').textContent(),'Не вдалося підтвердити дію');
+  const feedback=page.locator('#controlQuality .item').getByRole('status');
+  assert.equal(await feedback.textContent(),'Не вдалося підтвердити дію');
+  assert.equal(await page.locator('#status').textContent(),'');
   assert.equal(await item.isChecked(),true);
   assert.equal(await submit.isEnabled(),true);
   assert.equal(await page.evaluate(()=>window.reloads),0);
   await submit.click();
   assert.equal(await page.locator('#status').textContent(),'Збережено');
+  assert.equal(await feedback.textContent(),'');
   assert.deepEqual(await page.evaluate(()=>window.calls),[1,2].map(()=>({name:'sbuild_quality_checklists',
    fields:{items:[{done:true,text:'Основа QA'}],status:'submitted'},filters:{id:'q',project_id:'p'},returning:'id,status'})));
   assert.equal(await page.evaluate(()=>window.reloads),1);
