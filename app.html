@@ -3760,7 +3760,7 @@ e("sbuildPhotos").addEventListener("toggle",refreshOpenPhotoPanel);
 document.addEventListener("sbuild:projects-loaded",refreshOpenPhotoPanel);
 e("photoUploadForm").onsubmit=async ev=>{
  ev.preventDefault();
- const actor=user?.id,pid=e("photoProject").value,rid=e("photoReport").value;
+ const actor=user?.id,epoch=authEpoch,pid=e("photoProject").value,rid=e("photoReport").value;
  const report=reports.find(row=>row.id===rid);
  if(!actor||!report){msg.textContent="Оберіть роботу";return}
  if(report.status==="owner_approved"){msg.textContent="Затверджений звіт заблокований для нових фото";return}
@@ -3772,29 +3772,34 @@ e("photoUploadForm").onsubmit=async ev=>{
  if(subject&&!photoSubjects.has(subject)){msg.textContent="Оберіть вид фотодоказу.";return}
  const button=form.querySelector("button");
  button.disabled=true;
- const selected=()=>actor===user?.id&&pid===e("photoProject").value&&rid===e("photoReport").value;
+ const selected=()=>actor===user?.id&&epoch===authEpoch&&pid===e("photoProject").value&&rid===e("photoReport").value;
+ const draftFields=()=>{const current=new FormData(form);return [form.elements.photo.files[0],current.get("stage"),current.get("subject"),String(current.get("note")||"").trim()]};
+ const matchesDraft=expected=>selected()&&draftFields().every((value,index)=>value===expected[index]);
+ const submitted=[file,stage,subject,note];
  try{
   const retry=pendingPhoto?.actor===actor&&pendingPhoto?.rid===rid&&pendingPhoto?.pid===pid&&
    pendingPhoto?.file===file&&pendingPhoto?.stage===stage&&pendingPhoto?.subject===subject&&pendingPhoto?.note===note;
   const path=retry?pendingPhoto.path:pid+"/"+rid+"/"+crypto.randomUUID()+"."+extension;
   if(!retry){
    const {error}=await sb.storage.from("sbuild-work-photos").upload(path,file,{contentType:file.type,upsert:false});
-   if(!error&&actor===user?.id)pendingPhoto={actor,pid,rid,file,stage,subject,note,path};
+   if(!error&&actor===user?.id&&epoch===authEpoch)pendingPhoto={actor,pid,rid,file,stage,subject,note,path};
    if(!selected())return;
-   if(error){msg.textContent=error.message;return}
+   if(error){if(matchesDraft(submitted))msg.textContent=error.message;return}
   }
   const {error}=await sb.rpc(subject?"sbuild_register_work_photo_v2":"sbuild_register_work_photo",{
    p_report_id:rid,p_storage_path:path,p_stage:stage,p_note:note,...(subject?{p_subject:subject}:{})
   });
-  if(!selected())return;
+  if(!error&&pendingPhoto?.path===path)pendingPhoto=null;
+  if(!matchesDraft(submitted))return;
   if(error){msg.textContent="Фото завантажено. Спробуйте ще раз зберегти запис: "+error.message;return}
-  pendingPhoto=null;form.reset();
+  form.reset();
+  const cleared=draftFields();
   await loadPhotos();
-  if(selected()){
+  if(matchesDraft(cleared)){
    msg.textContent="Фото збережено · "+msg.textContent;
    if(profile?.active&&["worker","brigadier"].includes(profile.role))void loadHiddenPhotoReminders(pid,actor,reportRequest);
   }
- }catch{if(selected())msg.textContent="Не вдалося зберегти фото. Спробуйте ще раз."}
+ }catch{if(matchesDraft(submitted))msg.textContent="Не вдалося зберегти фото. Спробуйте ще раз."}
  finally{button.disabled=false}
 };
 ruleForm.onsubmit=async ev=>{
