@@ -13,6 +13,13 @@ const csvInput = document.getElementById('estimateCsvFile');
 const csvImport = document.getElementById('readEstimateCsv');
 const output = document.getElementById('pdfEstimateRows');
 const status = document.getElementById('pdfEstimateStatus');
+for (const control of [csvInput,csvImport]) control.setAttribute('aria-describedby',status.id);
+function setImportBusy(busy) {
+  csvImport.setAttribute('aria-disabled',String(busy));
+}
+function focusImportFileForCorrection() {
+  if (document.activeElement===csvImport) csvInput.focus();
+}
 const statusUi = () => localizedUi(status.ownerDocument,'estimateAnalysis');
 function showUnappliedPdfStatus(key) {
   if (!rows.length) statusUi().text(status,key);
@@ -131,7 +138,7 @@ function drawRows() {
 export function resetPdfEstimate() {
   csvVersion++;
   csvInput.value = '';
-  csvImport.disabled = false;
+  setImportBusy(false);
   pdfInput.value = '';
   rows.length = 0;
   materialForm.reset();
@@ -163,18 +170,20 @@ pdfInput.addEventListener('change', () => {
 
 csvInput.addEventListener('change', () => {
   csvVersion++;
-  csvImport.disabled = false;
+  setImportBusy(false);
 });
 
 csvImport.addEventListener('click', async () => {
+  if (csvImport.getAttribute('aria-disabled')==='true') return;
   const file = csvInput.files[0];
   if (!file || file.size > maxEstimateCsvBytes) {
     statusUi().text(status,'importSize');
+    focusImportFileForCorrection();
     return;
   }
   const current = ++csvVersion;
   const priorSelection = selection;
-  csvImport.disabled = true;
+  setImportBusy(true);
   try {
     const bytes = await file.arrayBuffer();
     if (current !== csvVersion || priorSelection !== selection) return;
@@ -198,9 +207,12 @@ csvImport.addEventListener('click', async () => {
       ? ' Пропущено записів: ' + imported.issues.length + ' (№ ' + imported.issues.slice(0, 12).join(', ') + ').' : '';
     statusUi().text(status,'imported',{count:imported.rows.length,skipped});
   } catch (error) {
-    if (current === csvVersion && priorSelection === selection) statusUi().plain(status,error.message);
+    if (current === csvVersion && priorSelection === selection) {
+      statusUi().plain(status,error.message);
+      focusImportFileForCorrection();
+    }
   } finally {
-    if (current === csvVersion) csvImport.disabled = false;
+    if (current === csvVersion) setImportBusy(false);
   }
 });
 

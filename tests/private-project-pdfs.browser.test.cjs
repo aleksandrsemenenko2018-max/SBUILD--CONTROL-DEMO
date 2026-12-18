@@ -7,7 +7,7 @@ const siteB = '00000000-0000-4000-8000-000000000802';
 const roomA = '00000000-0000-4000-8000-000000000811';
 const segmentA = '00000000-0000-4000-8000-000000000812';
 
-const html = `<!doctype html><html lang="uk"><meta charset="utf-8"><section id="pdfs"></section>
+const html = `<!doctype html><html lang="uk"><meta charset="utf-8"><input type="file" id="local-pdf"><section id="pdfs"></section>
 <script type="module">
 import { mountPrivateProjectPdfs } from '/modules/private-project-pdfs.js';
 import { mountAppLanguage } from '/modules/app-language.js';
@@ -74,8 +74,9 @@ const sb={
     return {data:id};
   }
 };
-const cabinet=mountPrivateProjectPdfs({sb,panel:document.getElementById('pdfs'),getScope:()=>snapshot,
+const cabinet=mountPrivateProjectPdfs({sb,panel:document.getElementById('pdfs'),getScope:()=>snapshot,localInput:document.getElementById("local-pdf"),
   async onOpen({blob,...record}){
+    document.getElementById("local-pdf").value="";
     window.events.opens.push({...record,type:blob.type,head:await blob.slice(0,5).text()});
   }});
 window.setScope=async (projectId,role)=>{snapshot={actor,role,projectId,rooms};await cabinet.refresh();};
@@ -370,5 +371,38 @@ test('generic MIME with a PDF filename still requires a valid header before cano
     await submit.click();
     await page.waitForFunction(()=>window.events.uploads.length===1);
     assert.deepEqual(await page.evaluate(()=>window.events.uploads.map(x=>x.options.contentType)),['application/pdf']);
+  });
+});
+
+test('local selection supersedes a pending stored PDF, but picker cancellation does not', async () => {
+  await withPdfCabinet(async page => {
+    await page.evaluate(async site => {
+      window.configuration.holdPath=window.addPdf(site,'000000001091','Stored PDF','%PDF-1.4 synthetic');
+      await window.setScope(site,'worker');
+    },siteA);
+    const open=page.locator('[data-pdf-list] button');
+    const local=page.locator('#local-pdf');
+    async function begin() {
+      await page.evaluate(() => { window.releaseDownload=undefined; });
+      await open.click();
+      await page.waitForFunction(() => typeof window.releaseDownload === 'function');
+    }
+    async function finish() {
+      await page.evaluate(() => window.releaseDownload());
+      await page.waitForFunction(() => !document.querySelector('[data-pdf-list] button').disabled);
+    }
+    for (const [name,body] of [['valid.pdf','%PDF-1.4 local'],['invalid.pdf','not PDF']]) {
+      await begin();
+      await local.setInputFiles({name,mimeType:'application/pdf',buffer:Buffer.from(body)});
+      await finish();
+      assert.equal(await local.evaluate(input=>input.files[0]?.name),name);
+      assert.equal(await page.evaluate(() => window.events.opens.length),0);
+    }
+    await begin();
+    await local.evaluate(input => input.dispatchEvent(new Event('cancel')));
+    await finish();
+    assert.equal(await local.evaluate(input=>input.files.length),0);
+    assert.equal(await page.evaluate(() => window.events.opens.length),1);
+    assert.deepEqual(await page.evaluate(() => [window.events.uploads.length,window.events.register.length]),[0,0]);
   });
 });

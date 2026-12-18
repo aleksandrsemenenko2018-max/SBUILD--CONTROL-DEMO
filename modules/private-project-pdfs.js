@@ -31,7 +31,7 @@ async function identicalPdf(expected, candidate) {
   return new Uint8Array(left).every((value,index) => value === candidateBytes[index]);
 }
 
-export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
+export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen, localInput }) {
   panel.innerHTML = `
     <h3 data-i18n="privatePdf.title">Приватні PDF проєкту</h3>
     <fieldset data-pdf-upload hidden>
@@ -62,6 +62,9 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen }) {
   const attempts = new Map();
   let context = null;
   let openSequence = 0;
+  localInput?.addEventListener('change', () => {
+    if (localInput.files[0]) openSequence++;
+  });
 
   function scope() {
     const value = getScope();

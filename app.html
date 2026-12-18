@@ -2485,7 +2485,7 @@ bindPdfPagePreview({
   }
 });
 const projectPdfs=mountPrivateProjectPdfs({
-  sb,panel:$("sbuildPrivateProjectPdfs"),getScope:privateDrawingScope,
+  sb,panel:$("sbuildPrivateProjectPdfs"),getScope:privateDrawingScope,localInput:$("pdf"),
   onOpen({blob,id,projectId,title}){
     if(privateDrawingScope()?.projectId!==projectId)return;
     setStoredPdf(blob);

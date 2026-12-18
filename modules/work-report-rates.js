@@ -40,6 +40,7 @@ export async function readOwnerWorkReportRates(client, allowed, filters = {}) {
     if (legacy) result = await legacyQuery(client, options, after);
     requireAccess();
     if (result.error) throw result.error;
+    if (includeSource && !Array.isArray(result.data)) throw new Error('Не вдалося звірити ставки за звітами.');
     const page = result.data ?? [];
     rows.push(...page);
     if (page.length < pageSize) return includeSource ? { rows, fromRpc:!legacy } : rows;
