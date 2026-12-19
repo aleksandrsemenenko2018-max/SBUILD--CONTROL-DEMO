@@ -2,7 +2,7 @@ import { plainCellNumber } from './spreadsheet.js';
 import { isDrawingScheduleMeasure, readDrawingScheduleHeader, readDrawingScheduleRow } from './drawing-schedule.js';
 
 const number = '[0-9]+(?:[.,][0-9]+)?';
-const unit = '(?:м²|м³|м2|м3|м|m²|m³|m2|m3|m|шт\\.?|pcs|кг|kg|т|t|л|l)';
+const unit = '(?:м\\.п\\.|м²|м³|м2|м3|м|m²|m³|m2|m3|m|шт\\.?|pcs|кг|kg|т|t|л|l)';
 const quantityRow = new RegExp('^(.+?)\\s+(?:[|;]\\s*)?(' + number + ')\\s*(' + unit + ')$', 'iu');
 const rectangleRow = new RegExp('^(.+?)\\s*[|;]\\s*(' + number + ')\\s*(м|m|см|cm|мм|mm)\\s*[×xх]\\s*(' + number + ')\\s*(м|m|см|cm|мм|mm)$', 'iu');
 const dimension = new RegExp('(?:^|\\s)' + number + '\\s*(?:мм|mm|см|cm|м|m)(?=\\s|$|[×xх])', 'iu');
@@ -32,7 +32,7 @@ const finitePositive = value => Number.isFinite(value) && value > 0;
 const maxPositionedRowGap = 48;
 
 const canonicalUnits = new Map([
-  ['m', 'м'], ['m²', 'м²'], ['m2', 'м²'], ['м2', 'м²'],
+  ['м.п.', 'м.п.'], ['m', 'м'], ['m²', 'м²'], ['m2', 'м²'], ['м2', 'м²'],
   ['m³', 'м³'], ['m3', 'м³'], ['м3', 'м³'],
   ['kg', 'кг'], ['t', 'т'], ['l', 'л'], ['pcs', 'шт.'], ['шт', 'шт.']
 ]);

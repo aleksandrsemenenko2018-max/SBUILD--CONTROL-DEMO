@@ -705,7 +705,8 @@ test('a pending project edit does not report success or reload after sign-out st
     finishSave();
     await ack;
     await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Об’єкт оновлено')||
-      document.querySelector('#projectList form button:not([type])')?.disabled===false);
+      (()=>{const button=document.querySelector('#projectList form button:not([type])');
+        return button?.disabled===false&&button.getAttribute('aria-disabled')!=='true';})());
     assert.doesNotMatch(await page.locator('#status').textContent(),/Об’єкт оновлено/);
     assert.equal(lateListReads,0);
     finishLogout();

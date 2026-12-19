@@ -19,6 +19,14 @@ const gitHash=/^[a-f0-9]{40}$/;
 const artifactHash=/^[a-f0-9]{64}$/;
 const statuses = new Set(['pass','fail','blocked','not-run']);
 const scopes = new Set(['private-staging','isolated','mock','device']);
+const roleSmokeGate='synthetic-role-login-and-revocation';
+function canonicalHttpsOrigin(value){
+ if(typeof value!=='string')return null;
+ try{
+  const parsed=new URL(value);
+  return parsed.protocol==='https:' && parsed.origin===value ? value : null;
+ }catch{return null;}
+}
 const ownerDeviceGate='owner-device-acceptance';
 const privateHttpsLoadGate='approved-private-https-load';
 const evidenceReference=value=>typeof value==='string'&&/^[A-Za-z0-9/_:.-]{8,160}$/.test(value);
@@ -64,7 +72,7 @@ function matchingRestoreEvidence(restore) {
   restore.matchedPrivateBuckets===4 && restore.exactStorageBytes===true && reopenedFileClasses(restore.fileClasses);
 }
 
-export function reviewPrivateEvidence(candidate) {
+export function reviewPrivateEvidence(candidate,{expectedAppOrigin}={}) {
  if(!candidate||candidate.version!==1||!gitHash.test(candidate.gitSha??'')||
     !artifactHash.test(candidate.artifactSha256??'')||candidate.syntheticOnly!==true||
     candidate.targetKind!=='private-staging'||!Array.isArray(candidate.checks)){
@@ -84,6 +92,7 @@ export function reviewPrivateEvidence(candidate) {
   }
   byId.set(record.id,record);
  }
+ const approvedAppOrigin=canonicalHttpsOrigin(expectedAppOrigin);
  const pending=[], accepted=[];
  for(const id of requiredPrivateChecks){
   const record=byId.get(id);
@@ -93,6 +102,9 @@ export function reviewPrivateEvidence(candidate) {
   }
   if(record.scope!=='private-staging' && id!==ownerDeviceGate){
     pending.push({id,reason:'not private staging evidence'});continue;
+  }
+  if(id===roleSmokeGate && (!approvedAppOrigin || record.appOrigin!==approvedAppOrigin)){
+   pending.push({id,reason:'matching approved private app origin required'});continue;
   }
   if(id===restoreGate && !matchingRestoreEvidence(record.restore)){
     pending.push({id,reason:'matching restore evidence required'});continue;
@@ -110,7 +122,8 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  try{
   const file=process.argv[2];
   if(!file)throw Error('Usage: node scripts/review-private-release-evidence.mjs <local metadata.json>');
-  const result=reviewPrivateEvidence(JSON.parse(await readFile(file,'utf8')));
+  const result=reviewPrivateEvidence(JSON.parse(await readFile(file,'utf8')),
+   {expectedAppOrigin:process.env.SBUILD_EXPECTED_PRIVATE_APP_ORIGIN});
   console.log(JSON.stringify(result,null,2));
   if(!result.allPrivateGatesRecorded)process.exitCode=2;
  }catch(error){

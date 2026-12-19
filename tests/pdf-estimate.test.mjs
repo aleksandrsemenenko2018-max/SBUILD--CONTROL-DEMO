@@ -421,3 +421,15 @@ test('the Ukrainian Одиниця вим. header keeps the decimal quantity in 
     [2,'Облицювання',12.75,'м²','Обсяг у PDF: 12,75 м²'],
   ]);
 });
+
+test('PDF preserves the exact app running-metre unit and original Ukrainian decimal evidence', () => {
+  const { candidates } = estimateCandidates([{ page: 5, lines: [
+    'Монтаж плінтуса | 12,75 м.п.',
+    'Відрізок | 3 м',
+    'Робота без кількості | м.п.',
+  ] }]);
+  assert.deepEqual(candidates.map(({ page, label, quantity, unit, basis }) => [page, label, quantity, unit, basis.description]), [
+    [5, 'Монтаж плінтуса', 12.75, 'м.п.', 'Обсяг у PDF: 12,75 м.п.'],
+    [5, 'Відрізок', 3, 'м', 'Обсяг у PDF: 3 м'],
+  ]);
+});

@@ -1708,15 +1708,19 @@ function mountProjectEdit(card,project,actor,epoch){
     edit.hidden=false;
     edit.focus();
   };
+  let saving=false;
   form.onsubmit=async event=>{
     event.preventDefault();
-    if(save.disabled||!current())return;
+    if(saving||save.disabled||!current())return;
     const changes={name:name.value.trim(),address:address.value.trim()};
     if(!changes.name||changes.name.length>120||changes.address.length>180){
       i18n.setText(feedback,"projectList.editInvalid");
       return;
     }
-    save.disabled=cancel.disabled=true;
+    saving=true;
+    if(document.activeElement===save)save.setAttribute("aria-disabled","true");
+    else save.disabled=true;
+    cancel.disabled=true;
     try{
       const {data,error}=await sb.from("sbuild_projects").update(changes).eq("id",project.id).select("id").maybeSingle();
       if(!current())return;
@@ -1729,6 +1733,8 @@ function mountProjectEdit(card,project,actor,epoch){
     }catch{
       if(current())i18n.setText(feedback,"projectList.editFailed");
     }finally{
+      saving=false;
+      save.removeAttribute("aria-disabled");
       save.disabled=cancel.disabled=false;
     }
   };
