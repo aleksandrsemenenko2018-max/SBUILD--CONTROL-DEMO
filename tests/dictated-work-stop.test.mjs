@@ -71,7 +71,12 @@ test('closing the report dictation fold cancels a deferred local probe without l
     const fold={open:true,addEventListener(_event,fn){this.toggle=fn;}};
     const nodes=new Map(),doc={documentElement:{},querySelectorAll:()=>[],addEventListener(){}};
     const panel={ownerDocument:doc,closest:()=>fold,addEventListener(){},querySelector(key){
-      if(!nodes.has(key))nodes.set(key,{value:'',replaceChildren(){}});
+      if(!nodes.has(key))nodes.set(key,{
+        value:'',attrs:new Map(),replaceChildren(){},
+        setAttribute(name,value){this.attrs.set(name,value);},
+        getAttribute(name){return this.attrs.get(name)??null;},
+        removeAttribute(name){this.attrs.delete(name);}
+      });
       return nodes.get(key);
     }};
     const get=name=>panel.querySelector('[data-'+name+']');
