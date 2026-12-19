@@ -6,7 +6,9 @@ const {launchBrowser}=require('./browser-fixture.cjs');
 
 test('an owner profile refresh keeps the open error journal, but loss of access clears it',async()=>{
   const js=await readFile(join(__dirname,'../modules/error-journal.js'),'utf8');
-  const url='data:text/javascript;base64,'+Buffer.from(js).toString('base64');
+  const language=await readFile(join(__dirname,'../modules/app-language.js'),'utf8');
+  const moduleUrl=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
+  const url=moduleUrl(js.replace("'./app-language.js'",JSON.stringify(moduleUrl(language))));
   const browser=await launchBrowser();
   try {
     const page=await browser.newPage();
