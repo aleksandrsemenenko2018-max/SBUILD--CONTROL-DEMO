@@ -50,7 +50,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       linkWork.disabled = busy || !available || !exactVersion || active?.approved !== true;
       if (linkWorkVersion && (!available || !exactVersion || active !== linkWorkVersion)) {
         linkWorkRows.replaceChildren();
-        linkWorkStatus.textContent = '';
+        ui().clear(linkWorkStatus);
         linkWorkVersion = null;
       }
     }
@@ -301,12 +301,12 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       const args = { p_project_id: pid, p_import_id: selected.id, p_version: selected.version };
       linkWorkRows.replaceChildren();
       linkWorkVersion = selected;
-      linkWorkStatus.textContent = 'Шукаємо відповідні затверджені позиції…';
+      ui().text(linkWorkStatus, 'workLinkLoading');
       const { data, error } = await db.rpc('sbuild_review_approved_import_work_link',args);
       if (!current() || active !== selected) return;
       if (error || data?.project_id !== pid || data.import_id !== selected.id || data.version !== selected.version
           || !Array.isArray(data.rows)) {
-        linkWorkStatus.textContent = 'Не вдалося прочитати склад погодженої версії.';
+        ui().text(linkWorkStatus, 'workLinkUnavailable');
         return;
       }
       let draftZones = [];
@@ -318,7 +318,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
         if (!zoneError && Array.isArray(zones)) draftZones = zones;
       }
       const choices = new Map();
-      linkWorkStatus.textContent = 'Збережена версія ' + selected.version + '. Зіставлення не створює нових лімітів і не переносить ставки.';
+      ui().text(linkWorkStatus, 'workLinkVersion', { count:selected.version });
       for (const item of data.rows) {
         if (item.kind === 'material') continue;
         const label = document.createElement('label');
@@ -358,10 +358,10 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
               if(activePid!==pid) return;
               const {data:draft,error}=await db.rpc('sbuild_read_import_work_draft',rowArgs);
               if(!stillCurrent()||active!==selected) return;
-              if(error||!draft) {linkWorkStatus.textContent='Спочатку створіть чернетку цієї позиції.';return;}
-              if(draft.status==='approved'){linkWorkStatus.textContent='Позицію погоджено. Повторно відкрийте зіставлення.';return;}
+              if(error||!draft) {ui().plain(linkWorkStatus, 'Спочатку створіть чернетку цієї позиції.');return;}
+              if(draft.status==='approved'){ui().plain(linkWorkStatus, 'Позицію погоджено. Повторно відкрийте зіставлення.');return;}
               if(draft.status!=='draft'||!Array.isArray(draft.candidates)||!draft.candidates.length) {
-                linkWorkStatus.textContent='Немає погодженої позиції каталогу з тією самою одиницею.';
+                ui().plain(linkWorkStatus, 'Немає погодженої позиції каталогу з тією самою одиницею.');
                 return;
               }
               const catalogue=document.createElement('select');
@@ -378,7 +378,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
                 if(linkWork.disabled||active!==selected||linkWorkVersion!==selected) return;
                 const chosen=catalogue.value,note=reason.value.trim();
                 if(!draft.candidates.some(row=>row.id===chosen)||!note){
-                  linkWorkStatus.textContent='Виберіть позицію каталогу й вкажіть підставу.';
+                  ui().plain(linkWorkStatus, 'Виберіть позицію каталогу й вкажіть підставу.');
                   return;
                 }
                 if(!window.confirm('Погодити тільки плановий обсяг і каталог, не встановлюючи ставок або виплат?')) return;
@@ -388,9 +388,9 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
                     ...rowArgs,p_catalogue_id:chosen,p_reason:note,
                   });
                   if(!currentApproval()||active!==selected) return;
-                  if(failed||id!==draft.id){linkWorkStatus.textContent='Не вдалося підтвердити погодження позиції.';return;}
+                  if(failed||id!==draft.id){ui().plain(linkWorkStatus, 'Не вдалося підтвердити погодження позиції.');return;}
                   approvalFields.replaceChildren();
-                  linkWorkStatus.textContent='Позицію погоджено без ставок. Повторно відкрийте зіставлення.';
+                  ui().plain(linkWorkStatus, 'Позицію погоджено без ставок. Повторно відкрийте зіставлення.');
                 });
               };
             });
@@ -399,7 +399,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
             if (linkWork.disabled || active !== selected || linkWorkVersion !== selected) return;
             const zoneId = zone.value;
             if (!draftZones.some(z=>z.id===zoneId)) {
-              linkWorkStatus.textContent = 'Спочатку виберіть зону цієї роботи.';
+              ui().plain(linkWorkStatus, 'Спочатку виберіть зону цієї роботи.');
               return;
             }
             if (!window.confirm('Створити лише чернетку без ставок і затвердження?')) return;
@@ -410,18 +410,18 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
               });
               if (!stillCurrent() || active !== selected) return;
               if (failed || typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) {
-                linkWorkStatus.textContent = 'Не вдалося підтвердити створення чернетки.';
+                ui().plain(linkWorkStatus, 'Не вдалося підтвердити створення чернетки.');
                 return;
               }
               zone.disabled = makeDraft.disabled = true;
-              linkWorkStatus.textContent = 'Чернетку створено. Вона не діє у звітах без окремого погодження та прив’язки до каталогу.';
+              ui().plain(linkWorkStatus, 'Чернетку створено. Вона не діє у звітах без окремого погодження та прив’язки до каталогу.');
             });
           };
         }
       }
       if (data.approved_at) return;
       if (!data.is_latest || data.rows.some(row=>!['work','material'].includes(row.kind))) {
-        linkWorkStatus.textContent = 'Потрібна остання погоджена версія з типом кожного рядка.';
+        ui().plain(linkWorkStatus, 'Потрібна остання погоджена версія з типом кожного рядка.');
         return;
       }
       const saveMap = document.createElement('button');
@@ -432,7 +432,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
         if (linkWork.disabled || active !== selected || linkWorkVersion !== selected) return;
         const mapping = Object.fromEntries([...choices].map(([n,input])=>[n,input.value]));
         if (Object.values(mapping).some(id=>!id) || new Set(Object.values(mapping)).size !== choices.size) {
-          linkWorkStatus.textContent = 'Виберіть для кожної роботи окрему затверджену позицію.';
+          ui().plain(linkWorkStatus, 'Виберіть для кожної роботи окрему затверджену позицію.');
           return;
         }
         if (!window.confirm('Підтвердити зіставлення з чинним кошторисом?')) return;
@@ -441,11 +441,11 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
           const { data: saved, error: failed } = await db.rpc('sbuild_link_approved_import_work', { ...args, p_mapping:mapping });
           if (!stillCurrent() || active !== selected) return;
           if (failed || saved?.project_id !== pid || saved.import_id !== selected.id || saved.version !== selected.version) {
-            linkWorkStatus.textContent = 'Не вдалося підтвердити відповідність позицій.';
+            ui().plain(linkWorkStatus, 'Не вдалося підтвердити відповідність позицій.');
             return;
           }
           linkWorkRows.replaceChildren();
-          linkWorkStatus.textContent = 'Відповідність збережено. Нові звіти посилатимуться на цю версію.';
+          ui().plain(linkWorkStatus, 'Відповідність збережено. Нові звіти посилатимуться на цю версію.');
         });
       };
     });

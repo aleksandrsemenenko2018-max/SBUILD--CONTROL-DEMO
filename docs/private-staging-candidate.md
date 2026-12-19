@@ -38,6 +38,24 @@ notification functions, websocket connections and non-sign-in writes are
 blocked. The only expected write-shaped HTTP call is synthetic password
 sign-in at the pinned Auth origin.
 
+Record the HTTP checks against the same pinned private artifact before a role
+run. The manifest and all declared files must be served at the expected URL
+with HTTP 200, no redirects and exact byte length and SHA-256. In addition,
+record the browser media type (`Content-Type`) for these entry points:
+
+| Pinned response | Required media type |
+| --- | --- |
+| `/app.html` and `/password-reset.html` when recovery is included | `text/html` |
+| `/service-worker.js` and the app's direct bootstrap scripts | JavaScript |
+| `/modules/password-recovery.js` and `/modules/password-recovery.js?v=2` when recovery is included | JavaScript for both URLs; the versioned response must match the same declared module bytes |
+
+For the JavaScript rows, the verifier accepts `text/javascript`,
+`application/javascript`, `text/ecmascript` and `application/ecmascript`
+(parameters such as `charset` do not change the media type). Do not count
+a matching hash with an unusable media type as a verified entry point.
+The bootstrap check does not cover transitive imports, and these checks
+do not exercise sign-in or password recovery.
+
 Even `PREFLIGHT_READY` grants no acceptance or production approval. The
 [disposable browser rehearsal](../tests/private-acceptance-preflight.browser.test.cjs)
 uses one loopback TLS listener with synthetic fixture routes. It does not

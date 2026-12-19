@@ -62,6 +62,8 @@
 
 №238: [офіційний CI із серверним блокуванням закупівлі](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49705942738). №357: [раніше пройдений браузерний XLSX-цикл](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49260949948), без повторного прогону; нативне відкриття в Excel ще не прийнято.
 
+Стендовий крок №357: у дозволеній тестовій збірці експортуйте кошторис із контрольним рядком «Монтаж панелі» · `м²` · `24,5` · «Робота» як `sbuild-estimate-customer.xlsx` (не використовуйте навмисно некоректний `tests/fixtures/existing-estimate.xlsx`). Відкрийте експорт у Google Таблицях, завантажте як XLSX та відкрийте в нативному Excel; зафіксуйте SHA збірки й версію Excel, перевірте правильні колонки, кирилицю, тип і що `24,5` лишилося числом, а не датою. Імпортуйте саме завантажений із Таблиць XLSX у чернетку та звірте той самий рядок.
+
 №225 та №304 перенесено до стендового приймання за вже зеленими браузерними проходами [№225](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49286955862/job/151644046669) та [№304](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49289850315/job/151654129676). Ізольований доказ не замінює реальний Auth або доставку через Telegram.
 
 №27: [ізольоване підтвердження](https://github.com/aleksandrsemenenko2018-max/SBUILD--CONTROL-DEMO/actions/runs/49712221173) трьох серверних дій і браузерного маршруту. №356: [процедура пробного перенесення та перевірки відкату](staging-reference-transfer.md).

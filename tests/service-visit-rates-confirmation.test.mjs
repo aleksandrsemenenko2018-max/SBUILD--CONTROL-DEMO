@@ -148,3 +148,47 @@ test('a pending quote acceptance survives refresh without blocking another visit
     globalThis.Option = previousOption;
   }
 });
+
+test('an unverified recognition read must not appear ready to prepare', async () => {
+  const fixture = fixturePanel();
+  const original = { currency: 'UAH', worker_minor: '26000', client_minor: '44000' };
+  let recognitionData = null;
+  let writes = 0;
+  const db = {
+    from(table) {
+      const rows = {
+        sbuild_service_rate_versions: [],
+        sbuild_service_visits: [{ id: 'visit-a', status: 'completed', scheduled_on: '2026-12-18', title: 'Fixture' }],
+        sbuild_service_visit_quotes: [{ id: 'quote-a', revision: 1, ...original }],
+        sbuild_service_visit_quote_acceptances: [{ quote_id: 'quote-a' }],
+        sbuild_service_visit_recognition: recognitionData,
+      };
+      return { select() { return this; }, eq() { return this; }, order() { return this; },
+        then(resolve, reject) { return Promise.resolve({ data: rows[table] }).then(resolve, reject); } };
+    },
+    async rpc() { writes++; throw new Error('No write expected'); }
+  };
+  const previousDocument = globalThis.document;
+  const previousOption = globalThis.Option;
+  globalThis.document = fixture.panel.ownerDocument;
+  globalThis.Option = function Option(text, value) { Object.assign(this, { text, value }); };
+  try {
+    const controller = mountServiceVisitRates({ sb: db, panel: fixture.panel });
+    await controller.setScope({ actor: 'owner', projectId: 'project-a', enabled: true, profile: { active: true, role: 'owner' } });
+    fixture.panel.open = true;
+    await controller.refresh();
+    fixture.visit.value = 'visit-a';
+    await controller.refresh();
+    assert.equal(fixture.recognition.children.length, 1);
+    assert.equal(fixture.recognition.children[0].textContent, 'Підготовка сум для цього виїзду недоступна.');
+    assert.equal(fixture.recognition.children[0].onclick, undefined);
+
+    recognitionData = [];
+    await controller.refresh();
+    assert.equal(fixture.recognition.children[0].textContent, 'Підготувати суми до обліку');
+    assert.equal(writes, 0);
+  } finally {
+    globalThis.document = previousDocument;
+    globalThis.Option = previousOption;
+  }
+});

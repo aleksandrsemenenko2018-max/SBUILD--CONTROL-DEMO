@@ -6,6 +6,9 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'estimateVersion.workLinkLoading': ["Шукаємо відповідні затверджені позиції…","Ищем подходящие утверждённые позиции…","Finding matching approved items…"],
+  'estimateVersion.workLinkUnavailable': ["Не вдалося прочитати склад погодженої версії.","Не удалось прочитать состав согласованной версии.","Could not read the items in the approved version."],
+  'estimateVersion.workLinkVersion': ["Збережена версія {count}. Зіставлення не створює нових лімітів і не переносить ставки.","Сохранённая версия {count}. Сопоставление не создаёт новых лимитов и не переносит ставки.","Saved version {count}. Matching does not create new limits or transfer rates."],
   'checklistPhotoLinks.loading': ["Завантажуємо фото…","Загружаем фото…","Loading photos…"],
   'checklistPhotoLinks.empty': ["Прив’язаних фото ще немає.","Привязанных фото пока нет.","No photos have been linked yet."],
   'checklistPhotoLinks.unavailable': ["Фото за пунктами недоступні. Спробуйте знову відкрити цей розділ.","Фото по пунктам недоступны. Попробуйте открыть этот раздел снова.","Checklist item photos are unavailable. Try reopening this section."],
@@ -828,6 +831,7 @@ const translations = Object.freeze({
   'operations.loading': ["Завантаження питань…","Загрузка вопросов…","Loading issues…"],
   'operations.empty': ["Питань поки немає","Вопросов пока нет","No issues yet"],
   'operations.created': ["Питання створено","Вопрос создан","Issue created"],
+  'operations.createdListUnavailable': ["Питання створено. Не вдалося оновити список; натисніть «Оновити».","Вопрос создан. Не удалось обновить список; нажмите «Обновить».","Issue created. Could not reload the list; select Refresh."],
   'operations.updated': ["Питання оновлено","Вопрос обновлён","Issue updated"],
   'operations.assignee': ["Відповідальний","Ответственный","Assignee"],
   'operations.state': ["Стан","Статус","Status"],

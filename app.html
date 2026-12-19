@@ -3583,13 +3583,14 @@ async function load(message=""){
  submit.disabled=true;
  if(!actor||!pid){localStatus("unavailable");return}
  localStatus("loading");
+ const readFailed=error=>message==="created"?localStatus("createdListUnavailable"):plainStatus(error?.message);
  try{
  const [issues,members]=await Promise.all([sb.from("sbuild_issues").select("id,title,description,category,priority,status,assigned_to,reported_by,created_at").eq("project_id",pid).order("created_at",{ascending:false}).limit(150),sb.from("sbuild_project_members").select("user_id").eq("project_id",pid)]);
  if(!current())return;
- if(issues.error||members.error){plainStatus(issues.error?.message||members.error?.message);return}
+ if(issues.error||members.error){readFailed(issues.error||members.error);return}
  const ids=(members.data||[]).map(x=>x.user_id);const people=ids.length?await sb.from("sbuild_profiles").select("user_id,full_name").in("user_id",ids).eq("active",true):{data:[],error:null};
  if(!current())return;
- if(people.error){plainStatus(people.error.message);return}
+ if(people.error){readFailed(people.error);return}
  const names=new Map((people.data||[]).map(p=>[p.user_id,p.full_name||p.user_id]));
  const manager=["owner","foreman","technical_director"].includes(profile?.role);
  const list=issueList;
@@ -3622,7 +3623,7 @@ async function load(message=""){
  };controls.append(button);row.append(controls)}
  list.append(row)}
  if(!issues.data?.length)list.append(localizedNode("p","empty"));
- }catch(error){if(current())plainStatus(error.message)}
+ }catch(error){if(current())readFailed(error)}
 }
 const refreshOperations=()=>{if(el("sbuildOperations").open)void load()};
 projectSelect.onchange=refreshOperations;

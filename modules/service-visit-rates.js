@@ -104,8 +104,9 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       const { data, error } = await sb.from('sbuild_service_visit_recognition')
         .select('quote_id,currency,worker_minor,client_minor').eq('visit_id', selection.id);
       if (version !== quoteGeneration) return;
-      if (error || (data?.length && data[0].quote_id !== acceptedId)) throw Error('Recognition source unavailable');
-      const source = data?.[0];
+      if (error || !Array.isArray(data) || data.length > 1 ||
+          (data.length && data[0]?.quote_id !== acceptedId)) throw Error('Recognition source unavailable');
+      const source = data[0];
       if (source) {
         message.textContent = 'Підготовлено до обліку · ' + rateText(source);
         recognition.append(message);
