@@ -4,8 +4,21 @@ const {join}=require('node:path');
 const {test}=require('node:test');
 const {launchBrowser}=require('./browser-fixture.cjs');
 
+const moduleUrl = source => 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
+async function checklistPhotoModuleUrl() {
+ const [photoLinks, language] = await Promise.all([
+  readFile(join(__dirname,'../modules/checklist-photo-links.js'),'utf8'),
+  readFile(join(__dirname,'../modules/app-language.js'),'utf8'),
+ ]);
+ // data: has no relative base. Keep the actual app language module in this isolated fixture.
+ const specifier = "'./app-language.js'";
+ assert.equal(photoLinks.split(specifier).length, 2);
+ return moduleUrl(photoLinks.replace(specifier, JSON.stringify(moduleUrl(language))));
+}
+
+
 test('confirmed checklist linkage does not disappear when photo details are unavailable', async()=>{
- const url='data:text/javascript;base64,'+(await readFile(join(__dirname,'../modules/checklist-photo-links.js'))).toString('base64');
+ const url=await checklistPhotoModuleUrl();
  const browser=await launchBrowser();
  try {
   const page=await browser.newPage();
@@ -32,7 +45,7 @@ test('confirmed checklist linkage does not disappear when photo details are unav
 });
 
 test('confirmed checklist photo reappears after the same section reopens before its write response', async()=>{
- const url='data:text/javascript;base64,'+(await readFile(join(__dirname,'../modules/checklist-photo-links.js'))).toString('base64');
+ const url=await checklistPhotoModuleUrl();
  const browser=await launchBrowser();
  try {
   const page=await browser.newPage();
@@ -87,7 +100,7 @@ test('confirmed checklist photo reappears after the same section reopens before 
 });
 
 test('a disappeared checklist photo is not replaced until the worker chooses again', async()=>{
- const url='data:text/javascript;base64,'+(await readFile(join(__dirname,'../modules/checklist-photo-links.js'))).toString('base64');
+ const url=await checklistPhotoModuleUrl();
  const browser=await launchBrowser();
  try {
   const page=await browser.newPage();
