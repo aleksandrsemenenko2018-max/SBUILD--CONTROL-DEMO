@@ -52,7 +52,7 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
     const isCurrent = () => version === managerVersion && getSelectedReport() === report.id && getSession()?.id === session.id;
     const { data: handoff, error } = await sb.from('sbuild_work_photo_rechecks').select(recheckFields)
       .eq('report_id', report.id).maybeSingle();
-    if (!isCurrent() || (!handoff && !requiresRecheck)) return;
+    if (!isCurrent() || (!error && !handoff && !requiresRecheck)) return;
     manager.hidden = false;
     const message = status(error ? 'loadFailed' : states.has(handoff?.status) ? handoff.status : 'assignHint');
     manager.append(translated('h4','heading'), message);

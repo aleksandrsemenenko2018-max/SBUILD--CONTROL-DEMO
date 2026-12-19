@@ -19,6 +19,7 @@ export function mountProjectCostPlan(sb, panel, getScope) {
   let generation = 0;
   let projectActual = null;
   let draftEdited = false;
+  let saving = false;
   let editorScope = null;
   input.addEventListener('input', () => { draftEdited = true; });
 
@@ -27,6 +28,7 @@ export function mountProjectCostPlan(sb, panel, getScope) {
     editorScope = null;
     form.reset();
     draftEdited = false;
+    saving = false;
     button.disabled = true;
     ui.clear(status);
     projectActual = null;
@@ -43,7 +45,7 @@ export function mountProjectCostPlan(sb, panel, getScope) {
   async function show() {
     syncScope();
     const { project, actor, owner } = getScope();
-    if (!owner || !project || !actor || !panel.open) return;
+    if (!owner || !project || !actor || !panel.open || saving) return;
     const current = ++generation;
     const sameScope = () => {
       const next = getScope();
@@ -92,15 +94,18 @@ export function mountProjectCostPlan(sb, panel, getScope) {
     }
     const current = ++generation;
     const submitted = input.value;
+    saving = true;
     button.disabled = true;
     try {
       const { error } = await sb.from('sbuild_project_cost_plans').insert({ project_id: project, planned_cents: cents });
       if (current !== generation) return;
       if (error) throw error;
       if (input.value === submitted) draftEdited = false;
+      saving = false;
       await show();
     } catch {
       if (current === generation) {
+        saving = false;
         ui.text(status, 'failed');
         button.disabled = false;
       }

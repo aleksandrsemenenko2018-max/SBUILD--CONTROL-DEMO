@@ -56,3 +56,45 @@ test('a local dictation stop failure reports interruption and leaves text availa
     else delete globalThis.SpeechRecognition;
   }
 });
+
+test('closing the report dictation fold cancels a deferred local probe without losing text', async()=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'SpeechRecognition');
+  let release, recognition, starts=0;
+  class FakeRecognition {
+    static available(){return new Promise(resolve=>{release=resolve;});}
+    processLocally=false;
+    start(){starts++;recognition=this;}
+    abort(){this.onend?.();}
+  }
+  Object.defineProperty(globalThis,'SpeechRecognition',{value:FakeRecognition,configurable:true});
+  try{
+    const fold={open:true,addEventListener(_event,fn){this.toggle=fn;}};
+    const nodes=new Map(),doc={documentElement:{},querySelectorAll:()=>[],addEventListener(){}};
+    const panel={ownerDocument:doc,closest:()=>fold,addEventListener(){},querySelector(key){
+      if(!nodes.has(key))nodes.set(key,{value:'',replaceChildren(){}});
+      return nodes.get(key);
+    }};
+    const get=name=>panel.querySelector('[data-'+name+']');
+    const {sync}=mountDictatedWorkPreview({panel,getScope:()=>({actor:'worker-qa',projectId:'p'}),onApply(){}});
+    sync();
+    get('transcript').value='Попередній текст';
+    const old=get('start-local').onclick();
+    fold.open=false;fold.toggle?.();
+    release('available');await old;
+    assert.equal(starts,0);
+    assert.equal(get('transcript').value,'Попередній текст');
+    assert.equal(get('start-local').disabled,false);
+    fold.open=true;fold.toggle?.();
+    const fresh=get('start-local').onclick();
+    release('available');await fresh;
+    assert.equal(starts,1);
+    fold.open=false;fold.toggle?.();
+    const result=[{transcript:'Застарілий текст'}];result.isFinal=true;
+    recognition.onresult({resultIndex:0,results:[result]});
+    assert.equal(get('transcript').value,'Попередній текст');
+    assert.equal(get('start-local').disabled,false);
+  }finally{
+    if(original)Object.defineProperty(globalThis,'SpeechRecognition',original);
+    else delete globalThis.SpeechRecognition;
+  }
+});

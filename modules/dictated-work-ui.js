@@ -51,6 +51,8 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
   let rows = [];
   let audio = null;
   let application = null;
+  const fold = panel.closest?.('details');
+  const expanded = () => !fold || fold.open;
 
   function current(expected) {
     const next = getScope();
@@ -172,7 +174,7 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
   transcript.oninput = () => { clearAudio(); emptyPreview(); i18n.setPlainText(status, ''); };
   parse.onclick = () => {
     sync();
-    if (!current(context) || audio || application) return;
+    if (!expanded() || !current(context) || audio || application) return;
     emptyPreview();
     try {
       const scope = getScope();
@@ -256,7 +258,7 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
     text(stop,'cancelProbe');
     stop.hidden = false;
     text(status,'checking');
-    const available = () => audio === ticket && current(ticket.scope);
+    const available = () => audio === ticket && expanded() && current(ticket.scope);
     const unavailable = 'unavailable';
     try {
       const Recognition = globalThis.SpeechRecognition;
@@ -304,6 +306,12 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
       stopAudio(ticket,unavailable);
     }
   };
+  fold?.addEventListener('toggle', () => {
+    const ticket = audio;
+    if (expanded() || !ticket) return;
+    if (ticket.recognizer) interruptAudio(ticket);
+    else stopAudio(ticket,'probeCancelled');
+  });
   stop.onclick = () => {
     if (!audio) return;
     if (!audio.recognizer) {
