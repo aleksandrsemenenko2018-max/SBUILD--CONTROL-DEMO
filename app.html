@@ -3429,7 +3429,11 @@ e("matRequestForm").onsubmit=async ev=>{
  ev.preventDefault();
  const form=ev.currentTarget,button=form.querySelector('button[type="submit"],button:not([type])');
  const actor=user?.id,epoch=authEpoch,role=profile?.role,project=e("matProject").value,zone=e("matZone").value;
- if(!actor||displayedProject!==project||!zone){translateMaterialStatus("chooseZone");return}
+ if(!actor||displayedProject!==project||!zone){
+  translateMaterialStatus("chooseZone");
+  if(actor&&project&&displayedProject===project&&!zone&&!e("matZone").disabled)e("matZone").focus();
+  return;
+ }
  const visit=materialRequestVisit,key=materialRequestKey(actor,epoch,project);
  if(pendingMaterialRequests.has(key))return;
  const data=new FormData(form),submitted=JSON.stringify([...data]);
