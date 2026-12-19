@@ -58,3 +58,63 @@ test('owner internal view and print keep worker rate and accrual separate from c
   assert.equal(copies, 1);
   assert.equal(paper.body.children[1], table);
 });
+
+test('retrying internal report print clears the previous popup failure', () => {
+  class Element {
+    constructor(tag) { this.tag = tag; this.children = []; this.attrs = new Map(); this.style = {}; }
+    setAttribute(k,v) { this.attrs.set(k,v); }
+    getAttribute(k) { return this.attrs.get(k); }
+    removeAttribute(k) { this.attrs.delete(k); }
+    get childElementCount() { return this.children.length; }
+    append(...args) { this.children.push(...args); }
+    replaceChildren(...args) { this.children = args; }
+    contains(child) { return this.children.includes(child); }
+    add(tag) { const e = new Element(tag); this.append(e); return e; }
+    createTHead() { return this.add('thead'); }
+    createTBody() { return this.add('tbody'); }
+    createTFoot() { return this.add('tfoot'); }
+    insertRow() { return this.add('tr'); }
+    insertCell() { return this.add('td'); }
+  }
+  const paper = { head: new Element('head'), body: new Element('body'),
+    documentElement: {}, createElement: tag => new Element(tag), importNode: el => el };
+  let copies = 0;
+  let allowPopup = false;
+  let onPrint = () => {};
+  const doc = { documentElement: {}, createElement: tag => new Element(tag),
+    addEventListener() {}, querySelectorAll() { return []; },
+    defaultView: { open: () => allowPopup ? ({ document: paper, focus() {}, print() { copies++; onPrint(); } }) : null } };
+  const selectors = ['[data-internal-work-table]', '[role=status]', '[data-internal-work-print]', '[data-internal-work-context]'];
+  const fields = new Map(selectors.map(key => [key, new Element('div')]));
+  const panel = { ownerDocument: doc, open: true, querySelector: key => fields.get(key) };
+  let scope = { projectId: 'P', actor: 'test-owner', epoch: 1 };
+  const handle = mountInternalWorkReport(panel, () => scope);
+
+  handle.render({ id: 'P', name: 'Test project' }, [
+    { id: 'A', project_id: 'P', status: 'owner_approved', work_date: '2026-11-23', description: 'Synthetic',
+      quantity: '2.5', unit: 'м²', worker_rate: '4.12', client_rate: '8.00' },
+  ]);
+  const status = fields.get(selectors[1]);
+  const print = fields.get(selectors[2]);
+  print.onclick();
+  assert.equal(copies, 0);
+  assert.equal(status.textContent, 'Не вдалося відкрити друк внутрішнього звіту.');
+  allowPopup = true;
+  print.onclick();
+  assert.equal(copies, 1);
+  assert.equal(status.textContent, '');
+
+  allowPopup = false;
+  print.onclick();
+  allowPopup = true;
+  onPrint = () => { status.setAttribute('data-i18n','internalWork.unavailable'); status.textContent = 'Newer status'; };
+  print.onclick();
+  assert.equal(status.textContent, 'Newer status');
+
+  allowPopup = false;
+  print.onclick();
+  allowPopup = true;
+  onPrint = () => { scope = { ...scope, projectId: 'B' }; };
+  print.onclick();
+  assert.equal(status.textContent, 'Не вдалося відкрити друк внутрішнього звіту.');
+});

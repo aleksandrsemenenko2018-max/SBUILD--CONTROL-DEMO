@@ -42,17 +42,13 @@ export function localConstructionAnswer(query) {
     const pair = checkMaterialPair(products[0].id, products[1].id);
     return pair.state === 'documented' ? { kind: 'source', text: pair.text, href: pair.source } : { kind: 'unknown' };
   }
-  if (!compatibility.test(text) && products.length === 1) {
-    const [product] = products;
-    const { aliases } = productNames.find(entry => entry.product === product);
-    const exact = aliases.some(alias => {
-      const index = key.indexOf(' ' + alias + ' ');
-      if (index < 0) return false;
-      const before = key.slice(0, index).trim();
-      const after = key.slice(index + alias.length + 2).trim();
-      return !after && sourceQuestion.test(before);
-    });
-    if (!exact) return { kind: 'unknown' };
+  if (!compatibility.test(text)) {
+    const exact = productNames.filter(({ aliases }) => aliases.some(alias => {
+      const suffix = ' ' + alias + ' ';
+      return key.endsWith(suffix) && sourceQuestion.test(key.slice(0, -suffix.length).trim());
+    }));
+    if (exact.length !== 1) return { kind: 'unknown' };
+    const [{ product }] = exact;
     return { kind: 'source', text: product.name + ' · ' + product.note, href: product.technicalSheet ?? product.source };
   }
   return { kind: 'unknown' };

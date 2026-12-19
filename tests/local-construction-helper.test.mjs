@@ -89,3 +89,14 @@ test('editing a new help question clears the previous answer before submission',
   assert.equal(answer.textContent, '');
   assert.equal(question.value, 'Інший матеріал');
 });
+
+test('exact source query resolves a longer SKU without substituting the shorter name', () => {
+  const finish = localConstructionAnswer('Технічний лист для Knauf Rotband Finish');
+  const plaster = localConstructionAnswer('Технічний лист для Knauf Rotband');
+  assert.equal(finish.kind, 'source');
+  assert.match(finish.href, /ef516514-9266-48cb-8cb3-79eee4291a50/u);
+  assert.equal(plaster.kind, 'source');
+  assert.notEqual(plaster.href, finish.href);
+  assert.equal(localConstructionAnswer('Технічний лист для Knauf Rotband Finish Pro').kind, 'unknown');
+  assert.equal(localConstructionAnswer('Ціна Knauf Rotband Finish').kind, 'blocked');
+});

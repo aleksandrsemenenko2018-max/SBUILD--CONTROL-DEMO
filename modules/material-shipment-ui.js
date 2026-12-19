@@ -33,6 +33,8 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
   let revision = 0;
   let sending = false;
   let retry;
+  let readManualDraft;
+  let manualDraft;
 
   function renderPlan(ship) {
     const item = element('article');
@@ -56,6 +58,8 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
     if (!panel.open || !isCurrent()) return;
     const ticket = ++revision;
     const live = () => ticket === revision && panel.open && isCurrent();
+    if (readManualDraft) manualDraft = retry ? readManualDraft() : undefined;
+    readManualDraft = undefined;
     list.replaceChildren();
     ui.text(status,'loading');
     try {
@@ -104,6 +108,14 @@ export function mountMaterialShipments(db, row, { project, request, canManage, i
           return true;
         });
       };
+      if (manualDraft && retry) {
+        supplier.value = manualDraft.supplier;
+        delivery.value = manualDraft.date;
+        priority.value = manualDraft.priority;
+      }
+      manualDraft = undefined;
+      readManualDraft = () => directory.value ? undefined :
+        { supplier:supplier.value,date:delivery.value,priority:priority.value };
       list.append(form);
       try {
         const suppliers = await db.rpc('sbuild_project_supplier_directory', { p_project_id: project }, { get: true });

@@ -124,6 +124,7 @@ export function mountInternalWorkReport(panel, getScope) {
         scope.epoch===snapshot.scope.epoch && output.contains(snapshot.table);
     };
     if (!current()) return;
+    const previousPopupError = status.getAttribute('data-i18n') === 'internalWork.printUnavailable';
     let popup;
     try {
       popup=doc.defaultView.open('','_blank');
@@ -140,6 +141,9 @@ export function mountInternalWorkReport(panel, getScope) {
       if (!current()) { popup.close(); return; }
       popup.focus();
       popup.print();
+      if (previousPopupError && current() && status.getAttribute('data-i18n') === 'internalWork.printUnavailable') {
+        i18n.setPlainText(status,'');
+      }
     } catch {
       popup?.close();
       if (current()) text(status,'printUnavailable');

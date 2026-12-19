@@ -79,3 +79,15 @@ test('refuses reference text PostgreSQL cannot store before making a transfer pl
   const plan = reviewReferenceTransfer([clean], []);
   assert.equal(checkReferenceTransfer(plan, [clean], [], [clean]), true);
 });
+
+
+test('reference import rejects unmatched UTF-16 units but preserves complete supplementary characters', () => {
+  const valid = {...row('unicode-supplementary'),body:'Synthetic reference 😀'};
+  const plan = reviewReferenceTransfer([valid], []);
+  assert.equal(checkReferenceTransfer(plan, [valid], [], [valid]), true);
+  for (const invalid of [{...valid,title:'Synthetic '+String.fromCharCode(0xD800)},
+    {...valid,body:String.fromCharCode(0xDC00)+' reference'}]) {
+    assert.throws(() => reviewReferenceTransfer([invalid], []), /well-formed Unicode/);
+    assert.throws(() => reviewReferenceTransfer([], [invalid]), /well-formed Unicode/);
+  }
+});

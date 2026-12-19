@@ -17,6 +17,9 @@ function normalize(row) {
   if (row.title.includes('\u0000') || row.body.includes('\u0000')) {
     throw new Error('Reference title and body cannot contain NUL for PostgreSQL text fields');
   }
+  if (/[\uD800-\uDFFF]/u.test(row.title) || /[\uD800-\uDFFF]/u.test(row.body)) {
+    throw new Error('Reference title and body must contain well-formed Unicode text');
+  }
   // Commit to the exact text the reviewed insert stores. Canonicalizing here would
   // hide later changes in a supposedly unchanged destination or rollback row.
   return { kind: row.kind, slug: row.slug, title: row.title, body: row.body, approved: true };
