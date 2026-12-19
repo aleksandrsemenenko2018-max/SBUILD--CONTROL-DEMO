@@ -4,7 +4,10 @@ import { mountPrivateProjectPdfs } from '../modules/private-project-pdfs.js';
 
 test('a confirmed private PDF reopen clears the previous failed-open message', async () => {
   class Node {
-    constructor(value = '') { this.value = value; this.textContent = ''; this.children = []; }
+    constructor(value = '') { this.value = value; this.textContent = ''; this.children = []; this.attributes = new Map(); }
+    setAttribute(name, value) { this.attributes.set(name, String(value)); }
+    getAttribute(name) { return this.attributes.get(name) ?? null; }
+    removeAttribute(name) { this.attributes.delete(name); }
     get childElementCount() { return this.children.length; }
     append(...children) { this.children.push(...children); }
     replaceChildren(...children) { this.children = children; }

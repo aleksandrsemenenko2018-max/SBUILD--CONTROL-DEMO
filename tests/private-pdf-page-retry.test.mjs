@@ -23,7 +23,11 @@ async function scenario(app,pdfs,eq) {
   return ${callback};
  `)(id=>nodes[id],()=>scope);
  function element(){
-  return {children:[],options:[],value:'',files:[],addEventListener(){},prepend(){},
+  const attributes=new Map();
+  return {children:[],options:[],value:'',files:[],
+   setAttribute(name,value){attributes.set(name,String(value));},
+   getAttribute(name){return attributes.get(name)??null;},
+   removeAttribute(name){attributes.delete(name);},addEventListener(){},prepend(){},
    append(...items){this.children.push(...items);},replaceChildren(...items){this.children=items;this.options=items;},
    get childElementCount(){return this.children.length;}};
  }
