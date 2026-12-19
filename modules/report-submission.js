@@ -16,6 +16,7 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
   let capability;
   const inFlight = new Map();
   const tickets = new Map();
+  const confirmedCleanup = new Map();
 
   function key(scope) {
     return scope?.actor && scope.projectId ? prefix + scope.actor + ':' + scope.projectId : null;
@@ -40,6 +41,10 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
   }
 
   function sync(message) {
+    if (confirmedCleanup.has(key(getScope()))) {
+      onState({ pending: true, busy: false, ...notice('cleanupPending') });
+      return;
+    }
     try {
       const pending = read(getScope());
       onState({ pending: Boolean(pending), busy: Boolean(pending && inFlight.has(pending.itemKey)),
@@ -111,8 +116,12 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
           new Set(data).size !== count || data.some(id => !uuid.test(id))) {
         throw error ?? Error('Сервер не підтвердив усі позиції.');
       }
-      if (storage.getItem(item.itemKey) === item.raw) storage.removeItem(item.itemKey);
       acknowledged = true;
+      try {
+        if (storage.getItem(item.itemKey) === item.raw) storage.removeItem(item.itemKey);
+      } catch {
+        confirmedCleanup.set(item.itemKey,item.raw);
+      }
       tickets.delete(item.itemKey);
       if (getScope()?.actor === scope.actor) await onAcknowledged({ ...scope, count, draftSaved: item.draftSaved, ticket });
     } catch (error) {
@@ -133,6 +142,7 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
     async submit(rows, ticket, issue) {
       const scope = getScope();
       if (!scope?.actor || rows[0]?.project_id !== scope.projectId || rows[0]?.worker_id !== scope.actor) return;
+      if (confirmedCleanup.has(key(scope))) { sync(); return; }
       const existing = read(scope);
       if (existing) {
         sync(notice('retryFirst'));
@@ -171,7 +181,19 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
     },
     async retry() {
       const scope = getScope();
-      if (!key(scope)) return;
+      const itemKey = key(scope);
+      if (!itemKey) return;
+      if (confirmedCleanup.has(itemKey)) {
+        let cleared = false;
+        try {
+          const raw = storage.getItem(itemKey);
+          if (raw === confirmedCleanup.get(itemKey)) { storage.removeItem(itemKey); cleared = true; }
+          else cleared = raw === null;
+          confirmedCleanup.delete(itemKey);
+        } catch {}
+        if (current(scope)) sync(cleared ? notice('confirmed') : undefined);
+        return;
+      }
       const item = read(scope);
       if (item) await send(scope, item, tickets.get(item.itemKey));
     }

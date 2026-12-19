@@ -84,3 +84,39 @@ test('an unreachable capability probe preserves explicit submission while the br
  assert.equal(flow.acknowledgements.length,1);
  assert.equal(flow.map.size,0);
 });
+
+test('an exact server acknowledgement survives temporary browser cleanup failure without replay',async()=>{
+ const saved=new Map(),calls=[],states=[],acknowledged=[];
+ let failCleanup=true;
+ const storage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value),
+  removeItem(key){if(failCleanup)throw Error('cleanup unavailable');saved.delete(key);}};
+ const options={storage,getScope:()=>({actor,projectId}),isOnline:()=>true,onState:value=>states.push(value),
+  onAcknowledged:value=>acknowledged.push(value),
+  sb:{async rpc(name,args){if(name==='sbuild_work_report_submission_version')return {data:1};
+   calls.push(args);return {data:[reportId]};}}};
+ const submission=createReportSubmission(options);
+ await submission.submit(rows,ticket,issue);
+ assert.equal(acknowledged.length,1);
+ assert.equal(states.at(-1).messageKey,'reportSubmit.cleanupPending');
+ assert.equal(states.at(-1).pending,true);
+ const raw=[...saved.values()][0];
+ const edited=rows.map(row=>({...row,description:'Нова правка'}));
+ submission.sync();
+ await submission.submit(edited,{saved:'newer draft'},issue);
+ await submission.retry();
+ assert.equal(states.at(-1).messageKey,'reportSubmit.cleanupPending');
+ assert.equal(calls.length,1);
+ assert.equal([...saved.values()][0],raw);
+ assert.equal(edited[0].description,'Нова правка');
+ const fresh=createReportSubmission(options);
+ fresh.sync();
+ assert.equal(states.at(-1).messageKey,'reportSubmit.pending');
+ assert.equal(calls.length,1);
+ failCleanup=false;
+ await submission.retry();
+ assert.equal(states.at(-1).messageKey,'reportSubmit.confirmed');
+ assert.equal(saved.size,0);
+ assert.equal(calls.length,1);
+ assert.equal(acknowledged.length,1);
+ assert.equal(calls[0].p_submission_id,JSON.parse(raw).args.p_submission_id);
+});
