@@ -1,5 +1,8 @@
+import { localizedUi } from './app-language.js';
+
 export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable, isCurrent }) {
   const doc = host.ownerDocument;
+  const ui = localizedUi(doc, 'checklistPhotoLinks');
   const details = doc.createElement('details');
   const summary = doc.createElement('summary');
   summary.textContent = 'Фото за пунктами чекліста';
@@ -39,7 +42,7 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
     form.hidden = true;
     list.replaceChildren();
     photoIds = new Set();
-    status.textContent = 'Завантажуємо фото…';
+    ui.text(status, 'loading');
     try {
       const [links, photos] = await Promise.all([
         sb.from('sbuild_checklist_item_photos').select('item_number,photo_id')
@@ -72,9 +75,10 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
       if (needsPhotoChoice) photo.selectedIndex = -1;
       else if (photoIds.has(previousPhoto)) photo.value = previousPhoto;
       form.hidden = !editable || !names.size || !items.length;
-      status.textContent = list.childElementCount ? '' : 'Прив’язаних фото ще немає.';
+      if (list.childElementCount) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
-      if (current(request)) status.textContent = 'Фото за пунктами недоступні. Спробуйте знову відкрити цей розділ.';
+      if (current(request)) ui.text(status, 'unavailable');
     }
   }
 
@@ -97,7 +101,7 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
       // same-section reopen may have completed before the write.
       if (current(generation)) await load();
     } catch {
-      if (current(request)) status.textContent = 'Прив’язку не підтверджено. Спробуйте ще раз.';
+      if (current(request)) ui.plain(status, 'Прив’язку не підтверджено. Спробуйте ще раз.');
     } finally {
       pending = false;
       save.disabled = false;

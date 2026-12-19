@@ -6,6 +6,9 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'checklistPhotoLinks.loading': ["Завантажуємо фото…","Загружаем фото…","Loading photos…"],
+  'checklistPhotoLinks.empty': ["Прив’язаних фото ще немає.","Привязанных фото пока нет.","No photos have been linked yet."],
+  'checklistPhotoLinks.unavailable': ["Фото за пунктами недоступні. Спробуйте знову відкрити цей розділ.","Фото по пунктам недоступны. Попробуйте открыть этот раздел снова.","Checklist item photos are unavailable. Try reopening this section."],
   'costPlanUi.section': ["Бюджет об’єкта та фактичні витрати","Бюджет объекта и фактические расходы","Site budget and actual costs"],
   'costPlanUi.intro': ["Факт включає погоджені нарахування працівникам і зареєстровані витрати за весь період об’єкта.","Факт включает согласованные начисления работникам и зарегистрированные расходы за весь период проекта.","Actual costs include approved worker earnings and recorded costs over the site's lifetime."],
   'costPlanUi.amount': ["Планова собівартість, грн","Плановая себестоимость, грн","Planned cost, UAH"],
