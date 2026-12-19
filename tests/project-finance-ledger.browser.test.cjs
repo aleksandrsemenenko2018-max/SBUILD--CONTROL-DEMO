@@ -54,6 +54,10 @@ test('records an advance once after an interrupted response and reverses it with
       return { json: [
         { ...ledgerRow, project_id: project.id, project_name: project.name },
         { ...ledgerRow, project_id: user.id, project_name: 'Другий об’єкт QA', charged_cents: '101' },
+        ...Array.from({length: 78}, (_, i) => ({
+          ...ledgerRow, project_id: '00000000-0000-4000-8000-' + (1000 + i).toString().padStart(12, '0'),
+          project_name: `Об’єкт звірки QA ${i + 3}`, charged_cents: '0', paid_cents: '1',
+        })),
       ] };
     }
     if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
@@ -69,7 +73,7 @@ test('records an advance once after an interrupted response and reverses it with
     }
   }
 
-  const flow = await openPage(browser, mock);
+  const flow = await openPage(browser, mock, {viewport: {width: 1280, height: 800}});
   try {
     const { page } = flow;
     await page.goto(siteOrigin + '/app.html');
@@ -125,15 +129,41 @@ test('records an advance once after an interrupted response and reverses it with
     await company.locator('summary').click();
     await company.locator('[name=from]').fill('2026-11-01');
     await company.locator('[name=to]').fill('2026-11-30');
-    await company.getByRole('button', { name: 'Показати операції компанії' }).click();
+    const readCompany = company.getByRole('button', { name: 'Показати операції компанії' });
+    await readCompany.press('Enter');
     await company.getByText('Другий об’єкт QA', { exact: true }).waitFor();
     assert.match(await company.locator('tfoot').innerText(), /Разом за журналом.*201,01/su);
     const tableRegion = company.getByRole('region', { name: 'Проведені операції компанії' });
     const table = tableRegion.getByRole('table', { name: 'Операції за журналом компанії, UAH' });
     assert.equal(await table.getByRole('rowheader', { name: 'Другий об’єкт QA' }).count(), 1);
     assert.equal(await table.getByRole('columnheader').count(), 6);
-    await tableRegion.focus();
+    await readCompany.focus();
+    await page.keyboard.press('Tab');
     assert.equal(await tableRegion.evaluate(element => element === document.activeElement), true);
+    assert.equal(await tableRegion.evaluate(element => element.scrollHeight > element.clientHeight), true);
+    await page.keyboard.press('PageDown');
+    await page.waitForFunction(() => {
+      const region = document.querySelector('#companyRecordedLedger [data-company-ledger-result]');
+      return region.scrollTop > region.querySelector('caption').offsetHeight + region.querySelector('thead').offsetHeight;
+    });
+    const header = table.getByRole('columnheader').first();
+    assert.ok(await header.evaluate(cell => {
+      const region = cell.closest('[data-company-ledger-result]');
+      return Math.abs(cell.getBoundingClientRect().top - region.getBoundingClientRect().top - region.clientTop) < 3;
+    }), 'amount headings stay visible while paging the real app table');
+    await page.keyboard.press('End');
+    await page.waitForFunction(() => {
+      const region = document.querySelector('#companyRecordedLedger [data-company-ledger-result]');
+      return region.scrollHeight - region.clientHeight - region.scrollTop < 3;
+    });
+    assert.equal(await tableRegion.evaluate(element => element === document.activeElement), true);
+    const lastRow = table.getByRole('rowheader', {name: 'Об’єкт звірки QA 80', exact: true});
+    assert.ok(await lastRow.evaluate(cell => {
+      const region = cell.closest('[data-company-ledger-result]');
+      const rect = cell.getBoundingClientRect(), bounds = region.getBoundingClientRect();
+      return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
+    }), 'the last reconciliation row scrolls inside the table');
+    assert.match(await table.locator('tfoot td').nth(1).innerText(), /0,78/u);
     const layout = await tableRegion.evaluate(element => ({
       width: element.getBoundingClientRect().right, viewport: innerWidth,
       moneyAlignment: getComputedStyle(element.querySelector('tbody td')).textAlign,
