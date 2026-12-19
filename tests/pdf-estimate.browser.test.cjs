@@ -337,14 +337,24 @@ test('320px estimate worksheet scroll stays inside the review region', async t =
   await page.locator('#pdfEstimateStatus').filter({hasText: 'Імпортовано позицій: 1'}).waitFor();
 
   const region = page.locator('#pdfEstimateTableRegion');
+  await region.scrollIntoViewIfNeeded();
   const position = await region.evaluate(element => {
-    const bounds = element.getBoundingClientRect();
     element.scrollLeft = element.scrollWidth;
-    const last = element.querySelector('thead th:last-child').getBoundingClientRect();
+    const bounds = element.getBoundingClientRect();
+    const lastHeader = element.querySelector('thead th:last-child');
+    const last = lastHeader.getBoundingClientRect();
+    const clientLeft = bounds.left + element.clientLeft;
+    const clientTop = bounds.top + element.clientTop;
+    const left = Math.max(last.left, clientLeft, 0);
+    const top = Math.max(last.top, clientTop, 0);
+    const right = Math.min(last.right, clientLeft + element.clientWidth, innerWidth);
+    const bottom = Math.min(last.bottom, clientTop + element.clientHeight, innerHeight);
+    const headerHit = right - left > 1 && bottom - top > 1 &&
+      lastHeader.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
     return {
       overflow: element.scrollWidth > element.clientWidth, offset: element.scrollLeft,
       inside: bounds.left >= -1 && bounds.right <= innerWidth + 1,
-      lastReachable: last.left < bounds.right && last.right > bounds.left && last.right <= bounds.right + 1,
+      lastReachable: last.right <= clientLeft + element.clientWidth + 1 && headerHit,
     };
   });
   assert.equal(position.overflow, true);
