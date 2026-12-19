@@ -2432,13 +2432,17 @@ $("reportForm").onsubmit=async e=>{
     work_date:new Date().toISOString().slice(0,10),status:"submitted",...scopedLinks[i],...estimateLink
   }));
   if(rows.some(r=>!r.quantity||r.quantity<=0))return err("Вкажіть кількість для кожної одиниці");
+  const issueTitle=String(f.get("report_issue_title")||"").trim();
+  const issueBody=String(f.get("report_issue_body")||"").trim();
+  if((issueTitle||issueBody)&&issueTitle.length<3){
+    err("Вкажіть назву проблеми від трьох символів.");
+    e.target.elements.report_issue_title.focus();
+    return;
+  }
+  const issue=issueTitle?{title:issueTitle,description:issueBody}:undefined;
   reportSubmitting=true;
   updateReportSubmitButton();
   try{
-    const issueTitle=String(f.get("report_issue_title")||"").trim();
-    const issueBody=String(f.get("report_issue_body")||"").trim();
-    if((issueTitle||issueBody)&&issueTitle.length<3)throw Error("Вкажіть назву проблеми від трьох символів.");
-    const issue=issueTitle?{title:issueTitle,description:issueBody}:undefined;
     const result=await reportSubmission.submit(rows,ticket,issue);
     if(!result?.legacy||rows[0].worker_id!==user?.id||ticket.scope!==$("reportProject").value)return;
     const {error}=await sb.from("sbuild_work_reports").insert(rows);

@@ -19,10 +19,10 @@ test('direct owner approval keeps a keyboard continuation without moving focus o
   let button;
   let confirmed = false;
   let fail = false;
-  let finishRedraw;
+  let onRedrawStarted;
   let redraws = 0;
   const loadReports = async (beforeRedraw) => {
-    await new Promise(resolve => { finishRedraw = resolve; });
+    await new Promise(resolve => { onRedrawStarted(resolve); });
     beforeRedraw?.();
     redraws++;
     if (document.activeElement === button) document.activeElement = null;
@@ -50,20 +50,27 @@ test('direct owner approval keeps a keyboard continuation without moving focus o
   assert.equal(document.activeElement, button);
   assert.equal(statuses.at(-1), 'denied');
 
+  async function beginConfirmedRedraw() {
+    const started = new Promise(resolve => { onRedrawStarted = resolve; });
+    const action = button.onclick();
+    const finish = await Promise.race([started, action.then(() => {
+      throw new Error('Direct approval completed without starting a report redraw');
+    })]);
+    return {action, finish};
+  }
+
   fail = false;
-  const approved = button.onclick();
-  await Promise.resolve();
-  finishRedraw();
-  await approved;
+  const approved = await beginConfirmedRedraw();
+  approved.finish();
+  await approved.action;
   assert.equal(document.activeElement, filter);
   assert.equal(statuses.at(-1), 'reportReview.finalApproved');
 
   document.activeElement = button;
-  const otherFocus = button.onclick();
-  await Promise.resolve();
+  const otherFocus = await beginConfirmedRedraw();
   document.activeElement = outside;
-  finishRedraw();
-  await otherFocus;
+  otherFocus.finish();
+  await otherFocus.action;
   assert.equal(document.activeElement, outside);
   assert.equal(redraws, 2);
   assert.deepEqual(requests, Array.from({length: 3}, () => ['sbuild_finalize_work_report', 'direct-report']));
