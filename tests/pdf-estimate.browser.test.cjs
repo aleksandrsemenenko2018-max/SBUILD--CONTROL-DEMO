@@ -301,6 +301,73 @@ test('imports an existing CSV estimate locally and requires type review before a
   }
 });
 
+test('320px estimate worksheet scroll stays inside the review region', async t => {
+  const browser = await launchBrowser();
+  let activeContext;
+  t.after(async () => {
+    try { await activeContext?.close(); }
+    finally { await browser.close(); }
+  });
+  const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const flow = await openPage(browser, ({method, pathname}) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return {json: {access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user}};
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return {json: user};
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      return {json: pathname.endsWith('/sbuild_profiles') ? [{full_name: 'QA', role: 'owner', active: true}] : []};
+    }
+  }, {
+    viewport: {width: 320, height: 640},
+    screen: {width: 320, height: 640},
+    isMobile: true,
+    hasTouch: true,
+  });
+  activeContext = flow.context;
+  const {page} = flow;
+  await openEstimate(page);
+  const importer = page.locator('#estimateCsvImport');
+  await importer.locator(':scope > summary').tap();
+  await importer.locator('input[type="file"]').setInputFiles({
+    name: 'narrow-estimate.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Позиція;Одиниця;Обсяг;Тип\nМонтаж панелі;м²;24,5;Робота\n', 'utf8'),
+  });
+  await importer.getByRole('button', {name: 'Прочитати файл'}).tap();
+  await page.locator('#pdfEstimateStatus').filter({hasText: 'Імпортовано позицій: 1'}).waitFor();
+
+  const region = page.locator('#pdfEstimateTableRegion');
+  const position = await region.evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    element.scrollLeft = element.scrollWidth;
+    const last = element.querySelector('thead th:last-child').getBoundingClientRect();
+    return {
+      overflow: element.scrollWidth > element.clientWidth, offset: element.scrollLeft,
+      inside: bounds.left >= -1 && bounds.right <= innerWidth + 1,
+      lastReachable: last.left < bounds.right && last.right > bounds.left && last.right <= bounds.right + 1,
+    };
+  });
+  assert.equal(position.overflow, true);
+  assert.ok(position.offset > 0);
+  assert.equal(position.inside, true);
+  assert.equal(position.lastReachable, true);
+  const assertDocumentFits = async () => assert.equal(await page.evaluate(() =>
+    innerWidth === 320 && document.scrollingElement.scrollWidth <= innerWidth + 1 && scrollX === 0), true);
+  await assertDocumentFits();
+
+  await page.locator('details:has(> #pdfEstimateMaterialForm) > summary').tap();
+  const calculator = page.locator('#pdfEstimateMaterialForm');
+  await calculator.waitFor({state: 'visible'});
+  const button = calculator.getByRole('button', {name: 'Додати розрахунок до кошторису'});
+  await button.tap({trial: true});
+  assert.equal(await button.evaluate(control => {
+    const rect = control.getBoundingClientRect();
+    return rect.left >= -1 && rect.right <= innerWidth + 1;
+  }), true);
+  await assertDocumentFits();
+  flow.assertClean();
+});
+
 test('opens a real XLSX estimate with sparse and invalid values under local review', async () => {
   const browser = await launchBrowser();
   const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
