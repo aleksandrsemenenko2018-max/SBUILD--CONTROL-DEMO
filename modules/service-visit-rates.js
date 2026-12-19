@@ -1,5 +1,5 @@
 import { parseMoney } from './multicurrency.js';
-import { getAppLanguage } from './app-language.js';
+import { getAppLanguage, localizedUi } from './app-language.js';
 
 const currencies = ['UAH', 'USD', 'EUR', 'PLN'];
 const maxMinor = 100000000000000n;
@@ -66,6 +66,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
   const history = panel.querySelector('[data-service-quotes]');
   const recognition = panel.querySelector('[data-service-recognition]');
   const status = panel.querySelector('[role="status"]');
+  const ui = localizedUi(panel.ownerDocument, 'serviceVisitRates');
   const rates = new Map();
   const visits = new Map();
   const pending = new Map();
@@ -94,7 +95,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
     quoteForm.elements.rate.replaceChildren();
     rateForm.querySelector('fieldset').disabled = true;
     updateGuide();
-    status.textContent = '';
+    ui.clear(status);
   }
 
   async function loadRecognition(selection, acceptedId, version) {
@@ -130,11 +131,11 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
     clearQuotes();
     const selection = visits.get(visitSelect.value);
     if (!scope || !selection) {
-      status.textContent = '';
+      ui.clear(status);
       return;
     }
     const version = quoteGeneration;
-    status.textContent = 'Завантаження кошторисів…';
+    ui.text(status,'quoteHistoryLoading');
     try {
       const [quotes, accepted] = await Promise.all([
         sb.from('sbuild_service_visit_quotes')
@@ -169,10 +170,11 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
         }
         history.append(row);
       }
-      status.textContent = quotes.data?.length ? '' : 'Для цього виїзду кошторисів ще немає.';
+      if (quotes.data?.length) ui.clear(status);
+      else ui.text(status,'quoteHistoryEmpty');
       await loadRecognition(selection, acceptedId, version);
     } catch {
-      if (version === quoteGeneration) status.textContent = 'Кошториси виїзду недоступні.';
+      if (version === quoteGeneration) ui.text(status,'quoteHistoryUnavailable');
     }
   }
 
@@ -182,7 +184,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
     if (!scope || !panel.open) return;
     const version = generation;
     const { projectId } = scope;
-    status.textContent = 'Завантаження тарифів і виїздів…';
+    ui.plain(status,'Завантаження тарифів і виїздів…');
     try {
       const [rateResult, visitResult, preferredCurrency] = await Promise.all([
         sb.from('sbuild_service_rate_versions')
@@ -208,7 +210,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       rateForm.querySelector('fieldset').disabled = false;
       await loadQuotes();
     } catch {
-      if (version === generation) status.textContent = 'Тарифи й виїзди недоступні.';
+      if (version === generation) ui.plain(status,'Тарифи й виїзди недоступні.');
     }
   }
 
@@ -235,9 +237,9 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       if (rpc === 'sbuild_record_service_rate_version') rateForm.reset();
       if (rpc === 'sbuild_quote_service_visit') quoteForm.reset();
       await refresh();
-      if (sameScope() && !status.textContent) status.textContent = success;
+      if (sameScope() && !status.textContent) ui.plain(status,success);
     } catch {
-      if (sameScope()) status.textContent = 'Зміни не підтверджено. Повторіть ті самі дані.';
+      if (sameScope()) ui.plain(status,'Зміни не підтверджено. Повторіть ті самі дані.');
     } finally {
       if (acceptance) {
         accepting.delete(acceptTicket);
@@ -259,7 +261,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
         p_project_id: scope.projectId, p_currency: currency, p_worker_minor: worker, p_client_minor: client
       }, 'p_rate_version_id', 'Версію тарифу збережено.');
     } catch {
-      status.textContent = 'Вкажіть валюту та суми без від’ємних значень, до двох знаків після коми.';
+      ui.plain(status,'Вкажіть валюту та суми без від’ємних значень, до двох знаків після коми.');
     }
   };
 
@@ -275,7 +277,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       const client = minorUnits(values.client.value, rate.currency, true);
       const note = values.note.value.trim();
       if ((worker !== null || client !== null) && !note) {
-        status.textContent = 'Вкажіть причину коригування.';
+        ui.plain(status,'Вкажіть причину коригування.');
         return;
       }
       void submit(quoteForm.querySelector('button'), 'sbuild_quote_service_visit', {
@@ -283,7 +285,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
         p_note: note || null
       }, 'p_quote_id', 'Версію кошторису збережено.', visit.id);
     } catch {
-      status.textContent = 'Вкажіть суми без від’ємних значень, до двох знаків після коми.';
+      ui.plain(status,'Вкажіть суми без від’ємних значень, до двох знаків після коми.');
     }
   };
 

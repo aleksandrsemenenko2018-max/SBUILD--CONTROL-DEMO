@@ -6,6 +6,9 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'serviceVisitRates.quoteHistoryLoading': ["Завантаження кошторисів…","Загрузка смет…","Loading quotes…"],
+  'serviceVisitRates.quoteHistoryEmpty': ["Для цього виїзду кошторисів ще немає.","Для этого выезда смет пока нет.","No quotes for this visit yet."],
+  'serviceVisitRates.quoteHistoryUnavailable': ["Кошториси виїзду недоступні.","Сметы выезда недоступны.","Quotes for this visit are unavailable."],
   'errorJournal.title': ['Журнал помилок','Журнал ошибок','Error log'],
   'errorJournal.empty': ['Журнал порожній.','Журнал пуст.','The error log is empty.'],
   'errorJournal.unavailable': ['Журнал недоступний.','Журнал недоступен.','The error log is unavailable.'],
