@@ -1,8 +1,12 @@
+const rectanglePerimeter = {
+  count: 2, unit: 'м', calculate: ([length, width]) => (length + width) * 2,
+  evidence: ([length, width]) => '2 × (' + length + ' + ' + width + ')',
+};
 const measurements = {
   'площа прямокутника': { count: 2, unit: 'м²', calculate: ([length, width]) => length * width },
   'rectangle area': { count: 2, unit: 'м²', calculate: ([length, width]) => length * width },
-  'периметр прямокутника': { count: 2, unit: 'м', calculate: ([length, width]) => (length + width) * 2 },
-  'rectangle perimeter': { count: 2, unit: 'м', calculate: ([length, width]) => (length + width) * 2 },
+  'периметр прямокутника': rectanglePerimeter,
+  'rectangle perimeter': rectanglePerimeter,
   'об’єм паралелепіпеда': { count: 3, unit: 'м³', calculate: ([length, width, height]) => length * width * height },
   'rectangular volume': { count: 3, unit: 'м³', calculate: ([length, width, height]) => length * width * height },
 };
@@ -84,5 +88,5 @@ export function readDrawingScheduleRow(columns, layout) {
     exactAreaFactor % (10n ** BigInt(exactAreaScale - 6)) !== 0n;
   return { label, quantity, unit: measure.unit, calculation: layout.header,
     ...(roundedArea ? { roundedArea: true } : {}),
-    operands: sourceLengths.join(' × ') + (layout.count >= 0 ? ' · кількість ' + countText : '') };
+    operands: (measure.evidence?.(sourceLengths) ?? sourceLengths.join(' × ')) + (layout.count >= 0 ? ' · кількість ' + countText : '') };
 }
