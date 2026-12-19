@@ -17,7 +17,7 @@ test('accepts only a documented manufacturer system and keeps unknown pairs unre
 });
 
 test('catalog cites only official sites and leaves unverifiable rates blank', () => {
-  const hosts = new Set(['knauf.com', 'www.ceresit.ua', 'datasheets.tdx.henkel.com', 'baumit.ua', 'www.sniezka.ua', 'farbex.ua', 'www.caparol.ua', 'eshop.juta.cz', 'pim.knaufinsulation.com', 'cdnmedia.mapei.com', 'ukr.sika.com']);
+  const hosts = new Set(['knauf.com', 'www.ceresit.ua', 'datasheets.tdx.henkel.com', 'baumit.ua', 'www.sniezka.ua', 'farbex.ua', 'my.farbex.ua', 'www.caparol.ua', 'eshop.juta.cz', 'pim.knaufinsulation.com', 'cdnmedia.mapei.com', 'ukr.sika.com']);
   for (const product of materialReference) {
     for (const url of [product.source, product.technicalSheet].filter(Boolean)) {
       const source = new URL(url);
