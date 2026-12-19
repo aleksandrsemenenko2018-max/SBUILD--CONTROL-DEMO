@@ -47,6 +47,10 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
     }
     try {
       const pending = read(getScope());
+      if (pending?.serverConfirmed === true) {
+        onState({ pending: true, busy: false, ...notice('cleanupPending') });
+        return;
+      }
       onState({ pending: Boolean(pending), busy: Boolean(pending && inFlight.has(pending.itemKey)),
         ...(message ?? (pending ? notice('pending') : { message: '' })) });
     } catch {
@@ -121,6 +125,15 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
         if (storage.getItem(item.itemKey) === item.raw) storage.removeItem(item.itemKey);
       } catch {
         confirmedCleanup.set(item.itemKey,item.raw);
+        try {
+          if (storage.getItem(item.itemKey) === item.raw) {
+            const marked = JSON.stringify({ args: item.args, draftSaved: item.draftSaved, serverConfirmed: true });
+            storage.setItem(item.itemKey,marked);
+            confirmedCleanup.set(item.itemKey,marked);
+          }
+        } catch {
+          // Confirmation is still known in this module, but not across reload.
+        }
       }
       tickets.delete(item.itemKey);
       if (getScope()?.actor === scope.actor) await onAcknowledged({ ...scope, count, draftSaved: item.draftSaved, ticket });
@@ -183,6 +196,8 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
       const scope = getScope();
       const itemKey = key(scope);
       if (!itemKey) return;
+      const item = confirmedCleanup.has(itemKey) ? null : read(scope);
+      if (item?.serverConfirmed === true) confirmedCleanup.set(itemKey,item.raw);
       if (confirmedCleanup.has(itemKey)) {
         let cleared = false;
         try {
@@ -194,7 +209,6 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
         if (current(scope)) sync(cleared ? notice('confirmed') : undefined);
         return;
       }
-      const item = read(scope);
       if (item) await send(scope, item, tickets.get(item.itemKey));
     }
   };

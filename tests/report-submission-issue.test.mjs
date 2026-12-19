@@ -87,9 +87,9 @@ test('an unreachable capability probe preserves explicit submission while the br
 
 test('an exact server acknowledgement survives temporary browser cleanup failure without replay',async()=>{
  const saved=new Map(),calls=[],states=[],acknowledged=[];
- let failCleanup=true;
- const storage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value),
-  removeItem(key){if(failCleanup)throw Error('cleanup unavailable');saved.delete(key);}};
+ let failCleanup=true, failMark=false, competing;
+ const storage={getItem:key=>saved.get(key)??null,setItem(key,value){if(failMark&&JSON.parse(value).serverConfirmed)throw Error('mark unavailable');saved.set(key,value);},
+  removeItem(key){if(competing)saved.set(key,competing);if(failCleanup)throw Error('cleanup unavailable');saved.delete(key);}};
  const options={storage,getScope:()=>({actor,projectId}),isOnline:()=>true,onState:value=>states.push(value),
   onAcknowledged:value=>acknowledged.push(value),
   sb:{async rpc(name,args){if(name==='sbuild_work_report_submission_version')return {data:1};
@@ -110,13 +110,41 @@ test('an exact server acknowledgement survives temporary browser cleanup failure
  assert.equal(edited[0].description,'Нова правка');
  const fresh=createReportSubmission(options);
  fresh.sync();
- assert.equal(states.at(-1).messageKey,'reportSubmit.pending');
+ assert.equal(states.at(-1).messageKey,'reportSubmit.cleanupPending');
+ assert.equal(JSON.parse(raw).serverConfirmed,true);
+ await fresh.retry();
  assert.equal(calls.length,1);
  failCleanup=false;
- await submission.retry();
+ await fresh.retry();
  assert.equal(states.at(-1).messageKey,'reportSubmit.confirmed');
  assert.equal(saved.size,0);
  assert.equal(calls.length,1);
  assert.equal(acknowledged.length,1);
  assert.equal(calls[0].p_submission_id,JSON.parse(raw).args.p_submission_id);
+
+ failCleanup=true;failMark=true;
+ const bothFail=createReportSubmission(options);
+ await bothFail.submit(rows,ticket,issue);
+ const unmarked=[...saved.values()][0];
+ assert.equal(JSON.parse(unmarked).serverConfirmed,undefined);
+ assert.equal(states.at(-1).messageKey,'reportSubmit.cleanupPending');
+ await bothFail.retry();
+ assert.equal(calls.length,2);
+ const recovered=createReportSubmission(options);
+ recovered.sync();
+ assert.equal(states.at(-1).messageKey,'reportSubmit.pending');
+ failCleanup=false;
+ await recovered.retry();
+ assert.equal(calls.length,3);
+ assert.equal(calls[2].p_submission_id,JSON.parse(unmarked).args.p_submission_id);
+ assert.equal(saved.size,0);
+
+ failCleanup=true;failMark=false;
+ competing=JSON.stringify({args:{...calls[2],p_submission_id:'10000000-0000-4000-8000-000000000198'},draftSaved:'newer'});
+ const competingFlow=createReportSubmission(options);
+ await competingFlow.submit(rows,ticket,issue);
+ assert.equal([...saved.values()][0],competing);
+ await competingFlow.retry();
+ assert.equal([...saved.values()][0],competing);
+ assert.equal(calls.length,4);
 });
