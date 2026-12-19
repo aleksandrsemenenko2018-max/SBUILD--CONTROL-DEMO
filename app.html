@@ -3659,7 +3659,8 @@ form.onsubmit=async ev=>{
   const result=await sb.from("sbuild_issues").insert({project_id:pid,title:String(d.get("title")).trim(),description:String(d.get("description")||""),category:d.get("category"),priority:d.get("priority"),reported_by:actor,status:"open"});
   if(!current())return;
   if(result.error){plainStatus(result.error.message);return}
-  form.reset();
+  const currentDraft=new FormData(form);
+  if(["title","description","category","priority"].every(field=>d.get(field)===currentDraft.get(field)))form.reset();
   await load("created");
  }catch(error){if(current())plainStatus(error.message)}
  finally{if(current())submit.disabled=false}

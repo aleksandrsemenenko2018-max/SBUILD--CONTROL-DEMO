@@ -34,15 +34,17 @@ export function mountClientReportPayments({ sb, panel, getScope }) {
           .order('occurred_on', { ascending: false }).limit(100),
       ]);
       if (!current(scope, request)) return;
-      if (attributed.error || payments.error) throw new Error();
+      if (attributed.error || payments.error || !Array.isArray(attributed.data) || !Array.isArray(payments.data)) {
+        throw new Error();
+      }
       const linked = new Set();
-      for (const payment of attributed.data || []) {
+      for (const payment of attributed.data) {
         linked.add(payment.payment_id);
         const item = panel.ownerDocument.createElement('li');
         item.textContent = payment.occurred_on + ' · ' + money.format(Number(payment.amount_cents) / 100);
         list.append(item);
       }
-      for (const payment of payments.data || []) {
+      for (const payment of payments.data) {
         if (!linked.has(payment.id)) picker.add(new Option([
           payment.occurred_on, payment.description, money.format(Number(payment.amount_cents) / 100)
         ].filter(Boolean).join(' · '), payment.id));
