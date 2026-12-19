@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { workbookParts } from '../modules/spreadsheet.js';
-import { buildReviewedEstimate, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedLines, positionedRows } from '../modules/pdf-estimate.js';
+import { normalizeEstimateImportRows } from '../modules/estimate-import-api.js';
+import { buildReviewedEstimate, describeEstimateCandidateSource, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedLines, positionedRows } from '../modules/pdf-estimate.js';
 
 test('groups PDF text into positional table rows', () => {
   const at = (str, x, y, width) => ({ str, transform: [1, 0, 0, 1, x, y], width });
@@ -432,4 +433,28 @@ test('PDF preserves the exact app running-metre unit and original Ukrainian deci
     [5, 'Монтаж плінтуса', 12.75, 'м.п.', 'Обсяг у PDF: 12,75 м.п.'],
     [5, 'Відрізок', 3, 'м', 'Обсяг у PDF: 3 м'],
   ]);
+});
+
+test('review and saved reopen disclose only genuinely rounded rectangular schedule area', () => {
+  const { candidates } = estimateCandidates([{ page: 4, lines: [
+    'Назва | Вимір | Довжина, мм | Ширина, мм',
+    'Зразок A | площа прямокутника | 1,2345 | 1000',
+    'Зразок B | площа прямокутника | 1,235 | 1000',
+    'Зразок C | площа прямокутника | 1,2345' + '0'.repeat(128) + ' | 1000',
+  ] }]);
+  const [rounded, exact, oversized] = candidates;
+  assert.equal(rounded.quantity, 0.001235);
+  assert.equal(exact.quantity, 0.001235);
+  assert.match(rounded.source, /1,2345 \| 1000/u);
+  assert.match(rounded.basis.description, /1,2345 мм × 1000 мм .*округлено/u);
+  assert.match(describeEstimateCandidateSource(rounded), /округлено до 6 знаків/u);
+  assert.doesNotMatch(describeEstimateCandidateSource(exact), /округлено/u);
+  assert.equal(oversized.quantity, rounded.quantity);
+  assert.match(oversized.source, /1,23450{128} \| 1000/u);
+  assert.doesNotMatch(describeEstimateCandidateSource(oversized), /округлено/u);
+  const [saved] = normalizeEstimateImportRows([{ ...rounded, source: rounded.basis.description }]);
+  assert.equal(saved.quantity, rounded.quantity);
+  assert.equal(saved.basis.description, rounded.basis.description);
+  assert.equal(describeEstimateCandidateSource(saved).match(/округлено/gu).length, 1);
+  assert.doesNotMatch(describeEstimateCandidateSource({ ...saved, basis: undefined, source: 'Архівний запис' }), /округлено/u);
 });

@@ -54,6 +54,9 @@ export function readDrawingScheduleRow(columns, layout) {
   if (!Number.isSafeInteger(count) || count <= 0) return null;
   const lengths = [];
   const sourceLengths = [];
+  let exactAreaFactor = BigInt(count);
+  let exactAreaScale = 0;
+  let exactAreaSupported = measure.unit === 'м²';
   for (const size of layout.sizes.slice(0, measure.count)) {
     if (!size) return null;
     const value = dimensionValue.exec(columns[size.column]);
@@ -64,9 +67,22 @@ export function readDrawingScheduleRow(columns, layout) {
     if (!Number.isFinite(meters) || meters <= 0) return null;
     lengths.push(meters);
     sourceLengths.push(value[1] + ' ' + (value[2] || unit));
+    if (exactAreaSupported && value[1].length > 25) exactAreaSupported = false;
+    if (exactAreaSupported) {
+      const [whole, fraction = ''] = value[1].split(/[.,]/u);
+      if (whole.length + fraction.length > 24) {
+        exactAreaSupported = false;
+        continue;
+      }
+      exactAreaFactor *= BigInt(whole + fraction);
+      exactAreaScale += fraction.length + (divisor[unit] === 1000 ? 3 : divisor[unit] === 100 ? 2 : 0);
+    }
   }
   const quantity = Math.round(measure.calculate(lengths) * count * 1e6) / 1e6;
   if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1e12) return null;
+  const roundedArea = exactAreaSupported && exactAreaScale > 6 &&
+    exactAreaFactor % (10n ** BigInt(exactAreaScale - 6)) !== 0n;
   return { label, quantity, unit: measure.unit, calculation: layout.header,
+    ...(roundedArea ? { roundedArea: true } : {}),
     operands: sourceLengths.join(' × ') + (layout.count >= 0 ? ' · кількість ' + countText : '') };
 }

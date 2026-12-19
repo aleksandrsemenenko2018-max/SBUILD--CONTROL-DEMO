@@ -193,6 +193,8 @@ function explicitRoomHeading(line) {
   return name && /\p{L}|[0-9]/u.test(name) ? name : null;
 }
 
+const roundedAreaNote = ' (площу округлено до 6 знаків після коми)';
+
 export function estimateCandidates(pages) {
   const candidates = [];
   const references = [];
@@ -246,8 +248,8 @@ export function estimateCandidates(pages) {
           // Only a complete, accepted geometry row can extend the schedule.
           // A missing operand or subtotal must not bridge to an unbound block.
           if (drawing.boundaries) drawing.y = row.y;
-          const { operands, ...result } = value;
-          const basis = sourceBasis(result.label, result.quantity, result.unit, 'Розрахунок за розмірами PDF: ' + operands);
+          const { operands, roundedArea, ...result } = value;
+          const basis = sourceBasis(result.label, result.quantity, result.unit, 'Розрахунок за розмірами PDF: ' + operands + (roundedArea ? roundedAreaNote : ''));
           candidates.push({ page, source: evidence, kind: 'work', ...result, basis, ...room });
         } else references.push({ page, source: evidence, reason:value ? 'total' : 'geometry' });
         continue;
@@ -305,6 +307,13 @@ const referenceReason=Object.freeze({
 
 export function describeEstimateReference({page,source,reason}) {
   return 'С. ' + page + ' · ' + (Object.hasOwn(referenceReason,reason) ? referenceReason[reason] + ' · ' : '') + source;
+}
+
+export function describeEstimateCandidateSource(row) {
+  if (!row.page) return row.source || 'Введено вручну';
+  const previewNote = row.basis?.description?.endsWith(roundedAreaNote) &&
+    !row.source?.endsWith(roundedAreaNote) ? ' · ' + roundedAreaNote.trim().slice(1,-1) : '';
+  return 'С. ' + row.page + ' · ' + row.source + (row.calculation ? ' · Колонки: ' + row.calculation : '') + previewNote;
 }
 
 export function buildReviewedEstimate(candidates, audience) {

@@ -1,6 +1,6 @@
 import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
 import { mountEstimateImportPanel } from './estimate-import-panel.js';
-import { buildReviewedEstimate, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
+import { buildReviewedEstimate, describeEstimateCandidateSource, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
 import { maxEstimateCsvBytes, readEstimateCsv } from './estimate-csv-import.js';
 import { readEstimateXlsx } from './estimate-xlsx-import.js';
@@ -137,7 +137,7 @@ function drawRows() {
       updateEstimateChoices();
     };
     item.insertCell().append(kind);
-    item.insertCell().textContent = row.page ? 'С. ' + row.page + ' · ' + row.source + (row.calculation ? ' · Колонки: ' + row.calculation : '') : row.source || 'Введено вручну';
+    item.insertCell().textContent = describeEstimateCandidateSource(row);
     const room = item.insertCell();
     room.textContent = row.roomLabel || '—';
     if (row.roomSource) room.title = row.roomSource;
