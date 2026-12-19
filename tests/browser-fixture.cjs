@@ -40,7 +40,11 @@ async function openPage(browser, mockSupabase, contextOptions = {}) {
       const contentType = request.headers()['content-type'] ?? '';
       const rawBody = request.postDataBuffer();
       const body = rawBody && contentType.includes('json') ? request.postDataJSON() : null;
-      const mocked = await mockSupabase({ method, pathname, searchParams, body, rawBody, contentType, authorization: request.headers().authorization });
+      const response = await mockSupabase({ method, pathname, searchParams, body, rawBody, contentType, authorization: request.headers().authorization });
+      const versionProbe = pathname === '/rest/v1/rpc/sbuild_work_report_submission_version';
+      const mocked = versionProbe && (!response || (Array.isArray(response.json) && !response.json.length))
+        ? { status: 404, json: { code: 'PGRST202', message: 'Work report submission RPC is absent on this test server' } }
+        : response;
       seen.push({ method, pathname, body });
       const headers = { 'access-control-allow-origin': siteOrigin };
       if (mocked?.abort) return route.abort(mocked.abort);

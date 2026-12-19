@@ -1,7 +1,6 @@
+import { localizedUi, financeAdjustmentErrorKey } from './app-language.js';
 import { previewFinanceAdjustment } from './finance-adjustment-preview.js';
 
-const stateLabels = { draft: 'Чернетка', returned: 'Повернено', approved: 'Погоджено', retired: 'Архів' };
-const kindLabels = { tax: 'Податок', withholding: 'Утримання', compensation: 'Компенсація' };
 
 function decimal(cents) {
   if (cents == null) return '';
@@ -10,6 +9,7 @@ function decimal(cents) {
 }
 
 export function mountFinanceRules(supabase, panel) {
+  const ui = localizedUi(panel.ownerDocument, 'financeAdjustment');
   const form = panel.querySelector('form');
   const list = panel.querySelector('[data-finance-rules]');
   const status = panel.querySelector('[role=status]');
@@ -34,7 +34,7 @@ export function mountFinanceRules(supabase, panel) {
   async function refresh() {
     if (!scope.actor || !scope.project || busy) return;
     const version = ++generation;
-    status.textContent = 'Завантажуємо правила…';
+    ui.text(status, 'loading');
     list.replaceChildren();
     try {
       const { data, error } = await supabase.from('sbuild_finance_adjustment_rules')
@@ -43,9 +43,10 @@ export function mountFinanceRules(supabase, panel) {
       if (version !== generation) return;
       if (error) throw error;
       list.replaceChildren(...data.map(render));
-      status.textContent = data.length ? '' : 'Збережених правил немає.';
+      if (data.length) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
-      if (version === generation) status.textContent = 'Правила недоступні. Перевірте стан сервера.';
+      if (version === generation) ui.text(status, 'unavailable');
     }
   }
 
@@ -59,7 +60,7 @@ export function mountFinanceRules(supabase, panel) {
       if (error) throw error;
       done?.();
     } catch {
-      if (version === generation) status.textContent = 'Зміни не підтверджено. Оновіть правила й повторіть дію.';
+      if (version === generation) ui.text(status, 'unconfirmed');
       return;
     } finally {
       if (version === generation) busy = false;
@@ -70,12 +71,12 @@ export function mountFinanceRules(supabase, panel) {
   function render(rule) {
     const item = document.createElement('article');
     const heading = document.createElement('strong');
-    heading.textContent = [kindLabels[rule.kind], rule.basis_description, decimal(rule.amount_cents) + ' грн', stateLabels[rule.status]].join(' · ');
+    ui.text(heading, 'item', t => ({message: [t('financeAdjustment.' + rule.kind), rule.basis_description, decimal(rule.amount_cents) + ' грн', t('financeAdjustment.' + rule.status)].join(' · ')}));
     item.append(heading);
     if (['draft', 'returned'].includes(rule.status)) {
       const update = document.createElement('button');
       update.type = 'button';
-      update.textContent = 'Редагувати правило';
+      ui.text(update, 'edit');
       update.onclick = () => {
         edit = { id: rule.id, revision: rule.revision };
         const values = {
@@ -90,18 +91,21 @@ export function mountFinanceRules(supabase, panel) {
       item.append(update);
     }
 
-    const actions = { draft: [['approve', 'Погодити'], ['return', 'Повернути']], approved: [['retire', 'Архівувати']] }[rule.status];
+    const actions = { draft: ['approve', 'return'], approved: ['retire'] }[rule.status];
     if (!actions) return item;
     const action = document.createElement('form');
     const note = document.createElement('input');
     note.required = true;
     note.maxLength = 500;
-    note.setAttribute('aria-label', 'Причина рішення');
-    action.append(note);
-    for (const [value, label] of actions) {
+    const noteLabel = document.createElement('label');
+    const caption = document.createElement('span');
+    ui.text(caption, 'reason');
+    noteLabel.append(caption, note);
+    action.append(noteLabel);
+    for (const value of actions) {
       const button = document.createElement('button');
       button.value = value;
-      button.textContent = label;
+      ui.text(button, value);
       action.append(button);
     }
     action.onsubmit = event => {
@@ -134,7 +138,7 @@ export function mountFinanceRules(supabase, panel) {
         p_fixed_cents: input.method === 'fixed' ? preview.amountCents : null,
       }, newRule);
     } catch (error) {
-      status.textContent = error.message;
+      ui.text(status, financeAdjustmentErrorKey(error));
     }
   };
   form.elements.method.onchange = sync;
@@ -152,7 +156,7 @@ export function mountFinanceRules(supabase, panel) {
       panel.hidden = !actor || !project;
       newRule();
       list.replaceChildren();
-      status.textContent = '';
+      ui.clear(status);
     },
   };
 }

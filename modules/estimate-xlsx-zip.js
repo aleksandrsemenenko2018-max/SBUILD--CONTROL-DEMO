@@ -1,6 +1,17 @@
 export const maxEstimateFileBytes = 2 * 1024 * 1024;
 const maxEntryBytes = 2 * 1024 * 1024;
 const maxSelectedBytes = 6 * 1024 * 1024;
+const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+  for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ (value & 1 ? 0xedb88320 : 0);
+  return value >>> 0;
+});
+
+function verifiedText(bytes, expected, decoder) {
+  let crc = 0xffffffff;
+  for (const value of bytes) crc = (crc >>> 8) ^ crcTable[(crc ^ value) & 0xff];
+  if (((crc ^ 0xffffffff) >>> 0) !== expected) throw new Error('Не вдалося перевірити цілісність XLSX.');
+  return decoder.decode(bytes);
+}
 
 export function openEstimateZip(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 22 || bytes.length > maxEstimateFileBytes) {
@@ -30,7 +41,7 @@ export function openEstimateZip(bytes) {
     const name = decoder.decode(bytes.subarray(offset + 46, nameEnd));
     if (entries.has(name)) throw invalid();
     entries.set(name, {
-      method: u16(offset + 10), flags: u16(offset + 8),
+      method: u16(offset + 10), flags: u16(offset + 8), crc: u32(offset + 16),
       packed: u32(offset + 20), size: u32(offset + 24), local: u32(offset + 42)
     });
     offset = next;
@@ -41,7 +52,7 @@ export function openEstimateZip(bytes) {
   return async function read(name) {
     const entry = entries.get(name);
     if (!entry) return null;
-    const { method, flags, packed, size, local } = entry;
+    const { method, flags, crc, packed, size, local } = entry;
     if (![0, 8].includes(method) || flags & 1 || size > maxEntryBytes || selectedBytes + size > maxSelectedBytes ||
         local + 30 > start || u32(local) !== 0x04034b50 || u16(local + 8) !== method || u16(local + 6) !== flags) {
       throw invalid();
@@ -53,13 +64,13 @@ export function openEstimateZip(bytes) {
     selectedBytes += size;
     if (method === 0) {
       if (contents.length !== size) throw invalid();
-      return decoder.decode(contents);
+      return verifiedText(contents, crc, decoder);
     }
 
-    let reader;
+    let reader, inflated;
     try {
       reader = new Blob([contents]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
-      const inflated = new Uint8Array(size);
+      inflated = new Uint8Array(size);
       let used = 0;
       for (;;) {
         const { done, value } = await reader.read();
@@ -69,11 +80,11 @@ export function openEstimateZip(bytes) {
         used += value.length;
       }
       if (used !== size) throw invalid();
-      return decoder.decode(inflated);
     } catch {
       throw new Error('Не вдалося розпакувати XLSX у цьому браузері.');
     } finally {
       await reader?.cancel().catch(() => {});
     }
+    return verifiedText(inflated, crc, decoder);
   };
 }

@@ -1,5 +1,6 @@
 import { calculateMaterial, materialCalculators, materialRequestOptions } from './material-calculator.js';
 import { stageMaterialRequestDraft } from './material-request-draft.js';
+import { localizedUi } from './app-language.js';
 
 export function mountMaterialCalculator() {
   const form = document.getElementById('materialCalculatorForm');
@@ -42,14 +43,19 @@ export function mountMaterialCalculator() {
       guidance.append(' ', source);
     }
     guidance.hidden = !calculator.guidance;
-    for (const { name, label, whole } of calculator.fields) {
+    for (const { name, label, whole, nonnegative, multiline, optional, placeholder } of calculator.fields) {
       const container = document.createElement('label');
-      const input = document.createElement('input');
+      const input = document.createElement(multiline ? 'textarea' : 'input');
       input.name = name;
-      input.type = 'number';
-      input.min = whole ? '1' : '0';
-      input.step = whole ? '1' : 'any';
-      input.required = true;
+      input.required = !optional;
+      if (multiline) {
+        input.rows = 3;
+        input.placeholder = placeholder;
+      } else {
+        input.type = 'number';
+        input.min = whole && !nonnegative ? '1' : '0';
+        input.step = whole ? '1' : 'any';
+      }
       container.append(label, input);
       fields.append(container);
     }
@@ -68,19 +74,47 @@ export function mountMaterialCalculator() {
     clearResult();
     try {
       const calculation = calculateMaterial(kind.value, Object.fromEntries(new FormData(form)));
-      const { quantity, unit, packageCount, packageUnit, cutPlan, coveragePerBag } = calculation;
-      const packages = packageCount === null ? '' : '. До закупівлі: ' + format.format(packageCount) + ' ' + packageUnit;
+      if (calculation.cableAssessment) {
+        const { selected, rows } = calculation.cableAssessment;
+        result.textContent = selected === null ? 'Жоден варіант не відповідає обом введеним межам.'
+          : 'Найменший переріз, що відповідає введеним межам: ' + format.format(selected) + ' мм².';
+        for (const row of rows) {
+          const failed = [!row.meetsCurrent ? 'струм' : '', !row.meetsDrop ? 'падіння напруги' : ''].filter(Boolean);
+          result.append(' ' + format.format(row.section) + ' мм² · межа струму ' + format.format(row.maximumCurrent) +
+            ' А · потужність на навантаженні за цього струму ' + format.format(row.loadPowerAtLimit) +
+            ' Вт · падіння за потрібного струму ' + format.format(row.dropAtDemand) + ' В' +
+            (failed.length ? ' · перевищено: ' + failed.join(', ') : '') + '.');
+        }
+        return;
+      }
+      const { quantity, unit, packageCount, packageUnit, cutPlan, coveragePerBag, items, layout, hangerGrid } = calculation;
+      const packages = packageCount == null ? '' : '. До закупівлі: ' + format.format(packageCount) + ' ' + packageUnit;
       const coverage = coveragePerBag === undefined ? ''
         : '. Покриття одним мішком без запасу: ' + format.format(coveragePerBag) + ' м²';
-      result.textContent = 'Потрібно: ' + format.format(quantity) + ' ' + unit + packages + coverage;
+      result.textContent = items
+        ? items.map(item => item.material + ' · ' + format.format(item.quantity) + ' ' + item.unit).join(' / ')
+        : 'Потрібно: ' + format.format(quantity) + ' ' + unit + packages + coverage;
       if (cutPlan) {
         result.textContent += '. Основні смуги: ' + format.format(cutPlan.strips) +
           '. Смуги із запасом: ' + format.format(cutPlan.stripsWithReserve) +
           '. Цілі смуги з рулону: ' + format.format(cutPlan.cutsPerRoll) + '.';
       }
+      if (layout) {
+        result.append('. Без запасу: ' + format.format(layout.sheets) + ' шт.');
+        const preview = layout.layers.slice(0, 2).map((strips, index) => 'Шар ' + (index + 1) + ': ' +
+          strips.slice(0, 3).map(strip => 'смуга +' + format.format(strip.start) + ' мм, стики ' +
+            (strip.joints.slice(0, 4).map(joint => format.format(joint) + ' мм').join(', ') || 'відсутні')).join(' / '));
+        result.append(' Перші смуги та стики від краю: ' + preview.join(' · '));
+      }
+      if (hangerGrid) {
+        const { rows, perRow } = hangerGrid;
+        result.append(' Рядів: ' + format.format(rows.positions) + '. Підвісів у ряду: ' +
+          format.format(perRow.positions) + '. Розрахункові кроки між точками (мм): ' +
+          format.format(rows.gap) + ' поперек, ' + format.format(perRow.gap) + ' уздовж.');
+      }
       draftOptions = materialRequestOptions(kind.value, calculation);
       for (const option of draftOptions) {
-        const basis = option.id === 'packaged' ? 'Цілі пакування' : 'Розрахована потреба';
+        const basis = items ? option.material : option.id === 'packaged' ? 'Цілі пакування' : 'Розрахована потреба';
         mode.add(new Option(basis + ' · ' + draftQuantity(option), option.id));
       }
       choices.classList.remove('hidden');
@@ -95,7 +129,7 @@ export function mountMaterialCalculator() {
     stageMaterialRequestDraft(draft);
   });
 
-  request.addEventListener('reset', () => { draftStatus.textContent = ''; });
+  request.addEventListener('reset', () => localizedUi(document, 'materialDraftCopy').clear(draftStatus));
   renderFields();
   return {
     reset() {

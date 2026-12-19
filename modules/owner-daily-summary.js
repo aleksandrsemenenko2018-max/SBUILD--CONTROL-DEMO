@@ -82,6 +82,8 @@ function mountDigestPreferences(supabase) {
   const form = document.getElementById('ownerDigestForm');
   const enabled = document.getElementById('ownerDigestEnabled');
   const hour = document.getElementById('ownerDigestHour');
+  const interval = document.getElementById('ownerDigestInterval');
+  const intervalField = document.getElementById('ownerDigestIntervalField');
   const save = document.getElementById('ownerDigestSave');
   const status = document.getElementById('ownerDigestStatus');
   const links = document.getElementById('ownerDigestLinkControls');
@@ -93,6 +95,7 @@ function mountDigestPreferences(supabase) {
   const botLink = document.getElementById('ownerDigestBotLink');
   let revision = 0;
   let chatReady = false;
+  let supportsInterval = false;
   let busy = false;
 
   function syncControls() {
@@ -101,6 +104,8 @@ function mountDigestPreferences(supabase) {
     disconnect.hidden = !chatReady;
     beginLink.disabled = disconnect.disabled = checkLink.disabled = busy;
     hour.disabled = busy || !enabled.checked;
+    intervalField.hidden = !supportsInterval;
+    interval.disabled = busy || !enabled.checked || !supportsInterval;
     save.disabled = busy || (!chatReady && enabled.checked);
   }
 
@@ -118,22 +123,41 @@ function mountDigestPreferences(supabase) {
     form.hidden = true;
     form.reset();
     chatReady = false;
+    supportsInterval = false;
     busy = false;
     status.textContent = '';
     syncControls();
   }
 
-  async function update(operation, params, saved) {
+  async function update(saved = false) {
     const request = ++revision;
     busy = true;
     syncControls();
     status.textContent = saved ? 'Зберігаємо…' : 'Завантажуємо налаштування…';
     try {
-      const { data, error } = await supabase.rpc(operation, params);
+      let modern = !saved || supportsInterval;
+      const call = () => {
+        if (!saved) return supabase.rpc(modern
+          ? 'sbuild_get_owner_digest_preferences_v2' : 'sbuild_get_owner_digest_preference');
+        const local = enabled.checked ? hour.valueAsNumber : null;
+        return modern ? supabase.rpc('sbuild_set_owner_digest_preferences_v2', {
+          p_local_hour: local, p_interval_days: Number(interval.value),
+        }) : supabase.rpc('sbuild_set_owner_digest_preference', { p_local_hour: local });
+      };
+      let { data, error } = await call();
       if (request !== revision) return;
+      if (!saved && error?.code === 'PGRST202') {
+        modern = false;
+        ({ data, error } = await call());
+        if (request !== revision) return;
+      }
       if (error) throw error;
       const [preference] = data ?? [];
       if (!preference) throw new Error('Missing preference');
+      const days = Number(preference.interval_days);
+      if (modern && ![1, 2, 3].includes(days)) throw new Error('Invalid digest interval');
+      supportsInterval = modern;
+      interval.value = modern ? String(days) : '1';
       chatReady = preference.chat_ready === true;
       if (chatReady) clearCode();
       links.hidden = false;
@@ -193,10 +217,10 @@ function mountDigestPreferences(supabase) {
   }
 
   settings.addEventListener('toggle', () => {
-    if (settings.open && !busy) update('sbuild_get_owner_digest_preference', {}, false);
+    if (settings.open && !busy) update();
   });
   checkLink.addEventListener('click', () => {
-    if (!busy) update('sbuild_get_owner_digest_preference', {}, false);
+    if (!busy) update();
   });
   beginLink.addEventListener('click', () => changeLink(true));
   disconnect.addEventListener('click', () => changeLink(false));
@@ -204,7 +228,7 @@ function mountDigestPreferences(supabase) {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (save.disabled || form.hidden) return;
-    update('sbuild_set_owner_digest_preference', { p_local_hour: enabled.checked ? hour.valueAsNumber : null }, true);
+    update(true);
   });
   return { reset };
 }

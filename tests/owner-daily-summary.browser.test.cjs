@@ -90,12 +90,12 @@ test('owner sets an opt-in Kyiv hour and can turn off future notices', async () 
   const base = backend({ full_name: 'QA Owner', role: 'owner', active: true }, () => ({ json: [] }));
   const flow = await openPage(browser, (request) => {
     const { method, pathname, body } = request;
-    if (method === 'POST' && pathname.endsWith('/rpc/sbuild_get_owner_digest_preference')) {
-      return { json: [{ local_hour: null, chat_ready: chatReady }] };
+    if (method === 'POST' && pathname.endsWith('/rpc/sbuild_get_owner_digest_preferences_v2')) {
+      return { json: [{ local_hour: null, chat_ready: chatReady, interval_days: 1 }] };
     }
-    if (method === 'POST' && pathname.endsWith('/rpc/sbuild_set_owner_digest_preference')) {
+    if (method === 'POST' && pathname.endsWith('/rpc/sbuild_set_owner_digest_preferences_v2')) {
       writes.push(body);
-      return { json: [{ local_hour: body.p_local_hour, chat_ready: chatReady }] };
+      return { json: [{ local_hour: body.p_local_hour, chat_ready: chatReady, interval_days: body.p_interval_days }] };
     }
     return base(request);
   }, { viewport: { width: 390, height: 844 } });
@@ -119,13 +119,17 @@ test('owner sets an opt-in Kyiv hour and can turn off future notices', async () 
     await page.waitForFunction(() => document.querySelector('#ownerDigestStatus').textContent === '');
     await toggle.check();
     await page.locator('#ownerDigestHour').fill('18');
+    await page.locator('#ownerDigestInterval').selectOption('3');
     await save.click();
     await status.filter({ hasText: 'Налаштування збережено' }).waitFor();
     await toggle.uncheck();
     assert.equal(await page.locator('#ownerDigestHour').isDisabled(), true);
     await save.click();
     await status.filter({ hasText: 'Налаштування збережено' }).waitFor();
-    assert.deepEqual(writes, [{ p_local_hour: 18 }, { p_local_hour: null }]);
+    assert.equal(await page.locator('#ownerDigestInterval').isDisabled(), true);
+    assert.deepEqual(writes, [
+      { p_local_hour: 18, p_interval_days: 3 }, { p_local_hour: null, p_interval_days: 3 },
+    ]);
     flow.assertClean();
   } finally {
     await flow.context.close();
@@ -141,6 +145,9 @@ test('owner generates a manual Telegram link, refreshes the connection, and disc
   const base = backend({ full_name: 'QA Owner', role: 'owner', active: true }, () => ({ json: [] }));
   const flow = await openPage(browser, request => {
     const { method, pathname } = request;
+    if (method === 'POST' && pathname.endsWith('/rpc/sbuild_get_owner_digest_preferences_v2')) {
+      return { status: 404, json: { code: 'PGRST202', message: 'Old schema fixture' } };
+    }
     if (method === 'POST' && pathname.endsWith('/rpc/sbuild_get_owner_digest_preference')) {
       return { json: [{ local_hour: null, chat_ready: chatReady }] };
     }

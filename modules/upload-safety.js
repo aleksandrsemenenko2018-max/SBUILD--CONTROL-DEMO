@@ -27,12 +27,13 @@ export async function pdfPreviewBlob(file) {
   return file.slice(0, file.size, 'application/pdf');
 }
 
-export async function openPdfPreview(file, page) {
+export async function openPdfPreview(file, page, isCurrent = () => true) {
   const popup = window.open('about:blank', '_blank');
   if (!popup) throw new Error('Дозвольте відкриття нового вікна для PDF');
   popup.opener = null;
   try {
     const blob = await pdfPreviewBlob(file);
+    if (!isCurrent()) { popup.close(); return; }
     const objectUrl = URL.createObjectURL(blob);
     const pageNumber = Math.max(1, Math.trunc(Number(page)) || 1);
     try {

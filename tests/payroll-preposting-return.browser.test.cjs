@@ -9,7 +9,9 @@ test('director returns a weekly approval for review before recording the payout'
   const accountant = '00000000-0000-4000-8000-000000000133';
   const worker = '00000000-0000-4000-8000-000000000134';
   const decisions = [];
-  const flow = await openPage(browser, ({ method, pathname, body }) => {
+  let releaseProjects;
+  const projectsReady = new Promise(resolve => { releaseProjects = resolve; });
+  const flow = await openPage(browser, async ({ method, pathname, body }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock', refresh_token: 'mock', expires_in: 3600, user: actor } };
     }
@@ -28,7 +30,7 @@ test('director returns a weekly approval for review before recording the payout'
     }
     if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
       if (pathname.endsWith('/sbuild_profiles')) return { json: [{ role: 'owner', active: true, full_name: 'Директор QA' }] };
-      if (pathname.endsWith('/sbuild_projects')) return { json: [project] };
+      if (pathname.endsWith('/sbuild_projects')) { await projectsReady; return { json: [project] }; }
       return { json: [] };
     }
   });
@@ -44,6 +46,8 @@ test('director returns a weekly approval for review before recording the payout'
     await page.locator('#weeklyFinanceDate').fill('2026-11-23');
     const panel = page.locator('#weeklyPayrollReview');
     await panel.locator('summary').click();
+    assert.equal(await page.locator('#weeklyFinanceProject option').count(), 0);
+    releaseProjects();
     await panel.getByText(/Робітник QA.*Погоджено/).waitFor();
     await panel.getByLabel('Примітка до рішення').fill('Потрібно звірити документи');
     await panel.getByRole('button', { name: 'Повернути бухгалтеру' }).click();
@@ -53,6 +57,7 @@ test('director returns a weekly approval for review before recording the payout'
     assert.equal(flow.seen.some(request => request.pathname.endsWith('/sbuild_record_weekly_payout')), false);
     flow.assertClean();
   } finally {
+    releaseProjects();
     await flow.context.close();
     await browser.close();
   }

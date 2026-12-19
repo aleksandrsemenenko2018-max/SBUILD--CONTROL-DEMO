@@ -1,14 +1,21 @@
-const labels = { floor: 'Поверх', room: 'Приміщення', segment: 'Сегмент' };
+import { getAppLanguage, translateAppText } from './app-language.js';
 const segments = [...'ABCDEFG'];
 
-function replaceOptions(select, rows, emptyLabel) {
+function replaceOptions(select, rows, emptyLabel, setText) {
   const previous = select.value;
-  select.replaceChildren(...(emptyLabel ? [new Option(emptyLabel, '')] : []),
+  select.replaceChildren(...(emptyLabel ? [setText(new Option('', ''),emptyLabel)] : []),
     ...rows.map(row => new Option(row.name, row.id)));
   if ([...select.options].some(option => option.value === previous)) select.value = previous;
 }
 
 export function mountZoneHierarchy({ sb, panel, getState }) {
+  const language=getAppLanguage(panel.ownerDocument);
+  const label=(node,key,parameters)=>{
+    const token='zoneHierarchy.'+key;
+    if(language)language.setText(node,token,parameters);else node.textContent=translateAppText('uk',token,parameters);
+    return node;
+  };
+  const plain=(node,value)=>language?language.setPlainText(node,value):(node.textContent=value);
   const project = panel.querySelector('#zoneHierarchyProject');
   const form = panel.querySelector('#zoneHierarchyForm');
   const list = panel.querySelector('#zoneHierarchyList');
@@ -24,31 +31,44 @@ export function mountZoneHierarchy({ sb, panel, getState }) {
   let generation = 0;
 
   function updateFields() {
-    const parentKind = { room: 'floor', segment: 'room' }[kind.value];
-    const floorNames = new Map(zones.filter(zone => zone.kind === 'floor').map(zone => [zone.id, zone.name]));
+    const parentKind = { room: 'floor', segment: 'room', subsegment: 'segment' }[kind.value];
+    const byId = new Map(zones.map(zone => [zone.id, zone]));
+    function parentPath(zone) {
+      const names = [zone.name];
+      for (let current = byId.get(zone.parent_id); current && names.length < 3; current = byId.get(current.parent_id)) {
+        names.unshift(current.name);
+      }
+      return names.join(' / ');
+    }
     const candidates = zones.filter(zone => zone.kind === parentKind).map(zone => ({
-      id: zone.id,
-      name: zone.kind === 'room' ? floorNames.get(zone.parent_id) + ' / ' + zone.name : zone.name,
+      id: zone.id, name: parentPath(zone),
     }));
-    replaceOptions(parent, candidates, 'Оберіть батьківську зону');
+    replaceOptions(parent, candidates, 'chooseParent', label);
 
     const editing = !!editId.value;
     kind.disabled = editing;
     parent.disabled = editing || !parentKind;
     parent.required = !!parentKind && !editing;
     parent.closest('label').classList.toggle('hidden', !parentKind);
-    name.disabled = kind.value === 'segment';
+    name.disabled = kind.value === 'segment' || kind.value === 'subsegment';
     name.required = !name.disabled;
     name.closest('label').classList.toggle('hidden', name.disabled);
     segment.disabled = !name.disabled;
     segment.required = !segment.disabled;
     segment.closest('label').classList.toggle('hidden', segment.disabled);
-    const usedSegments = new Set(zones.filter(zone =>
-      zone.kind === 'segment' && zone.parent_id === parent.value && zone.id !== editId.value).map(zone => zone.name));
-    replaceOptions(segment, segments.filter(value => !usedSegments.has(value)).map(value => ({ id: value, name: value })),
-      'Оберіть сегмент A–G');
+    const usedCodes = new Set(zones.filter(zone =>
+      zone.kind === kind.value && zone.parent_id === parent.value && zone.id !== editId.value).map(zone => zone.name));
+    const prefix = byId.get(parent.value)?.name;
+    const codes = kind.value === 'subsegment'
+      ? (prefix ? [1, 2, 3].map(number => prefix + number) : [])
+      : segments;
+    const codeLabel='zoneHierarchy.'+(kind.value==='subsegment'?'subsegment':'segment');
+    segment.setAttribute('data-i18n-label',codeLabel);
+    segment.setAttribute('aria-label',translateAppText(language?.language,codeLabel));
+    replaceOptions(segment, codes.filter(value => !usedCodes.has(value)).map(value => ({ id: value, name: value })),
+      kind.value === 'subsegment' ? 'chooseSubsegment' : 'chooseSegment', label);
     cancelEdit.classList.toggle('hidden', !editing);
-    submit.textContent = editing ? 'Зберегти назву' : 'Додати зону';
+    label(submit,editing?'saveName':'add');
   }
 
   function resetEditor() {
@@ -65,7 +85,7 @@ export function mountZoneHierarchy({ sb, panel, getState }) {
     project.replaceChildren();
     list.replaceChildren();
     form.classList.add('hidden');
-    feedback.textContent = '';
+    plain(feedback,'');
   }
 
   function edit(zone) {
@@ -75,7 +95,7 @@ export function mountZoneHierarchy({ sb, panel, getState }) {
     parent.value = zone.parent_id || '';
     updateFields();
     name.value = zone.name;
-    segment.value = zone.kind === 'segment' ? zone.name : '';
+    segment.value = name.disabled ? zone.name : '';
     (name.disabled ? segment : name).focus();
   }
 
@@ -90,14 +110,13 @@ export function mountZoneHierarchy({ sb, panel, getState }) {
       const group = document.createElement('ul');
       for (const zone of children.get(parentId) || []) {
         const row = document.createElement('li');
-        const label = document.createElement('span');
-        label.textContent = labels[zone.kind] + ' · ' + zone.name;
-        row.append(label);
-        if (manager) {
+        const caption = document.createElement('span');
+        caption.append(label(document.createElement('span'),zone.kind),' · ',zone.name);
+        row.append(caption);
+        if (manager && !(zone.kind === 'segment' && children.has(zone.id))) {
           const rename = document.createElement('button');
           rename.type = 'button';
-          rename.textContent = 'Перейменувати';
-          rename.setAttribute('aria-label', 'Перейменувати ' + zone.name);
+          label(rename,'rename',{name:zone.name});
           rename.addEventListener('click', () => edit(zone));
           row.append(' ', rename);
         }
@@ -113,7 +132,7 @@ export function mountZoneHierarchy({ sb, panel, getState }) {
     if (legacy.length) {
       const details = document.createElement('details');
       const summary = document.createElement('summary');
-      summary.textContent = 'Існуючі зони без типу';
+      label(summary,'legacy');
       const items = document.createElement('ul');
       for (const zone of legacy) {
         const row = document.createElement('li');
@@ -130,30 +149,30 @@ export function mountZoneHierarchy({ sb, panel, getState }) {
     const { user, profile, projects } = getState();
     form.classList.add('hidden');
     list.replaceChildren();
-    feedback.textContent = '';
+    plain(feedback,'');
     if (!user || !profile?.active || !projects.length) {
       project.replaceChildren();
-      feedback.textContent = 'Немає доступних об’єктів.';
+      label(feedback,'noProjects');
       return;
     }
     const manager = ['owner', 'foreman'].includes(profile.role);
     replaceOptions(project, projects);
-    feedback.textContent = 'Завантаження…';
+    label(feedback,'loading');
     try {
       const { data, error } = await sb.from('sbuild_zones')
         .select('id,name,parent_id,kind').eq('project_id', project.value).order('name');
       if (request !== generation) return;
       if (error) {
-        feedback.textContent = 'Структура об’єкта недоступна: ' + error.message;
+        label(feedback,'loadError',{message:error.message});
         return;
       }
       zones = data || [];
       resetEditor();
       render(manager);
       form.classList.toggle('hidden', !manager);
-      feedback.textContent = zones.length ? '' : 'Об’єкт не має зон.';
+      zones.length?plain(feedback,''):label(feedback,'noZones');
     } catch {
-      if (request === generation) feedback.textContent = 'Не вдалося завантажити структуру об’єкта.';
+      if (request === generation) label(feedback,'unavailable');
     }
   }
 
@@ -162,9 +181,9 @@ export function mountZoneHierarchy({ sb, panel, getState }) {
     const projectId = project.value;
     const actor = getState().user?.id;
     if (!actor || !projectId) return;
-    const zoneName = (kind.value === 'segment' ? segment.value : name.value).trim();
+    const zoneName = (name.disabled ? segment.value : name.value).trim();
     if (!zoneName) {
-      feedback.textContent = 'Введіть назву зони.';
+      label(feedback,'enterName');
       return;
     }
     submit.disabled = true;
@@ -177,14 +196,14 @@ export function mountZoneHierarchy({ sb, panel, getState }) {
         }).select('id');
       if (project.value !== projectId || getState().user?.id !== actor) return;
       if (error || !data?.length) {
-        feedback.textContent = error?.message || 'Зона недоступна для збереження.';
+        error?.message?plain(feedback,error.message):label(feedback,'cannotSave');
         return;
       }
       await load();
-      if (!feedback.textContent) feedback.textContent = 'Зону збережено.';
+      if (!feedback.textContent) label(feedback,'saved');
     } catch {
       if (project.value === projectId && getState().user?.id === actor) {
-        feedback.textContent = 'Не вдалося зберегти зону.';
+        label(feedback,'saveError');
       }
     } finally {
       submit.disabled = false;

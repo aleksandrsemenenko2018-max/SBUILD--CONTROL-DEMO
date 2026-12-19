@@ -1,0 +1,3 @@
+# Confirmed foreign payments in a client report
+
+The owner can explicitly include a reference to already attributed USD, EUR or PLN payments on the exact issued report. The reference lists the original amount and its already recorded UAH value. It does not rerun the conversion, include the owner's source or quote ID, read payments for another period, or calculate an additional line in the billed total. Reversed transactions do not appear; an unassigned ledger row remains private. The main bill and financial balance stay in UAH. This change never initiates a payment. Shares and UAH conversion records remain subject to the existing approval policy.

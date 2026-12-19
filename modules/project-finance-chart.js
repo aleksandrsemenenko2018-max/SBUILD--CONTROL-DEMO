@@ -1,16 +1,18 @@
+import {getAppLanguage,translateAppText} from './app-language.js';
+
 const kinds = ['customer_charge', 'customer_payment', 'customer_advance', 'customer_refund', 'transport_expense'];
-const monthLabel = new Intl.DateTimeFormat('uk-UA', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const localeFor = {uk:'uk-UA',ru:'ru-RU',en:'en-GB'};
 const modes = new Map([
   ['customer', [
-    { label: 'Нараховано замовнику', value: month => month.customer_charge },
-    { label: 'Отримано оплат і авансів', value: month => month.customer_payment + month.customer_advance }
+    { key: 'charged', value: month => month.customer_charge },
+    { key: 'receipts', value: month => month.customer_payment + month.customer_advance }
   ]],
   ['cash', [
-    { label: 'Оплати', value: month => month.customer_payment },
-    { label: 'Аванси', value: month => month.customer_advance },
-    { label: 'Повернення', value: month => month.customer_refund }
+    { key: 'payments', value: month => month.customer_payment },
+    { key: 'advances', value: month => month.customer_advance },
+    { key: 'refunds', value: month => month.customer_refund }
   ]],
-  ['transport', [{ label: 'Транспортні витрати', value: month => month.transport_expense }]]
+  ['transport', [{ key: 'transport', value: month => month.transport_expense }]]
 ]);
 
 function dateOnly(value) {
@@ -64,12 +66,23 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
   const status = document.getElementById('financeChartStatus');
   const chart = document.getElementById('financeChartResult');
   const mode = form.elements.mode;
+  const language=getAppLanguage(panel.ownerDocument);
+  const plain=(node,value)=>language?language.setPlainText(node,value):(node.textContent=value);
+  const translate=(key,params)=>translateAppText(language?.language,'financeChart.'+key,params);
+  const label=(node,key,params)=>{
+    if(language)language.setText(node,'financeChart.'+key,params);
+    else node.textContent=translate(key,typeof params==='function'
+      ?params((token,parameters)=>translateAppText('uk',token,parameters)):params);
+    return node;
+  };
+  mode.add(label(new Option('','material-issues'),'material'));
   const today = new Date();
   const start = new Date(today.getFullYear(), today.getMonth() - 5, 1);
   form.elements.from.value = formatLocalDate(start);
   form.elements.to.value = formatLocalDate(today);
   let revision = 0;
   let result = null;
+  let showingMaterialIssues = false;
 
   const make = (tag, text) => {
     const node = document.createElement(tag);
@@ -77,23 +90,25 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
     return node;
   };
   const colour = (element, index) => { element.classList.add('finance-chart-series-' + index); };
-  const monthName = key => monthLabel.format(new Date(key + '-01T00:00:00Z'));
+  const text=(tag,key,params)=>label(make(tag),key,params);
+  const monthName = key => new Intl.DateTimeFormat(localeFor[language?.language]||'uk-UA',
+    {month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(key+'-01T00:00:00Z'));
 
   function render() {
     if (!result || !hasOwnerAccess()) return;
     const series = modes.get(mode.value);
     const showTable = Boolean(chart.querySelector('details')?.open);
     const { range, months, included } = result;
-    chart.replaceChildren(make('p', range.from + ' — ' + range.to + ' · За датою операції'));
+    chart.replaceChildren(text('p','range',{start:range.from,end:range.to}));
     if (!included) {
-      chart.append(make('p', 'Вибраний період не містить проведених операцій.'));
+      chart.append(text('p','empty'));
       return;
     }
 
-    const rows = months.map(month => ({ label: monthName(month.key), values: series.map(item => item.value(month)) }));
+    const rows = months.map(month => ({ key: month.key, values: series.map(item => item.value(month)) }));
     const maximum = rows.flatMap(row => row.values).reduce((max, value) => value > max ? value : max, 0n);
     if (!maximum) {
-      chart.append(make('p', 'За вибраним показником проведених операцій немає.'));
+      chart.append(text('p','emptyMetric'));
       return;
     }
     const graphic = make('div');
@@ -102,8 +117,8 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
 
     const legend = make('ul');
     legend.className = 'finance-chart-legend';
-    series.forEach(({ label }, index) => {
-      const item = make('li', label);
+    series.forEach(({ key }, index) => {
+      const item = text('li',key);
       colour(item, index);
       legend.append(item);
     });
@@ -114,8 +129,8 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
 
     const table = make('table');
     const header = make('tr');
-    for (const label of ['Місяць', ...series.map(item => item.label)]) {
-      const th = make('th', label);
+    for (const key of ['month',...series.map(item=>item.key)]) {
+      const th=text('th',key);
       th.scope = 'col';
       header.append(th);
     }
@@ -124,10 +139,10 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
     const body = make('tbody');
     table.append(head, body);
 
-    for (const { label, values } of rows) {
+    for (const { key, values } of rows) {
       const group = make('div');
       group.className = 'finance-chart-month';
-      group.append(make('div', label));
+      group.append(text('div','monthValue',()=>({date:monthName(key)})));
       const bars = make('div');
       bars.className = 'finance-chart-bars';
       values.forEach((value, index) => {
@@ -135,14 +150,14 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
         colour(bar, index);
         bar.style.width = Number(value * 10000n / maximum) / 100 + '%';
         if (value > 0n) bar.style.minWidth = '2px';
-        bar.title = series[index].label + ' · ' + formatCents(value);
+        bar.title = translate(series[index].key) + ' · ' + formatCents(value);
         bars.append(bar);
       });
       group.append(bars);
       graphic.append(group);
 
       const row = make('tr');
-      const month = make('th', label);
+      const month = text('th','monthValue',()=>({date:monthName(key)}));
       month.scope = 'row';
       row.append(month, ...values.map(value => make('td', formatCents(value))));
       body.append(row);
@@ -151,8 +166,18 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
     details.open = showTable;
     const scroll = make('div');
     scroll.className = 'finance-chart-table';
+    scroll.tabIndex=0;
+    scroll.setAttribute('role','region');
+    scroll.setAttribute('aria-label',translate('scroll'));
+    scroll.setAttribute('data-i18n-label','financeChart.scroll');
+    scroll.addEventListener('keydown',event=>{
+      if(event.target!==scroll||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||scroll.scrollWidth<=scroll.clientWidth)return;
+      if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+      event.preventDefault();
+      scroll.scrollLeft+=(event.key==='ArrowRight'?1:-1)*40;
+    });
     scroll.append(table);
-    details.append(make('summary', 'Таблиця даних'), scroll);
+    details.append(text('summary','showTable'),scroll);
     chart.append(graphic, details);
   }
 
@@ -160,7 +185,7 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
     const version = ++revision;
     result = null;
     chart.replaceChildren();
-    status.textContent = '';
+    plain(status,'');
     const pid = getProjectId();
     if (!panel.open || !hasOwnerAccess() || !pid) return;
 
@@ -168,11 +193,46 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
     try {
       range = reportMonthRange(form.elements.from.value, form.elements.to.value);
     } catch (error) {
-      status.textContent = error.message;
+      const token=error.message==='Вкажіть коректний період.'?'invalidRange':
+        error.message==='Оберіть період у межах 12 календарних місяців.'?'longRange':null;
+      token?label(status,token):plain(status,error.message);
       return;
     }
 
-    status.textContent = 'Завантаження даних…';
+    label(status,'loading');
+    showingMaterialIssues = mode.value === 'material-issues';
+    if (showingMaterialIssues) {
+      try {
+        const { data, error } = await supabase.rpc('sbuild_material_issue_margin', {
+          p_project_id: pid, p_start: range.from, p_end: range.to
+        });
+        if (version !== revision || !hasOwnerAccess()) return;
+        if (error || !Array.isArray(data) || data.length !== 1) throw error || new Error('Invalid material issue totals');
+        const totals = data[0];
+        const amounts = [
+          ['issueCost', totals.cost_cents],
+          ['issueCustomer', totals.customer_value_cents],
+          ['issueMargin', totals.margin_cents]
+        ];
+        const summary = make('ul');
+        for(const [key,value] of amounts){
+          const amount=formatCents(BigInt(value));
+          summary.append(text('li','valueLine',t=>({name:t('financeChart.'+key),message:amount})));
+        }
+        const context=make('p');
+        context.append(text('span','priceCount',{count:totals.priced_issues}),' ',
+          text('span','noPriceCount',{count:totals.unpriced_issues}),' ',text('span','estimate'));
+        chart.replaceChildren(
+          text('p','rangeIssues',{start:range.from,end:range.to}),
+          summary,
+          context,
+        );
+        plain(status,'');
+      } catch {
+        if (version === revision) label(status,'issueUnavailable');
+      }
+      return;
+    }
     const entries = [];
     const size = 200;
     try {
@@ -187,19 +247,22 @@ export function mountProjectFinanceChart({ supabase, hasOwnerAccess, getProjectI
         if (!data || data.length < size) break;
       }
       result = { range, ...groupRecordedFinance(range, entries) };
-      status.textContent = '';
+      plain(status,'');
       render();
     } catch {
-      if (version === revision) status.textContent = 'Графік недоступний. Перевірте доступ до фінансового журналу.';
+      if (version === revision) label(status,'chartUnavailable');
     }
   }
 
   form.addEventListener('submit', event => { event.preventDefault(); void load(); });
-  mode.addEventListener('change', render);
+  mode.addEventListener('change', () => {
+    if (mode.value === 'material-issues' || showingMaterialIssues) void load();
+    else render();
+  });
   panel.addEventListener('toggle', load);
 
   return {
     refresh: () => { if (panel.open) void load(); },
-    clear: () => { revision++; result = null; chart.replaceChildren(); status.textContent = ''; }
+    clear: () => { revision++; result = null; chart.replaceChildren(); plain(status,''); }
   };
 }

@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+
+test('an archived week stalled on weak network does not lock or replace the new week', async () => {
+  const app=await readFile(new URL('../app.html',import.meta.url),'utf8');
+  const clear=app.slice(app.indexOf('function clearClientReport(){'),app.indexOf('function clearClientChargeForm(){'));
+  const action=app.slice(app.indexOf('clientSnapshot.onclick=async()=>'),app.indexOf('function downloadClientCsv('));
+  assert.ok(clear.includes('clientVersion++')&&action.includes('sbuild_client_report_snapshots'));
+  const request=[],render=[];
+  const mount=new Function('request','render',`
+    let clientVersion=0, clientReport=null;
+    const first='2026-12-14', second='2026-12-21';
+    const value={
+      photoProject:{value:'project-a'},
+      clientWeek:{value:first},
+      clientEnd:{value:''},
+      clientShowForeignPayments:{},clientForeignPaymentStatus:{},
+    };
+    const e=id=>value[id], profile={role:'owner',active:true};
+    const clientSnapshot={disabled:false},clientStatus={},clientPrint={},clientCsv={},clientXlsx={};
+    const reportPayments={reset(){}},customerRecheckInbox=reportPayments,clientPurchasePlanEditor=reportPayments;
+    const resetCustomerSharing=()=>{};
+    const locationCsv={classList:{add(){}}};
+    const clientReceiptSelection={setContext(){}};
+    const i18n={setText(node,key){node.textContent=key;},setPlainText(node,text){node.textContent=text;}};
+    const clientResult={replaceChildren(){}},clientPhotos=clientResult,clientChargeList=clientResult;
+    const selectedPhotos=new Map(),clientPhotoUrls=new Set();
+    const clientHasRows=()=>true;
+    const readClientReportSnapshot=(report,start)=>{
+      if(report.start!==start)throw Error('wrong week');
+      return report;
+    };
+    const renderClientPreview=()=>render.push(clientReport.start);
+    const sb={from(table){
+      const filters={};
+      return {select(){return this;},eq(k,v){filters[k]=v;return this;},maybeSingle(){
+        const reply=Promise.withResolvers();
+        request.push({table,filters,reply});
+        return reply.promise;
+      }};
+    }};
+    ${clear}
+    ${action}
+    return {clientSnapshot, first, second, setWeek(){value.clientWeek.value=second;clearClientReport();}};
+  `);
+  const view=mount(request,render);
+  const click=()=>view.clientSnapshot.disabled ? undefined : view.clientSnapshot.onclick();
+  const a=click();
+  assert.equal(view.clientSnapshot.disabled,true);
+  view.setWeek();
+  const b=click();
+  assert.deepEqual(request.map(({table,filters})=>[table,filters]),[
+    ['sbuild_client_report_snapshots',{project_id:'project-a',week_start:view.first}],
+    ['sbuild_client_report_snapshots',{project_id:'project-a',week_start:view.second}],
+  ]);
+  request[0].reply.resolve({data:{report:{start:view.first}}});
+  await a;
+  assert.equal(view.clientSnapshot.disabled,true);
+  assert.deepEqual(render,[]);
+  request[1].reply.resolve({data:{report:{start:view.second}}});
+  await b;
+  assert.equal(view.clientSnapshot.disabled,false);
+  assert.deepEqual(render,[view.second]);
+});

@@ -21,3 +21,10 @@ test('floor and facade checklists cover distinct installation and inspection sta
   assert.doesNotMatch(floor, /фасад/);
   assert.doesNotMatch(facade, /стяжки/);
 });
+
+test('plaster and paint templates place environmental and drying checks in work order', () => {
+  const plaster = createChecklist('plaster').map(item => item.label).join(' ');
+  const painting = createChecklist('painting').map(item => item.label).join(' ');
+  assert.match(plaster, /виміряти товщину шару в контрольних точках за проєктом.*температуру і вологість під час нанесення.*Нанести штукатурку.*час висихання та технологічну паузу.*площинність і кути/);
+  assert.match(painting, /температуру і вологість під час нанесення.*Нанести покриття.*перевірити висихання та витримати міжшарову паузу.*Перевірити рівномірність/);
+});

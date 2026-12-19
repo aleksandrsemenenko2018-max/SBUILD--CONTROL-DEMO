@@ -125,12 +125,71 @@ test(`${device} project navigation isolates contacts and questions across 15 pro
       assert.equal(await activeQuestion(0).count(), 0);
       assert.equal(await page.locator('#sbuildQuestionProject').inputValue(), projects[14].id);
 
-      await page.locator('[data-tab="reports"]:visible').first().tap();
-      await page.locator('[data-tab="projects"]:visible').first().tap();
+      const bottomNav = page.locator('#workspace > nav');
+      const bounds = await bottomNav.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        return { position: getComputedStyle(element).position, left: rect.left, right: rect.right,
+          bottomGap: innerHeight - rect.bottom, viewportWidth: innerWidth };
+      });
+      assert.equal(bounds.position, 'fixed');
+      assert.ok(bounds.left >= 0 && bounds.right <= bounds.viewportWidth + 1, 'bottom navigation fits the viewport');
+      assert.ok(bounds.bottomGap >= 0 && bounds.bottomGap <= 24, 'navigation is anchored to the bottom');
+      const palette = await bottomNav.locator('#navAdd').evaluate(button => ({
+        background: getComputedStyle(document.body).backgroundColor,
+        accent: getComputedStyle(button).backgroundImage,
+      }));
+      const rgb = value => (value.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/g) ?? [])
+        .map(color => color.match(/\d+/g).map(Number));
+      assert.ok(rgb(palette.background).some(color => color.every(channel => channel < 64)),
+        'the workspace background is dark');
+      assert.ok(rgb(palette.accent).some(([red, green, blue]) => red > 180 && red > green && green > blue + 35),
+        'the quick-action button uses a gold gradient');
+      await bottomNav.locator('#navMenu').tap();
+      await page.locator('#navMore').waitFor({ state: 'visible' });
+      await page.locator('#closeNavMore').tap();
+      await page.locator('#navMore').waitFor({ state: 'hidden' });
+      await bottomNav.locator('[data-tab="reports"]').tap();
+      await page.locator('#reports').waitFor({ state: 'visible' });
+      const reports = page.locator('#reports');
+      await reports.getByText('＋ Новий звіт', { exact: true }).tap();
+      await reports.locator('#reportForm [name=description]').fill('Чернетка під час навігації');
+      await bottomNav.locator('[data-tab="projects"]').tap();
+      await page.getByRole('button', { name: 'Назад', exact: true }).tap();
+      await reports.waitFor({ state: 'visible' });
+      assert.equal(await reports.locator('#reportForm [name=description]').inputValue(), 'Чернетка під час навігації');
+      await page.getByRole('button', { name: 'Назад', exact: true }).tap();
+      await page.locator('#projects').waitFor({ state: 'visible' });
+      await panel.waitFor({ state: 'hidden' });
+      await reports.waitFor({ state: 'hidden' });
+      await bottomNav.locator('[data-tab="projects"]').tap();
       await panel.waitFor({ state: 'hidden' });
       assert.equal(await nav.locator('.sbuild-object-tile.selected').count(), 0);
       assert.equal(await panel.locator('details[open]').count(), 0);
       assert.equal(await page.locator('#sbuildComms > details.sbuild-comms-fold').count(), 1);
+      const projectForm = page.locator('#projectForm');
+      await projectForm.waitFor({ state: 'hidden' });
+      await bottomNav.locator('#navAdd').tap();
+      await projectForm.waitFor({ state: 'visible' });
+      assert.ok(await projectForm.locator('[name="name"]').isEnabled());
+      const screens = ['projects', 'reports', 'invite', 'drawings', 'dashboard'];
+      for (const tab of ['invite', 'drawings', 'dashboard']) {
+        if (tab === 'dashboard') {
+          await bottomNav.locator('[data-tab=dashboard]').tap();
+        } else {
+          await bottomNav.locator('#navMenu').tap();
+          await page.locator('#navMore [data-tab=' + tab + ']').tap();
+        }
+        const screen = page.locator('#' + tab);
+        await screen.waitFor({ state: 'visible' });
+        for (const other of screens.filter(id => id !== tab)) {
+          await page.locator('#' + other).waitFor({ state: 'hidden' });
+        }
+        const fits = await screen.evaluate(element => {
+          const bounds = element.getBoundingClientRect();
+          return bounds.left >= -1 && bounds.right <= window.innerWidth + 1;
+        });
+        assert.equal(fits, true, tab + ' fits the mobile viewport');
+      }
       assertClean();
     } finally {
       await context.close();
@@ -142,10 +201,61 @@ test(`${device} project navigation isolates contacts and questions across 15 pro
 
 }
 
+test('320px long project title keeps More and Back actionable', async t => {
+  const browser = await launchBrowser();
+  let activeContext;
+  t.after(async () => {
+    try { await activeContext?.close(); }
+    finally { await browser.close(); }
+  });
+  const title = 'Реконструкція багатофункціонального житлового комплексу з підземним паркінгом та технічними приміщеннями';
+  const { context, page, assertClean } = await openPage(browser, request => {
+    if (request.method === 'GET' && request.pathname === '/rest/v1/sbuild_projects') {
+      return { json: [{ ...projects[0], name: title }] };
+    }
+    return mockSupabase(request);
+  }, {
+    ...devices['Pixel 7'],
+    viewport: { width: 320, height: 640 },
+    screen: { width: 320, height: 640 },
+  });
+  activeContext = context;
+  await openProjects(page);
+  const projectsScreen = page.locator('#projects');
+  const cardName = projectsScreen.locator('#projectList article').getByText(title, { exact: true });
+  await cardName.waitFor({ state: 'visible' });
+  const tile = projectsScreen.locator('#sbuildObjectNav .sbuild-object-tile').filter({ hasText: title });
+  await tile.tap();
+  await projectsScreen.locator('#sbuildObjectPanel').waitFor({ state: 'visible' });
+
+  const assertNoHorizontalScroll = async () => {
+    const {viewport, width, offset} = await page.evaluate(() => ({
+      viewport: innerWidth,
+      width: document.scrollingElement.scrollWidth,
+      offset: scrollX,
+    }));
+    assert.equal(viewport, 320);
+    assert.ok(width <= viewport + 1, 'the document fits the narrow touch viewport');
+    assert.equal(offset, 0);
+  };
+  await assertNoHorizontalScroll();
+  await page.locator('#workspace > nav #navMenu').tap();
+  const more = page.locator('#navMore');
+  await more.waitFor({ state: 'visible' });
+  await more.locator('[data-tab="drawings"]').tap();
+  await page.locator('#drawings').waitFor({ state: 'visible' });
+  await more.waitFor({ state: 'hidden' });
+  await page.locator('#sectionBack').tap();
+  await projectsScreen.waitFor({ state: 'visible' });
+  await cardName.waitFor({ state: 'visible' });
+  await assertNoHorizontalScroll();
+  assertClean();
+});
+
 test('mock Telegram reply moves a sent question into the archive without a resend action', async () => {
-  const question = { ...questions[0], status: 'draft' };
+  const question = { ...questions[0], id: '00000000-0000-4000-8000-000000009341', status: 'draft' };
   const reply = {
-    id: 'mock-reply',
+    id: '00000000-0000-4000-8000-000000009342',
     question_id: question.id,
     author_contact_id: question.recipient_contact_id,
     body: 'Тестова відповідь на звернення',
@@ -337,6 +447,8 @@ test('mobile attachments resume failed uploads without duplicating a draft or ph
       await panel.getByText('＋ Нове звернення', { exact: true }).tap();
       const form = page.locator('#sbuildQuestionForm');
       const description = 'Відновлення завантаження креслення';
+      await form.locator('#sbuildRecipientChoices').getByRole('button', { name: /Дизайнер об’єкта 1/ }).click();
+      assert.equal(await form.locator('#sbuildQuestionContact').inputValue(), contacts[0].id);
       await form.locator('textarea').fill(description);
       const media = form.locator('input[type=file]');
       await media.setInputFiles({ name: 'wrong.txt', mimeType: 'text/plain', buffer: Buffer.from('invalid') });
@@ -416,3 +528,193 @@ for (const device of ['Pixel 7', 'iPhone 13']) {
     assertClean();
   });
 }
+
+test('project details are edited in place only after the server confirms the same ID', async () => {
+  const browser = await launchBrowser();
+  const entries = projects.slice(0, 2).map(project => ({ ...project }));
+  const updates = [];
+  let confirmUpdate = false;
+  const flow = await openPage(browser, request => {
+    if (request.pathname === '/rest/v1/sbuild_projects') {
+      if (request.method === 'GET') return { json: entries };
+      if (request.method === 'PATCH') {
+        updates.push({ id: request.searchParams.get('id'), body: request.body });
+        if (!confirmUpdate) return { json: [] };
+        Object.assign(entries[0], request.body);
+        return { json: { id: entries[0].id } };
+      }
+    }
+    return mockSupabase(request);
+  });
+  try {
+    const { page } = flow;
+    await openProjects(page);
+    const card = page.locator('#projectList article').first();
+    await card.getByRole('button', { name: 'Редагувати об’єкт' }).click();
+    await card.getByLabel('Назва об’єкта').fill('Оновлена назва');
+    await card.getByLabel('Адреса об’єкта').fill('Оновлена адреса');
+    await card.getByRole('button', { name: 'Зберегти зміни' }).click();
+    await card.getByText('Не вдалося оновити об’єкт').waitFor();
+    await card.getByText(projects[0].name, { exact: true }).waitFor();
+
+    confirmUpdate = true;
+    await card.getByRole('button', { name: 'Зберегти зміни' }).click();
+    await card.getByText('Оновлена назва', { exact: true }).waitFor();
+    await card.getByText('Оновлена адреса', { exact: true }).waitFor();
+    assert.equal(await page.locator('#projectList article').count(), 2);
+    assert.deepEqual(updates, Array(2).fill({
+      id: 'eq.' + projects[0].id,
+      body: { name: 'Оновлена назва', address: 'Оновлена адреса' },
+    }));
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
+
+test('drafts route by exact contact across design, management and building trades', async () => {
+  const browser = await launchBrowser();
+  const project = projects[0];
+  const recipients = [
+    { id: 'designer-a', role: 'designer', name: 'Дизайнер А' },
+    { id: 'foreman-a', role: 'foreman', name: 'Виконроб А' },
+    { id: 'director-a', role: 'director', name: 'Директор А' },
+    { id: 'electrician-a', role: 'other', name: 'Електрик А' },
+    { id: 'plumber-a', role: 'other', name: 'Сантехнік А' },
+  ].map(contact => ({ ...contact, project_id: project.id, telegram_connected: true }));
+  const foreign = [
+    { ...recipients[0], id: 'designer-b', name: 'Дизайнер Б', project_id: projects[1].id },
+    { ...recipients.at(-1), id: 'plumber-b', name: 'Сантехнік Б', project_id: projects[1].id },
+  ];
+  const drafts = [];
+  const flow = await openPage(browser, request => {
+    const { method, pathname, body } = request;
+    if (method === 'GET' && pathname.endsWith('/rpc/sbuild_list_project_contacts')) {
+      return { json: [...recipients, ...foreign] };
+    }
+    if (pathname.endsWith('/sbuild_questions')) {
+      if (method === 'GET') return { json: drafts };
+      if (method === 'POST') {
+        drafts.push(body);
+        return { status: 201, json: {} };
+      }
+    }
+    return mockSupabase(request);
+  });
+  try {
+    const { page } = flow;
+    await openProjects(page);
+    await page.locator('#sbuildObjectNav .sbuild-object-tile').first().click();
+    const panel = page.locator('#sbuildObjectPanel');
+    await panel.getByText('Питання та погодження', { exact: true }).click();
+    await panel.getByText('＋ Нове звернення', { exact: true }).click();
+    const form = page.locator('#sbuildQuestionForm');
+    const picker = page.locator('#sbuildQuestionContact');
+    await form.waitFor({ state: 'visible' });
+    await picker.locator('option[value="designer-a"]').waitFor({ state: 'attached' });
+    assert.equal(await picker.locator('option[value="designer-b"], option[value="plumber-b"]').count(), 0);
+    for (const [index, contact] of recipients.entries()) {
+      if (await form.isHidden()) await panel.getByText('＋ Нове звернення', { exact: true }).click();
+      const choices = form.locator('#sbuildRecipientChoices button');
+      assert.ok((await choices.allTextContents()).some(label => label.includes(contact.name)),
+        'expected ' + contact.name + ' in ' + (await choices.allTextContents()).join(', '));
+      await choices.filter({ hasText: contact.name }).click();
+      assert.equal(await picker.inputValue(), contact.id);
+      await form.locator('[name="description"]').fill('Синтетичне звернення ' + contact.name);
+      await form.getByRole('button', { name: 'Зберегти звернення' }).click();
+      await page.waitForFunction(() => document.querySelector('#sbuildQuestionForm button[type="submit"]').disabled === false);
+      assert.equal(drafts.length, index + 1);
+      assert.deepEqual(Object.fromEntries(['project_id', 'recipient_contact_id', 'recipient_role', 'status']
+        .map(key => [key, drafts[index][key]])), {
+        project_id: project.id, recipient_contact_id: contact.id, recipient_role: contact.role, status: 'draft'
+      });
+    }
+    flow.assertClean();
+  } finally {
+    await browser.close();
+  }
+});
+
+test('project editor changes language in place without losing the unsaved object details', async () => {
+  const browser = await launchBrowser();
+  const flow = await openPage(browser, mockSupabase);
+  try {
+    const {page} = flow;
+    await openProjects(page);
+    const card = page.locator('#projectList article').first();
+    await card.getByRole('button', { name: 'Редагувати об’єкт' }).click();
+    await card.getByLabel('Назва об’єкта').fill('Чернетка назви');
+    await card.getByLabel('Адреса об’єкта').fill('Чернетка адреси');
+    const language = page.locator('[data-app-language]');
+    await language.selectOption('en');
+    assert.equal(await card.getByLabel('Project name', { exact: true }).count(), 1);
+    assert.equal(await card.getByLabel('Project name', { exact: true }).inputValue(), 'Чернетка назви');
+    assert.equal(await card.getByLabel('Project address', { exact: true }).inputValue(), 'Чернетка адреси');
+    assert.equal(await card.getByRole('button', {name:'Save changes'}).isVisible(), true);
+    await language.selectOption('ru');
+    await card.getByRole('button', {name:'Отменить'}).click();
+    assert.equal(await card.getByRole('button', {name:'Редактировать объект'}).isVisible(), true);
+    assert.equal(flow.seen.some(({method,pathname}) => method === 'PATCH' && pathname.endsWith('/sbuild_projects')), false);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
+
+test('a pending project edit does not report success or reload after sign-out starts', async()=>{
+  const browser=await launchBrowser();
+  let finishSave,finishLogout,saveStarted,logoutStarted,closing=false;
+  const saveRequest=new Promise(resolve=>{saveStarted=resolve;});
+  const logoutRequest=new Promise(resolve=>{logoutStarted=resolve;});
+  const saveResult=new Promise(resolve=>{finishSave=resolve;});
+  const logoutResult=new Promise(resolve=>{finishLogout=resolve;});
+  let authenticated=true, lateListReads=0;
+  const flow=await openPage(browser,async request=>{
+    const {method,pathname}=request;
+    if(method==='PATCH'&&pathname==='/rest/v1/sbuild_projects'){
+      saveStarted();
+      await saveResult;
+      return {json:{id:projects[0].id}};
+    }
+    if(method==='POST'&&pathname==='/auth/v1/logout'){
+      closing=true;
+      logoutStarted();
+      await logoutResult;
+      authenticated=false;
+      return {status:204};
+    }
+    if(method==='GET'&&pathname==='/auth/v1/user'&&!authenticated)return {json:null};
+    if(method==='GET'&&pathname==='/rest/v1/sbuild_projects'&&closing)lateListReads++;
+    return mockSupabase(request);
+  });
+  try {
+    const {page}=flow;
+    await openProjects(page);
+    const card=page.locator('#projectList article').first();
+    await card.getByRole('button',{name:'Редагувати об’єкт'}).click();
+    await card.getByLabel('Назва об’єкта').fill('Назва QA в очікуванні');
+    const save=card.locator('form button').first();
+    await save.click();
+    await saveRequest;
+    await page.locator('#navMenu').click();
+    await page.locator('#navExit').click();
+    await logoutRequest;
+    const ack=page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url().includes('/sbuild_projects'));
+    finishSave();
+    await ack;
+    await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Об’єкт оновлено')||
+      (()=>{const button=document.querySelector('#projectList form button:not([type])');
+        return button?.disabled===false&&button.getAttribute('aria-disabled')!=='true';})());
+    assert.doesNotMatch(await page.locator('#status').textContent(),/Об’єкт оновлено/);
+    assert.equal(lateListReads,0);
+    finishLogout();
+    await page.locator('#login').waitFor({state:'visible'});
+    flow.assertClean();
+  } finally {
+    finishSave(); finishLogout();
+    await flow.context.close();
+    await browser.close();
+  }
+});

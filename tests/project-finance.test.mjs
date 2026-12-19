@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { summarizeProjectFinance } from '../modules/estimate-finance.js';
+import { estimateLine, materialLine, summarizeApproved, summarizeProjectFinance } from '../modules/estimate-finance.js';
 
 const approved = { status: 'owner_approved', quantity: 4, client_rate: '250.00', worker_rate: '120.00' };
 
@@ -34,4 +34,19 @@ test('does not assume zero cost or a complete margin when a source is incomplete
   assert.equal(loss.margin, -400);
   assert.equal(loss.marginRate, -5);
   assert.equal(loss.costReturn, -400 / 480);
+});
+
+test('rounds labor and material decimal products at the cent boundary before totaling', () => {
+  const work = { ...approved, quantity: '0.1', worker_rate: '10.15', client_rate: '10.05' };
+  assert.equal(estimateLine(work).laborCost, 1.02);
+  assert.equal(estimateLine(work).revenue, 1.01);
+  assert.equal(estimateLine(work).margin, -0.01);
+  assert.deepEqual(materialLine({ quantity: '1e-1', purchase_price: '10.15', customer_price: '10.05' }),
+    { cost: 1.02, revenue: 1.01, margin: -0.01 });
+  assert.deepEqual(summarizeApproved([work, work], ['owner_approved']),
+    { laborCost: 2.04, revenue: 2.02, laborMargin: -0.02 });
+  const project = summarizeProjectFinance([work, work], 0, []);
+  assert.equal(project.revenue, 2.02);
+  assert.equal(project.laborCost, 2.04);
+  assert.equal(project.margin, -0.02);
 });

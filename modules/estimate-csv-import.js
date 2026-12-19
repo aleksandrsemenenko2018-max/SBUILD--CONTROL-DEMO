@@ -1,4 +1,4 @@
-import { canonicalEstimateUnit } from './pdf-estimate.js';
+import { canonicalEstimateUnit, decimalIdentity } from './pdf-estimate.js';
 
 export const maxEstimateCsvBytes = 2 * 1024 * 1024;
 const maxRecords = 1000;
@@ -6,7 +6,8 @@ const headings = {
   label: /^(позиція|найменування|назва|item|name|description)$/iu,
   unit: /^(одиниця|одиниця виміру|од\s*вим|unit|uom)$/iu,
   quantity: /^(обсяг|кількість|qty|quantity)$/iu,
-  kind: /^(тип|type|kind)$/iu
+  kind: /^(тип|type|kind)$/iu,
+  roomLabel: /^приміщення з PDF$/iu
 };
 
 function csvRecords(text, delimiter) {
@@ -56,7 +57,7 @@ function columnMap(header) {
     const matches = columns.flatMap((column, index) => pattern.test(column) ? [index] : []);
     return [name, matches.length === 1 ? matches[0] : matches.length ? -2 : -1];
   }));
-  return ['label', 'unit', 'quantity'].every(name => mapping[name] >= 0) && mapping.kind !== -2 ? mapping : null;
+  return ['label', 'unit', 'quantity'].every(name => mapping[name] >= 0) && mapping.kind !== -2 && mapping.roomLabel !== -2 ? mapping : null;
 }
 
 export function readEstimateCsv(source) {
@@ -72,16 +73,18 @@ export function readEstimateCsv(source) {
       if (columns) { records = parsed; mapping = columns; break; }
     } catch (error) { syntaxError ??= error; }
   }
-  if (!mapping) throw syntaxError ?? new Error('У CSV потрібні окремі стовпці назви, одиниці та обсягу.');
+  if (!mapping) throw syntaxError ?? Object.assign(new Error('У CSV потрібні окремі стовпці назви, одиниці та обсягу.'), { estimateAnalysisKey:'importCsvColumns' });
   return reviewEstimateRecords(records.map((cells, index) => ({ cells, position: index + 1 })), mapping, 'CSV');
 }
 
 export function readEstimateWorksheet(records) {
   const mapping = columnMap(records[0]?.cells || []);
-  if (!mapping) throw new Error('У першому заповненому рядку XLSX потрібні стовпці назви, одиниці та обсягу.');
+  if (!mapping) throw Object.assign(new Error('У першому заповненому рядку XLSX потрібні стовпці назви, одиниці та обсягу.'), { estimateAnalysisKey:'importXlsxColumns' });
   return reviewEstimateRecords(records, mapping, 'XLSX');
 }
 
+// Compare decimal coefficients, not floating-point arithmetic. Source fields accept
+// plain decimals only; Number's serialization can use an exponent for small inputs.
 function reviewEstimateRecords(records, mapping, format) {
   const rows = [];
   const issues = [];
@@ -91,16 +94,19 @@ function reviewEstimateRecords(records, mapping, format) {
     const rawUnit = record[mapping.unit]?.trim();
     const rawQuantity = record[mapping.quantity]?.trim();
     const rawKind = record[mapping.kind]?.trim().toLowerCase() || '';
+    const roomCell = record[mapping.roomLabel] ?? '';
+    const roomLabel = roomCell.trim();
     const quantity = /^\d+(?:[.,]\d+)?$/u.test(rawQuantity ?? '') ? Number(rawQuantity.replace(',', '.')) : NaN;
     if ((format === 'CSV' && record.length !== records[0].cells.length) || !label || label.length > 120 || !rawUnit || rawUnit.length > 24 || /[\x00-\x1F\x7F]/u.test(rawUnit) ||
-      !Number.isFinite(quantity) || quantity <= 0 || quantity > 1e12 || (rawKind && !kindValues.has(rawKind))) {
+      !Number.isFinite(quantity) || quantity <= 0 || quantity > 1e12 || decimalIdentity(rawQuantity) !== decimalIdentity(String(quantity)) || (rawKind && !kindValues.has(rawKind))
+        || (roomLabel && ([...roomLabel].length > 120 || /[\u0000-\u001F\u007F-\u009F]/u.test(roomCell)))) {
       issues.push(position);
       return;
     }
     const unit = canonicalEstimateUnit(rawUnit);
     const basis = { label, quantity, unit, description: 'Запис ' + format + ' №' + position + ': ' + rawQuantity + ' ' + rawUnit };
     rows.push({ label, quantity, unit, kind: kindValues.get(rawKind) ?? '', approved: false, page: null,
-      workerRate: '', customerRate: '', source: basis.description, basis });
+      workerRate: '', customerRate: '', source: basis.description, basis, ...(roomLabel ? { roomLabel } : {}) });
   });
   return { rows, issues };
 }
