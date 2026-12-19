@@ -9,9 +9,10 @@ async function verifyApprovalListReadOrder(app,assert){
  const start=sequence>=0?sequence:handler,end=app.indexOf('\n',handler);
  assert.ok(start>=0&&end>start);
  const make=()=>({children:[],append(...nodes){this.children.push(...nodes);},
-   replaceChildren(...nodes){this.children=nodes;}});
+   replaceChildren(...nodes){this.children=nodes;},setAttribute(name,value){this[name]=value;}});
  const nodes={loadApprovals:make(),approvalList:make()};
- nodes.loadApprovals.click=()=>nodes.loadApprovals.onclick();
+ let latestList;
+ nodes.loadApprovals.click=()=>latestList=nodes.loadApprovals.onclick();
  const candidate={user_id:'synthetic-worker',requested_name:'Worker awaiting approval',requested_role:'worker'};
  let listReads=0,approveCalls=0,release;
  const held=new Promise(resolve=>{release=resolve;});
@@ -29,17 +30,20 @@ async function verifyApprovalListReadOrder(app,assert){
   return {data:{status:'approved'}};
  }}};
  new Function('$','sb','document','err','i18n',app.slice(start,end))(
-  id=>nodes[id],sb,{createElement:make},error=>assert.fail(String(error)),{setText:(_node,key)=>notices.push(key)}
+  id=>nodes[id],sb,{createElement:make},error=>assert.fail(String(error)),{setText:(node,key)=>{if(node)node.copyKey=key;else notices.push(key);}}
  );
  await nodes.loadApprovals.click();
  const approve=nodes.approvalList.children[0].children[1];
  const stale=nodes.loadApprovals.click();
  await approve.onclick();
- await Promise.resolve();
- assert.equal(nodes.approvalList.children.length,0);
+ await latestList;
+ const [empty]=nodes.approvalList.children;
+ assert.equal(nodes.approvalList.children.length,1);
+ assert.equal(empty.role,'status');
+ assert.equal(empty.copyKey,'invitationDecision.emptyList');
  release({data:{requests:[candidate]}});
  await stale;
- assert.equal(nodes.approvalList.children.length,0);
+ assert.deepEqual(nodes.approvalList.children,[empty]);
  assert.equal(approveCalls,1);
  assert.equal(listReads,3);
  assert.deepEqual(notices,['invitationDecision.approved']);

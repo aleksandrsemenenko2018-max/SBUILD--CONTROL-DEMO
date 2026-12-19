@@ -1678,6 +1678,7 @@ const translations = Object.freeze({
   'reportReview.editQuantity': ["Кількість", "Количество", "Quantity"],
   'approvalBulk.results': ['Результати групового погодження', 'Результаты группового согласования', 'Batch approval results'],
   'approvalBulk.approved': ['Погоджено', 'Согласовано', 'Approved'],
+  'invitationDecision.emptyList': ['Немає заявок на підключення.', 'Нет заявок на подключение.', 'No access requests.'],
   'invitationDecision.approved': ['Заявку погоджено.', 'Заявка одобрена.', 'Request approved.'],
   'invitationDecision.rejected': ['Заявку відхилено.', 'Заявка отклонена.', 'Request declined.'],
   'invitationDecision.unconfirmed': ['Рішення щодо заявки не підтверджено.', 'Решение по заявке не подтверждено.', 'The decision was not confirmed.'],

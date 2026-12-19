@@ -458,3 +458,16 @@ test('review and saved reopen disclose only genuinely rounded rectangular schedu
   assert.equal(describeEstimateCandidateSource(saved).match(/округлено/gu).length, 1);
   assert.doesNotMatch(describeEstimateCandidateSource({ ...saved, basis: undefined, source: 'Архівний запис' }), /округлено/u);
 });
+
+test('explicit piece unit in a rectangular schedule count header multiplies the exact quantity only once', () => {
+  for (const count of ['Кількість, шт.', 'Qty (pcs)']) {
+    const header = 'Назва | Вимір | Довжина, мм | Ширина, мм | ' + count;
+    const { candidates, references } = estimateCandidates([{page:6,lines:[
+      header, 'Панель | площа прямокутника | 1000 | 500 | 4',
+      'Без кількості | площа прямокутника | 1000 | 500 | —',
+    ]}]);
+    assert.deepEqual(candidates.map(row=>[row.page,row.label,row.quantity,row.unit]),[[6,'Панель',2,'м²']]);
+    assert.match(candidates[0].basis.description,/кількість 4/u);
+    assert.ok(references.some(row=>row.source.includes('Без кількості')));
+  }
+});
