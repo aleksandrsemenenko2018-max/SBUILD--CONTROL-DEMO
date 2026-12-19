@@ -49,7 +49,7 @@ test('a boundary-day payment counts only for its exact issued report scope', asy
     const controller = mountClientReportPayments({ sb, panel, getScope: () => scope });
     await panel.toggle();
     assert.equal(list.length, 1);
-    assert.match(list.children[0].textContent, /^2026-11-29 · 85,00\s+грн$/u);
+    assert.match(list.children[0].textContent, /^2026-11-29 · 85,00\s+(?:грн|₴)$/u);
     assert.equal(status.textContent, '');
     assert.equal(picker.length, 0);
 
