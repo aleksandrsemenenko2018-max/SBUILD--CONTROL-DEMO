@@ -844,6 +844,7 @@ const translations = Object.freeze({
   'workPhotos.section': ["Фотофіксація робіт · приховані роботи · звіт замовнику","Фотофиксация работ · скрытые работы · отчёт заказчику","Work photos · concealed work · customer report"],
   'workPhotos.project': ["Об'єкт","Объект","Project"],
   'workPhotos.report': ["Звіт про виконану роботу","Отчёт о выполненной работе","Work report"],
+  'workPhotos.chooseReport': ["Оберіть роботу","Выберите работу","Select work"],
   'workPhotos.stage': ["Етап","Этап","Stage"],
   'workPhotos.before': ["До початку","До начала","Before work"],
   'workPhotos.during': ["У процесі","В процессе","During work"],

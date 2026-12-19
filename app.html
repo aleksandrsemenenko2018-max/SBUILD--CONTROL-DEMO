@@ -3638,6 +3638,11 @@ const e=id=>document.getElementById(id),msg=e("photoStatus");
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
 const now=new Date(),monday=new Date(now);monday.setDate(now.getDate()-(now.getDay()+6)%7);e("clientWeek").value=iso(monday);
 const fill=(id,items,placeholder)=>{const x=e(id),old=x.value;x.replaceChildren();if(placeholder)x.add(new Option(placeholder,""));for(const item of items)x.add(new Option(item.name,item.id));if([...x.options].some(o=>o.value===old))x.value=old};
+const fillPhotoReport=items=>{
+ const key="workPhotos.chooseReport";
+ fill("photoReport",items,i18n.translate(key));
+ i18n.setText(e("photoReport").options[0],key);
+};
 let reports=[],photoRows=[];
 const projectPhotoArchive=mountProjectPhotoArchive({
  sb,panel:e("projectPhotoArchive"),
@@ -3848,7 +3853,7 @@ async function load(){
  customerRequestInbox.sync();
  if(pid!==previousProject){clearClientReport();clearClientChargeForm()}
  if(!pid){
-  reports=[];fill("photoReport",[],"Оберіть роботу");e("photoReport").disabled=true;
+  reports=[];fillPhotoReport([]);e("photoReport").disabled=true;
   await loadPhotos();return;
  }
  e("photoReport").disabled=true;
@@ -3856,9 +3861,9 @@ async function load(){
  const res=await sb.from("sbuild_work_reports").select("id,zone_id,description,work_date,status,quantity,unit,project_id,worker_id").eq("project_id",pid).order("work_date",{ascending:false}).limit(200);
  if(actor!==user?.id||request!==reportRequest||pid!==e("photoProject").value)return;
  e("photoReport").disabled=false;
- if(res.error){reports=[];fill("photoReport",[],"Оберіть роботу");msg.textContent=res.error.message;return}
+ if(res.error){reports=[];fillPhotoReport([]);msg.textContent=res.error.message;return}
  reports=res.data||[];
- fill("photoReport",reports.map(r=>({id:r.id,name:r.work_date+" · "+r.description+" · "+r.status})),"Оберіть роботу");
+ fillPhotoReport(reports.map(r=>({id:r.id,name:r.work_date+" · "+r.description+" · "+r.status})));
  await loadPhotos();
  if(profile?.active&&["worker","brigadier"].includes(profile.role))await loadHiddenPhotoReminders(pid,actor,request);
 }
