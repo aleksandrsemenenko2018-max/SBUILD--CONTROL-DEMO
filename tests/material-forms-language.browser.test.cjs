@@ -14,7 +14,10 @@ test('mobile material forms translate accessible labels and feedback without cha
   const handler=app.slice(app.indexOf('const submitMaterialRequest=createMaterialRequestSubmission(sb);'),app.indexOf('e("matBudgetForm").onsubmit'));
   const declarations=app.split('\n').filter(line=>/^(?:let materialRequestVisit=|const (?:pendingMaterialRequests|materialRequestKey)=)/.test(line)).join('\n');
   assert.equal(declarations.split('\n').length,3);
-  const presentation=app.split('\n').filter(line=>/^const (?:writeMaterialStatus|translateMaterialStatus)=/.test(line)).join('\n');
+  const presentationStart=app.indexOf('const writeMaterialStatus=');
+  const presentationEnd=app.indexOf('\nconst fill=',presentationStart);
+  assert.ok(presentationStart>=0 && presentationEnd>presentationStart);
+  const presentation=app.slice(presentationStart,presentationEnd);
   assert.ok(start>=0 && end>start && handler.includes('recordInventory') && presentation.includes('setPlainText'));
   const browser=await launchBrowser();
   try {
