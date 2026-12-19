@@ -3504,9 +3504,13 @@ e("matMoveForm").onsubmit=async ev=>{
   p_quantity:Number(d.get("qty")),p_zone_id:e("matZone").value||null,p_request_id:e("matMoveRequest").value||null,
   p_purchase_price:Number(d.get("cost")||0),p_customer_price:Number(d.get("retail")||0),p_destination_project:destination
  };
+ if(file?.size>10485760){
+  translateMaterialStatus("receiptSize");
+  if(document.activeElement===button)form.elements.receiptFile.focus();
+  return;
+ }
  button.disabled=true;
  try{
-  if(file?.size>10485760){translateMaterialStatus("receiptSize");return}
   const digest=file?.size?Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await file.arrayBuffer()))):null;
   const result=await recordInventory({
    actor,payload,receipt,file:digest
