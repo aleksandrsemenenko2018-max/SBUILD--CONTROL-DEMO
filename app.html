@@ -4386,10 +4386,11 @@ clientBuild.onclick=async()=>{
  const project=projects.find(item=>item.id===e("photoProject").value);
  if(profile?.role!=="owner"||!profile.active){i18n.setPlainText(clientStatus,"Звіт замовнику може формувати директор.");return}
  if(!project){i18n.setPlainText(clientStatus,"Оберіть об’єкт.");return}
- clientBuild.disabled=true;
+ const endField=e("clientEnd"),start=e("clientWeek").value,end=endField.value;
+ const reversed=Boolean(start&&end&&end<start);
+ if(!reversed)clientBuild.disabled=true;
  try{
-  const end=e("clientEnd").value;
-  const period=reportPeriod(e("clientWeek").value,end);
+  const period=reportPeriod(start,end);
   const pid=project.id;
   const cutoff=await sb.rpc("sbuild_client_operation_cutover",{project:pid},{get:true});
   if(version!==clientVersion||!clientIsOwner())return;
@@ -4499,8 +4500,11 @@ clientBuild.onclick=async()=>{
   clientPhotos.append(heading,instruction);
   for(const photo of photos)addClientPhoto(photo,included.get(published?photo.operation_id:photo.report_id),clientPhotoCaption(photo.stage),version);
  }catch(error){
-  if(version===clientVersion)i18n.setPlainText(clientStatus,clientReport?
-   "Звіт сформовано, але фотографії недоступні.":(error.message||"Не вдалося сформувати звіт."));
+  if(version===clientVersion){
+   i18n.setPlainText(clientStatus,clientReport?
+    "Звіт сформовано, але фотографії недоступні.":(error.message||"Не вдалося сформувати звіт."));
+   if(reversed&&document.activeElement===clientBuild)endField.focus();
+  }
  }finally{clientBuild.disabled=false}
 };
 

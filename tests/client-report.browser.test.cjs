@@ -866,8 +866,15 @@ test('uses exact custom publication periods and prevents reports crossing the cu
     assert.deepEqual(photos, [published[0], published[2]]);
 
     await end.fill('2026-12-10');
-    await build.click();
+    const cutoverReads = () => flow.seen.filter(({ pathname }) =>
+      pathname.endsWith('/sbuild_client_operation_cutover')).length;
+    const readsBeforeInvalidPeriod = cutoverReads();
+    await build.press('Enter');
     await status.filter({ hasText: 'Вкажіть коректні межі періоду звіту.' }).waitFor();
+    assert.equal(await end.evaluate(input => input === document.activeElement), true);
+    assert.equal(await start.inputValue(), '2026-12-11');
+    assert.equal(await end.inputValue(), '2026-12-10');
+    assert.equal(cutoverReads(), readsBeforeInvalidPeriod);
     assert.equal(await preview.locator('article').count(), 0);
     assert.equal(published.length, 3);
     assert.equal(photos.length, 2);
