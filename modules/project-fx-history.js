@@ -41,10 +41,12 @@ export function mountProjectFxHistory(db, panel) {
     clear(status);
     save.disabled = true;
     load.disabled = false;
+    next.removeAttribute('aria-disabled');
     next.hidden = true;
   }
 
   async function history(append = false, notice = '') {
+    if (append && (next.hidden || next.getAttribute('aria-disabled') === 'true')) return;
     if (!append) clearResults();
     const scope = context();
     if (!actor || !scope.projectId || !panel.open || !currencies.has(scope.currency) || !effectiveDate.test(scope.date)) {
@@ -55,7 +57,8 @@ export function mountProjectFxHistory(db, panel) {
     const active = () => request === ticket && panel.open;
     label(status,'loading');
     load.disabled = true;
-    next.hidden = true;
+    if (append && panel.ownerDocument.activeElement === next) next.setAttribute('aria-disabled', 'true');
+    else next.hidden = true;
     try {
       const { data, error } = await db.rpc('sbuild_project_fx_quote_history', {
         p_project_id: scope.projectId,
@@ -78,14 +81,21 @@ export function mountProjectFxHistory(db, panel) {
         }
       }
       notice?label(status,notice):results.rows.length?clear(status):label(status,'empty');
-      next.hidden = data.length !== pageSize;
+      const exhausted = data.length !== pageSize;
+      if (append && exhausted && panel.ownerDocument.activeElement === next) (scroll ?? load).focus();
+      next.hidden = exhausted;
       save.disabled = false;
     } catch {
       if (!active()) return;
+      const restoreLoad = append && panel.ownerDocument.activeElement === next;
       clearResults();
+      if (restoreLoad) load.focus();
       label(status,'error');
     } finally {
-      if (active()) load.disabled = false;
+      if (active()) {
+        next.removeAttribute('aria-disabled');
+        load.disabled = false;
+      }
     }
   }
 
