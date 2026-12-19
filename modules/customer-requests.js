@@ -113,9 +113,9 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
   };
   panel.ontoggle = () => { if (panel.open) void load(); else generation++; };
   function getUnsentDraft() {
-    if (managing || !form || !active() || writeToken || retry) return;
+    if (managing || !form || !active() || writeToken) return;
     const { subject, body } = form.elements;
-    if (subject.value || body.value) return { ...scope, subject: subject.value, body: body.value };
+    if (subject.value || body.value) return { ...scope, subject: subject.value, body: body.value, retry };
   }
   function restoreUnsentDraft(draft) {
     if (!draft || managing || !form || !active() || draft.actor !== scope.actor ||
@@ -124,6 +124,7 @@ export function mountCustomerRequests(db, panel, getScope, managing = false) {
     if (!subject.value && !body.value) {
       subject.value = draft.subject;
       body.value = draft.body;
+      retry = draft.retry;
       draftRevision++;
       panel.open = true;
     }

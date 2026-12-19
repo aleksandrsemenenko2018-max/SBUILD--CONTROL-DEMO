@@ -16,9 +16,13 @@ export function appendCustomerRechecks({ db, container, report, project, isCurre
       ui.text(button, 'submit');
       const status = doc.createElement('span');
       status.setAttribute('role', 'status');
+      let pending = false;
+      let submitted = false;
       button.onclick = async () => {
-        if (button.disabled || !isCurrent()) return;
-        button.disabled = true;
+        if (pending || submitted || button.disabled || !isCurrent()) return;
+        pending = true;
+        if (doc.activeElement === button) button.setAttribute('aria-disabled', 'true');
+        else button.disabled = true;
         try {
           const { data, error } = await db.rpc('sbuild_request_customer_volume_recheck', {
             p_project_id: project, p_week_start: report.period.start,
@@ -26,11 +30,18 @@ export function appendCustomerRechecks({ db, container, report, project, isCurre
           });
           if (!isCurrent()) return;
           if (error || data !== true) throw new Error();
+          submitted = true;
           ui.text(status, 'submitted');
         } catch {
+          if (isCurrent()) ui.text(status, 'notConfirmed');
+        } finally {
+          pending = false;
           if (isCurrent()) {
-            button.disabled = false;
-            ui.text(status, 'notConfirmed');
+            if (submitted && doc.activeElement === button) button.setAttribute('aria-disabled', 'true');
+            else {
+              button.removeAttribute('aria-disabled');
+              button.disabled = submitted;
+            }
           }
         }
       };
