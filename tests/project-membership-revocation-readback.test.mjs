@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { localizedUi } from '../modules/app-language.js';
 
 async function verifyCurrentMembershipReadBack(mount,assert) {
  const selectors=()=>({value:'',options:[],replaceChildren(...options){this.options=options;this.value=options[0]?.value??'';},add(x){this.options.push(x);}});
  const project=selectors(),member=selectors(),reason={value:''},submit={disabled:false},status={textContent:''};
  const form={elements:{project,member,reason},reset(){project.value=member.value=reason.value='';},querySelector(){return submit;}};
- const panel={open:false,querySelector(selector){return selector==='form'?form:status;}};
+ const panel={open:false,ownerDocument:{},querySelector(selector){return selector==='form'?form:status;}};
  const owner={actor:'owner',projects:[{id:'A',name:'Object A'},{id:'B',name:'Object B'}]};
  const requests=[];
  let forA=[{member_id:'worker',full_name:'Worker'}];
@@ -41,8 +42,8 @@ async function verifyCurrentMembershipReadBack(mount,assert) {
 test('membership acknowledgement is not reported as current revocation while the member remains on the read-back roster',async()=>{
  const source=readFileSync(new URL('../modules/project-membership-revocation.js',import.meta.url),'utf8');
  let sequence=0;
- const mount=new Function('Option','window','crypto',source.replace('export ','')+'\nreturn mountProjectMembershipRevocation;')(
-   class {constructor(text,value){this.text=text;this.value=value;}},{confirm:()=>true},{randomUUID:()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')},
+ const mount=new Function('Option','window','crypto','localizedUi',source.replace("import { localizedUi } from './app-language.js';\n",'').replace('export ','')+'\nreturn mountProjectMembershipRevocation;')(
+   class {constructor(text,value){this.text=text;this.value=value;}},{confirm:()=>true},{randomUUID:()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')},localizedUi,
  );
  await verifyCurrentMembershipReadBack(mount,assert);
 });
