@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { appLanguageKeys, appLanguageOptions, appLanguageStorageKey,
   getAppLanguage, localizedUi, mountAppLanguage, translateAppText } from '../modules/app-language.js';
 
+import { mountProjectMembershipRevocation } from '../modules/project-membership-revocation.js';
+
 function element(markers = {}, options = {}) {
   const attributes = new Map(Object.entries(markers));
   return {
@@ -265,4 +267,48 @@ test('mixed estimate import announces the full rejected count and the same line 
   assert.deepEqual(imported.rows,[{label:'Valid',quantity:12}]);
   assert.deepEqual(imported.issues,Array.from({length:14},(_,index)=>index+2));
   language.destroy();
+});
+
+test('pending participant list follows the language without reloading or changing selection', async () => {
+  const status = element();
+  const { document } = documentFixture([status], () => null);
+  const i18n = mountAppLanguage({ document, storage: null });
+  const option = globalThis.Option;
+  globalThis.Option = class { constructor(text, value) { this.text = text; this.value = value; } };
+  try {
+    const project = { value: '', replaceChildren() {} };
+    const member = { replaceChildren() {}, add() {} };
+    const button = {};
+    const form = { elements: { project, member, reason: { value: '' } }, reset() {}, querySelector: () => button };
+    const panel = { ownerDocument: document, open: false, querySelector: selector => selector === 'form' ? form : status };
+    let resolve;
+    let calls = 0;
+    const sb = { rpc(name, params) {
+      assert.equal(name, 'sbuild_project_revocation_candidates');
+      assert.equal(params.p_project_id, 'sample-project');
+      calls++;
+      return new Promise(done => { resolve = done; });
+    }};
+    const scope = { actor: 'sample-owner', projects: [{ id: 'sample-project', name: 'QA' }] };
+    const roster = mountProjectMembershipRevocation(sb, panel, () => scope);
+    await roster.sync();
+    panel.open = true;
+    project.value = 'sample-project';
+    const loading = roster.sync();
+    assert.equal(status.textContent, 'Завантажуємо учасників…');
+    i18n.setLanguage('en');
+    assert.equal(status.textContent, 'Loading participants…');
+    i18n.setLanguage('ru');
+    assert.equal(status.textContent, 'Загружаем участников…');
+    assert.equal(project.value, 'sample-project');
+    assert.equal(calls, 1);
+    resolve({ data: [{ full_name: 'QA member', member_id: 'sample-member' }] });
+    await loading;
+    i18n.setLanguage('en');
+    assert.equal(status.textContent, '');
+    assert.equal(calls, 1);
+  } finally {
+    if (option === undefined) delete globalThis.Option;
+    else globalThis.Option = option;
+  }
 });

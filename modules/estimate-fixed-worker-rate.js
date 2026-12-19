@@ -71,8 +71,11 @@ export function mountEstimateFixedWorkerRate(db, host, getContext, onApply) {
       save.type = 'button';
       save.onclick = async () => {
         if (!current() || submitting) return;
-        if (!reason.value.trim() || !Number.isFinite(amount.valueAsNumber) || !amount.checkValidity()) {
+        const invalid = !Number.isFinite(amount.valueAsNumber) || !amount.checkValidity() ? amount :
+          !reason.value.trim() ? reason : null;
+        if (invalid) {
           status.textContent = 'Вкажіть припустиму розцінку та її підставу.';
+          invalid.focus();
           return;
         }
         const values = { ...keys, p_worker_rate: amount.valueAsNumber, p_reason: reason.value.trim() };

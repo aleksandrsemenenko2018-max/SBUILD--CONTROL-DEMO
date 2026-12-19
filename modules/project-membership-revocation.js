@@ -1,6 +1,9 @@
+import { localizedUi } from './app-language.js';
+
 export function mountProjectMembershipRevocation(sb, panel, getScope) {
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
+  const ui = localizedUi(panel.ownerDocument, 'membershipRoster');
   const project = form.elements.project;
   const member = form.elements.member;
   const reason = form.elements.reason;
@@ -24,27 +27,27 @@ export function mountProjectMembershipRevocation(sb, panel, getScope) {
     panel.hidden = !scope?.projects.length;
     member.replaceChildren(new Option('Оберіть учасника', ''));
     submit.disabled = true;
-    status.textContent = '';
+    ui.clear(status);
     if (!scope?.projects.length || !panel.open) return;
     project.replaceChildren(new Option('Оберіть об’єкт', ''),
       ...scope.projects.map(entry => new Option(entry.name, entry.id)));
     project.value = scope.projects.some(entry => entry.id === preferred) ? preferred : '';
     if (!project.value) return;
     const id = project.value;
-    status.textContent = 'Завантажуємо учасників…';
+    ui.text(status, 'loading');
     try {
       const result = await sb.rpc('sbuild_project_revocation_candidates', { p_project_id: id });
       if (!guard()) return;
       if (result.error || !Array.isArray(result.data)) throw result.error || new Error();
       for (const row of result.data) member.add(new Option(row.full_name, row.member_id));
       submit.disabled = !result.data.length;
-      status.textContent = revokedMember
+      ui.plain(status, revokedMember
         ? (result.data.some(row => row.member_id === revokedMember)
           ? 'Операцію підтверджено, але учасник ще є у списку цього об’єкта. Оновіть список.'
           : 'Доступ до об’єкта відкликано.')
-        : (result.data.length ? '' : 'Учасників для відкликання немає.');
+        : (result.data.length ? '' : 'Учасників для відкликання немає.'));
     } catch {
-      if (guard()) status.textContent = 'Не вдалося завантажити учасників.';
+      if (guard()) ui.plain(status, 'Не вдалося завантажити учасників.');
     }
   }
 
@@ -81,7 +84,7 @@ export function mountProjectMembershipRevocation(sb, panel, getScope) {
       retry = undefined;
       await load(params.p_project_id, selectedMember);
     } catch {
-      if (valid()) status.textContent = 'Не вдалося підтвердити відкликання. Повторіть спробу.';
+      if (valid()) ui.plain(status, 'Не вдалося підтвердити відкликання. Повторіть спробу.');
     } finally {
       busy = false;
       if (valid() && member.value === selectedMember) submit.disabled = false;

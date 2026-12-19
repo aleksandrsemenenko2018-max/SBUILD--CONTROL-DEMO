@@ -480,6 +480,8 @@ const translations = Object.freeze({
   'cashProjection.outflow': ["Витрата","Расход","Outflow"],
   'cashProjection.amount': ["Сума, грн","Сумма, грн","Amount, UAH"],
   'cashProjection.add': ["Додати в прогноз","Добавить в прогноз","Add to forecast"],
+  'membershipRoster.loading': ['Завантажуємо учасників…', 'Загружаем участников…', 'Loading participants…'],
+
   'cashProjection.clear': ["Очистити прогноз","Очистить прогноз","Clear forecast"],
   'cashProjection.load': ["Відкрити збережений прогноз","Открыть сохранённый прогноз","Open saved forecast"],
   'cashProjection.save': ["Зберегти прогноз","Сохранить прогноз","Save forecast"],
