@@ -2557,6 +2557,7 @@ const projectPdfs=mountPrivateProjectPdfs({
     $("drawingOpenedName").textContent=title;
     const viewer=$("openPdf").closest("details");
     if(viewer)viewer.open=true;
+    return page;
   }
 });
 function resetPrivateDrawings(){
@@ -4722,6 +4723,7 @@ function selectQualityReport(){
  if(report)zone.value=report.zone_id||"";
  syncChecklistCreate();
 }
+let checklistCardsScope=null;
 async function load(){
  const version=++analyticsVersion;
  e("controlWork").replaceChildren();
@@ -4732,9 +4734,14 @@ async function load(){
  financeSection.hidden=!owner;
  internalWork.reset({loading:owner&&projects.length>0});
  i18n.setPlainText(finance,"");
- if(!user||!projects.length){costPlan.reset();workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);estimateWorkerCosts.setScope(null,null);defects.setScope(null,null,null);if(owner)i18n.setText(finance,"costPlanUi.noSites");return}
+ if(!user||!projects.length){checklistCardsScope=null;e("controlQuality").replaceChildren();costPlan.reset();workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();transportTrips.reset();adjustment.setScope(null,null);adjustmentRules.setScope(null,null);cashProjection.setScope(null,null);estimateWorkerCosts.setScope(null,null);defects.setScope(null,null,null);if(owner)i18n.setText(finance,"costPlanUi.noSites");return}
  if(owner)i18n.setText(finance,"assignments.loading");
  fill("controlProject",projects);const pid=e("controlProject").value;
+ const cardsScope=JSON.stringify([actor,authEpoch,pid]);
+ if(cardsScope!==checklistCardsScope){
+  checklistCardsScope=cardsScope;
+  e("controlQuality").replaceChildren();
+ }
  costPlan.syncScope();
  workerProductionFinance.sync();transportForecast.sync();brigadeFinance.sync();
  adjustment.setScope(owner?actor:null,pid);

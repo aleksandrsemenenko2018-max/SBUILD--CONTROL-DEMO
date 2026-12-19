@@ -117,11 +117,15 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen, localInpu
     const open = document.createElement('button');
     open.type = 'button';
     ui.text(open,'open');
+    let opening = false;
     open.onclick = async () => {
-      if (!current(expected,row.room_id)) return;
+      if (opening || !current(expected,row.room_id)) return;
+      opening = true;
       const sequence = ++openSequence;
       const activeOpen = () => sequence === openSequence && current(expected,row.room_id);
-      open.disabled = true;
+      const doc = panel.ownerDocument;
+      if (doc.activeElement === open) open.setAttribute('aria-disabled', 'true');
+      else open.disabled = true;
       try {
         const { data,error } = await sb.storage.from(bucket).download(row.storage_path);
         if (!activeOpen()) return;
@@ -129,8 +133,9 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen, localInpu
         const blob = await verifiedPdf(data);
         if (blob.size !== Number(row.file_size)) throw new Error('PDF size does not match registration');
         if (!activeOpen()) return;
-        await onOpen({ blob,id:row.id,projectId:row.project_id,roomId:row.room_id,title:row.title });
+        const reader = await onOpen({ blob,id:row.id,projectId:row.project_id,roomId:row.room_id,title:row.title });
         if (activeOpen()) {
+          if (doc.activeElement === open) reader?.focus?.();
           const failed = getAppLanguage(panel.ownerDocument)?.translate('privatePdf.openFailed')
             ?? translateAppText('uk', 'privatePdf.openFailed');
           if (status.textContent === failed) ui.clear(status);
@@ -138,6 +143,8 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen, localInpu
       } catch {
         if (activeOpen()) ui.text(status,'openFailed');
       } finally {
+        opening = false;
+        open.removeAttribute('aria-disabled');
         open.disabled = false;
       }
     };

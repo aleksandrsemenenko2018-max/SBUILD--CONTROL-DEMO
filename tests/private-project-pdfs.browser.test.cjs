@@ -7,7 +7,7 @@ const siteB = '00000000-0000-4000-8000-000000000802';
 const roomA = '00000000-0000-4000-8000-000000000811';
 const segmentA = '00000000-0000-4000-8000-000000000812';
 
-const html = `<!doctype html><html lang="uk"><meta charset="utf-8"><input type="file" id="local-pdf"><section id="pdfs"></section>
+const html = `<!doctype html><html lang="uk"><meta charset="utf-8"><input type="file" id="local-pdf"><section id="pdfs"></section><details id="reader"><summary>PDF viewer</summary><input type="number" id="reader-page"></details>
 <script type="module">
 import { mountPrivateProjectPdfs } from '/modules/private-project-pdfs.js';
 import { mountAppLanguage } from '/modules/app-language.js';
@@ -78,6 +78,8 @@ const cabinet=mountPrivateProjectPdfs({sb,panel:document.getElementById('pdfs'),
   async onOpen({blob,...record}){
     document.getElementById("local-pdf").value="";
     window.events.opens.push({...record,type:blob.type,head:await blob.slice(0,5).text()});
+    document.getElementById('reader').open=true;
+    return document.getElementById('reader-page');
   }});
 window.setScope=async (projectId,role)=>{snapshot={actor,role,projectId,rooms};await cabinet.refresh();};
 window.removeRoom=async ()=>{snapshot={...snapshot,rooms:rooms.filter(entry=>entry.id!==room)};await cabinet.refresh();};
@@ -302,8 +304,11 @@ for (const [outcome, priorBytes] of [
       await button('Новий план').click();
       await page.waitForFunction(() => window.events.opens.length === 1);
       await page.evaluate(() => window.releaseDownload());
-      await page.waitForFunction(() => ![...document.querySelectorAll('#pdfs li')].find(row =>
-        row.textContent.includes('Попередній план')).querySelector('button').disabled);
+      await page.waitForFunction(() => {
+        const control = [...document.querySelectorAll('#pdfs li')].find(row =>
+          row.textContent.includes('Попередній план')).querySelector('button');
+        return !control.disabled && control.getAttribute('aria-disabled') !== 'true';
+      });
       assert.deepEqual(await page.evaluate(() => window.events.opens.map(row => row.title)),['Новий план']);
       assert.doesNotMatch(await page.getByRole('status').textContent(), /Не вдалося відкрити підтверджений PDF/);
       assert.equal(await page.evaluate(() => window.events.downloads.length),2);
@@ -389,7 +394,10 @@ test('local selection supersedes a pending stored PDF, but picker cancellation d
     }
     async function finish() {
       await page.evaluate(() => window.releaseDownload());
-      await page.waitForFunction(() => !document.querySelector('[data-pdf-list] button').disabled);
+      await page.waitForFunction(() => {
+        const control = document.querySelector('[data-pdf-list] button');
+        return !control.disabled && control.getAttribute('aria-disabled') !== 'true';
+      });
     }
     for (const [name,body] of [['valid.pdf','%PDF-1.4 local'],['invalid.pdf','not PDF']]) {
       await begin();
@@ -404,5 +412,35 @@ test('local selection supersedes a pending stored PDF, but picker cancellation d
     assert.equal(await local.evaluate(input=>input.files.length),0);
     assert.equal(await page.evaluate(() => window.events.opens.length),1);
     assert.deepEqual(await page.evaluate(() => [window.events.uploads.length,window.events.register.length]),[0,0]);
+  });
+});
+
+
+test('keyboard PDF archive open transfers focus to the reader only while the opener owns it', async () => {
+  await withPdfCabinet(async page => {
+    await page.evaluate(async site => {
+      window.configuration.holdPath=window.addPdf(site,'000000001187','Креслення QA','%PDF-1.4 synthetic');
+      await window.setScope(site,'worker');
+    },siteA);
+    const open = page.locator('[data-pdf-list] button');
+    const readerPage = page.locator('#reader-page');
+    const local = page.locator('#local-pdf');
+    for (const moveFocus of [false, true]) {
+      await page.evaluate(() => { window.releaseDownload=undefined; });
+      await open.press('Enter');
+      await page.waitForFunction(() => typeof window.releaseDownload === 'function');
+      assert.equal(await open.evaluate(el => el === document.activeElement), true);
+      assert.equal(await open.getAttribute('aria-disabled'), 'true');
+      if (moveFocus) await local.focus();
+      await page.evaluate(() => window.releaseDownload());
+      const expected = moveFocus ? '#local-pdf' : '#reader-page';
+      await page.waitForFunction(selector => {
+        const open = document.querySelector('[data-pdf-list] button');
+        return !open.disabled && open.getAttribute('aria-disabled') !== 'true' &&
+          document.activeElement === document.querySelector(selector);
+      }, expected);
+      await readerPage.waitFor({state: 'visible'});
+    }
+    assert.equal(await page.evaluate(() => window.events.opens.length), 2);
   });
 });
