@@ -2860,12 +2860,19 @@ async function sbuildRenderQuestions(){
   }
   const selected=sbuildQuestions.filter(question=>question.project_id===projectId);
   const ids=selected.map(question=>question.id);
-  const {data,error}=ids.length
-    ?await sb.from("sbuild_question_messages").select("*").in("question_id",ids).order("created_at",{ascending:true})
-    :{data:[],error:null};
+  let data=[],unavailable=false;
+  if(ids.length){
+    try{
+      const result=await sb.from("sbuild_question_messages").select("*").in("question_id",ids).order("created_at",{ascending:true});
+      unavailable=Boolean(result?.error)||!Array.isArray(result?.data);
+      if(!unavailable)data=result.data;
+    }catch{
+      unavailable=true;
+    }
+  }
   const isCurrent=()=>revision===sbuildQuestionRevision&&projectId===sbuildSelectedProject;
   if(!isCurrent())return;
-  if(error){
+  if(unavailable){
     const warning=document.createElement("p");
     warning.setAttribute("role","status");
     warning.textContent="Не вдалося завантажити відповіді.";
@@ -4578,37 +4585,45 @@ clientXlsx.onclick=async()=>{
  finally{if(version===clientVersion)clientXlsx.disabled=false}
 };
 
+const pendingClientPrints=new Set();
 clientPrint.onclick=async()=>{
  if(!clientReport||!clientIsOwner())return;
  const version=clientVersion,photoVersion=clientPhotoVersion,receiptSelection=selectedClientReceipts;
  const languageAtOpen=i18n.language;
  const paymentsAtOpen=JSON.stringify(clientReport.foreignPayments??[]);
+ if([...pendingClientPrints].some(attempt=>!attempt.preview.closed&&attempt.version===version&&
+  attempt.photoVersion===photoVersion&&attempt.receiptSelection===receiptSelection&&
+  attempt.languageAtOpen===languageAtOpen&&attempt.paymentsAtOpen===paymentsAtOpen))return;
  const preview=window.open("","_blank");
  if(!preview){i18n.setPlainText(clientStatus,"Дозвольте відкрити вікно попереднього перегляду.");return}
- preview.opener=null;
- const doc=preview.document;
- doc.documentElement.lang=languageAtOpen;
- doc.title=i18n.translate(clientReport.customPeriod?"clientPrint.period":"clientPrint.week");
- const style=doc.createElement("style");
- style.textContent="body{font:14px system-ui;color:#222;margin:2rem auto;max-width:48rem;padding:0 1rem}article,figure{break-inside:avoid}figure{margin:12px 0}img{max-width:100%;max-height:240px;object-fit:contain}h2{break-after:avoid}@media print{body{margin:0;padding:0;max-width:none}}";
- doc.head.append(style);
- doc.body.replaceChildren(renderClientReport(doc,clientReport,selectedPhotos,receiptSelection,languageAtOpen));
- let attachmentTimer;
- let ready=false;
+ const attempt={preview,version,photoVersion,receiptSelection,languageAtOpen,paymentsAtOpen};
+ pendingClientPrints.add(attempt);
  try{
-  if(!doc.images.length)ready=true;
-  else{
-   const deadline=new Promise(resolve=>{attachmentTimer=setTimeout(()=>resolve(false),10000)});
-   ready=await Promise.race([Promise.all([...doc.images].map(image=>image.decode())).then(()=>true),deadline]);
+  preview.opener=null;
+  const doc=preview.document;
+  doc.documentElement.lang=languageAtOpen;
+  doc.title=i18n.translate(clientReport.customPeriod?"clientPrint.period":"clientPrint.week");
+  const style=doc.createElement("style");
+  style.textContent="body{font:14px system-ui;color:#222;margin:2rem auto;max-width:48rem;padding:0 1rem}article,figure{break-inside:avoid}figure{margin:12px 0}img{max-width:100%;max-height:240px;object-fit:contain}h2{break-after:avoid}@media print{body{margin:0;padding:0;max-width:none}}";
+  doc.head.append(style);
+  doc.body.replaceChildren(renderClientReport(doc,clientReport,selectedPhotos,receiptSelection,languageAtOpen));
+  let attachmentTimer;
+  let ready=false;
+  try{
+   if(!doc.images.length)ready=true;
+   else{
+    const deadline=new Promise(resolve=>{attachmentTimer=setTimeout(()=>resolve(false),10000)});
+    ready=await Promise.race([Promise.all([...doc.images].map(image=>image.decode())).then(()=>true),deadline]);
+   }
+  }catch{}finally{clearTimeout(attachmentTimer)}
+  if(preview.closed)return;
+  if(version!==clientVersion||photoVersion!==clientPhotoVersion||!clientIsOwner()||receiptSelection!==selectedClientReceipts){preview.close();return}
+  if(languageAtOpen!==i18n.language||paymentsAtOpen!==JSON.stringify(clientReport.foreignPayments??[])){
+   preview.close();i18n.setText(clientStatus,"clientCharge.printReportChanged");return;
   }
- }catch{}finally{clearTimeout(attachmentTimer)}
- if(preview.closed)return;
- if(version!==clientVersion||photoVersion!==clientPhotoVersion||!clientIsOwner()||receiptSelection!==selectedClientReceipts){preview.close();return}
- if(languageAtOpen!==i18n.language||paymentsAtOpen!==JSON.stringify(clientReport.foreignPayments??[])){
-  preview.close();i18n.setText(clientStatus,"clientCharge.printReportChanged");return;
- }
- if(!ready){preview.close();i18n.setText(clientStatus,"clientCharge.printAttachmentsUnavailable");return}
- preview.focus();preview.print();
+  if(!ready){preview.close();i18n.setText(clientStatus,"clientCharge.printAttachmentsUnavailable");return}
+  preview.focus();preview.print();
+ }finally{pendingClientPrints.delete(attempt)}
 };
 return ()=>{
  closePhotoQuestions();
