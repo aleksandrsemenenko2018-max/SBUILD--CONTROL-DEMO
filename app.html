@@ -3340,7 +3340,12 @@ async function load(refreshCustodyPanel=true){
  interruptedMaterialSelection=null;
  const requests=e("matRequests");requests.replaceChildren();
  const progressByRequest=new Map((progress.data||[]).map(row=>[row.request_id,row]));
- for(const q of r.data||[]){const line=document.createElement("div");line.className="item";const span=document.createElement("span");span.textContent=q.material_name+" · "+q.quantity+" "+q.unit+" · "+q.work_type+" · "+q.status;line.append(span);
+ for(const q of r.data||[]){const line=document.createElement("div");line.className="item";const span=document.createElement("span");span.textContent=q.material_name+" · "+q.quantity+" "+q.unit+" · "+q.work_type+" · ";
+ const requestStatus=document.createElement("span");
+ if(["requested","approved","ordered","delivered","rejected"].includes(q.status))
+  i18n.setText(requestStatus,"materialForms.historyStatus."+q.status);
+ else requestStatus.textContent=String(q.status);
+ span.append(requestStatus);line.append(span);
  const movement=describeRequestProgress(q,progressByRequest.get(q.id));
  if(movement){const note=document.createElement("small");note.textContent=movement;line.append(note);}
 
