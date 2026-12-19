@@ -10,7 +10,7 @@ const productionRef=JSON.parse(await readFile(new URL('../sbuild-config.json',im
 
 const roleSelectors = Object.freeze({
   owner: '#ownerDashboardContents',
-  worker: '#workspace #identity',
+  worker: '#workspace',
   client: '#sbuildCustomerCabinet',
 });
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -124,8 +124,8 @@ export async function runRoleSmoke(browser, raw, storageState) {
         activeRoleVerified=!(await page.locator('#workspace').isVisible()) &&
           !(await page.locator('#ownerDashboardContents').isVisible());
       } else {
-        const text=await page.locator('#identity').textContent();
-        activeRoleVerified=text.includes(fixture.localizedRoleLabel) &&
+        const role=await page.locator('#identity').getAttribute('data-profile-role');
+        activeRoleVerified=role===fixture.role &&
           (fixture.role==='owner'||!(await page.locator('#ownerDashboardContents').isVisible()));
       }
       report.push({role:fixture.role,ok:activeRoleVerified,...(!activeRoleVerified?{reason:'wrong role view'}:{})});

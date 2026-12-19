@@ -46,9 +46,10 @@ test('pinned private acceptance preflight pairs bytes, schema and synthetic role
     });
     const data=await response.json();
     const profile=await fetch(auth+'/rest/v1/fixture_role',{headers:{authorization:'Bearer '+data.access_token}});
-    const {role}=await profile.json();
+    const {role,displayName}=await profile.json();
     document.getElementById('workspace').hidden=role==='client';
-    document.getElementById('identity').textContent=role;
+    document.getElementById('identity').dataset.profileRole=role;
+    document.getElementById('identity').textContent=displayName||role;
     document.getElementById('ownerDashboardContents').hidden=role!=='owner';
     document.getElementById('sbuildCustomerCabinet').hidden=role!=='client';
    };
@@ -68,7 +69,7 @@ test('pinned private acceptance preflight pairs bytes, schema and synthetic role
    expectedManifestSha256:hash(manifestBytes),expectedAppSha256:hash(app),syntheticOnly:true,fixtures,
    schemaEvidence:{gitSha,authOrigin:auth,observedAt:"2026-11-23T10:00:00Z",observations}};
   const seen=[],blocked=[],wrongBody='/* modified asset */';
-  let corrupt=false,redirectToken=false;
+  let corrupt=false,redirectToken=false,wrongWorkerRole=false;
   const jwt=(fixture)=>'eyJhbGciOiJIUzI1NiJ9.'+Buffer.from(JSON.stringify({sub:fixture.userId})).toString('base64url')+'.synthetic';
   server=createServer({key,cert},async(req,res)=>{
    const virtual=req.headers['x-synthetic-origin'];
@@ -94,7 +95,8 @@ test('pinned private acceptance preflight pairs bytes, schema and synthetic role
    if(pathname==='/rest/v1/fixture_role'){
     const fixture=fixtures.find(item=>'Bearer '+jwt(item)===req.headers.authorization);
     assert.ok(fixture);
-    res.end(JSON.stringify({role:fixture.role}));return;
+    res.end(JSON.stringify(wrongWorkerRole&&fixture.role==='worker'
+     ?{role:'foreman',displayName:'worker'}:{role:fixture.role}));return;
    }
    res.writeHead(418);res.end();
   });
@@ -187,11 +189,16 @@ test('pinned private acceptance preflight pairs bytes, schema and synthetic role
   assert.equal(seen.filter(row=>row.method==='POST').length,3);
   assert.ok(!seen.some(row=>row.pathname.includes('notification')||row.pathname.includes('should-not')));
   assert.ok(blocked.includes('/functions/v1/notification')&&blocked.includes('/should-not-be-contacted'));
+  wrongWorkerRole=true;
+  const collision=await preflightPrivateAcceptance(config,base);
+  assert.equal(collision.code,'SYNTHETIC_ROLES_NOT_VERIFIED');
+  assert.deepEqual(collision.roles,[{role:'owner',ok:true},{role:'worker',ok:false}]);
+  wrongWorkerRole=false;
   redirectToken=true;
   const failed=await preflightPrivateAcceptance(config,base);
   assert.equal(failed.code,'SYNTHETIC_ROLES_NOT_VERIFIED');
   assert.deepEqual(failed.roles,[{role:'owner',ok:false}]);
-  assert.equal(seen.filter(row=>row.method==='POST').length,4);
+  assert.equal(seen.filter(row=>row.method==='POST').length,6);
   assert.ok(!seen.some(row=>row.pathname==='/unexpected-redirect'));
  }finally{
   await browser?.close();
