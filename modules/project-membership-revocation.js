@@ -47,7 +47,7 @@ export function mountProjectMembershipRevocation(sb, panel, getScope) {
           : 'Доступ до об’єкта відкликано.')
         : (result.data.length ? '' : 'Учасників для відкликання немає.'));
     } catch {
-      if (guard()) ui.plain(status, 'Не вдалося завантажити учасників.');
+      if (guard()) ui.text(status, 'unavailable');
     }
   }
 

@@ -269,7 +269,7 @@ test('mixed estimate import announces the full rejected count and the same line 
   language.destroy();
 });
 
-test('pending participant list follows the language without reloading or changing selection', async () => {
+test('pending and unavailable participant list follows the language without losing selection', async () => {
   const status = element();
   const { document } = documentFixture([status], () => null);
   const i18n = mountAppLanguage({ document, storage: null });
@@ -307,6 +307,16 @@ test('pending participant list follows the language without reloading or changin
     i18n.setLanguage('en');
     assert.equal(status.textContent, '');
     assert.equal(calls, 1);
+    const unavailable = roster.sync();
+    resolve({ error: Error('synthetic roster unavailable') });
+    await unavailable;
+    assert.equal(status.textContent, 'Could not load participants.');
+    i18n.setLanguage('ru');
+    assert.equal(status.textContent, 'Не удалось загрузить участников.');
+    i18n.setLanguage('uk');
+    assert.equal(status.textContent, 'Не вдалося завантажити учасників.');
+    assert.equal(project.value, 'sample-project');
+    assert.equal(calls, 2);
   } finally {
     if (option === undefined) delete globalThis.Option;
     else globalThis.Option = option;

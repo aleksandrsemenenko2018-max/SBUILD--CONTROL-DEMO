@@ -490,6 +490,7 @@ const translations = Object.freeze({
   'cashProjection.outflow': ["Витрата","Расход","Outflow"],
   'cashProjection.amount': ["Сума, грн","Сумма, грн","Amount, UAH"],
   'cashProjection.add': ["Додати в прогноз","Добавить в прогноз","Add to forecast"],
+  'membershipRoster.unavailable': ['Не вдалося завантажити учасників.', 'Не удалось загрузить участников.', 'Could not load participants.'],
   'membershipRoster.loading': ['Завантажуємо учасників…', 'Загружаем участников…', 'Loading participants…'],
 
   'cashProjection.clear': ["Очистити прогноз","Очистить прогноз","Clear forecast"],
