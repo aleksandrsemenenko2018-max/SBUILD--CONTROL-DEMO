@@ -1,4 +1,7 @@
+import { localizedUi } from './app-language.js';
+
 export function mountErrorJournal({ db, panel, getAdmin }) {
+  const ui = localizedUi(panel.ownerDocument, 'errorJournal');
   const list = panel.querySelector('ul');
   const status = panel.querySelector('[role=status]');
   let revision = 0;
@@ -11,14 +14,14 @@ export function mountErrorJournal({ db, panel, getAdmin }) {
     if (sameOwner && panel.open) return;
     revision++;
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     if (!sameOwner) panel.open = false;
   }
   panel.addEventListener('toggle', async () => {
     const actor = getAdmin();
     const request = ++revision;
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     if (!actor || !panel.open) return;
     const current = () => request === revision && panel.open && actor === getAdmin();
     try {
@@ -30,9 +33,9 @@ export function mountErrorJournal({ db, panel, getAdmin }) {
         item.textContent = [row.occurred_at, row.module, row.error_code].join(' · ');
         list.append(item);
       }
-      if (!data.length) status.textContent = 'Журнал порожній.';
+      if (!data.length) ui.text(status, 'empty');
     } catch {
-      if (current()) status.textContent = 'Журнал недоступний.';
+      if (current()) ui.text(status, 'unavailable');
     }
   });
   return { sync };

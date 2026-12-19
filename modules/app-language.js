@@ -6,6 +6,9 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'errorJournal.title': ['Журнал помилок','Журнал ошибок','Error log'],
+  'errorJournal.empty': ['Журнал порожній.','Журнал пуст.','The error log is empty.'],
+  'errorJournal.unavailable': ['Журнал недоступний.','Журнал недоступен.','The error log is unavailable.'],
   'estimateVersion.workLinkLoading': ["Шукаємо відповідні затверджені позиції…","Ищем подходящие утверждённые позиции…","Finding matching approved items…"],
   'estimateVersion.workLinkUnavailable': ["Не вдалося прочитати склад погодженої версії.","Не удалось прочитать состав согласованной версии.","Could not read the items in the approved version."],
   'estimateVersion.workLinkVersion': ["Збережена версія {count}. Зіставлення не створює нових лімітів і не переносить ставки.","Сохранённая версия {count}. Сопоставление не создаёт новых лимитов и не переносит ставки.","Saved version {count}. Matching does not create new limits or transfer rates."],
