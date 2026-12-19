@@ -6,6 +6,13 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'clientPhotoSelect.title': ["Фото для звіту","Фото для отчёта","Report photos"],
+  'clientPhotoSelect.instruction': ["Перегляньте фото й позначте ті, які можна показати замовнику.","Просмотрите фото и отметьте те, которые можно показать заказчику.","Preview the photos and select those that may be shown to the customer."],
+  'clientPhotoSelect.preview': ["Переглянути фото · {name}","Просмотреть фото · {name}","Preview photo · {name}"],
+  'clientPhotoSelect.include': ["Додати фото до звіту · {name}","Добавить фото в отчёт · {name}","Include photo in report · {name}"],
+  'clientPhotoSelect.loading': ["Завантаження…","Загрузка…","Loading…"],
+  'clientPhotoSelect.unavailable': ["Не вдалося завантажити фото.","Не удалось загрузить фото.","Could not load the photo."],
+  'clientPhotoSelect.listUnavailable': ["Звіт сформовано, але фотографії недоступні.","Отчёт сформирован, но фотографии недоступны.","The report was generated, but photos are unavailable."],
   'serviceVisitRates.quoteHistoryLoading': ["Завантаження кошторисів…","Загрузка смет…","Loading quotes…"],
   'serviceVisitRates.quoteHistoryEmpty': ["Для цього виїзду кошторисів ще немає.","Для этого выезда смет пока нет.","No quotes for this visit yet."],
   'serviceVisitRates.quoteHistoryUnavailable': ["Кошториси виїзду недоступні.","Сметы выезда недоступны.","Quotes for this visit are unavailable."],

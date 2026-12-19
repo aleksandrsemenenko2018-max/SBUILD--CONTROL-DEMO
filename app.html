@@ -4235,19 +4235,21 @@ function addClientPhoto(photo,work,caption,version){
  const message=document.createElement("span");
  const label=document.createElement("label");
  const include=document.createElement("input");
- const text=work.description+" · "+caption;
+ const photoLabel=()=>({name:work.description+" · "+(clientPhotoCaption(photo.stage,i18n.language)??caption)});
  preview.type="button";
- preview.textContent="Переглянути фото · "+text;
+ i18n.setText(preview,"clientPhotoSelect.preview",photoLabel);
  label.hidden=true;
  include.type="checkbox";
  include.disabled=true;
- label.append(include," Додати фото до звіту · "+text);
+ const includeText=document.createElement("span");
+ i18n.setText(includeText,"clientPhotoSelect.include",photoLabel);
+ label.append(include," ",includeText);
  row.append(preview,message,label);
  clientPhotos.append(row);
 
  preview.onclick=async()=>{
   preview.disabled=true;
-  message.textContent="Завантаження…";
+  i18n.setText(message,"clientPhotoSelect.loading");
   try{
    const image=await clientPhotoImage(photo.storage_path);
    if(version!==clientVersion)return;
@@ -4258,7 +4260,7 @@ function addClientPhoto(photo,work,caption,version){
    img.alt=caption;
    img.style.cssText="display:block;max-width:min(100%,420px);margin:8px 0";
    row.insertBefore(img,label);
-   message.textContent="";
+   i18n.setPlainText(message,"");
    include.onchange=()=>{
     const previous=selectedPhotos.get(work.id)||[];
     const next=include.checked?[...previous,{src,caption,stage:photo.stage}]:previous.filter(x=>x.src!==src);
@@ -4270,7 +4272,10 @@ function addClientPhoto(photo,work,caption,version){
    label.hidden=false;
    preview.hidden=true;
   }catch(error){
-   if(version===clientVersion)message.textContent=error.message||"Не вдалося завантажити фото.";
+   if(version===clientVersion){
+    if(error.message)i18n.setPlainText(message,error.message);
+    else i18n.setText(message,"clientPhotoSelect.unavailable");
+   }
   }finally{preview.disabled=false}
  };
 }
@@ -4509,15 +4514,15 @@ clientBuild.onclick=async()=>{
   const photos=candidates.filter(photo=>included.has(published?photo.operation_id:photo.report_id)&&canAttachClientPhoto(pid,photo));
   if(!photos.length)return;
   const heading=document.createElement("h4");
-  heading.textContent="Фото для звіту";
+  i18n.setText(heading,"clientPhotoSelect.title");
   const instruction=document.createElement("p");
-  instruction.textContent="Перегляньте фото й позначте ті, які можна показати замовнику.";
+  i18n.setText(instruction,"clientPhotoSelect.instruction");
   clientPhotos.append(heading,instruction);
   for(const photo of photos)addClientPhoto(photo,included.get(published?photo.operation_id:photo.report_id),clientPhotoCaption(photo.stage),version);
  }catch(error){
   if(version===clientVersion){
-   i18n.setPlainText(clientStatus,clientReport?
-    "Звіт сформовано, але фотографії недоступні.":(error.message||"Не вдалося сформувати звіт."));
+   if(clientReport)i18n.setText(clientStatus,"clientPhotoSelect.listUnavailable");
+   else i18n.setPlainText(clientStatus,error.message||"Не вдалося сформувати звіт.");
    if(reversed&&document.activeElement===clientBuild)endField.focus();
   }
  }finally{clientBuild.disabled=false}
