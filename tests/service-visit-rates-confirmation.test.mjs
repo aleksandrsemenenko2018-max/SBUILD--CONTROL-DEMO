@@ -192,3 +192,51 @@ test('an unverified recognition read must not appear ready to prepare', async ()
     globalThis.Option = previousOption;
   }
 });
+
+test('a scheduled quote stays read-only until its acceptance lookup is confirmed', async () => {
+  const fixture = fixturePanel();
+  const form = fixture.panel.querySelector('[data-service-quote-form]');
+  const visit = { id: 'visit-a', status: 'scheduled', scheduled_on: '2026-12-18', title: 'Fixture' };
+  const quote = { id: 'quote-a', revision: 1, currency: 'UAH', worker_minor: '26000', client_minor: '44000' };
+  let acceptances = null;
+  let mutations = 0;
+  const db = {
+    from(table) {
+      const rows = { sbuild_service_rate_versions: [], sbuild_service_visits: [visit],
+        sbuild_service_visit_quotes: [quote], sbuild_service_visit_quote_acceptances: acceptances };
+      return { select() { return this; }, eq() { return this; }, order() { return this; },
+        then(resolve, reject) { return Promise.resolve({ data: rows[table] }).then(resolve, reject); } };
+    },
+    async rpc() { mutations++; throw Error('Unexpected write'); }
+  };
+  const previousDocument = globalThis.document;
+  const previousOption = globalThis.Option;
+  globalThis.document = fixture.panel.ownerDocument;
+  globalThis.Option = function Option(text, value) { Object.assign(this, { text, value }); };
+  try {
+    const controller = mountServiceVisitRates({ sb: db, panel: fixture.panel });
+    await controller.setScope({ actor: 'owner', projectId: 'project-a', enabled: true, profile: { active: true, role: 'owner' } });
+    fixture.panel.open = true;
+    await controller.refresh();
+    fixture.visit.value = visit.id;
+    await controller.refresh();
+    assert.equal(form.hidden, true);
+    assert.equal(fixture.history.children.length, 0);
+    assert.equal(fixture.status.textContent, 'Кошториси виїзду недоступні.');
+
+    acceptances = [];
+    await controller.refresh();
+    assert.equal(form.hidden, false);
+    assert.equal(fixture.history.children[0].children[2].textContent, 'Погодити останній кошторис');
+
+    acceptances = [{ quote_id: quote.id }];
+    await controller.refresh();
+    assert.equal(form.hidden, true);
+    assert.match(fixture.history.children[0].children[0].textContent, /Погоджено$/u);
+    assert.equal(fixture.history.children[0].children.length, 1);
+    assert.equal(mutations, 0);
+  } finally {
+    globalThis.document = previousDocument;
+    globalThis.Option = previousOption;
+  }
+});

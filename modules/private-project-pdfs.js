@@ -166,7 +166,9 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen, localInpu
       return;
     }
     if (previous && previous.actor !== next.actor) attempts.clear();
-    const expected = { actor:next.actor,role:next.role,projectId:next.projectId,rooms:eligibleRooms(next), cursor:null, loading:false };
+    const sameUploadScope = previous?.actor === next.actor && previous.projectId === next.projectId && previous.role === next.role;
+    const expected = { actor:next.actor,role:next.role,projectId:next.projectId,rooms:eligibleRooms(next), cursor:null, loading:false,
+      uploadScope: sameUploadScope ? previous.uploadScope : {} };
     context = expected;
     const previousRoom = previous?.actor === next.actor && previous.projectId === next.projectId ? room.value : '';
     if (!previous || previous.actor !== next.actor || previous.projectId !== next.projectId) picker.value = title.value = '';
@@ -307,7 +309,8 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen, localInpu
       ui.text(status,'input');
       return;
     }
-    const stillSelected = () => current(expected,chosenRoom,true) && picker.files[0] === file
+    const stillSelected = () => context?.uploadScope === expected.uploadScope &&
+      current(context,chosenRoom,true) && picker.files[0] === file
       && (room.value || null) === chosenRoom && title.value.trim() === cleanTitle;
     let blob;
     try { blob = await verifiedPdf(file); } catch {
@@ -318,7 +321,7 @@ export function mountPrivateProjectPdfs({ sb, panel, getScope, onOpen, localInpu
     const path = expected.projectId + '/' + (chosenRoom || 'project') + '/' + crypto.randomUUID() + '.pdf';
     const attempt = { roomId:chosenRoom,title:cleanTitle,path,blob,uploaded:false,busy:false };
     attempts.set(key(expected),attempt);
-    await send(expected,attempt);
+    await send(context,attempt);
   };
 
   retry.onclick = () => {

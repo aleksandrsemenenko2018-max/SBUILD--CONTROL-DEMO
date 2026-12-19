@@ -144,8 +144,12 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
         sb.from('sbuild_service_visit_quote_acceptances').select('quote_id').eq('visit_id', selection.id)
       ]);
       if (version !== quoteGeneration) return;
-      if (quotes.error || accepted.error) throw Error('Quote history unavailable');
-      const acceptedId = accepted.data?.[0]?.quote_id;
+      if (quotes.error || accepted.error || !Array.isArray(quotes.data) || !Array.isArray(accepted.data) ||
+          accepted.data.length > 1 || (accepted.data.length &&
+            (!accepted.data[0]?.quote_id || !quotes.data.some(quote => quote.id === accepted.data[0].quote_id)))) {
+        throw Error('Quote history unavailable');
+      }
+      const acceptedId = accepted.data[0]?.quote_id;
       const editable = !acceptedId && selection.status === 'scheduled';
       quoteForm.hidden = !editable;
       for (const [index, quote] of (quotes.data ?? []).entries()) {
