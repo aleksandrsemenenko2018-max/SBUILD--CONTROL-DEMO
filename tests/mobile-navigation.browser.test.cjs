@@ -201,6 +201,57 @@ test(`${device} project navigation isolates contacts and questions across 15 pro
 
 }
 
+test('320px long project title keeps More and Back actionable', async t => {
+  const browser = await launchBrowser();
+  let activeContext;
+  t.after(async () => {
+    try { await activeContext?.close(); }
+    finally { await browser.close(); }
+  });
+  const title = 'Реконструкція багатофункціонального житлового комплексу з підземним паркінгом та технічними приміщеннями';
+  const { context, page, assertClean } = await openPage(browser, request => {
+    if (request.method === 'GET' && request.pathname === '/rest/v1/sbuild_projects') {
+      return { json: [{ ...projects[0], name: title }] };
+    }
+    return mockSupabase(request);
+  }, {
+    ...devices['Pixel 7'],
+    viewport: { width: 320, height: 640 },
+    screen: { width: 320, height: 640 },
+  });
+  activeContext = context;
+  await openProjects(page);
+  const projectsScreen = page.locator('#projects');
+  const cardName = projectsScreen.locator('#projectList article').getByText(title, { exact: true });
+  await cardName.waitFor({ state: 'visible' });
+  const tile = projectsScreen.locator('#sbuildObjectNav .sbuild-object-tile').filter({ hasText: title });
+  await tile.tap();
+  await projectsScreen.locator('#sbuildObjectPanel').waitFor({ state: 'visible' });
+
+  const assertNoHorizontalScroll = async () => {
+    const {viewport, width, offset} = await page.evaluate(() => ({
+      viewport: innerWidth,
+      width: document.scrollingElement.scrollWidth,
+      offset: scrollX,
+    }));
+    assert.equal(viewport, 320);
+    assert.ok(width <= viewport + 1, 'the document fits the narrow touch viewport');
+    assert.equal(offset, 0);
+  };
+  await assertNoHorizontalScroll();
+  await page.locator('#workspace > nav #navMenu').tap();
+  const more = page.locator('#navMore');
+  await more.waitFor({ state: 'visible' });
+  await more.locator('[data-tab="drawings"]').tap();
+  await page.locator('#drawings').waitFor({ state: 'visible' });
+  await more.waitFor({ state: 'hidden' });
+  await page.locator('#sectionBack').tap();
+  await projectsScreen.waitFor({ state: 'visible' });
+  await cardName.waitFor({ state: 'visible' });
+  await assertNoHorizontalScroll();
+  assertClean();
+});
+
 test('mock Telegram reply moves a sent question into the archive without a resend action', async () => {
   const question = { ...questions[0], id: '00000000-0000-4000-8000-000000009341', status: 'draft' };
   const reply = {
