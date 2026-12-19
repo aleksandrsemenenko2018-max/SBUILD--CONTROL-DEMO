@@ -3144,8 +3144,14 @@ sbuildCompactDepartmentNavigation();
 
 (function(){
 const e=id=>document.getElementById(id),m=e("matStatus");
-const writeMaterialStatus=text=>i18n.setPlainText(m,text);
-const translateMaterialStatus=key=>i18n.setText(m,"materialForms."+key);
+const writeMaterialStatus=(text,readFailure=false)=>{
+ writeMaterialStatus.readFailure=readFailure;
+ i18n.setPlainText(m,text);
+};
+const translateMaterialStatus=key=>{
+ writeMaterialStatus.readFailure=false;
+ i18n.setText(m,"materialForms."+key);
+};
 const fill=(id,rows,placeholder)=>{const x=e(id),old=x.value;x.replaceChildren();if(placeholder){
  const option=new Option(placeholder,"");
  const key={matZone:"chooseZone",matDest:"destinationEmpty",matMoveRequest:"noRequest"}[id];
@@ -3314,9 +3320,10 @@ async function load(refreshCustodyPanel=true){
   e("matExpenses").replaceChildren();
   e("matExpenses").classList.add("hidden");
   if(canReadExpenses)renderMaterialExpenseRows(expenses,pid,actor);
-  writeMaterialStatus(bad.error.message);
+  writeMaterialStatus(bad.error.message,bad===r&&profile?.role==='worker');
   return;
  }
+ if(writeMaterialStatus.readFailure)writeMaterialStatus("");
  displayedProject=pid;
  inventoryHistory.sync();
  projectGuidance.sync();
