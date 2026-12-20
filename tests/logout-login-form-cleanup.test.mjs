@@ -6,12 +6,13 @@ async function verifyLogoutClearsLoginForm(app,assert){
  const marker='$("logout").onclick=',start=app.indexOf(marker);
  const end=app.indexOf('const sectionTabs=',start);
  assert.ok(start>=0&&end>start);
- const nodes={logout:{},email:{value:'qa-only@example.invalid'},password:{value:'synthetic-only'}};
+ const nodes={logout:{},email:{value:'qa-only@example.invalid'},password:{value:'synthetic-only'},
+   approvalList:{replaceChildren(){}}};
  const notices=[];
  let resolveLogout;
  const pending=new Promise(resolve=>{resolveLogout=resolve;});
  new Function('$','sb','refresh',`
-   let authEpoch=0;
+   let authEpoch=0, approvalListRequest=0;
    ${app.slice(start,end)}
  `)(id=>nodes[id],{auth:{signOut:()=>pending}},async()=>{notices.push('refresh');});
  const result=nodes.logout.onclick();
