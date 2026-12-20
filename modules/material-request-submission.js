@@ -32,6 +32,9 @@ export function createMaterialRequestSubmission(db) {
         return;
       }
     }
+    if (ambiguousStatuses.has(result.status) || (retryId && result.error.code === '23505')) {
+      throw { ...result.error, materialRequestUnconfirmed: true };
+    }
     throw result.error;
   };
 }

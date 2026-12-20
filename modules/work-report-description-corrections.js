@@ -1,5 +1,6 @@
 import { explainQuantityImpact } from './report-correction-impact.js';
-const statuses = { proposed: 'На розгляді', accepted: 'Погоджено', returned: 'Повернуто' };
+import { localizedUi } from './app-language.js';
+const statuses = { proposed: 'На розгляді', accepted: 'Погоджено' };
 
 export function mountReportDescriptionCorrections(db, row, report, permissions) {
   return mountCorrections(db, row, report, permissions);
@@ -11,6 +12,7 @@ export function mountReportQuantityCorrections(db, row, report, permissions) {
 
 function mountCorrections(db, row, report, permissions, quantity = false) {
   const keyName = quantity ? 'quantity' : 'description';
+  const ui = localizedUi(row.ownerDocument, 'reportCorrection');
   function element(tag, text = '') {
     const node = row.ownerDocument.createElement(tag);
     node.textContent = text;
@@ -54,7 +56,9 @@ function mountCorrections(db, row, report, permissions, quantity = false) {
       if (error || !Array.isArray(data)) throw error || new Error();
       for (const correction of data) {
         const card = element('article');
-        card.append(element('strong', statuses[correction.status]),
+        const badge = element('strong', statuses[correction.status]);
+        if (correction.status === 'returned') ui.text(badge, 'returned');
+        card.append(badge,
           element('p', quantity ? 'Початковий обсяг: ' + correction.original_quantity + ' ' + correction.source_unit : 'Початковий опис: ' + correction.original_description),
           element('p', quantity ? 'Запропонований обсяг: ' + correction.replacement_quantity + ' ' + correction.source_unit : 'Запропонований опис: ' + correction.replacement_description),
           element('p', 'Підстава: ' + correction.reason));

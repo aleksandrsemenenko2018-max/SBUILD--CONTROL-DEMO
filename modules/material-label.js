@@ -31,6 +31,11 @@ export function identifyMaterialLabel(source) {
       if (!matches.has(id)) matches.set(id, { id, text: line });
     }
   }
+  // A wrapped variant label is not sufficient for recognition, but it
+  // can rule out treating a conflicting standard-package barcode as certain.
+  const wrappedFinish = lines.some((line, index) => lines[index + 1] === 'FINISH' &&
+    (line === 'KNAUF ROTBAND' || (line === 'ROTBAND' && lines[index - 1] === 'KNAUF')));
+  if (wrappedFinish && matches.has('rotband')) return { state: 'ambiguous' };
   if (matches.size !== 1) return { state: matches.size ? 'ambiguous' : 'unknown' };
   const [match] = matches.values();
   const product = catalog.get(match.id);

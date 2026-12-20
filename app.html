@@ -3506,7 +3506,10 @@ e("matRequestForm").onsubmit=async ev=>{
   }else translateMaterialStatus("requestCreatedDraftKept");
   void load().catch(error=>{if(current())writeMaterialStatus(error.message)});
  }catch(error){
-  if(current())writeMaterialStatus(error.message);
+  if(current()){
+   if(error?.materialRequestUnconfirmed===true)translateMaterialStatus("requestUnconfirmed");
+   else writeMaterialStatus(error.message);
+  }
  }finally{
   pendingMaterialRequests.delete(key);
   if(actor===user?.id&&epoch===authEpoch&&displayedProject===project&&project===e("matProject").value)button.disabled=false;

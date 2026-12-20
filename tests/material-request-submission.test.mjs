@@ -41,22 +41,22 @@ test('lost material request reply reserves an ID until that exact row is confirm
     work_type:'Finish', material_name:'Mortar', unit:'kg', quantity:4.25, status:'requested' };
   const scope = { epoch:1, role:'worker', isCurrent:() => true };
 
-  await assert.rejects(submit(payload, scope), { message:'lost reply' });
+  await assert.rejects(submit(payload, scope), { message:'lost reply',materialRequestUnconfirmed:true });
   const original = posted[0];
   assert.equal(rows.size, 1);
 
   hide = true;
-  await assert.rejects(submit(payload, scope), { code:'23505' });
+  await assert.rejects(submit(payload, scope), { code:'23505',materialRequestUnconfirmed:true });
   hide = false;
   mismatch = true;
-  await assert.rejects(submit(payload, scope), { code:'23505' });
+  await assert.rejects(submit(payload, scope), { code:'23505',materialRequestUnconfirmed:true });
   mismatch = false;
   await submit(payload, scope);
   assert.deepEqual(posted, [original, original, original, original]);
   assert.equal(rows.size, 1);
   assert.deepEqual(reads, Array(3).fill({ id:original, project_id:'project-a', requested_by:'worker-a' }));
 
-  await assert.rejects(submit(payload, scope), { message:'lost reply' });
+  await assert.rejects(submit(payload, scope), { message:'lost reply',materialRequestUnconfirmed:true });
   const newRequest = posted.at(-1);
   assert.notEqual(newRequest, original);
   drop = false;
@@ -68,7 +68,7 @@ test('lost material request reply reserves an ID until that exact row is confirm
   assert.equal(rows.size, 3);
 
   drop = true;
-  await assert.rejects(submit(payload, scope), { message:'lost reply' });
+  await assert.rejects(submit(payload, scope), { message:'lost reply',materialRequestUnconfirmed:true });
   const workerRequest = posted.at(-1);
   drop = false;
   await submit(payload, { ...scope, role:'foreman' });
@@ -103,9 +103,20 @@ test('explicit retry after a gateway timeout confirms the original material requ
   const payload = { project_id:'project-a', zone_id:'room-a', requested_by:'worker-a',
     work_type:'Finish', material_name:'Mortar', unit:'kg', quantity:4.25, status:'requested' };
   const scope = { epoch:1, role:'worker', isCurrent:() => true };
-  await assert.rejects(submit(payload, scope), { message:'gateway timeout' });
+  await assert.rejects(submit(payload, scope), { message:'gateway timeout',materialRequestUnconfirmed:true });
   assert.equal(sent.length, 1);
   await submit(payload, scope);
   assert.equal(sent[1], sent[0]);
   assert.equal(rows.size, 1);
+});
+
+test('a definite material request rejection does not get an unconfirmed retry status',async()=>{
+ const posted=[],payload={project_id:'project-a',requested_by:'worker-a'};
+ const submit=createMaterialRequestSubmission({from:()=>({async insert(row){
+  posted.push(row.id);return posted.length===1 ? {status:400,error:{message:'Invalid'}} : {status:201};
+ }})});
+ const scope={epoch:1,role:'worker',isCurrent:()=>true};
+ await assert.rejects(submit(payload,scope),error=>error.message==='Invalid'&&!error.materialRequestUnconfirmed);
+ await submit(payload,scope);
+ assert.notEqual(posted[0],posted[1]);
 });
