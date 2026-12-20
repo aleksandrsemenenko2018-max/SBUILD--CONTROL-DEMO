@@ -1,5 +1,16 @@
 import { localizedUi } from './app-language.js';
 
+const historyLimit = 100;
+const cursorDate = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/u;
+const cursorId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
+
+function historyCursor(row) {
+  if (typeof row?.proposed_at !== 'string' || !cursorDate.test(row.proposed_at) ||
+      !Number.isFinite(Date.parse(row.proposed_at)) ||
+      typeof row.id !== 'string' || !cursorId.test(row.id)) return null;
+  return { time: row.proposed_at, id: row.id };
+}
+
 export function mountQualityDeviations({ sb, host, checklist, mayPropose, manager, actor, isCurrent }) {
   const doc = host.ownerDocument;
   const ui = localizedUi(doc, 'checklistUi');
@@ -24,10 +35,15 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
   ui.text(send, 'propose');
   proposal.append(label, send);
   proposal.hidden = !mayPropose;
-  panel.append(summary, list, proposal, status);
+  const older = doc.createElement('button');
+  older.type = 'button';
+  older.hidden = true;
+  ui.text(older, 'deviationOlder');
+  panel.append(summary, list, proposal, status, older);
   host.append(panel);
   let generation = 0;
-  let pending;
+  let pending, cursor, pageRequest;
+  const seenHistoryIds = new Set();
   const decisionDrafts = new Map();
   const current = request => generation === request && panel.open && panel.isConnected && isCurrent();
 
@@ -50,17 +66,37 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
     } finally { button.disabled = false; }
   }
 
-  async function load() {
-    const request = ++generation;
-    list.replaceChildren();
-    ui.clear(status);
-    if (!current(request)) return;
+  async function load(append = false) {
+    const request = append ? generation : ++generation;
+    if (!append) {
+      cursor = pageRequest = null;
+      older.hidden = true;
+      older.disabled = false;
+      seenHistoryIds.clear();
+      list.replaceChildren();
+      ui.clear(status);
+    }
+    if (!current(request) || (append && (!cursor || pageRequest))) return;
+    const before = append ? cursor : null;
+    const page = {};
+    pageRequest = page;
+    older.disabled = true;
     try {
-      const { data, error } = await sb.from('sbuild_quality_deviation_history').select('*')
-        .eq('checklist_id', checklist.id).limit(100);
-      if (!current(request)) return;
-      if (error || !Array.isArray(data)) throw new Error();
-      for (const row of data) {
+      let query = sb.from('sbuild_quality_deviation_history').select('*').eq('checklist_id', checklist.id)
+        .order('proposed_at', { ascending: false }).order('id', { ascending: false });
+      if (before) {
+        const stamp = '"' + before.time + '"';
+        query = query.or('proposed_at.lt.' + stamp + ',and(proposed_at.eq.' + stamp + ',id.lt.' + before.id + ')');
+      }
+      const { data, error } = await query.limit(historyLimit + 1);
+      if (!current(request) || pageRequest !== page) return;
+      if (error || !Array.isArray(data) || data.length > historyLimit + 1) throw new Error();
+      const hasMore = data.length > historyLimit;
+      const next = hasMore ? historyCursor(data[historyLimit - 1]) : null;
+      if (hasMore && (!next || (before && next.id === before.id))) throw new Error();
+      for (const row of data.slice(0, historyLimit)) {
+        if (seenHistoryIds.has(row.id)) continue;
+        seenHistoryIds.add(row.id);
         const item = doc.createElement('li');
         const line = doc.createElement('span');
         line.style.whiteSpace = 'pre-wrap';
@@ -91,13 +127,22 @@ export function mountQualityDeviations({ sb, host, checklist, mayPropose, manage
         }
         list.append(item);
       }
-      if (!data.length) ui.text(status, 'deviationEmpty');
+      cursor = next;
+      older.hidden = !cursor;
+      if (!data.length && !append) ui.text(status, 'deviationEmpty');
+      else ui.clear(status);
     } catch {
-      if (current(request)) ui.text(status, 'deviationUnavailable');
+      if (current(request) && pageRequest === page) ui.text(status, append ? 'deviationOlderUnavailable' : 'deviationUnavailable');
+    } finally {
+      if (pageRequest === page) {
+        pageRequest = null;
+        older.disabled = false;
+      }
     }
   }
 
-  panel.addEventListener('toggle', load);
+  older.onclick = () => load(true);
+  panel.addEventListener('toggle', () => load());
   proposal.onsubmit = async event => {
     event.preventDefault();
     const request = generation;

@@ -156,6 +156,8 @@ const translations = Object.freeze({
   'checklistUi.returnDeviation': ["Повернути відхилення","Вернуть отклонение","Return deviation"],
   'checklistUi.deviationEmpty': ["Заявлених відхилень немає.","Заявленных отклонений нет.","No reported deviations."],
   'checklistUi.deviationUnavailable': ["Історія відхилень недоступна.","История отклонений недоступна.","Deviation history is unavailable."],
+  'checklistUi.deviationOlder': ["Показати старіші відхилення","Показать более ранние отклонения","Show older deviations"],
+  'checklistUi.deviationOlderUnavailable': ["Старіші відхилення недоступні. Спробуйте ще раз.","Ранние отклонения недоступны. Попробуйте снова.","Older deviations are unavailable. Try again."],
   'checklistUi.deviationFailed': ["Подання не підтверджено. Повторіть ті самі дані.","Отправка не подтверждена. Повторите те же данные.","Submission not confirmed. Retry with the same details."],
   'qualityDefects.section': ["Дефекти та повторне приймання","Дефекты и повторная приёмка","Defects and reinspection"],
   'qualityDefects.guidance': ["Рекомендації за матеріалом та ознакою","Рекомендации по материалу и признаку","Guidance by material and symptom"],

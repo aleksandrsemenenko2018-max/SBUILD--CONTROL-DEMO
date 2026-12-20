@@ -22,7 +22,7 @@ test('manager return preserves a multiline reason on refusal and same-checklist 
       assert.equal(name, 'sbuild_quality_deviation_history');
       return { select: () => ({ eq: (key, id) => {
         assert.equal(key, 'checklist_id'); ids.push(id);
-        return { limit: async () => readFails ? { error: Error('unavailable') } : {
+        return { order(){ return this; }, limit: async () => readFails ? { error: Error('unavailable') } : {
           data: [
             { id: 'd1', proposed_by: 'other', status: accepted ? 'returned' : 'proposed', reason: accepted ? calls.at(-1).p_reason : '' },
             { id: 'd2', proposed_by: 'other', status: 'proposed' },

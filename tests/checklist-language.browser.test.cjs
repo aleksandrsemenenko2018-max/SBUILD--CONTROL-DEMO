@@ -35,7 +35,7 @@ test('checklists and deviations translate without changing the ordered controls 
      items:[{done:false,text:'Основа QA'},{done:false,text:'Покриття QA'}]}]};
     const qualityById=new Map([['r',{status:'submitted',worker_id:'w',description:'Робота QA'}]]);
     window.calls=[];
-    const sb={from(name){window.calls.push(name);return {select(){return this},eq(){return this},
+    const sb={from(name){window.calls.push(name);return {select(){return this},eq(){return this},order(){return this},
      async limit(){return {data:[{id:'d',status:'proposed',description:'Відхилення QA',proposed_by:'w'}],error:null};},
      update(){throw Error('Unexpected write');}};},async rpc(){throw Error('Unexpected write');}};
    `+block);
