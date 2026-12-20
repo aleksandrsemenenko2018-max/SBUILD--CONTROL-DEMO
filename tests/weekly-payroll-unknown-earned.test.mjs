@@ -49,9 +49,10 @@ test('weekly earnings distinguish all rates missing from confirmed zero and a kn
     await panel.querySelector('#weeklyFinanceRefresh').events.get('click')();
     const actual=panel.querySelector('#weeklyFinanceTable').children[0].tBodies[0].rows;
     assert.equal(actual[0].cells[2].textContent,'—');
-    assert.match(actual[1].cells[2].textContent,/^0,00\s+грн$/u);
-    assert.match(actual[2].cells[2].textContent,/^9,00\s+грн$/u);
-    assert.match(actual[2].cells[3].textContent,/^2,00\s+грн$/u);
+    const uah = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
+    assert.equal(actual[1].cells[2].textContent,uah.format(0));
+    assert.equal(actual[2].cells[2].textContent,uah.format(9));
+    assert.equal(actual[2].cells[3].textContent,uah.format(2));
     assert.deepEqual(requests,[{name:'sbuild_weekly_payout_summary',params:{p_project_id:'A',p_week_start:'2026-11-23'}}]);
   } finally { globalThis.document=oldDocument; globalThis.Option=oldOption; globalThis.Node=oldNode; }
 });
