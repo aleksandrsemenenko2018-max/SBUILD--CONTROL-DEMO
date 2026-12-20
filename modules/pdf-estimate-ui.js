@@ -379,7 +379,7 @@ for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCu
       doc.title = audience === 'worker' ? 'Кошторис виконавця' : 'Кошторис замовника';
       const style = doc.createElement('style');
       style.textContent = 'body{font:14px system-ui;padding:1rem}table{border-collapse:collapse;width:100%}td,th{border:1px solid #777;padding:.4rem;text-align:left}tr{break-inside:avoid}@media print{button{display:none}}';
-      if (audience === 'customer') style.textContent += 'h2{break-after:avoid}th,td{overflow-wrap:anywhere}';
+      if (audience === 'customer') style.textContent += 'h2{break-after:avoid}th,td{overflow-wrap:anywhere}@media print{thead{display:table-header-group}tbody[data-estimate-print-section-tail]{break-inside:avoid;page-break-inside:avoid}}';
       doc.head.append(style);
       const title = doc.createElement('h1');
       title.textContent = doc.title;
@@ -387,10 +387,13 @@ for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCu
       print.textContent = 'Друкувати / зберегти PDF';
       print.onclick = () => preview.print();
       const table = doc.createElement('table');
+      const customerHead = presentation ? table.createTHead() : null;
+      const customerBody = presentation ? table.createTBody() : null;
       for (const [rowIndex, values] of estimateRows(estimate).entries()) {
-        const row = table.insertRow();
+        const row = (rowIndex ? customerBody ?? table : customerHead ?? table).insertRow();
         for (const value of values) {
           const cell = doc.createElement(rowIndex ? 'td' : 'th');
+          if (customerHead && !rowIndex) cell.scope = 'col';
           cell.textContent = value ?? '';
           row.append(cell);
         }

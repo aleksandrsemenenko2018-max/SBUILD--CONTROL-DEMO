@@ -73,16 +73,19 @@ export function renderEstimatePresentation(doc, presentation) {
       head.append(th);
     }
     const body = table.createTBody();
-    for (const values of section.rows) {
-      const row = body.insertRow();
+    const tail = section.note && section.rows.length ? table.createTBody() : null;
+    if (tail) tail.setAttribute('data-estimate-print-section-tail','');
+    for (const [index, values] of section.rows.entries()) {
+      const host = tail && index === section.rows.length - 1 ? tail : body;
+      const row = host.insertRow();
       for (const value of values) row.insertCell().textContent = value;
     }
-    block.append(heading,table);
-    if (section.note) {
-      const note = doc.createElement('p');
+    if (tail) {
+      const note = tail.insertRow().insertCell();
+      note.colSpan = section.header.length;
       note.textContent = section.note.filter(value => value !== '').join(' · ');
-      block.append(note);
     }
+    block.append(heading,table);
     fragment.append(block);
   }
   return fragment;

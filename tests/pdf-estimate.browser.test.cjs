@@ -969,3 +969,60 @@ test('a reference-only replacement PDF shows its source page without changing th
     flow.assertClean();
   } finally { await flow.context.close(); await browser.close(); }
 });
+
+test('customer estimate PDF repeats table headings and keeps the subtotal with the last item across pages', {
+  skip: process.env.BROWSER_TEST_INSPECT_PDF !== '1', timeout: 60000,
+}, async () => {
+  const {spawnSync} = require('node:child_process');
+  const browser = await launchBrowser();
+  let flow;
+  try {
+    flow = await openPage(browser, () => undefined);
+    const {page} = flow;
+    await openPdfComponent(page);
+    const ids = Array.from({length: 80}, (_, i) => 'ITEM' + String(i + 1).padStart(3, '0'));
+    const names = ids.map(id => id + ' Підготовка поверхні в зоні з довгою назвою та перевірка перед початком опоряджувальних робіт');
+    const csv = ['Позиція;Одиниця;Обсяг;Тип', ...names.map(name => name + ';м²;2;Робота'),
+      'UNAPPROVEDROW;м²;2;Робота'].join('\n');
+    await page.locator('#estimateCsvFile').setInputFiles({name:'synthetic-print.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+    await page.locator('#readEstimateCsv').click();
+    await page.locator('#pdfEstimateStatus').filter({hasText:'Імпортовано позицій: 81'}).waitFor();
+    await page.locator('#pdfEstimateRows > tr').evaluateAll(rows => {
+      for (const row of rows.slice(0, -1)) {
+        for (const [field, value] of [['виконавця','987654321'], ['замовника','13']]) {
+          const input = row.querySelector('input[aria-label^="Розцінка ' + field + '"]');
+          input.value = value;
+          input.dispatchEvent(new Event('input', {bubbles:true}));
+        }
+        row.querySelector('input[type="checkbox"]').click();
+      }
+    });
+    const [preview] = await Promise.all([
+      page.waitForEvent('popup'), page.locator('#printPdfCustomerEstimate').click(),
+    ]);
+    await preview.getByRole('heading', {name:'Кошторис замовника'}).waitFor();
+    const pdf = await preview.pdf({format:'A4', printBackground:true});
+    const extracted = spawnSync('pdftotext', ['-layout', '-', '-'], {input:pdf, encoding:'utf8', timeout:10000});
+    assert.ifError(extracted.error);
+    assert.equal(extracted.status, 0, extracted.stderr);
+    const pages = extracted.stdout.split('\f').filter(text => text.trim());
+    assert.ok(pages.length > 1, 'Expected a multipage PDF');
+    const rowPattern = /\bITEM\d{3}\b/g;
+    assert.deepEqual(pages.flatMap(text => text.match(rowPattern) || []), [...ids, ...ids], 'All rows must remain in order in details and quantity evidence');
+    const detailPages = pages.filter(text => text.match(rowPattern) && /Кількість/u.test(text));
+    const evidencePages = pages.filter(text => text.match(rowPattern) && /Сторінка/u.test(text));
+    assert.ok(detailPages.length > 1, 'Expected a repeated detail table heading');
+    assert.ok(evidencePages.length > 1, 'Expected a repeated quantity evidence heading');
+    assert.ok(pages.filter(text => text.match(rowPattern)).every(text => /Кількість|Сторінка/u.test(text)), 'Every page with a row needs a table heading');
+    const subtotalPages = pages.filter(text => /Підсумок\s+розділу/u.test(text));
+    assert.equal(subtotalPages.length, 1);
+    assert.match(subtotalPages[0], /\bITEM080\b[\s\S]*?Підсумок\s+розділу\s*·\s*2080/u);
+    assert.doesNotMatch(extracted.stdout.replace(/\s+/g, ''), /987654321|UNAPPROVEDROW|Розцінкавиконавця/u);
+    flow.assertClean();
+    const privateOutput = !process.env.CI && process.env.SBUILD_SYNTHETIC_ESTIMATE_PDF;
+    if (privateOutput) await require('node:fs/promises').writeFile(privateOutput, pdf, {flag:'wx', mode:0o600});
+  } finally {
+    try { await flow?.context.close(); }
+    finally { await browser.close(); }
+  }
+});
