@@ -8,6 +8,14 @@ const optionalAccrual = (quantity,rate) => {
   catch { return null; }
 };
 
+function printQuantityColumn(unit) {
+  const key = String(unit ?? '').trim().toLowerCase();
+  if (['шт','шт.','pcs','м³','м3','m³','m3'].includes(key)) return 0;
+  if (['м','m','м.п.','м.п','п.м.','п.м','пог.м','пог.м.','пог. м','пог. м.'].includes(key)) return 1;
+  if (['м²','м2','m²','m2'].includes(key)) return 2;
+  return 3;
+}
+
 export function mountInternalWorkReport(panel, getScope) {
   const doc = panel.ownerDocument;
   const i18n = getAppLanguage(doc) ?? mountAppLanguage({ document:doc });
@@ -51,9 +59,21 @@ export function mountInternalWorkReport(panel, getScope) {
       return;
     }
     if (!reports.length) { text(status,'empty'); return; }
+    const rows = [...reports].sort((a,b)=>String(a.work_date).localeCompare(String(b.work_date))
+      || String(a.id).localeCompare(String(b.id))).map(({ work_date, description, quantity, unit, worker_rate, client_rate })=>
+        ({ work_date, description, quantity, unit, worker_rate, client_rate }));
+    const name = project.name;
+    const table = reportTable(name, rows);
+    output.append(table);
+    printable={ scope, table, name, rows };
+    print.disabled=false;
+    i18n.setPlainText(status,'');
+  }
+  function reportTable(name, reports, groupedQuantities = false) {
     const table=element('table');
-    table.append(text(element('caption'),'caption',{name:project.name}));
-    for (const span of [4,2]) {
+    table.append(text(element('caption'),'caption',{name}));
+    const workerColumns = groupedQuantities ? 7 : 4;
+    for (const span of [workerColumns,2]) {
       const group=element('colgroup');
       group.span=span;
       table.append(group);
@@ -71,21 +91,22 @@ export function mountInternalWorkReport(panel, getScope) {
     }
     const head=table.createTHead();
     const groups=head.insertRow();
-    heading(groups,'workerGroup','colgroup',4);
+    heading(groups,'workerGroup','colgroup',workerColumns);
     heading(groups,'customerGroup','colgroup',2,true);
     const columns=head.insertRow();
-    for (const key of ['work','quantity','workerRate','accrued','rate','customerAmount']) heading(columns,key,'col',1,key==='rate');
+    const quantityKeys = groupedQuantities
+      ? ['quantityCountVolume','quantityLinear','quantityArea','quantityOther'] : ['quantity'];
+    for (const key of ['work',...quantityKeys,'workerRate','accrued','rate','customerAmount']) heading(columns,key,'col',1,key==='rate');
 
     const body=table.createTBody();
-    heading(body.insertRow(),'unclassified','rowgroup',6);
+    heading(body.insertRow(),'unclassified','rowgroup',workerColumns+2);
     let accruedTotal=0n, customerTotal=0n, missingAccrual=false, missingCustomer=false;
     const moneyCell = (row,cents) => {
       const cell=row.insertCell();
       if (cents===null) text(cell,'unknown');
       else cell.textContent=amount(cents);
     };
-    for (const report of [...reports].sort((a,b)=>String(a.work_date).localeCompare(String(b.work_date))
-      || String(a.id).localeCompare(String(b.id)))) {
+    for (const report of reports) {
       const accrued=optionalAccrual(report.quantity,report.worker_rate);
       const customer=optionalAccrual(report.quantity,report.client_rate);
       if (accrued===null) missingAccrual=true; else accruedTotal+=accrued;
@@ -93,7 +114,11 @@ export function mountInternalWorkReport(panel, getScope) {
       const row=body.insertRow(), title=element('th',[report.work_date,report.description].filter(Boolean).join(' · '));
       title.scope='row';
       row.append(title);
-      row.insertCell().textContent=String(report.quantity ?? '') + ' ' + String(report.unit ?? '');
+      const quantity=String(report.quantity ?? '') + ' ' + String(report.unit ?? '');
+      const quantityColumn=groupedQuantities ? printQuantityColumn(report.unit) : 0;
+      for (let index=0; index<quantityKeys.length; index++) {
+        row.insertCell().textContent=index===quantityColumn ? quantity : '';
+      }
       const workerRate=row.insertCell();
       if (accrued===null) text(workerRate,'unknown'); else workerRate.textContent=String(report.worker_rate);
       moneyCell(row,accrued);
@@ -103,17 +128,14 @@ export function mountInternalWorkReport(panel, getScope) {
       moneyCell(row,customer);
     }
     function addTotal(row,label) {
-      heading(row,label,'row',3);
+      heading(row,label,'row',workerColumns-1);
       moneyCell(row,missingAccrual ? null : accruedTotal);
       separateCustomerSide(row.insertCell());
       moneyCell(row,missingCustomer ? null : customerTotal);
     }
     addTotal(body.insertRow(),'groupTotal');
     addTotal(table.createTFoot().insertRow(),'total');
-    output.append(table);
-    printable={ scope, table };
-    print.disabled=false;
-    i18n.setPlainText(status,'');
+    return table;
   }
   print.onclick=()=>{
     const snapshot=printable;
@@ -137,7 +159,7 @@ export function mountInternalWorkReport(panel, getScope) {
       const style=copy.createElement('style');
       style.textContent='body{font:14px system-ui;color:#222;margin:2rem}table{width:100%;border-collapse:collapse}caption{text-align:left;font-weight:bold}th,td{padding:.4rem;border:1px solid #555}tbody td,tfoot td{text-align:right}tr{break-inside:avoid}@media print{body{margin:0}}';
       copy.head.append(style);
-      copy.body.replaceChildren(copy.importNode(note,true),copy.importNode(snapshot.table,true));
+      copy.body.replaceChildren(copy.importNode(note,true),copy.importNode(reportTable(snapshot.name,snapshot.rows,true),true));
       if (!current()) { popup.close(); return; }
       popup.focus();
       popup.print();

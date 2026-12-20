@@ -34,6 +34,9 @@ test('owner internal view and print keep worker rate and accrual separate from c
     { ...common, id: 'A', description: 'Unequal rates', quantity: '2.5', unit: 'м²', worker_rate: '4.12' },
     { ...common, id: 'B', description: 'Unknown rate', quantity: '3', unit: 'шт', worker_rate: null },
     { ...common, id: 'C', description: 'Explicit zero', quantity: '1', unit: 'шт', worker_rate: '0.00' },
+    { ...common, id: 'D', description: 'Linear', quantity: '2', unit: 'м.п.', worker_rate: '0.00', client_rate: '0.00' },
+    { ...common, id: 'E', description: 'Combined', quantity: '3', unit: 'м²/компл', worker_rate: '0.00', client_rate: '0.00' },
+    { ...common, id: 'F', description: 'Volume', quantity: '1.2', unit: 'м³', worker_rate: '0.00', client_rate: '0.00' },
   ]);
   const output = fields.get(selectors[0]);
   const table = output.children[0];
@@ -56,7 +59,24 @@ test('owner internal view and print keep worker rate and accrual separate from c
   assert.equal(total.children[3].textContent, '52,00 грн');
   fields.get(selectors[2]).onclick();
   assert.equal(copies, 1);
-  assert.equal(paper.body.children[1], table);
+  const printed = paper.body.children[1];
+  assert.notEqual(printed, table);
+  const printHead = printed.children.find(el => el.tag === 'thead');
+  assert.deepEqual(printHead.children[0].children.map(el => el.colSpan), [7,2]);
+  assert.deepEqual(printHead.children[1].children.slice(1,5).map(el => el.textContent),
+    ['шт. / м³','Пог. м','м²','Інші одиниці']);
+  const printedRows = printed.children.find(el => el.tag === 'tbody').children;
+  assert.equal(printedRows[0].children[0].colSpan, 9);
+  assert.deepEqual(printedRows.slice(1,7).map(row => row.children.slice(1,5).map(cell => cell.textContent)), [
+    ['','','2.5 м²',''], ['3 шт','','',''], ['1 шт','','',''],
+    ['','2 м.п.','',''], ['','','','3 м²/компл'], ['1.2 м³','','',''],
+  ]);
+  assert.deepEqual(printedRows[1].children.slice(5).map(el=>el.textContent), ['4.12','10,30 грн','8.00','20,00 грн']);
+  const printedTotal = printed.children.find(el=>el.tag==='tfoot').children[0].children;
+  assert.equal(printedTotal[0].colSpan,6);
+  assert.deepEqual([printedTotal[1].textContent,printedTotal[3].textContent], [unknown,'52,00 грн']);
+  assert.equal(a.children[1].textContent, '2.5 м²');
+  assert.equal(a.children.length, 6);
 });
 
 test('retrying internal report print clears the previous popup failure', () => {
