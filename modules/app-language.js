@@ -1365,6 +1365,7 @@ const translations = Object.freeze({
   'estimateAnalysis.pdfPreviousRows': ['{message} Показані рядки залишено з попередньої чернетки.', '{message} Показанные строки сохранены из предыдущего черновика.', '{message} The rows shown are from the previous draft.'],
   "estimateAnalysis.pdfNoQuantities": ["Однозначних обсягів не знайдено. Додайте підтверджені позиції вручну.", "Однозначные объёмы не найдены. Добавьте подтверждённые позиции вручную.", "No unambiguous quantities were found. Enter confirmed lines manually."],
   "estimateAnalysis.pdfNoText": ["У PDF немає текстового шару. Підготуйте скан локально командою npm run ocr:pdf або введіть обсяги вручну.", "В PDF нет текстового слоя. Подготовьте скан локально командой npm run ocr:pdf или введите объёмы вручную.", "The PDF has no text layer. Process the scan locally with npm run ocr:pdf or enter quantities manually."],
+  "estimateAnalysis.printOpenSelectedVersion": ["Спочатку відкрийте вибрану версію кошторису.", "Сначала откройте выбранную версию сметы.", "Open the selected estimate version before printing."],
   "estimateAnalysis.exported": ["Експортовано погоджених позицій: {count}", "Экспортировано согласованных позиций: {count}", "Approved lines exported: {count}"],
   'customer.archive': ["Архів прихованих робіт","Архив скрытых работ","Concealed work archive"],
   'app.title': ['S-BUILD Control · Кабінет', 'S-BUILD Control · Кабинет', 'S-BUILD Control · Workspace'],

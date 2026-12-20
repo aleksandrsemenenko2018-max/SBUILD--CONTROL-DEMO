@@ -4,6 +4,11 @@ import {
 } from './estimate-import-api.js';
 import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
 
+function canPrintSelectedEstimate(opening, importId, selectedVersion, active) {
+  return !opening && (!importId || !selectedVersion ||
+    (active?.id === importId && Number(selectedVersion) === active.version));
+}
+
 export function mountEstimateImportPanel({ db, panel, getState, editor }) {
   const control = key => panel.querySelector('[data-estimate-' + key + ']');
   const project = control('project');
@@ -29,6 +34,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
   let generation = 0;
   let busy = false;
   let openKeepsFocus = false;
+  let openingVersion = false;
   let active = null;
   let pending = null;
   let conflict = false;
@@ -67,6 +73,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
     generation++;
     busy = false;
     openKeepsFocus = false;
+    openingVersion = false;
     active = pending = null;
     cleanDraft = null;
     conflict = false;
@@ -85,13 +92,14 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       projects.some(item => item.id === project.value) ? project.value : null;
   }
 
-  async function run(operation, keepOpenFocus = false) {
+  async function run(operation, keepOpenFocus = false, opening = false) {
     const pid = scope();
     if (!pid || busy) return;
     const request = ++generation;
     const current = () => request === generation && scope() === pid;
     busy = true;
     openKeepsFocus = keepOpenFocus;
+    openingVersion = opening;
     controls();
     try { await operation(pid, current); }
     catch (error) {
@@ -104,7 +112,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
         ui().text(status,error?.estimateVersionKey ?? 'failed');
       }
     } finally {
-      if (current()) { busy = false; openKeepsFocus = false; controls(); }
+      if (current()) { busy = false; openKeepsFocus = false; openingVersion = false; controls(); }
     }
   }
 
@@ -214,7 +222,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       pending = null;
       conflict = false;
       ui().text(status,'opened',{count:active.version});
-    }, panel.ownerDocument.activeElement === open);
+    }, panel.ownerDocument.activeElement === open, true);
   });
 
   save.addEventListener('click', () => {
@@ -451,5 +459,5 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
     });
   });
   controls();
-  return { sync };
+  return { sync, canPrintEstimate: () => canPrintSelectedEstimate(openingVersion, imports.value, version.value, active) };
 }

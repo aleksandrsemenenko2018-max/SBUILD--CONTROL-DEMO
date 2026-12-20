@@ -364,9 +364,14 @@ for (const [id, audience] of [['exportPdfWorkerXlsx', 'worker'], ['exportPdfCust
   });
 }
 
+let canPrintCurrentEstimate = () => true;
 for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCustomerEstimate', 'customer']]) {
   document.getElementById(id).addEventListener('click', () => {
     try {
+      if (!canPrintCurrentEstimate()) {
+        statusUi().text(status,'printOpenSelectedVersion');
+        return;
+      }
       const estimate = buildReviewedEstimate(rows, audience);
       if (!estimate.length) throw new Error('Позначте погоджені позиції.');
       const locale = audience === 'customer' ? getAppLanguage(output.ownerDocument)?.language ?? 'uk' : 'uk';
@@ -506,7 +511,7 @@ export function mountPlanClassification(invoke) {
 }
 
 export function mountProjectEstimateImports(db, getState) {
-  return mountEstimateImportPanel({
+  const panel = mountEstimateImportPanel({
     db, getState, panel: document.getElementById('estimateImportPanel'),
     editor: {
       rows: () => rows.map(row => row.page && row.basis?.description
@@ -520,4 +525,6 @@ export function mountProjectEstimateImports(db, getState) {
       },
     },
   });
+  canPrintCurrentEstimate = panel.canPrintEstimate;
+  return panel;
 }
