@@ -7,6 +7,22 @@
 
 5. Record the release gates in local metadata bound to the exact Git SHA and artifact hash. Run `node scripts/review-private-release-evidence.mjs <local metadata.json>` to flag missing proof, wrong candidates, and mock/isolated results entered as private evidence. This only validates recorded metadata, not the content of the referenced evidence. It never grants production approval or updates the requirements register.
 
+### Record the owner's physical-device acceptance (№381)
+
+Use the exact private build already pinned above. For each checklist item the
+owner actually sees on a physical device, record the requirement or scenario ID,
+device model, OS and browser/app version, UTC observation time, exact Git SHA and
+artifact SHA-256, observed result, and the restricted evidence reference. Mark
+unseen items `not-run` or `blocked`; list automated browser or emulation
+evidence separately. A CI run is not a physical-device observation.
+
+Record the owner's decision separately with its UTC decision time, the same
+exact build pins, and the checklist items the decision covers. For an accepted
+physical-device gate, use the observation log as `ownerDevice.deviceEvidenceRef`
+and the separate decision record as `ownerDevice.ownerDecisionRef`. The review
+tool validates the metadata and distinct references, not the content or coverage
+of those records. Do not count unseen checklist items as accepted.
+
 ### Explicit preflight before private role smoke (№355/344/359)
 
 A separately authorized operator can run the reproducible read-only command:

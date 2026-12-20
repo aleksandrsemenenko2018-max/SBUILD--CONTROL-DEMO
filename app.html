@@ -3570,12 +3570,16 @@ e("matExpenseForm").onsubmit=async ev=>{
  try{
   const path=file?.size?await uploadReceipt(file,project):data.get("receipt")||null;
   if(!current())return;
-  const result=await sb.from("sbuild_expenses").insert({
+  const request=sb.from("sbuild_expenses").insert({
    project_id:project,description:data.get("description"),amount:Number(data.get("amount")),receipt_path:path,
    entered_by:actor,incurred_on:new Date().toISOString().slice(0,10),
    ...(file?.size&&type!=="receipt"?{document_type:type}:{})
   });
+  const unconfirmed=()=>writeMaterialStatus("Не вдалося підтвердити збереження. Перевірте журнал витрат перед повтором.");
+  let result;
+  try{result=await request}catch{if(current())unconfirmed();return}
   if(!current())return;
+  if(result.status===0){unconfirmed();return}
   if(result.error){writeMaterialStatus(result.error.message||"Не вдалося підтвердити витрату.");return}
   const sameDraft=JSON.stringify([...new FormData(form)])===submitted&&form.elements.receiptFile.files[0]===selectedFile;
   if(sameDraft)form.reset();

@@ -50,3 +50,29 @@ test('a recorded expense confirms the submitted receipt without clearing a newly
     }
   }
 });
+
+test('an expense transport failure preserves the receipt and asks to check the ledger before retry',async()=>{
+ const app=await readFile(new URL('../app.html',import.meta.url),'utf8');
+ const start=app.indexOf('e("matExpenseForm").onsubmit=async ev=>{');
+ const end=app.indexOf('\n})();',start);
+ assert.ok(start>=0&&end>start);
+ for(const mode of ['rejected','status-zero','server-rejected','upload-failed']){
+  const file={size:3},button={disabled:false},messages=[];
+  let writes=0,resets=0,reads=0;
+  const form={elements:{receiptFile:{files:[file]}},querySelector:()=>button,reset(){resets++;}};
+  const fields={'receiptFile':file,'document_type':'receipt','description':'synthetic','amount':'42'};
+  const sb={from:()=>({async insert(){writes++;if(mode==='rejected')throw new Error('Failed to fetch');
+   return {status:mode==='status-zero'?0:400,error:{message:'explicit result error'}};}})};
+  new Function('e','sb','FormData','hasPrivateExpenseAccess','uploadReceipt','load','writeMaterialStatus',
+   'const user={id:"qa"},authEpoch=1,materialRequestVisit=1;'+app.slice(start,end))(
+    id=>id==='matExpenseForm'?form:{value:'project-a'},sb,class extends Map{constructor(){super(Object.entries(fields));}},
+    ()=>true,async()=>{if(mode==='upload-failed')throw new Error('upload failed');return 'synthetic';},
+    async()=>{reads++;},message=>messages.push(message));
+  await form.onsubmit({preventDefault(){},currentTarget:form});
+  assert.deepEqual(messages,[mode==='server-rejected'?'explicit result error':mode==='upload-failed'?'upload failed':'Не вдалося підтвердити збереження. Перевірте журнал витрат перед повтором.']);
+  assert.equal(writes,mode==='upload-failed'?0:1);
+  assert.equal(reads+resets,0);
+  assert.equal(form.elements.receiptFile.files[0],file);
+  assert.equal(button.disabled,false);
+ }
+});
