@@ -235,7 +235,9 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
     const acceptance = acceptTicket ? { button } : null;
     if (acceptance) accepting.set(acceptTicket, acceptance);
     if (idParameter && !pending.has(ticket)) pending.set(ticket, crypto.randomUUID());
-    button.disabled = true;
+    const keepsFocus = acceptance && panel.ownerDocument?.activeElement === button;
+    if (keepsFocus) button.setAttribute('aria-disabled', 'true');
+    else button.disabled = true;
     const sameScope = () => scope === active && panel.open && (!visitId || visitSelect.value === visitId);
     try {
       const { data, error } = await sb.rpc(rpc, idParameter ? { ...params, [idParameter]: pending.get(ticket) } : params);
@@ -247,6 +249,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       if (error) throw error;
       if (rpc === 'sbuild_record_service_rate_version') rateForm.reset();
       if (sentQuote !== null && sentQuote === quoteDraft()) quoteForm.reset();
+      if (keepsFocus && panel.ownerDocument.activeElement === button) visitSelect.focus();
       await refresh();
       if (sameScope() && !status.textContent) ui.plain(status,success);
     } catch {
@@ -256,6 +259,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
         accepting.delete(acceptTicket);
         acceptance.button.disabled = false;
       }
+      if (keepsFocus) button.removeAttribute('aria-disabled');
       button.disabled = false;
     }
   }

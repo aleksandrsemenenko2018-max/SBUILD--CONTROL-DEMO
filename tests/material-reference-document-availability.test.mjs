@@ -52,6 +52,13 @@ function assertDocumentAvailability(renderMaterialReference, mountAppLanguage, a
     ['Технічний лист','https://knauf.com/api/download-center/v1/assets/c33ccbf3-c6e3-4ac0-ae50-cb19caddda4c?country=ua&download=true'],
   ]);
   assert.equal(hasMissing(polymer),false);
+  const juta = card('JUTA JUTAFOL D 140 SPECIÁL ·');
+  const jutaLinks = juta.children.filter(node=>node?.tag==='a');
+  assert.deepEqual(jutaLinks.map(link=>[link.textContent,link.href]), [
+    ['Сторінка виробника','https://eshop.juta.cz/produkty/psf/podstresni-folie/jutafol-d-140-special-140g-m2-p60f81f6b583507e750af5734'],
+    ['Технічний лист виробника (чеською)','https://eshop.juta.cz/media/nezarazene/tl-jutafol-d-140-sp-cz.pdf'],
+  ]);
+  assert.equal(hasMissing(juta),false);
   for (const [name, url] of [
     ['Ceresit CT 16 Quartzcontact ·', 'https://datasheets.tdx.henkel.com/CERESIT-CT-16-uk_UA.pdf'],
     ['Ceresit CT 19 Бетонконтакт ·', 'https://datasheets.tdx.henkel.com/CERESIT-CT-19-uk_UA.pdf'],
