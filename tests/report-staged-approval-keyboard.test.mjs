@@ -6,7 +6,7 @@ import test from 'node:test';
 const app = readFileSync(new URL('../app.html', import.meta.url), 'utf8');
 const source = app.slice(app.indexOf('async function transitionReportApproval('), app.indexOf('\nasync function loadReports('));
 
-test('focused staged approval preserves a keyboard continuation after confirmed redraw only', async () => {
+test('focused staged approval preserves a keyboard continuation after a redraw, including a concurrent transition', async () => {
   const report = {id: 'report-1', status: 'submitted'};
   const document = {};
   const outside = {};
@@ -68,4 +68,18 @@ test('focused staged approval preserves a keyboard continuation after confirmed 
   await moved;
   assert.equal(document.activeElement, outside);
   assert.equal(redraws, 2);
+  document.activeElement = button;
+  const changed = approve();
+  resolveRequest({data: []});
+  await changed;
+  assert.equal(document.activeElement, filter);
+  assert.equal(statuses.at(-1), 'reportReview.changed');
+  document.activeElement = button;
+  const changedWhileAway = approve();
+  document.activeElement = outside;
+  resolveRequest({data: []});
+  await changedWhileAway;
+  assert.equal(document.activeElement, outside);
+  assert.equal(statuses.at(-1), 'reportReview.changed');
+  assert.equal(redraws, 4);
 });

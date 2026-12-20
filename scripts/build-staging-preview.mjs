@@ -124,9 +124,12 @@ export async function buildStagingPreview(destination, stagingUrl, stagingKey, s
   const files = await Promise.all(inputs.map(async path => {
     const recovery = path === 'password-reset.html';
     const source = (await readSource(recovery ? 'scripts/private-preview/password-reset.html' : path)).toString('utf8');
-    const staged = (recovery ? source
+    const entry = path === 'app.html'
+      ? source.replace('<!-- sbuild:private-recovery-link -->', '<p><a href="./password-reset.html">Відновити пароль</a></p>')
+      : source;
+    const staged = (recovery ? entry
       .replace('__SBUILD_STAGING_BACKEND__', url.origin)
-      .replace('__SBUILD_STAGING_KEY__', stagingKey) : source)
+      .replace('__SBUILD_STAGING_KEY__', stagingKey) : entry)
       .replaceAll(productionRef, match[1])
       .replaceAll(productionKey, stagingKey)
       .replaceAll('https://t.me/SBuildControlBot', 'https://example.invalid/telegram-disabled');

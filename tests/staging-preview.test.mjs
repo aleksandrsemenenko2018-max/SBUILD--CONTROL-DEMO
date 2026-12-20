@@ -28,6 +28,11 @@ test('staging preview cannot use the production project and rewrites all public 
     const artifact = JSON.parse(await readFile(join(output, 'sbuild-build-manifest.json'), 'utf8'));
     assert.equal(artifact.sourceSha,sourceSha);
     assert.ok(artifact.files.some(row=>row.path==='app.html'));
+    assert.ok(artifact.files.some(row=>row.path==='password-reset.html'));
+    const ordinaryApp = await readFile(new URL('../app.html', import.meta.url), 'utf8');
+    const stagedApp = await readFile(join(output, 'app.html'), 'utf8');
+    assert.doesNotMatch(ordinaryApp, /href="\.\/password-reset\.html"/u);
+    assert.match(stagedApp, /<a href="\.\/password-reset\.html">Відновити пароль<\/a>/u);
     assert.ok(artifact.files.some(row=>row.path==='sbuild-config.json'));
     assert.ok(artifact.files.some(row=>row.path==='modules/pwa.js'));
     for (const row of artifact.files) {
