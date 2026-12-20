@@ -2519,7 +2519,19 @@ $("copyInvite").onclick=async()=>{
  }
 };
 $("sendTelegram").onclick=()=>{const url=$("inviteLink").value;if(!url)return;window.open("https://t.me/share/url?url="+encodeURIComponent(url)+"&text="+encodeURIComponent("Запрошення до S-BUILD Control. Відкрийте посилання, зареєструйтеся та подайте заявку."),"_blank","noopener")};
-$("redeemForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {data,error}=await sb.functions.invoke("sbuild-invitations",{body:{action:"redeem",...(inviteToken?{token:inviteToken}:{code:f.get("code")}),name:f.get("name")}});if(error||data?.error)return err(error||data.error);status("Заявку подано: "+data.status)};
+let inviteAdmissionSequence=0;
+$("redeemForm").onsubmit=async e=>{
+ e.preventDefault();
+ const form=e.target, disclosure=form.closest("details"), epoch=authEpoch, sequence=++inviteAdmissionSequence;
+ const current=()=>sequence===inviteAdmissionSequence&&epoch===authEpoch&&!$("invite").classList.contains("hidden")&&(!disclosure||disclosure.open);
+ const f=new FormData(form);
+ try{
+  const {data,error}=await sb.functions.invoke("sbuild-invitations",{body:{action:"redeem",...(inviteToken?{token:inviteToken}:{code:f.get("code")}),name:f.get("name")}});
+  if(!current())return;
+  if(error||data?.error)return err(error||data.error);
+  status("Заявку подано: "+data.status);
+ }catch(error){if(current())err(error);}
+};
 const privateDrawingProject=$("privateDrawingProject");
 const privateDrawingArchive=$("privateDrawingArchive");
 let privateDrawingRequest=0;

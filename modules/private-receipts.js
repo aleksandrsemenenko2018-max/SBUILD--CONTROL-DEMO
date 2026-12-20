@@ -11,6 +11,9 @@ export function privateReceiptMime(path, projectId) {
   return Object.hasOwn(extensionMime, extension) ? extensionMime[extension] : null;
 }
 
+const knownExpenseTotal = total => (typeof total === 'number' ||
+  (typeof total === 'string' && /^-?\d+(?:\.\d+)?$/.test(total))) && Number.isFinite(Number(total));
+
 export async function ownerExpenseSummary(supabase, projectId, includeItems = true) {
   const { data, error } = await supabase.rpc(
     'sbuild_owner_expense_summary', { p_project_id: projectId, p_include_items: includeItems }, { get: true },
@@ -18,9 +21,7 @@ export async function ownerExpenseSummary(supabase, projectId, includeItems = tr
   if (error?.code !== 'PGRST202') {
     if (error) return { data, error };
     const total = data?.total_amount;
-    const valid = (typeof total === 'number' || (typeof total === 'string' && /^-?\d+(?:\.\d+)?$/.test(total))) &&
-      Number.isFinite(Number(total));
-    return valid ? { data, error } : { data: null, error: new Error('Фактичні витрати не підтверджено.') };
+    return knownExpenseTotal(total) ? { data, error } : { data: null, error: new Error('Фактичні витрати не підтверджено.') };
   }
 
   const [expenses, total] = await Promise.all([
@@ -28,10 +29,16 @@ export async function ownerExpenseSummary(supabase, projectId, includeItems = tr
       .eq('project_id', projectId).order('incurred_on', { ascending: false }).limit(50) : { data: [] },
     supabase.from('sbuild_project_expense_totals').select('amount').eq('project_id', projectId).maybeSingle(),
   ]);
-  return {
-    data: { items: expenses.data ?? [], total_amount: total.data?.amount ?? 0 },
-    error: expenses.error || total.error,
-  };
+  const readError = expenses.error || total.error;
+  if (readError) return { data: null, error: readError };
+  const items = expenses.data;
+  const knownEmptyTotal = total.data === null && Array.isArray(items) && !items.length;
+  const validTotal = total.data && typeof total.data === 'object' && !Array.isArray(total.data) &&
+    knownExpenseTotal(total.data.amount);
+  if (!Array.isArray(items) || (!knownEmptyTotal && !validTotal)) {
+    return { data: null, error: new Error('Фактичні витрати не підтверджено.') };
+  }
+  return { data: { items, total_amount: knownEmptyTotal ? 0 : total.data.amount }, error: null };
 }
 
 async function receiptFile(blob, path, mime) {
