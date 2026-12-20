@@ -17,6 +17,7 @@ test('owner account review distinguishes populated, explicitly empty and unavail
   const db={functions:{async invoke(route,input){
     assert.equal(route,'sbuild-approvals');
     assert.deepEqual(input,{body:{action:'list'}});
+    if(result instanceof Error)throw result;
     return result;
   }}};
   Function('$','document','sb','i18n','err',source.slice(start,end))(
@@ -24,14 +25,17 @@ test('owner account review distinguishes populated, explicitly empty and unavail
   await nodes.loadApprovals.onclick();
   assert.equal(nodes.approvalList.children[0].children[0].textContent,'QA Member · worker ');
   assert.equal(nodes.approvalList.children[0].copyKey,undefined);
-  result={error:fixtureError};
-  await nodes.loadApprovals.onclick();
-  assert.deepEqual(errors,[fixtureError]);
-  assert.equal(nodes.approvalList.children[0].copyKey,undefined);
+  for(const failure of [{error:fixtureError},fixtureError,{data:null}]){
+    result=failure;
+    await nodes.loadApprovals.onclick();
+    assert.equal(nodes.approvalList.children.length,1);
+    assert.equal(nodes.approvalList.children[0].role,'status');
+    assert.equal(nodes.approvalList.children[0].copyKey,'invitationDecision.unavailableList');
+  }
   result={data:{requests:[]}};
   await nodes.loadApprovals.onclick();
   assert.equal(nodes.approvalList.children.length,1);
   assert.equal(nodes.approvalList.children[0].role,'status');
   assert.equal(nodes.approvalList.children[0].copyKey,'invitationDecision.emptyList');
-  assert.deepEqual(errors,[fixtureError]);
+  assert.deepEqual(errors,[]);
 });

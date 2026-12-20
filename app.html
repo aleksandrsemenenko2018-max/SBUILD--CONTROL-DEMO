@@ -2069,6 +2069,8 @@ $("verifyPhoneForm").onsubmit=async e=>{
 };
 $("logout").onclick=async()=>{
  authEpoch++;
+ approvalListRequest++;
+ $("approvalList").replaceChildren();
  $("email").value="";
  $("password").value="";
  await sb.auth.signOut();
@@ -2607,7 +2609,7 @@ $("openPdfNative").onclick=async()=>{
   try{await openPdfPreview(file,$("page").value,current)}catch(error){if(current())status(error.message)}
 };
 let approvalListRequest=0;
-$("loadApprovals").onclick=async()=>{const current=++approvalListRequest;const {data,error}=await sb.functions.invoke("sbuild-approvals",{body:{action:"list"}});if(current!==approvalListRequest)return;if(error||data?.error)return err(error||data.error);if(Array.isArray(data?.requests)&&!data.requests.length){const empty=document.createElement("p");empty.setAttribute("role","status");i18n.setText(empty,"invitationDecision.emptyList");$("approvalList").replaceChildren(empty);return;}$("approvalList").replaceChildren(...(data.requests||[]).map(r=>{const d=document.createElement("div");d.className="item";const t=document.createElement("span");t.textContent=r.requested_name+" · "+r.requested_role+" ";d.append(t);for(const [action,label] of [["approve","Підтвердити"],["reject","Відхилити"]]){const b=document.createElement("button");b.textContent=label;b.onclick=async()=>{const {data,error}=await sb.functions.invoke("sbuild-approvals",{body:{action,user_id:r.user_id}});if(error||data?.error)return err(error||data.error);const outcome=action==="approve"&&data?.status==="approved"?"approved":action==="reject"&&data?.status==="rejected"?"rejected":"unconfirmed";i18n.setText($("status"),"invitationDecision."+outcome);$("loadApprovals").click()};d.append(b)}return d}))};
+$("loadApprovals").onclick=async()=>{const current=++approvalListRequest;let data,error;try{({data,error}=await sb.functions.invoke("sbuild-approvals",{body:{action:"list"}}));}catch{error=true;}if(current!==approvalListRequest)return;if(error||data?.error||!Array.isArray(data?.requests)){const unavailable=document.createElement("p");unavailable.setAttribute("role","status");i18n.setText(unavailable,"invitationDecision.unavailableList");$("approvalList").replaceChildren(unavailable);return;}if(Array.isArray(data?.requests)&&!data.requests.length){const empty=document.createElement("p");empty.setAttribute("role","status");i18n.setText(empty,"invitationDecision.emptyList");$("approvalList").replaceChildren(empty);return;}$("approvalList").replaceChildren(...(data.requests||[]).map(r=>{const d=document.createElement("div");d.className="item";const t=document.createElement("span");t.textContent=r.requested_name+" · "+r.requested_role+" ";d.append(t);for(const [action,label] of [["approve","Підтвердити"],["reject","Відхилити"]]){const b=document.createElement("button");b.textContent=label;b.onclick=async()=>{const {data,error}=await sb.functions.invoke("sbuild-approvals",{body:{action,user_id:r.user_id}});if(error||data?.error)return err(error||data.error);const outcome=action==="approve"&&data?.status==="approved"?"approved":action==="reject"&&data?.status==="rejected"?"rejected":"unconfirmed";i18n.setText($("status"),"invitationDecision."+outcome);$("loadApprovals").click()};d.append(b)}return d}))};
 
 // v26: project contacts, Telegram and question threads
 let sbuildContacts=[],sbuildQuestions=[];
@@ -4148,6 +4150,7 @@ const reportPayments=mountClientReportPayments({
    p_start:clientReport.period.start,p_end:clientReport.period.end};
  }
 });
+e("clientReportPayments").addEventListener("sbuild:confirmed-ledger-reversal", event=>reportPayments.invalidateReversal(event.detail?.projectId));
 e("clientShowForeignPayments").onclick=async()=>{
  const exact=clientReport,version=clientVersion,actor=user?.id,button=e("clientShowForeignPayments");
  const state=e("clientForeignPaymentStatus");
@@ -4695,7 +4698,7 @@ const workerProductionFinance=mountWorkerProductionFinance({
    ?{actor:user.id,projectId}:null;
  }
 });
-const ledger=mountProjectLedger(sb,()=>Boolean(user&&profile?.active&&profile.role==="owner"),()=>e("controlProject").value,companyRecordedLedger.invalidate);
+const ledger=mountProjectLedger(sb,()=>Boolean(user&&profile?.active&&profile.role==="owner"),()=>e("controlProject").value,entry=>{companyRecordedLedger.invalidate(entry);if(entry.kind==="reversal")e("clientReportPayments")?.dispatchEvent?.(new CustomEvent("sbuild:confirmed-ledger-reversal",{detail:{projectId:entry.projectId}}));});
 const transportTrips=mountProjectTransportTrips({
  sb,panel:e("projectTransportTrips"),getState:()=>({user,profile,projects}),getProjectId:()=>e("controlProject").value
 });

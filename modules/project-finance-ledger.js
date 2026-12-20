@@ -154,7 +154,7 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId, onCon
       pending.delete(signature);
       if (version !== revision) return;
       if (data === operation && hasOwnerAccess()) {
-        onConfirmedEntry({ kind: input.p_kind, occurredOn: input.p_occurred_on });
+        onConfirmedEntry({ kind: input.p_kind, occurredOn: input.p_occurred_on, projectId: input.p_project_id });
       }
       if (input.p_kind !== 'reversal') {
         form.elements.amount.value = '';

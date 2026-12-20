@@ -20,10 +20,11 @@ export function mountClientReportPayments({ sb, panel, getScope }) {
   }
   const current = (scope, request) => generation === request && panel.open && key(scope) === key(getScope());
 
-  async function load() {
+  async function load({ afterReversal = false } = {}) {
     clear();
     const scope = getScope();
     if (!scope || !panel.open) return;
+    if (afterReversal) status.textContent = 'Оновлюємо оплати після сторно…';
     const request = generation;
     const { actor, ...filters } = scope;
     try {
@@ -86,5 +87,12 @@ export function mountClientReportPayments({ sb, panel, getScope }) {
       button.disabled = false;
     }
   };
-  return { reset() { panel.open = false; panel.hidden = true; clear(); }, show() { panel.hidden = false; } };
+  return {
+    reset() { panel.open = false; panel.hidden = true; clear(); },
+    show() { panel.hidden = false; },
+    invalidateReversal(projectId) {
+      if (!projectId || !panel.open || getScope()?.p_project_id !== projectId) return;
+      void load({ afterReversal: true });
+    },
+  };
 }

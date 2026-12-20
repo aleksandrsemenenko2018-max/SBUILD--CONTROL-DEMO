@@ -17,9 +17,16 @@ test('spreadsheet header and all-unusable-row errors follow the selected languag
   const i18n=mountAppLanguage({document:doc,storage:null});
   const renderError=new Function('status','statusUi',block+'\nreturn showEstimateImportError;')(
     status,()=>localizedUi(doc,'estimateAnalysis'));
-  const badQuantity=readEstimateWorksheet([{position:1,cells:['Назва','Одиниця','Обсяг']},
-    {position:7,cells:['Фарбування','м²','']}]);
-  assert.deepEqual(badQuantity,{rows:[],issues:[7]});
+  const header={position:1,cells:['Назва','Одиниця','Обсяг']};
+  const empty=readEstimateWorksheet([header]);
+  const badRecords=Array.from({length:13},(_,i)=>({
+    position:7+i*2,cells:['Фарбування','м²',['','2027-01-13','шість'][i%3]],
+  }));
+  const original=JSON.stringify(badRecords);
+  const badQuantity=readEstimateWorksheet([header,...badRecords]);
+  assert.deepEqual(badQuantity,{rows:[],issues:badRecords.map(row=>row.position)});
+  assert.equal(JSON.stringify(badRecords),original);
+  const readError=(key,issueRows)=>Object.assign(new Error(key),{estimateAnalysisKey:key,issueRows});
   const handleRows=new Function('imported','readError',rowCheck);
   const cases=[
     [()=>readEstimateCsv('Назва;Кількість\nРобота;3'),[
@@ -32,17 +39,22 @@ test('spreadsheet header and all-unusable-row errors follow the selected languag
       'В первой заполненной строке XLSX нужны заголовки названия, единицы измерения и объёма.',
       'The first nonempty row of the XLSX needs headers for the item name, unit, and quantity.',
     ]],
-    [()=>handleRows(badQuantity,key=>Object.assign(new Error(key),{estimateAnalysisKey:key})),[
+    [()=>handleRows(empty,readError),[
       'У файлі немає придатних позицій.',
       'В файле нет подходящих строк.',
       'No usable estimate rows were found in the file.',
+    ]],
+    [()=>handleRows(badQuantity,readError),[
+      'У файлі немає придатних позицій. Пропущено записів: 13 (№ 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29).',
+      'В файле нет подходящих строк. Пропущено записей: 13 (№ 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29).',
+      'No usable estimate rows were found in the file. Skipped records: 13 (Nos. 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29).',
     ]],
   ];
   for(const [read,messages] of cases){
     let error;
     try{read();}catch(failure){error=failure;}
     assert.ok(error instanceof Error);
-    if(read!==cases.at(-1)[0])assert.equal(error.message,messages[0]);
+    if(read===cases[0][0]||read===cases[1][0])assert.equal(error.message,messages[0]);
     i18n.setLanguage('uk');
     renderError(error);
     for(const [index,locale] of ['uk','ru','en'].entries()){

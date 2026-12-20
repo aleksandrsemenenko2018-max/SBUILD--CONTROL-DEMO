@@ -25,11 +25,15 @@ function showUnappliedPdfStatus(key) {
   if (!rows.length) statusUi().text(status,key);
   else statusUi().text(status,'pdfPreviousRows', translate => ({message:translate('estimateAnalysis.'+key)}));
 }
-const readError = key => Object.assign(new Error(key), { estimateAnalysisKey:key });
+const readError = (key, issueRows) => Object.assign(new Error(key), { estimateAnalysisKey:key, issueRows });
 const readErrorKeys = new Set(['pdfFormat','pdfPageLimit','pdfItemLimit']);
 const importReadErrorKeys = new Set(['importCsvColumns','importXlsxColumns','importNoUsableRows']);
 function showEstimateImportError(error) {
-  if (importReadErrorKeys.has(error?.estimateAnalysisKey)) statusUi().text(status,error.estimateAnalysisKey);
+  if (error?.estimateAnalysisKey==='importNoUsableRows'&&error.issueRows?.length) {
+    statusUi().text(status,'importNoUsableRowsWithIssues',{
+      count:error.issueRows.length,message:error.issueRows.slice(0, 12).join(', '),
+    });
+  } else if (importReadErrorKeys.has(error?.estimateAnalysisKey)) statusUi().text(status,error.estimateAnalysisKey);
   else statusUi().plain(status,error.message);
 }
 const references = document.getElementById('pdfEstimateReferences');
@@ -208,7 +212,7 @@ csvImport.addEventListener('click', async () => {
       imported = readEstimateCsv(text);
     } else throw new Error('Підтримуються файли CSV та XLSX.');
     if (current !== csvVersion || priorSelection !== selection) return;
-    if (!imported.rows.length) throw readError('importNoUsableRows');
+    if (!imported.rows.length) throw readError('importNoUsableRows', imported.issues);
     if (rows.length && !window.confirm('Замінити відкритий кошторис імпортованими рядками?')) return;
 
     resetPdfEstimate();
