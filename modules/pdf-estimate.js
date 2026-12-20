@@ -145,7 +145,7 @@ const comparisonQuantity = new RegExp(
 
 // An explicit nonrectangular shape is not a rectangle even when two
 // measures are printed; they may be a base/height or bounding dimensions.
-const nonrectangularArea = /(?:^|[^\p{L}])(?:трикутн\p{L}*|треугольн\p{L}*|трапец\p{L}*|triangle|triangular)(?!\p{L})/iu;
+const nonrectangularArea = /(?:^|[^\p{L}])(?:трикутн\p{L}*|треугольн\p{L}*|трапец\p{L}*|triangle|triangular|ellipse|еліпс(?:а|у)?|эллипс(?:а|у)?)(?!\p{L})/iu;
 
 const competingQuantities = new RegExp(
   number + '\\s*' + unit + '\\s*/\\s*' + number + '\\s*' + unit + '$', 'iu');

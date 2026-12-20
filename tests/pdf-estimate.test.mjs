@@ -483,3 +483,12 @@ test('explicit trapezoid without a second base stays geometry evidence, not a re
     ['Площа прямокутника', 12, 'м²'],
   ]);
 });
+
+test('explicit ellipse dimensions stay page-scoped geometry evidence instead of a rectangle', () => {
+  const lines = ['Area of ellipse | 4 m × 3 m', 'Площа еліпса | 4 м × 3 м',
+    'Площадь эллипса | 4 м × 3 м', 'Area of rectangle | 4 m × 3 m'];
+  const { candidates, references } = estimateCandidates([{ page: 4, lines }]);
+  assert.deepEqual(references, lines.slice(0, 3).map(source => ({ page: 4, source, reason: 'geometry' })));
+  assert.deepEqual(candidates.map(({ label, quantity, unit }) => [label, quantity, unit]),
+    [['Area of rectangle', 12, 'м²']]);
+});

@@ -500,7 +500,7 @@ test('keeps two measured parts of one wall and their selected photos on their ow
     const report = await popup;
     try {
       for (const row of [east, west]) {
-        const article = report.locator('article').filter({ hasText: row.description });
+        const article = report.locator('.client-print-works tbody tr').filter({ hasText: row.description });
         await article.locator('img').waitFor();
         assert.equal(await article.locator('img').count(), 1);
         assert.equal(await article.locator('img').getAttribute('alt'), row === east
@@ -703,7 +703,7 @@ test('exports one published 100 m² operation with a frozen charge and receipt',
     await page.locator('#clientReportPrint').click();
     const print = await printEvent;
     await print.getByText(label, { exact: true }).waitFor();
-    assert.equal(await print.locator('article img').count(), 1);
+    assert.equal(await print.locator('.client-print-works tbody tr img').count(), 1);
     await print.getByAltText('Погоджена накладна · 2026-11-27').waitFor();
     assert.match(await print.locator('body').innerText(), /12[\s\u00a0]510,51/u);
     await print.close();

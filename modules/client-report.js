@@ -190,7 +190,7 @@ function sectionSubtotal(rows, label) {
   };
 }
 
-export function renderClientReport(doc, report, selectedPhotos = new Map(), selectedReceipts = [], locale = 'uk') {
+export function renderClientReport(doc, report, selectedPhotos = new Map(), selectedReceipts = [], locale = 'uk', { workTable = false } = {}) {
   const make = (tag, text) => {
     const node = doc.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -253,13 +253,27 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
   for (const [zone, rows] of report.groups) {
     const section = make('section');
     section.append(make('h2', zone));
+    const table = workTable ? make('table') : null;
+    let body;
+    if (table) {
+      table.className = 'client-print-works';
+      const head = make('thead'), columns = make('tr');
+      for (const key of ['workDescription','workPiecesVolume','workLinear','workArea','workOtherUnit','workLineTotal']) {
+        const th = ui('th',key);
+        th.scope = 'col';
+        columns.append(th);
+      }
+      head.append(columns);
+      body = make('tbody');
+      table.append(head,body);
+      section.append(table);
+    }
     for (const row of rows) {
-      const work = make('article');
-      work.append(
-        make('h3', row.description),
-        ui('p','workAmountLine',translate=>({date:row.date,quantity:row.quantity,unit:row.unit,
-          message:row.subtotal===null ? translate(token('noPrice')) : amount.format(row.subtotal / 100)}))
-      );
+      const work = make(table ? 'td' : 'article');
+      work.append(make('h3', row.description));
+      if (table) work.append(make('span',row.date));
+      else work.append(ui('p','workAmountLine',translate=>({date:row.date,quantity:row.quantity,unit:row.unit,
+        message:row.subtotal===null ? translate(token('noPrice')) : amount.format(row.subtotal / 100)})));
       for (const { src, caption: originalCaption, stage } of selectedPhotos.get(row.id) ?? []) {
         const caption = clientPhotoCaption(stage, locale) ?? originalCaption;
         const figure = make('figure');
@@ -269,7 +283,19 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
         figure.append(image, make('figcaption', caption));
         work.append(figure);
       }
-      section.append(work);
+      if (table) {
+        const line = make('tr');
+        const unit = String(row.unit ?? '').trim().toLowerCase();
+        const column = /^(?:шт\.?|pcs\.?|м[³3]|m[³3])$/u.test(unit) ? 0 :
+          /^(?:м\s*\.\s*п\.?|m\s*\.\s*p\.?|пог\.?\s*м\.?|lin\.?\s*m\.?|lm)$/u.test(unit) ? 1 :
+          /^(?:м[²2]|m[²2])$/u.test(unit) ? 2 : 3;
+        line.append(work);
+        for (let index = 0; index < 4; index++) {
+          line.append(make('td',index === column ? [row.quantity,row.unit].filter(Boolean).join(' ') : ''));
+        }
+        line.append(row.subtotal === null ? ui('td','noPrice') : make('td',amount.format(row.subtotal / 100)));
+        body.append(line);
+      } else section.append(work);
     }
     const subtotal = sectionSubtotal(rows,'');
     section.append(valueLine('strong',rows.some(row=>row.subtotal===null) ? 'zoneSubtotalPriced' : 'zoneSubtotal',subtotal.cents));
