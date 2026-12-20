@@ -15,9 +15,22 @@ test('a rejected old stock read cannot report failure after retrying the same pr
    ${bindings}
    const materialRequestKey=(...parts)=>JSON.stringify(parts);
    const nodes=new Map();
+   function element(tag) {
+     const node={tag,value:'',textContent:'',children:[],
+       append(...children){this.children.push(...children);},
+       replaceChildren(...children){this.children=children;},
+       classList:{toggle(){}},querySelector(){return {disabled:false};}};
+     const add=type=>{const child=element(type);node.append(child);return child;};
+     node.createTHead=()=>add('thead');
+     node.createTBody=()=>add('tbody');
+     node.insertRow=()=>add('tr');
+     node.insertCell=()=>add('td');
+     return node;
+   }
+   const document={createElement:element};
+   const i18n={setText:(node,key)=>{node.textContent=key;}};
    function e(id) {
-     if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',replaceChildren(){},
-       classList:{toggle(){}},querySelector(){return {disabled:false};}});
+     if(!nodes.has(id))nodes.set(id,element(id));
      return nodes.get(id);
    }
    const fill=()=>{}, hasPrivateExpenseAccess=()=>false, refreshProcurement=()=>{},refreshCustody=()=>{},refreshWarehousePrices=()=>{};
@@ -40,6 +53,7 @@ test('a rejected old stock read cannot report failure after retrying the same pr
    return {e};
   `);
   const {e}=mount(statuses,requests);
+  const currentStockRow=()=>e('matStock').children[0].children[1].children[0].children.map(cell=>cell.textContent);
   async function click(project) {
     e('matProject').value=project;
     const loaded=e('matReload').onclick();
@@ -49,11 +63,11 @@ test('a rejected old stock read cannot report failure after retrying the same pr
   const oldA=await click('a');
   const b=await click('b'); b.request.reply.resolve({data:[{material_name:'B',quantity:3,unit:'kg'}]}); await b.loaded;
   const newA=await click('a'); newA.request.reply.resolve({data:[{material_name:'A new',quantity:6,unit:'kg'}]}); await newA.loaded;
-  assert.equal(e('matStock').textContent,'A new · 6 kg');
+  assert.deepEqual(currentStockRow(),['A new','6','kg']);
   oldA.request.reply.reject(Error('old A network failure'));
   await oldA.loaded;
   assert.deepEqual(statuses,[]);
-  assert.equal(e('matStock').textContent,'A new · 6 kg');
+  assert.deepEqual(currentStockRow(),['A new','6','kg']);
 
   const stillCurrent=await click('a');
   stillCurrent.request.reply.reject(Error('current A network failure'));

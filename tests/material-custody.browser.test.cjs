@@ -90,7 +90,11 @@ test('issues to a named worker, records usage and returns stock against an appro
     await issueForm.getByLabel('Ціна замовнику').fill('55');
     await issueForm.getByRole('button', { name: 'Видати' }).click();
     await managerPage.getByRole('button', { name: /Повторити видачу/ }).click();
-    await managerPage.locator('#matStock').filter({ hasText: '7 міш.' }).waitFor();
+    const receivedBalance = managerPage.locator('#matStock tbody tr').filter({
+      has: managerPage.getByRole('rowheader', {name: 'Суміш', exact:true}),
+    });
+    await receivedBalance.getByRole('cell', {name: '7', exact:true}).waitFor();
+    assert.deepEqual(await receivedBalance.getByRole('cell').allTextContents(), ['7', 'міш.']);
     assert.deepEqual(issueCalls[0], issueCalls[1]);
     assert.deepEqual(issueCalls[0], {
       p_operation_id: issueCalls[0].p_operation_id, p_project_id: project.id, p_zone_id: zone.id,
@@ -110,7 +114,11 @@ test('issues to a named worker, records usage and returns stock against an appro
     const returnForm = returnPage.locator('form').filter({ has: returnPage.getByRole('button', { name: 'Повернути на склад' }) });
     await returnForm.getByLabel('Кількість').fill('1');
     await returnForm.getByRole('button').click();
-    await returnPage.locator('#matStock').filter({ hasText: '8 міш.' }).waitFor();
+    const returnedBalance = returnPage.locator('#matStock tbody tr').filter({
+      has: returnPage.getByRole('rowheader', {name: 'Суміш', exact:true}),
+    });
+    await returnedBalance.getByRole('cell', {name: '8', exact:true}).waitFor();
+    assert.deepEqual(await returnedBalance.getByRole('cell').allTextContents(), ['8', 'міш.']);
     assert.deepEqual(settlements.map(({ actor, p_kind, p_quantity }) => [actor, p_kind, p_quantity]),
       [[worker.id, 'consume', 2], [owner.id, 'return', 1]]);
     for (const flow of flows) flow.assertClean();
