@@ -3579,7 +3579,7 @@ e("matExpenseForm").onsubmit=async ev=>{
    entered_by:actor,incurred_on:new Date().toISOString().slice(0,10),
    ...(file?.size&&type!=="receipt"?{document_type:type}:{})
   });
-  const unconfirmed=()=>writeMaterialStatus("Не вдалося підтвердити збереження. Перевірте журнал витрат перед повтором.");
+  const unconfirmed=()=>translateMaterialStatus("expenseAckUnknown");
   let result;
   try{result=await request}catch{if(current())unconfirmed();return}
   if(!current())return;

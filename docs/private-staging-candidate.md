@@ -92,6 +92,10 @@ Mark an unexecuted journey `not-run`, or `blocked` if a prerequisite is missing.
 
 ### Verify only the private static package
 
+The CLI imports the Playwright package in this mode too; install it on the
+authorized operator machine before running the command. Artifact-only mode
+does not launch Chromium or run synthetic role sign-in.
+
 For a scoped review such as the estimate draft, set
 `SBUILD_PRIVATE_ARTIFACT_ONLY=yes` with `SBUILD_ENABLE_PRIVATE_PREFLIGHT=yes`
 and the same manifest path. Supply the preview/Auth origins, independently

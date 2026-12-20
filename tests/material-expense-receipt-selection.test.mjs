@@ -56,20 +56,38 @@ test('an expense transport failure preserves the receipt and asks to check the l
  const start=app.indexOf('e("matExpenseForm").onsubmit=async ev=>{');
  const end=app.indexOf('\n})();',start);
  assert.ok(start>=0&&end>start);
+ const languageSource=await readFile(new URL('../modules/app-language.js',import.meta.url),'utf8');
+ const {mountAppLanguage}=await import('data:text/javascript;base64,'+Buffer.from(languageSource).toString('base64'));
+ const helperStart=app.indexOf('const writeMaterialStatus=(text,readFailure=false)=>{');
+ const helperEnd=app.indexOf('const fill=',helperStart);
+ assert.ok(helperStart>=0&&helperEnd>helperStart);
  for(const mode of ['rejected','status-zero','server-rejected','upload-failed']){
-  const file={size:3},button={disabled:false},messages=[];
+  const file={size:3},button={disabled:false},attrs=new Map();
+  const status={textContent:'',setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),removeAttribute:k=>attrs.delete(k)};
+  const i18n=mountAppLanguage({document:{documentElement:{},addEventListener(){},
+   querySelectorAll:selector=>selector==='[data-i18n]'&&attrs.has('data-i18n')?[status]:[]}});
   let writes=0,resets=0,reads=0;
   const form={elements:{receiptFile:{files:[file]}},querySelector:()=>button,reset(){resets++;}};
   const fields={'receiptFile':file,'document_type':'receipt','description':'synthetic','amount':'42'};
   const sb={from:()=>({async insert(){writes++;if(mode==='rejected')throw new Error('Failed to fetch');
    return {status:mode==='status-zero'?0:400,error:{message:'explicit result error'}};}})};
-  new Function('e','sb','FormData','hasPrivateExpenseAccess','uploadReceipt','load','writeMaterialStatus',
-   'const user={id:"qa"},authEpoch=1,materialRequestVisit=1;'+app.slice(start,end))(
+  new Function('e','sb','FormData','hasPrivateExpenseAccess','uploadReceipt','load','i18n','m',
+   'const user={id:"qa"},authEpoch=1,materialRequestVisit=1;'+app.slice(helperStart,helperEnd)+app.slice(start,end))(
     id=>id==='matExpenseForm'?form:{value:'project-a'},sb,class extends Map{constructor(){super(Object.entries(fields));}},
     ()=>true,async()=>{if(mode==='upload-failed')throw new Error('upload failed');return 'synthetic';},
-    async()=>{reads++;},message=>messages.push(message));
+    async()=>{reads++;},i18n,status);
   await form.onsubmit({preventDefault(){},currentTarget:form});
-  assert.deepEqual(messages,[mode==='server-rejected'?'explicit result error':mode==='upload-failed'?'upload failed':'Не вдалося підтвердити збереження. Перевірте журнал витрат перед повтором.']);
+  const unknown=mode==='rejected'||mode==='status-zero';
+  assert.equal(status.textContent,mode==='server-rejected'?'explicit result error':mode==='upload-failed'?'upload failed':'Не вдалося підтвердити збереження. Перевірте журнал витрат перед повтором.');
+  for (const [locale, expected] of [
+   ['ru','Не удалось подтвердить сохранение. Проверьте журнал расходов перед повторной попыткой.'],
+   ['en','Could not confirm the save. Check the expense log before retrying.'],
+   ['uk','Не вдалося підтвердити збереження. Перевірте журнал витрат перед повтором.'],
+  ]) {
+   const previous=status.textContent;
+   i18n.setLanguage(locale);
+   assert.equal(status.textContent,unknown?expected:previous);
+  }
   assert.equal(writes,mode==='upload-failed'?0:1);
   assert.equal(reads+resets,0);
   assert.equal(form.elements.receiptFile.files[0],file);
