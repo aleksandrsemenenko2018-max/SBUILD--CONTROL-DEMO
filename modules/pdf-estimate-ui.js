@@ -1,6 +1,7 @@
 import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
 import { mountEstimateImportPanel } from './estimate-import-panel.js';
 import { buildReviewedEstimate, describeEstimateCandidateSource, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
+import { buildEstimatePresentation, renderEstimatePresentation } from './estimate-presentation.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
 import { maxEstimateCsvBytes, readEstimateCsv } from './estimate-csv-import.js';
 import { readEstimateXlsx } from './estimate-xlsx-import.js';
@@ -368,14 +369,17 @@ for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCu
     try {
       const estimate = buildReviewedEstimate(rows, audience);
       if (!estimate.length) throw new Error('Позначте погоджені позиції.');
+      const locale = audience === 'customer' ? getAppLanguage(output.ownerDocument)?.language ?? 'uk' : 'uk';
+      const presentation = audience === 'customer' ? buildEstimatePresentation(estimate, locale) : null;
       const preview = window.open('', '_blank');
       if (!preview) throw new Error('Дозвольте відкрити вікно попереднього перегляду.');
       preview.opener = null;
       const doc = preview.document;
-      doc.documentElement.lang = 'uk';
+      doc.documentElement.lang = locale;
       doc.title = audience === 'worker' ? 'Кошторис виконавця' : 'Кошторис замовника';
       const style = doc.createElement('style');
       style.textContent = 'body{font:14px system-ui;padding:1rem}table{border-collapse:collapse;width:100%}td,th{border:1px solid #777;padding:.4rem;text-align:left}tr{break-inside:avoid}@media print{button{display:none}}';
+      if (audience === 'customer') style.textContent += 'h2{break-after:avoid}th,td{overflow-wrap:anywhere}';
       doc.head.append(style);
       const title = doc.createElement('h1');
       title.textContent = doc.title;
@@ -391,7 +395,14 @@ for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCu
           row.append(cell);
         }
       }
-      doc.body.append(title, print, table);
+      doc.body.append(title, print);
+      if (audience === 'customer') {
+        const evidence = doc.createElement('h2');
+        evidence.textContent = presentation.evidence;
+        table.setAttribute('data-estimate-print-evidence','');
+        doc.body.append(renderEstimatePresentation(doc,presentation),evidence);
+      }
+      doc.body.append(table);
     } catch (error) {
       statusUi().plain(status,error.message);
     }

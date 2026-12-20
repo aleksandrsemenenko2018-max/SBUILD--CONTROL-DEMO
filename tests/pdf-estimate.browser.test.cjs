@@ -126,8 +126,12 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
       ]);
       await preview.getByRole('heading', { name: 'Кошторис замовника' }).waitFor();
       assert.equal((await preview.pdf()).subarray(0, 4).toString(), '%PDF');
-      assert.match(await preview.locator('table').innerText(), /Painting.*180/s);
-      assert.match(await preview.locator('table').innerText(), /Обсяг у PDF: 12 m2/);
+      const evidence = preview.locator('table[data-estimate-print-evidence]');
+      assert.match(await evidence.innerText(), /Painting.*180/s);
+      assert.match(await evidence.innerText(), /Обсяг у PDF: 12 m2/);
+      assert.deepEqual(await preview.locator('h2').allTextContents(), [
+        'Зведення кошторису', 'Роботи · Без підтвердженого приміщення', 'Деталі та підстави обсягів',
+      ]);
       await preview.close();
       await page.getByText('Розрахувати потребу в матеріалі', { exact: true }).click();
       const material = page.locator('#pdfEstimateMaterialForm');
