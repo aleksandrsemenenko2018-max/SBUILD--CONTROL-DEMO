@@ -329,12 +329,14 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
       const rows = (data || []).map(worker => {
         const earned = Number(worker.earned_amount);
         const paid = worker.paid_amount === null ? null : Number(worker.paid_amount);
-        const ready = Number(worker.missing_rate_count) === 0;
+        const missingRates = Number(worker.missing_rate_count);
+        const ready = missingRates === 0;
+        const hasKnownEarnings = !(missingRates > 0 && missingRates === Number(worker.report_count));
         const status=worker.paid_on?inline('paidOn',{date:worker.paid_on}):inline(ready?'unpaid':'missingRate');
         const state=document.createElement('span');
         state.append(status);
         if(worker.paid_on&&ready&&earned>paid)state.append(' · ',inline('supplement',{message:money.format(earned-paid)}));
-        const values = [worker.full_name || inline('worker'), worker.report_count, money.format(earned),
+        const values = [worker.full_name || inline('worker'), worker.report_count, hasKnownEarnings ? money.format(earned) : '—',
           paid === null ? '—' : money.format(paid), state];
         if (!owner) return values;
         const canPay = weekClosed && ready && earned > 0 && paid === null;
