@@ -240,3 +240,62 @@ test('a scheduled quote stays read-only until its acceptance lookup is confirmed
     globalThis.Option = previousOption;
   }
 });
+
+test('confirmation of a quote does not wipe newer unsent worker and customer amounts', async () => {
+  const fixture = fixturePanel();
+  const form = fixture.panel.querySelector('[data-service-quote-form]');
+  Object.assign(form.elements, { worker:{ value:'' },client:{ value:'' },note:{ value:'' } });
+  form.reset = () => { for (const field of Object.values(form.elements)) field.value = ''; };
+  const button = {};
+  form.querySelector = () => button;
+  let resolveAck, quotes = [];
+  const requests = [];
+  const baseRate = { id:'rate-a', version:1, currency:'UAH', worker_minor:'26000',client_minor:'44000' };
+  const db = {
+    from(table) {
+      const rows = { sbuild_service_rate_versions:[baseRate],
+        sbuild_service_visits:[{ id:'visit-a', status:'scheduled', scheduled_on:'2026-12-18',title:'Fixture' }],
+        sbuild_service_visit_quotes:quotes,sbuild_service_visit_quote_acceptances:[] };
+      return { select() { return this; },eq() { return this; },order() { return this; },
+        then(resolve,reject) { return Promise.resolve({ data:rows[table] }).then(resolve,reject); } };
+    },
+    rpc(name, params) {
+      assert.equal(name,'sbuild_quote_service_visit');
+      requests.push(params);
+      return new Promise(resolve => { resolveAck = resolve; });
+    },
+  };
+  const beforeDocument = globalThis.document, beforeOption = globalThis.Option;
+  globalThis.document = fixture.panel.ownerDocument;
+  globalThis.Option = function Option(text,value) { Object.assign(this,{text,value}); };
+  try {
+    const controller = mountServiceVisitRates({ sb:db,panel:fixture.panel });
+    await controller.setScope({ actor:'owner',projectId:'project-a',enabled:true,profile:{ active:true,role:'owner' } });
+    fixture.panel.open = true;
+    await controller.refresh();
+    fixture.visit.value = 'visit-a';
+    await controller.refresh();
+    const values = form.elements;
+    values.rate.value = 'rate-a';
+    values.worker.value = '261.00';
+    values.client.value = '442.00';
+    values.note.value = 'First version';
+    form.onsubmit({ preventDefault() {} });
+    assert.equal(requests.length,1);
+    assert.equal(requests[0].p_worker_minor,'26100');
+    assert.equal(requests[0].p_client_minor,'44200');
+    values.worker.value = '277.00';
+    values.client.value = '450.00';
+    values.note.value = 'Unsaved correction';
+    quotes = [{ id:requests[0].p_quote_id,revision:1,currency:'UAH',worker_minor:'26100',client_minor:'44200' }];
+    resolveAck({ data:requests[0].p_quote_id });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.match(fixture.history.children[0].children[0].textContent,/Працівник 261,00 UAH.*Клієнт 442,00 UAH/u);
+    assert.deepEqual([values.rate.value,values.worker.value,values.client.value,values.note.value],
+      ['rate-a','277.00','450.00','Unsaved correction']);
+    assert.equal(requests.length,1);
+  } finally {
+    globalThis.document = beforeDocument;
+    globalThis.Option = beforeOption;
+  }
+});

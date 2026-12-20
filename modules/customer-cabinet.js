@@ -103,6 +103,7 @@ export function mountCustomerCabinet({ db, panel, getActor, getEpoch = () => nul
     ui.clear(status);
     if (!actor || !project) return;
     const current = () => generation === request && getActor() === actor && select.value === project;
+    ui.text(status, 'loadingReports');
     void (async () => {
       try {
         const { data, error } = await boundedCustomerRead('sbuild_customer_hidden_work_archive', { p_project_id: project }, contentTimeoutMs);
@@ -195,6 +196,7 @@ export function mountCustomerCabinet({ db, panel, getActor, getEpoch = () => nul
       result.prepend(renderPublishedProgress(panel.ownerDocument, verifiedReports, ui));
       if (unavailable) ui.text(status, verifiedReports.length ? 'someReportsUnavailable' : 'reportsUnavailable');
       else if (!data.length) ui.text(status, 'noReports');
+      else ui.clear(status);
     } catch {
       if (current()) {
         result.replaceChildren();

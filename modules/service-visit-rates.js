@@ -182,8 +182,11 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
     }
   }
 
+  const quoteDraft = () => JSON.stringify(['rate','worker','client','note'].map(key => quoteForm.elements[key]?.value));
+
   async function refresh() {
     const previous = visitSelect.value;
+    const previousRate = quoteForm.elements.rate.value;
     clear();
     if (!scope || !panel.open) return;
     const version = generation;
@@ -210,7 +213,10 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
         ...Array.from(rates.values(), rate => new Option('Версія ' + rate.version + ' · ' + rateText(rate), rate.id)));
       visitSelect.replaceChildren(optionLabel('serviceVisitRates.chooseVisit', 'Оберіть виїзд'),
         ...Array.from(visits.values(), visit => new Option(visit.scheduled_on + ' · ' + visit.title, visit.id)));
-      if (visits.has(previous)) visitSelect.value = previous;
+      if (visits.has(previous)) {
+        visitSelect.value = previous;
+        if (rates.has(previousRate)) quoteForm.elements.rate.value = previousRate;
+      }
       rateForm.querySelector('fieldset').disabled = false;
       await loadQuotes();
     } catch {
@@ -220,6 +226,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
 
   async function submit(button, rpc, params, idParameter, success, visitId) {
     const active = scope;
+    const sentQuote = rpc === 'sbuild_quote_service_visit' ? quoteDraft() : null;
     if (!active || !panel.open || button.disabled || (visitId && visitSelect.value !== visitId)) return;
     const ticket = JSON.stringify([active.actor, active.projectId, rpc, params]);
     const acceptTicket = rpc === 'sbuild_accept_service_visit_quote'
@@ -239,7 +246,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       if (!sameScope()) return;
       if (error) throw error;
       if (rpc === 'sbuild_record_service_rate_version') rateForm.reset();
-      if (rpc === 'sbuild_quote_service_visit') quoteForm.reset();
+      if (sentQuote !== null && sentQuote === quoteDraft()) quoteForm.reset();
       await refresh();
       if (sameScope() && !status.textContent) ui.plain(status,success);
     } catch {
