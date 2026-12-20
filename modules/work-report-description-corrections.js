@@ -32,7 +32,8 @@ function mountCorrections(db, row, report, permissions, quantity = false) {
   const list = element('div');
   const status = element('p');
   status.setAttribute('role', 'status');
-  panel.append(element('summary', quantity ? 'Виправлення обсягу' : 'Виправлення опису'));
+  const summary = element('summary', quantity ? 'Виправлення обсягу' : 'Виправлення опису');
+  panel.append(summary);
   if (quantity) panel.append(element('p', 'Окремий запис не змінює погоджений звіт, виставлений рахунок чи виплату.'));
   panel.append(status, list);
   row.append(panel);
@@ -95,7 +96,7 @@ function mountCorrections(db, row, report, permissions, quantity = false) {
             if (!event.submitter || !reason.value.trim()) return;
             void write('sbuild_review_work_report_' + keyName + '_correction', {
               p_id: correction.id, p_outcome: event.submitter.value, p_reason: reason.value.trim(),
-            });
+            }, event.submitter);
           };
           card.append(form);
         }
@@ -130,7 +131,7 @@ function mountCorrections(db, row, report, permissions, quantity = false) {
       if (current()) status.textContent = 'Не вдалося завантажити виправлення.';
     }
 
-    async function write(operation, fields) {
+    async function write(operation, fields, reviewButton) {
       if (busy || !current()) return;
       busy = true;
       status.textContent = 'Зберігаємо…';
@@ -139,6 +140,7 @@ function mountCorrections(db, row, report, permissions, quantity = false) {
         if (!current()) return;
         if (result.error || result.data !== fields.p_id) throw result.error || new Error();
         retry = undefined;
+        if (reviewButton && row.ownerDocument.activeElement === reviewButton) summary.focus();
         await load('Окремий запис збережено.');
       } catch {
         if (current()) status.textContent = 'Не вдалося підтвердити запис. Повторіть спробу.';

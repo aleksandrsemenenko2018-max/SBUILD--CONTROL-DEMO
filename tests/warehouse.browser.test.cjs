@@ -143,8 +143,12 @@ test('records stock without duplicating its operation key after a network interr
     await history.locator('[name=to]').fill('2026-11-27');
     await history.getByRole('button', { name: 'Показати рухи' }).click();
     await history.getByText(/Фікстура руху 30 ·/).waitFor();
-    await history.getByRole('button', { name: 'Наступні рухи' }).click();
-    await history.getByText(/Фікстура руху 31 ·/).waitFor();
+    const nextMovement = history.getByRole('button', { name: 'Наступні рухи' });
+    await nextMovement.focus();
+    await nextMovement.press('Enter');
+    const finalMovement = history.getByText(/Фікстура руху 31 ·/);
+    await finalMovement.waitFor();
+    assert.equal(await finalMovement.evaluate(row => row === document.activeElement), true);
     assert.equal(await history.locator('li').count(), 31);
     assert.equal(historyCalls.at(-1).cursor, '00000000-0000-4000-8000-000000000030');
     assert.ok(historyCalls.every(call => call.end === '2026-11-27'));

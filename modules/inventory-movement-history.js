@@ -30,6 +30,7 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
     panel.hidden = true;
     list.replaceChildren();
     next.hidden = true;
+    next.removeAttribute('aria-disabled');
     ui.clear(status);
   }
 
@@ -49,7 +50,9 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
     request = lock;
     const valid = () => version === revision && request === lock && panel.open &&
       getScope()?.project === scope.project && getScope()?.actor === scope.actor;
-    next.disabled = true;
+    const document = panel.ownerDocument;
+    if (document.activeElement === next) next.setAttribute('aria-disabled', 'true');
+    else next.disabled = true;
     ui.text(status, 'loading');
     try {
       const { search, kind, order } = activeRange;
@@ -73,7 +76,13 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
       if (list.children.length) ui.clear(status);
       else ui.text(status, 'empty');
       ui.text(next, 'more');
-      next.hidden = data.length < pageSize;
+      const exhausted = data.length < pageSize;
+      if (exhausted && document.activeElement === next) {
+        const last = list.lastElementChild ?? form.querySelector('button[type=submit]');
+        if (last === list.lastElementChild) last.tabIndex = -1;
+        last?.focus();
+      }
+      next.hidden = exhausted;
     } catch {
       if (valid()) {
         ui.text(status, 'failed');
@@ -84,6 +93,7 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
       if (request === lock) {
         request = undefined;
         next.disabled = false;
+        next.removeAttribute('aria-disabled');
       }
     }
   }
@@ -94,6 +104,7 @@ export function mountInventoryMovementHistory(db, panel, getScope) {
     request = cursor = undefined;
     list.replaceChildren();
     next.hidden = true;
+    next.removeAttribute('aria-disabled');
     if (!from.value || !to.value || from.value > to.value) {
       ui.text(status, 'invalid');
       activeRange = undefined;

@@ -7,7 +7,13 @@ test('a recorded expense confirms the submitted receipt without clearing a newly
   const start=app.indexOf('e("matExpenseForm").onsubmit=async ev=>{');
   const end=app.indexOf('\n})();',start);
   assert.ok(start>=0 && end>start);
-  const mount=new Function('e','sb','FormData','hasPrivateExpenseAccess','uploadReceipt','load','writeMaterialStatus',`
+  const languageSource=await readFile(new URL('../modules/app-language.js',import.meta.url),'utf8');
+  const {mountAppLanguage}=await import('data:text/javascript;base64,'+Buffer.from(languageSource).toString('base64'));
+  const helperStart=app.indexOf('const writeMaterialStatus=(text,readFailure=false)=>{');
+  const helperEnd=app.indexOf('const fill=',helperStart);
+  assert.ok(helperStart>=0&&helperEnd>helperStart);
+  const mount=new Function('e','sb','FormData','hasPrivateExpenseAccess','uploadReceipt','load','i18n','m',`
+    ${app.slice(helperStart,helperEnd)}
     const user={id:'synthetic-owner'},authEpoch=1;
     let materialRequestVisit=0;
     function visit(project) { materialRequestVisit++;e('matProject').value=project; }
@@ -18,7 +24,10 @@ test('a recorded expense confirms the submitted receipt without clearing a newly
     const pendingUpload=Promise.withResolvers(), pendingInsert=Promise.withResolvers();
     const fileA={size:3,type:'image/png',name:'receipt.png'};
     const fileB={...fileA};
-    const paths=[],rows=[],messages=[];
+    const paths=[],rows=[],attrs=new Map();
+    const status={textContent:'',setAttribute:(k,v)=>attrs.set(k,v),getAttribute:k=>attrs.get(k),removeAttribute:k=>attrs.delete(k)};
+    const i18n=mountAppLanguage({document:{documentElement:{},addEventListener(){},
+      querySelectorAll:selector=>selector==='[data-i18n]'&&attrs.has('data-i18n')?[status]:[]}});
     const button={disabled:false}, input={files:[fileA]};
     let resets=0;
     const form={elements:{receiptFile:input},querySelector:()=>button,reset(){resets++;input.files=[];}};
@@ -28,7 +37,7 @@ test('a recorded expense confirms the submitted receipt without clearing a newly
       return {insert(record){rows.push(record);return pendingInsert.promise;}};
     }},class extends Map{constructor(){super([['receiptFile',input.files[0]],['document_type','receipt'],
       ['amount','42.50'],['description','Synthetic materials']]);}},()=>true,
-    (file,project)=>{paths.push({file,project});return pendingUpload.promise;},async()=>{},value=>messages.push(value));
+    (file,project)=>{paths.push({file,project});return pendingUpload.promise;},async()=>{},i18n,status);
     const submitted=form.onsubmit({preventDefault(){},currentTarget:form});
     assert.deepEqual(paths,[{file:fileA,project:'project-a'}]);
     if(revisit){visit('project-b');visit('project-a');}
@@ -41,12 +50,20 @@ test('a recorded expense confirms the submitted receipt without clearing a newly
     assert.equal(resets,0);
     if(revisit) {
       assert.deepEqual(rows,[]);
-      assert.deepEqual(messages,[]);
+      assert.equal(status.textContent,'');
     } else {
       assert.equal(rows.length,1);
       assert.equal(rows[0].receipt_path,'project-a/original.png');
       assert.equal(rows[0].amount,42.5);
-      assert.deepEqual(messages,['Витрату збережено. Нову чернетку не надіслано.']);
+      assert.equal(status.textContent,'Витрату збережено. Нову чернетку не надіслано.');
+      for(const [locale,expected] of [['ru','Расход сохранён. Новый черновик не отправлен.'],
+        ['en','Expense saved. The newer draft has not been sent.'],['uk','Витрату збережено. Нову чернетку не надіслано.']]){
+        i18n.setLanguage(locale);
+        assert.equal(status.textContent,expected);
+        assert.equal(input.files[0],fileB);
+        assert.equal(rows.length,1);
+        assert.equal(resets,0);
+      }
     }
   }
 });

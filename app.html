@@ -3590,7 +3590,8 @@ e("matExpenseForm").onsubmit=async ev=>{
   if(result.error){writeMaterialStatus(result.error.message||"Не вдалося підтвердити витрату.");return}
   const sameDraft=JSON.stringify([...new FormData(form)])===submitted&&form.elements.receiptFile.files[0]===selectedFile;
   if(sameDraft)form.reset();
-  writeMaterialStatus(sameDraft?"Витрату збережено":"Витрату збережено. Нову чернетку не надіслано.");
+  if(sameDraft)writeMaterialStatus("Витрату збережено");
+  else translateMaterialStatus("expenseSavedDraftKept");
   await load();
  }catch(error){if(current())writeMaterialStatus(error.message)}
  finally{button.disabled=false}
