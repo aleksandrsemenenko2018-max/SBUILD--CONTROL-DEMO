@@ -16,7 +16,7 @@ test('quality deviation keeps its explanation until the server acknowledges the 
       const rows=new Map();
       globalThis.calls=[];
       const sb={
-        from(){return {select(){return this;},eq(){return this;},async limit(){return {data:[...rows.values()]};}};},
+        from(){return {select(){return this;},eq(){return this;},order(){return this;},async limit(){return {data:[...rows.values()]};}};},
         async rpc(name,args){
           if(name!=='sbuild_propose_quality_deviation')throw Error('Unexpected call');
           globalThis.calls.push(args);
@@ -61,7 +61,7 @@ test('quality deviation acknowledgement retains newer unsent edits',async()=>{
       const rows=[];
       window.sent=[];
       const sb={
-        from(){return {select(){return this;},eq(){return this;},async limit(){return {data:rows};}};},
+        from(){return {select(){return this;},eq(){return this;},order(){return this;},async limit(){return {data:rows};}};},
         async rpc(name,args){
           if(name!=='sbuild_propose_quality_deviation')throw Error('Unexpected call');
           window.sent.push(args);
