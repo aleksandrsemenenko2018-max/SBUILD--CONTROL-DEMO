@@ -471,3 +471,15 @@ test('explicit piece unit in a rectangular schedule count header multiplies the 
     assert.ok(references.some(row=>row.source.includes('Без кількості')));
   }
 });
+
+test('explicit trapezoid without a second base stays geometry evidence, not a rectangle', () => {
+  const uncertain = 'Площа трапеції | 4 м × 3 м';
+  const { candidates, references } = estimateCandidates([{ page: 3, lines: [
+    uncertain,
+    'Площа прямокутника | 4 м × 3 м',
+  ] }]);
+  assert.deepEqual(references, [{ page: 3, source: uncertain, reason: 'geometry' }]);
+  assert.deepEqual(candidates.map(row => [row.label, row.quantity, row.unit]), [
+    ['Площа прямокутника', 12, 'м²'],
+  ]);
+});

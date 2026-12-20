@@ -4229,6 +4229,7 @@ function clearClientReport(){
  locationCsv.hidden=true;
  locationCsv.classList.add("hidden");
  clientVersion++;
+ clientSnapshot.removeAttribute("aria-disabled");
  clientSnapshot.disabled=false;
  clientReport=null;
  clientReceiptSelection.setContext(null);
@@ -4584,6 +4585,7 @@ clientBuild.onclick=async()=>{
 };
 
 clientSnapshot.onclick=async()=>{
+ if(clientSnapshot.disabled||clientSnapshot.getAttribute("aria-disabled")==="true")return;
  if(profile?.role!=="owner"||!profile.active)return;
  const pid=e("photoProject").value,start=e("clientWeek").value;
  if(e("clientEnd").value){
@@ -4596,7 +4598,8 @@ clientSnapshot.onclick=async()=>{
  }
  clearClientReport();
  const version=clientVersion;
- clientSnapshot.disabled=true;
+ if(document.activeElement===clientSnapshot)clientSnapshot.setAttribute("aria-disabled","true");
+ else clientSnapshot.disabled=true;
  i18n.setText(clientStatus,"clientCharge.archiveLoading");
  try{
   const {data,error}=await sb.from("sbuild_client_report_snapshots").select("report,generated_at")
@@ -4611,7 +4614,7 @@ clientSnapshot.onclick=async()=>{
   clientXlsx.disabled=clientCsv.disabled;
   i18n.setText(clientStatus,"clientCharge.archiveOpened");
  }catch(error){if(version===clientVersion)i18n.setPlainText(clientStatus,error.message)}
- finally{if(version===clientVersion)clientSnapshot.disabled=false}
+ finally{if(version===clientVersion){clientSnapshot.removeAttribute("aria-disabled");clientSnapshot.disabled=false}}
 };
 
 function downloadClientCsv(text,name){

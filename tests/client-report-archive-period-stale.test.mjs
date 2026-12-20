@@ -18,7 +18,15 @@ test('an archived week stalled on weak network does not lock or replace the new 
       clientShowForeignPayments:{},clientForeignPaymentStatus:{},
     };
     const e=id=>value[id], profile={role:'owner',active:true};
-    const clientSnapshot={disabled:false},clientStatus={},clientPrint={},clientCsv={},clientXlsx={};
+    const document={activeElement:null},outside={};
+    const attributes=new Map();
+    const clientSnapshot={
+      get disabled(){return Boolean(this.locked);},
+      set disabled(value){this.locked=value;if(value&&document.activeElement===this)document.activeElement=null;},
+      getAttribute:name=>attributes.get(name),
+      removeAttribute:name=>attributes.delete(name),
+      setAttribute:(name,value)=>attributes.set(name,value),
+    },clientStatus={},clientPrint={},clientCsv={},clientXlsx={};
     const reportPayments={reset(){}},customerRecheckInbox=reportPayments,clientPurchasePlanEditor=reportPayments;
     const resetCustomerSharing=()=>{};
     const locationCsv={classList:{add(){}}};
@@ -42,7 +50,7 @@ test('an archived week stalled on weak network does not lock or replace the new 
     }};
     ${clear}
     ${action}
-    return {clientSnapshot, first, second, setWeek(){value.clientWeek.value=second;clearClientReport();}};
+    return {clientSnapshot, clientStatus, document, outside, first, second, setWeek(){value.clientWeek.value=second;clearClientReport();}};
   `);
   const view=mount(request,render);
   const click=()=>view.clientSnapshot.disabled ? undefined : view.clientSnapshot.onclick();
@@ -62,4 +70,23 @@ test('an archived week stalled on weak network does not lock or replace the new 
   await b;
   assert.equal(view.clientSnapshot.disabled,false);
   assert.deepEqual(render,[view.second]);
+  const {clientSnapshot, clientStatus, document, outside}=view;
+  document.activeElement=clientSnapshot;
+  const failed=clientSnapshot.onclick();
+  assert.equal(document.activeElement,clientSnapshot);
+  assert.equal(clientSnapshot.disabled,false);
+  assert.equal(clientSnapshot.getAttribute('aria-disabled'),'true');
+  await clientSnapshot.onclick();
+  assert.equal(request.length,3);
+  request[2].reply.resolve({error:new Error('network')});
+  await failed;
+  assert.equal(clientStatus.textContent,'clientCharge.archiveUnavailable');
+  assert.equal(document.activeElement,clientSnapshot);
+  assert.equal(clientSnapshot.getAttribute('aria-disabled'),undefined);
+  const moved=clientSnapshot.onclick();
+  document.activeElement=outside;
+  request[3].reply.resolve({data:{report:{start:view.second}}});
+  await moved;
+  assert.equal(clientStatus.textContent,'clientCharge.archiveOpened');
+  assert.equal(document.activeElement,outside);
 });
