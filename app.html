@@ -2495,6 +2495,10 @@ $("inviteForm").onsubmit=async e=>{
       if(generation===inviteCreateSequence)err(detail);
       return;
     }
+    if(!((typeof data?.code==="string"&&data.code.trim())||Number.isFinite(data?.code))||typeof data?.token!=="string"||!data.token.trim()){
+      err("Не вдалося підтвердити створення запрошення: сервер повернув неповні дані.");
+      return;
+    }
     $("inviteResult").textContent="Код: "+data.code+" · діє 48 годин";
     $("inviteLink").value=location.origin+location.pathname+"#invite="+encodeURIComponent(data.token);
     $("inviteShare").classList.remove("hidden");
