@@ -1,4 +1,5 @@
 import { plainCellNumber } from './spreadsheet.js';
+import { approvedWorkAccrualCents } from './estimate-finance.js';
 import { isDrawingScheduleMeasure, readDrawingScheduleHeader, readDrawingScheduleRow } from './drawing-schedule.js';
 
 const number = '[0-9]+(?:[.,][0-9]+)?';
@@ -328,7 +329,7 @@ export function buildReviewedEstimate(candidates, audience) {
     if (!['work', 'material'].includes(row.kind) || !label || !unit || !finitePositive(quantity) || (rate !== null && (!Number.isFinite(rate) || rate < 0))) {
       throw new Error('Перевірте назву, обсяг, одиницю та розцінку погодженого рядка.');
     }
-    const amount = rate === null ? null : Math.round(quantity * rate * 100) / 100;
+    const amount = rate === null ? null : Number(approvedWorkAccrualCents(quantity, rate)) / 100;
     if (amount !== null && !Number.isFinite(amount)) throw new Error('Сума поза допустимим діапазоном.');
     return { label, unit, quantity, rate, amount, page: row.page, kind: row.kind,
       basis: reviewedBasis(row, label, quantity, unit),
