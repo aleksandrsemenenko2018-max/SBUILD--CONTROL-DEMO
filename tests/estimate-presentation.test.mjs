@@ -38,7 +38,7 @@ test('customer PDF estimate begins with known totals then separates approved wor
 
 test('unsafe customer estimate total is reported before opening a printable popup', () => {
   const ui = readFileSync(new URL('../modules/pdf-estimate-ui.js', import.meta.url), 'utf8');
-  const start = ui.indexOf("for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCustomerEstimate', 'customer']])");
+  const start = ui.indexOf('let canPrintCurrentEstimate =');
   const end = ui.indexOf('\nexport function mountPlanClassification', start);
   assert.ok(start >= 0 && end > start);
   const callbacks = new Map(), errors = [];
@@ -58,7 +58,7 @@ test('unsafe customer estimate total is reported before opening a printable popu
 
 test('customer estimate evidence has one real header and each section ends with its own nonrepeating subtotal', () => {
   const ui = readFileSync(new URL('../modules/pdf-estimate-ui.js', import.meta.url), 'utf8');
-  const start = ui.indexOf("for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCustomerEstimate', 'customer']])");
+  const start = ui.indexOf('let canPrintCurrentEstimate =');
   const end = ui.indexOf('\nexport function mountPlanClassification', start);
   assert.ok(start >= 0 && end > start);
   const node=tag=>({tag,children:[],attrs:new Map(),append(...children){this.children.push(...children);},

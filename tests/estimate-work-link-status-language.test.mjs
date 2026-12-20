@@ -5,7 +5,7 @@ import { mountAppLanguage, localizedUi } from '../modules/app-language.js';
 
 const moduleSource=readFileSync(new URL('../modules/estimate-import-panel.js',import.meta.url),'utf8');
 const start=moduleSource.indexOf("  linkWork?.addEventListener('click',");
-const end=moduleSource.indexOf('\n  controls();\n  return { sync };',start);
+const end=moduleSource.indexOf('\n  controls();\n  return { sync,',start);
 test('estimate work mapping localizes loading, mismatch, and confirmed version with no requests on language change', async()=>{
   const attributes=new Map();
   const status={setAttribute:(k,v)=>attributes.set(k,v), getAttribute:k=>attributes.get(k),
