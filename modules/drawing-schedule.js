@@ -46,7 +46,7 @@ export function isDrawingScheduleMeasure(value) {
   return Object.hasOwn(measurements, normalizeMeasure(value));
 }
 
-export function readDrawingScheduleRow(columns, layout) {
+export function readDrawingScheduleRow(columns, layout, reportIssue) {
   if (columns.length !== layout.totalColumns) return null;
   const label = columns[layout.label];
   const name = normalizeMeasure(columns[layout.measure]);
@@ -61,12 +61,19 @@ export function readDrawingScheduleRow(columns, layout) {
   let exactAreaFactor = BigInt(count);
   let exactAreaScale = 0;
   let exactAreaSupported = measure.unit === 'м²';
-  for (const size of layout.sizes.slice(0, measure.count)) {
-    if (!size) return null;
+  for (const [axis, size] of layout.sizes.slice(0, measure.count).entries()) {
+    if (!size || !columns[size.column]?.trim()) {
+      reportIssue?.(axis, 'missing');
+      return null;
+    }
     const value = dimensionValue.exec(columns[size.column]);
     const cellUnit = value?.[2]?.toLowerCase();
     const unit = cellUnit || size.unit;
-    if (!value || !unit || cellUnit && size.unit && divisor[cellUnit] !== divisor[size.unit]) return null;
+    if (!value || !unit) return null;
+    if (cellUnit && size.unit && divisor[cellUnit] !== divisor[size.unit]) {
+      reportIssue?.(axis, 'conflict');
+      return null;
+    }
     const meters = Number(value[1].replace(',', '.')) / divisor[unit];
     if (!Number.isFinite(meters) || meters <= 0) return null;
     lengths.push(meters);

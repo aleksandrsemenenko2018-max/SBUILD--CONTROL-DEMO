@@ -243,7 +243,10 @@ export function estimateCandidates(pages) {
         const drawingColumns = drawing.boundaries
           ? cells?.map(parts => parts.map(part => part.text).join(' ')) : columns;
         const evidence = drawing.header + ' · ' + source;
-        const value = drawingColumns && readDrawingScheduleRow(drawingColumns, drawing);
+        let dimensionIssue;
+        const value = drawingColumns && readDrawingScheduleRow(drawingColumns, drawing, (axis, issue) => {
+          dimensionIssue = { axis, issue };
+        });
         if (value && !aggregateLabel.test(value.label)) {
           // Only a complete, accepted geometry row can extend the schedule.
           // A missing operand or subtotal must not bridge to an unbound block.
@@ -251,7 +254,8 @@ export function estimateCandidates(pages) {
           const { operands, roundedArea, ...result } = value;
           const basis = sourceBasis(result.label, result.quantity, result.unit, 'Розрахунок за розмірами PDF: ' + operands + (roundedArea ? roundedAreaNote : ''));
           candidates.push({ page, source: evidence, kind: 'work', ...result, basis, ...room });
-        } else references.push({ page, source: evidence, reason:value ? 'total' : 'geometry' });
+        } else references.push({ page, source: evidence, reason:value ? 'total' : 'geometry',
+          ...(dimensionIssue && { dimensionIssue }) });
         continue;
       }
 
@@ -305,7 +309,12 @@ const referenceReason=Object.freeze({
   number:'Запис обсягу неоднозначний',
 });
 
-export function describeEstimateReference({page,source,reason}) {
+export function describeEstimateReference({page,source,reason,dimensionIssue}) {
+  if (dimensionIssue) {
+    const field = ['довжина', 'ширина', 'висота або глибина'][dimensionIssue.axis];
+    const issue = dimensionIssue.issue === 'missing' ? 'Не вказано розмір' : 'Одиниці суперечать заголовку';
+    return 'С. ' + page + ' · ' + issue + ' (' + field + ') · ' + source;
+  }
   return 'С. ' + page + ' · ' + (Object.hasOwn(referenceReason,reason) ? referenceReason[reason] + ' · ' : '') + source;
 }
 

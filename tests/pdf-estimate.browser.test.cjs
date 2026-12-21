@@ -1033,3 +1033,69 @@ test('customer estimate PDF repeats table headings and keeps the subtotal with t
     finally { await browser.close(); }
   }
 });
+
+test('project dimensions to unapproved draft with page evidence and manual review (#165 #167 #335 #371)', async t => {
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const user = { id:'00000000-0000-4000-8000-000000000001', aud:'authenticated' };
+  const project = { id:'00000000-0000-4000-8000-000000000010', name:'Reference', status:'active' };
+  const calls = [];
+  const flow = await openPage(browser, ({ method, pathname, body }) => {
+    if (pathname === '/auth/v1/token') return { json:{ access_token:'mock-access', refresh_token:'mock-refresh', expires_in:3600, user } };
+    if (pathname === '/auth/v1/user') return { json:user };
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) return { json:
+      pathname.endsWith('/sbuild_profiles') ? [{full_name:'QA',role:'owner',active:true}] :
+      pathname.endsWith('/sbuild_projects') ? [project] : [] };
+    if (pathname === '/functions/v1/sbuild-plan-analysis') {
+      calls.push(body);
+      // Even an unexpected price or quantity in a classification must not edit a draft.
+      return { json:{ items:body.lines.map((line,i) => ({ ...line, category:['painting','concrete'][i],
+        quantity:999, customerRate:999, workerRate:999, approved:true })) } };
+    }
+  });
+  const {page} = flow;
+  await openEstimate(page);
+  await page.locator('#pdf').setInputFiles(join(__dirname,'fixtures','project-dimensions.pdf'));
+  await page.locator('#analysePdf').click();
+  const rows = page.locator('#pdfEstimateRows > tr');
+  await rows.nth(1).waitFor();
+  const refs = await page.locator('#pdfEstimateReferences').textContent();
+  assert.match(refs,/С\. 2 · Не вказано розмір \(ширина\).*Panel A/u);
+  assert.match(refs,/С\. 2 · Одиниці суперечать заголовку \(ширина\).*Panel B/u);
+  const panel = page.locator('#pdfClassification');
+  await panel.locator('summary').click();
+  await panel.locator('select').selectOption(project.id);
+  const lines = [];
+  for (const name of ['Painting','Concrete']) {
+    const box = panel.getByLabel(new RegExp(name));
+    await box.check();
+    lines.push({page:1,text:await box.inputValue()});
+  }
+  assert.equal(calls.length,0);
+  await panel.getByLabel(/Дозволяю передати/).check();
+  await panel.getByRole('button',{name:'Класифікувати вибрані рядки'}).click();
+  await panel.getByRole('status').filter({hasText:'бетонні роботи'}).waitFor();
+  assert.match(await panel.getByRole('status').innerText(),/фарбування/u);
+  assert.deepEqual(calls,[{projectId:project.id,lines}]);
+  assert.equal(await rows.count(),2);
+  const expected = [
+    ['Painting','24','м²','4000 | 300 | 2'],
+    ['Concrete','1','м³','2500 | 200 | 0.2 | 1'],
+  ];
+  for (const [i,[name,quantity,unit,dimensions]] of expected.entries()) {
+    const row = rows.nth(i);
+    assert.deepEqual(await row.locator('input:not([type=checkbox])').evaluateAll(inputs=>inputs.map(input=>input.value)),
+      [name,quantity,unit,'','']);
+    assert.equal(await row.getByRole('checkbox').isChecked(),false);
+    const source = await row.innerText();
+    assert.ok(source.includes('С. 1 ·') && source.includes(lines[i].text) && source.includes(dimensions),source);
+  }
+  await page.getByLabel('Обсяг · 1').fill('23');
+  assert.equal(await page.getByLabel('Обсяг · 1').inputValue(),'23');
+  assert.ok((await rows.first().innerText()).includes(lines[0].text));
+  assert.equal(await rows.locator('input:checked').count(),0);
+  assert.deepEqual(flow.seen.filter(r=>r.method !== 'GET' && !r.pathname.startsWith('/auth/')).map(r=>r.pathname),
+    ['/functions/v1/sbuild-plan-analysis']);
+  flow.assertClean();
+  t.diagnostic('p1 Painting 24 m², Concrete 1 m³; p2 missing/conflicting width excluded; 2 sources, 0 prices, 0 approvals, 0 writes; manual edit retained source; mock classifier');
+});
