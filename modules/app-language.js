@@ -1296,6 +1296,7 @@ const translations = Object.freeze({
   'estimateVersion.notFound': ["Версію чернетки не знайдено.","Версия черновика не найдена.","Draft version not found."],
   'estimateVersion.invalidSnapshot': ["Некоректна версія чернетки.","Некорректная версия черновика.","The draft version is invalid."],
   'estimateVersion.changedBeforeOpen': ["Редактор змінився. Відкрийте версію ще раз.","Редактор изменился. Откройте версию ещё раз.","The editor changed. Open the version again."],
+  'estimateVersion.verifyMeasure': ["Підтвердьте змінений вимір перед збереженням.","Подтвердите изменённый замер перед сохранением.","Verify the edited measurement before saving."],
   'estimateVersion.missingTitle': ["Введіть назву чернетки.","Введите название черновика.","Enter a draft title."],
   'estimateVersion.emptyRows': ["Додайте принаймні одну позицію.","Добавьте хотя бы одну позицию.","Add at least one line."],
   'estimateVersion.saveUnconfirmed': ["Сервер не підтвердив версію чернетки.","Сервер не подтвердил версию черновика.","The server did not confirm the draft version."],

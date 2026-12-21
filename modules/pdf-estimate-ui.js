@@ -7,6 +7,7 @@ import { maxEstimateCsvBytes, readEstimateCsv } from './estimate-csv-import.js';
 import { readEstimateXlsx } from './estimate-xlsx-import.js';
 import { estimateMaterialDraft, stageMaterialRequestDraft } from './material-request-draft.js';
 
+import { mountPdfMeasure } from './pdf-measure.js';
 import { loadPdfJs } from './local-pdfjs.js';
 const pdfInput = document.getElementById('pdf');
 const analyse = document.getElementById('analysePdf');
@@ -100,6 +101,19 @@ materialForm.addEventListener('submit', event => {
   }
 });
 
+// Raw geometry is local to the selected document. Only the text evidence enters the draft.
+const drawingMarks = new WeakMap();
+export function attachDrawingMeasure({file,frame,page,viewport}) {
+  const marks = rows.filter(row=>row.page===page && drawingMarks.get(row)?.file===file)
+    .map(row=>drawingMarks.get(row).mark);
+  mountPdfMeasure({file,frame,page,viewport,marks,append(data,mark) {
+    const row = {...data,kind:'work',approved:false,workerRate:'',customerRate:'',measurementVerified:true};
+    drawingMarks.set(row,{file,mark});
+    rows.push(row);
+    drawRows();
+  }});
+}
+
 function drawRows() {
   output.replaceChildren();
   for (const [index, row] of rows.entries()) {
@@ -108,6 +122,11 @@ function drawRows() {
       const cell = item.insertCell();
       const control = field(type, row[key], label + ' · ' + (index + 1), value => {
         row[key] = value;
+        if (drawingMarks.has(row) && ['quantity','unit'].includes(key)) {
+          row.measurementVerified = false;
+          item.querySelector('[data-verified-measure]').checked = false;
+          approval.disabled = true;
+        }
         if (['label', 'quantity', 'unit'].includes(key) && row.approved) {
           row.approved = false;
           item.querySelector('input[type="checkbox"]').checked = false;
@@ -133,16 +152,35 @@ function drawRows() {
       kind.add(option);
     }
     kind.value = row.kind;
-    approval.disabled = !kind.value;
+    approval.disabled = !kind.value || row.measurementVerified === false;
     kind.onchange = () => {
       row.kind = kind.value;
       row.approved = false;
       approval.checked = false;
-      approval.disabled = !kind.value;
+      approval.disabled = !kind.value || row.measurementVerified === false;
       updateEstimateChoices();
     };
     item.insertCell().append(kind);
-    item.insertCell().textContent = describeEstimateCandidateSource(row);
+    const evidence = item.insertCell();
+    evidence.textContent = describeEstimateCandidateSource(row);
+    if (drawingMarks.has(row)) {
+      const label = document.createElement('label');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.dataset.verifiedMeasure = '';
+      check.checked = row.measurementVerified;
+      check.onchange = () => {
+        row.measurementVerified = check.checked && Number(row.quantity)>0 && !!row.unit.trim();
+        check.checked = row.measurementVerified;
+        approval.disabled = !kind.value || !check.checked;
+        if (!check.checked) {
+          row.approved = approval.checked = false;
+          updateEstimateChoices();
+        }
+      };
+      label.append(check,' Вимір перевірено');
+      evidence.append(label);
+    }
     const room = item.insertCell();
     room.textContent = row.roomLabel || '—';
     if (row.roomSource) room.title = row.roomSource;
@@ -433,7 +471,7 @@ export function mountPlanClassification(invoke) {
   function fillLines() {
     clear();
     const seen = new Set();
-    const sources = [...rows.filter(row => row.page).map(row => ({ page: row.page, source: row.source })), ...sourceReferences];
+    const sources = [...rows.filter(row => row.page && !drawingMarks.has(row)).map(row => ({ page: row.page, source: row.source })), ...sourceReferences];
     let total = 0;
     for (const { page, source } of sources) {
       const key = page + ':' + source;

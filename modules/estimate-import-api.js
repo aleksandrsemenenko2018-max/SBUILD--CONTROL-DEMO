@@ -33,7 +33,7 @@ export function normalizeEstimateImportRows(rows) {
   }
   return Array.from(rows, (row, index) => {
     const invalid = () => new TypeError('Перевірте дані рядка кошторису №' + (index + 1) + '.');
-    if (!row || typeof row !== 'object' || Array.isArray(row)) throw invalid();
+    if (!row || typeof row !== 'object' || Array.isArray(row) || row.measurementVerified === false) throw invalid();
 
     const label = typeof row.label === 'string' ? row.label.trim() : '';
     const unit = typeof row.unit === 'string' ? row.unit.trim() : '';

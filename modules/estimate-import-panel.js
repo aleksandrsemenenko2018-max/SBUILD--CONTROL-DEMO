@@ -223,6 +223,7 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       const name = title.value.trim();
       if (!name) throw versionError('missingTitle');
       const editorRows = editor.rows();
+      if (editorRows.some(row => row.measurementVerified === false)) throw versionError('verifyMeasure');
       const formDraft = draftFingerprint(editorRows);
       const rows = normalizeEstimateImportRows(editorRows);
       if (!rows.length) throw versionError('emptyRows');

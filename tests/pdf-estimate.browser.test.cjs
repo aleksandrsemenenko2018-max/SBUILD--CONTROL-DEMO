@@ -1099,3 +1099,132 @@ test('project dimensions to unapproved draft with page evidence and manual revie
   flow.assertClean();
   t.diagnostic('p1 Painting 24 m², Concrete 1 m³; p2 missing/conflicting width excluded; 2 sources, 0 prices, 0 approvals, 0 writes; manual edit retained source; mock classifier');
 });
+
+test('graphic plan to verified draft across zoom, rotation and missing scale', async t => {
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const user = { id:'00000000-0000-4000-8000-000000000001', aud:'authenticated' };
+  const project = { id:'00000000-0000-4000-8000-000000000010', name:'Graphic plan', status:'active' };
+  const saves = [];
+  const flow = await openPage(browser, ({ method, pathname, body }) => {
+    if (pathname === '/auth/v1/token') return { json:{ access_token:'mock-access', refresh_token:'mock-refresh', expires_in:3600, user } };
+    if (pathname === '/auth/v1/user') return { json:user };
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) return { json:
+      pathname.endsWith('/sbuild_profiles') ? [{full_name:'QA',role:'owner',active:true}] :
+      pathname.endsWith('/sbuild_projects') ? [project] : [] };
+    if (pathname.endsWith('/sbuild_list_estimate_imports') || pathname.endsWith('/sbuild_list_estimate_import_versions')) return {json:[]};
+    if (pathname.endsWith('/sbuild_save_estimate_import')) {
+      saves.push(body);
+      return {json:{project_id:project.id,import_id:body.p_import_id,version:1}};
+    }
+  });
+  const {page} = flow;
+  await page.setViewportSize({width:1500,height:1400});
+  await openEstimate(page);
+  const draft = name => page.locator('#estimateImportPanel [data-estimate-'+name+']');
+  await draft('project').selectOption(project.id);
+  await draft('new').click();
+  await page.getByText('Креслення та перегляд PDF',{exact:true}).click();
+  await page.locator('#pdf').setInputFiles(join(__dirname,'fixtures','graphic-plan.pdf'));
+  const panel = page.locator('#pdfMeasure');
+  const field = key => panel.locator('[name='+key+']');
+  const svg = page.locator('#drawingPagePreview svg');
+  const rows = page.locator('#pdfEstimateRows > tr');
+  const result = () => panel.getByRole('status').innerText();
+  async function open(n) {
+    await page.locator('#page').fill(String(n));
+    await page.locator('#openPdf').click();
+    await panel.locator('summary').click();
+    await svg.waitFor();
+    assert.match(await result(),/Немає масштабу/);
+  }
+  // Input coordinates are fixed fixture landmarks in top-left page space.
+  // Use the displayed bounds independently of the application's PDF.js transforms.
+  async function mark(points, rotated=false) {
+    await svg.evaluate(el=>el.scrollIntoView({block:'center',inline:'center'}));
+    const box = await svg.boundingBox();
+    for(const [x,y] of points) {
+      const [u,v] = rotated ? [1-y/240,x/320] : [x/320,y/240];
+      await page.mouse.click(box.x+u*box.width,box.y+v*box.height);
+    }
+  }
+  async function calibrate(rotated=false) {
+    await mark([[40,40],[140,40]],rotated);
+    await field('length').fill('5');
+    await field('scale').click();
+  }
+  async function transfer(label,expected) {
+    await field('label').fill(label);
+    assert.equal(await result(),expected);
+    assert.ok(await field('add').isDisabled());
+    await field('verified').check();
+    await field('add').click();
+    t.diagnostic(label+' = '+expected);
+  }
+  const segment = [[40,80],[160,80]];
+  const contour = [[40,120],[160,120],[160,200],[40,200]];
+  await open(1);
+  await calibrate();
+  await mark(segment);
+  await transfer('A','6 м.п.');
+  await field('zoom').selectOption('1.5');
+  await field('rotate').click();
+  await field('mode').selectOption('area');
+  await mark(contour,true);
+  await transfer('B','24 м²');
+  await field('mode').selectOption('volume');
+  await mark(contour,true);
+  await field('label').fill('C');
+  await field('depth').fill('0.25');
+  assert.ok(await field('verified').isDisabled());
+  await field('depthOK').check();
+  await field('verified').check();
+  await field('depth').fill('0.5');
+  assert.ok(await field('add').isDisabled());
+  assert.ok(!await field('depthOK').isChecked());
+  await field('depth').fill('0.25');
+  await field('depthOK').check();
+  await transfer('C','6 м³');
+  await open(2);
+  await calibrate(true);
+  await mark(segment,true);
+  await transfer('A rotated','6 м.п.');
+  await field('mode').selectOption('area');
+  await mark(contour,true);
+  await transfer('B rotated','24 м²');
+  await open(3);
+  await mark(segment);
+  await field('label').fill('No scale');
+  assert.ok(await field('scale').isDisabled());
+  assert.ok(await field('add').isDisabled());
+  assert.match(await result(),/Немає масштабу/);
+  assert.equal(await rows.count(),5);
+  await page.getByText('Попередній кошторис із PDF',{exact:true}).click();
+  const verified = rows.locator('[data-verified-measure]');
+  const quantity = page.getByLabel('Обсяг · 1',{exact:true});
+  await quantity.fill('7');
+  assert.deepEqual(await verified.evaluateAll(list=>list.map(el=>el.checked)),[false,true,true,true,true]);
+  await draft('title').fill('Graphic reference');
+  await draft('save').click();
+  await page.locator('#estimateImportPanel').getByText('Підтвердьте змінений вимір перед збереженням.').waitFor();
+  assert.equal(saves.length,0);
+  await quantity.fill('6');
+  await verified.first().check();
+  assert.equal(await rows.locator('input[aria-label^="Погодити"]:checked').count(),0);
+  assert.deepEqual(await rows.locator('input[aria-label^="Розцінка"]').evaluateAll(list=>list.map(el=>el.value)),Array(10).fill(''));
+  await draft('save').click();
+  await page.getByText('Збережено версію 1.',{exact:true}).waitFor();
+  assert.equal(saves.length,1);
+  const sent = saves[0].p_rows;
+  assert.deepEqual(sent.map(r=>[r.page,r.quantity,r.unit]),[[1,6,'м.п.'],[1,24,'м²'],[1,6,'м³'],[2,6,'м.п.'],[2,24,'м²']]);
+  for(const [i,row] of sent.entries()){
+    assert.ok(row.source.includes('graphic-plan.pdf · M'+row.page+'.'+[1,2,3,1,2][i]));
+    assert.ok(row.source.includes('= 5 м'));
+    assert.ok(row.source.includes('Сторони (м): 6'));
+    assert.equal(row.basis.description,row.source);
+  }
+  assert.ok(sent[2].source.includes('Глибина: 0.25 м'));
+  assert.ok(!flow.seen.some(r=>/approve|publish|plan-analysis/.test(r.pathname)));
+  flow.assertClean();
+  t.diagnostic('5 sourced rows, unscaled page and unconfirmed edit blocked, no prices or approvals');
+});

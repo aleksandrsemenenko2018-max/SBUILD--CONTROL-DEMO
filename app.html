@@ -1596,7 +1596,7 @@ import {mountMaterialLearning} from "./modules/material-learning.js";
 import {mountProjectFxHistory} from "./modules/project-fx-history.js";
 import {mountProjectCurrency} from "./modules/project-currency.js";
 import {renderMaterialReference} from "./modules/material-reference.js";
-import {getSelectedPdf,setStoredPdf,mountPlanClassification,mountProjectEstimateImports,resetPdfEstimate} from "./modules/pdf-estimate-ui.js";
+import {attachDrawingMeasure,getSelectedPdf,setStoredPdf,mountPlanClassification,mountProjectEstimateImports,resetPdfEstimate} from "./modules/pdf-estimate-ui.js";
 import {mountMemberTelegramLink} from "./modules/member-telegram-link.js";
 import {mountOwnerDailySummary} from "./modules/owner-daily-summary.js";
 const sbuildStorageOrigin="https://nwwrxisppqarulclufaf.supabase.co";
@@ -2562,7 +2562,8 @@ const projectPdfRemarks=mountProjectPdfRemarks({
 bindPdfPagePreview({
   input:$("pdf"),number:$("page"),button:$("openPdf"),output:$("drawingPagePreview"),
   status:$("drawingPageStatus"),getFile:getSelectedPdf,onClear:projectPdfRemarks.detach,
-  onPageRendered({file,frame,page}){
+  onPageRendered({file,frame,page,viewport}){
+    if(file===$("pdf").files[0]) attachDrawingMeasure({file,frame,page,viewport});
     if(file!==storedDrawing?.blob)return;
     const {id,projectId}=storedDrawing;
     void projectPdfRemarks.attach({frame,page,pdfId:id,projectId});

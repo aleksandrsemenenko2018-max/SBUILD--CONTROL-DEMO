@@ -62,6 +62,10 @@ export function bindPdfPagePreview({
         ui.text(status, 'fileSize');
         return;
       }
+      if (file.type?.startsWith('image/')) {
+        ui.plain(status,'Для виміру потрібен PDF із відомим відрізком. Фото без перевіреного масштабу не підходить.');
+        return;
+      }
       ({ loading } = await loadLocalPdf(file));
       const pdf = await loading.promise;
       if (current !== selection) return;
@@ -92,7 +96,7 @@ export function bindPdfPagePreview({
       frame.append(canvas);
       output.replaceChildren(frame);
       ui.text(status, 'page', pageLabel);
-      onPageRendered({ file, frame, page: pageNumber, pageCount: pdf.numPages });
+      onPageRendered({ file, frame, viewport, page: pageNumber, pageCount: pdf.numPages });
     } catch (error) {
       if (current === selection) ui.plain(status, error.message);
     } finally {
