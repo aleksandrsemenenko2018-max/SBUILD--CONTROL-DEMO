@@ -385,6 +385,19 @@ for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCu
       const style = doc.createElement('style');
       style.textContent = 'body{font:14px system-ui;padding:1rem}table{border-collapse:collapse;width:100%}td,th{border:1px solid #777;padding:.4rem;text-align:left}tr{break-inside:avoid}@media print{button{display:none}}';
       if (audience === 'customer') style.textContent += 'h2{break-after:avoid}td{overflow-wrap:anywhere}th{white-space:normal;overflow-wrap:normal;word-break:normal}@media print{thead{display:table-header-group;break-inside:avoid;page-break-inside:avoid}th{font-size:12px;padding:.25rem}table:has(tbody[data-estimate-print-section-tail]),table[data-estimate-print-evidence]{table-layout:fixed}table:has(tbody[data-estimate-print-section-tail]) th:nth-child(1){width:6%}table:has(tbody[data-estimate-print-section-tail]) th:nth-child(2){width:43%}table:has(tbody[data-estimate-print-section-tail]) th:nth-child(4){width:12%}table[data-estimate-print-evidence] th:first-child{width:27%}table[data-estimate-print-evidence] th:nth-child(6){width:10%}table[data-estimate-print-evidence] th:nth-child(7){width:17%}tbody[data-estimate-print-section-tail]{break-inside:avoid;page-break-inside:avoid}}';
+      // The optional room column needs space beyond the eight-column print layout.
+      if (presentation) style.textContent += `
+        @media print {
+          table[data-estimate-print-evidence]:has(th:nth-child(9)) {
+            table-layout:auto;
+            font-size:12px;
+          }
+          table[data-estimate-print-evidence]:has(th:nth-child(9)) :is(th,td) {
+            width:auto;
+            padding:.25rem;
+            overflow-wrap:break-word;
+          }
+        }`;
       doc.head.append(style);
       const title = doc.createElement('h1');
       title.textContent = doc.title;
