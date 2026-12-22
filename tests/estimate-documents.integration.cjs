@@ -50,7 +50,7 @@ async function disposable(t) {
     'tests/sql/work-report-estimate-fixture');
   await db.query('alter table public.sbuild_work_reports add column quantity numeric');
   await apply(...['work_report_estimate_limits','../../tests/sql/estimate-import-jsonb-contract-baseline',
-    'estimate_import_version_approval','estimate_import_room_provenance','estimate_measurements',
+    'estimate_import_version_approval','estimate_import_room_provenance','estimate_measurements','estimate_pdf_checks',
     'approved_import_work_link','approved_import_work_drafts','additional_work_proposals',
     'estimate_version_trace'].map(p=>'supabase/staged/'+p));
   await db.query(`
@@ -76,7 +76,14 @@ test('registered room PDF through real draft RPC, fresh session, immutable plan,
   const {db,session,close}=await disposable(t);
   const browser=await launchBrowser();
   t.after(()=>browser.close());
+  const {verifyBatch,verifyDocument}=await import('../supabase/functions/verify-estimate-pdf/check.mjs');
   const operations=[];
+  const source={
+    catalog:async key=>(await db.query('select * from public.sbuild_project_pdfs where id=$1',[key])).rows[0],
+    download:async key=>{assert.equal(key,path);return bytes;},
+    record:(op,marks)=>db.query('select public.sbuild_record_pdf_checks($1,$2,$3)',[owner,op,JSON.stringify(marks)])
+  };
+  let failure;
   const allowed=new Set(['sbuild_save_estimate_import','sbuild_list_estimate_imports',
     'sbuild_list_estimate_import_versions','sbuild_get_estimate_import','sbuild_review_approved_import_work_link',
     'sbuild_estimate_version_trace','sbuild_link_estimate_extra']);
@@ -87,6 +94,10 @@ test('registered room PDF through real draft RPC, fresh session, immutable plan,
       if(pathname==='/auth/v1/token') return {json:{access_token:'mock',refresh_token:'mock',expires_in:3600,user}};
       if(pathname==='/auth/v1/user') return {json:user};
       if(pathname==='/storage/v1/object/sbuild-project-pdfs/'+path) return {body:bytes,headers:{'content-type':'application/pdf'}};
+      if(pathname==='/functions/v1/verify-estimate-pdf'){
+        try {await verifyBatch(body,source);} catch(e){failure=e;console.error(e);return {status:403,json:{verified:false}};}
+        return {json:{verified:true}};
+      }
       const name=pathname.split('/').at(-1);
       if (method==='GET' && pathname.startsWith('/rest/v1/')){
         if(name==='sbuild_estimate_import_version_approvals')
@@ -101,6 +112,13 @@ test('registered room PDF through real draft RPC, fresh session, immutable plan,
       assert.ok(keys.every(k=>/^p_[a-z_]+$/.test(k)));
       const values=keys.map(k=>typeof body[k]==='object'?JSON.stringify(body[k]):body[k]);
       const query='select public.'+name+'('+keys.map((k,i)=>k+'=> $'+(i+1)).join(',')+') as result';
+      if(name==='sbuild_save_estimate_import'&&!operations.length){
+        const forged=structuredClone(body.p_rows);
+        forged[0].measurement.points[0][0]+=1;
+        const altered=values.slice();
+        altered[keys.indexOf('p_rows')]=JSON.stringify(forged);
+        await assert.rejects(sql.query(query,altered),{code:'23514'});
+      }
       const result=(await sql.query(query,values)).rows[0].result;
       if(name==='sbuild_save_estimate_import'){
         operations.push(body);
@@ -176,6 +194,23 @@ test('registered room PDF through real draft RPC, fresh session, immutable plan,
   const snapshot=async()=> (await next.sql.query('select public.sbuild_get_estimate_import($1,$2,1) v',args)).rows[0].v;
   const before=await snapshot();
   assert.equal(before.rows[0].measurement.pdfSha256,row.measurement.pdfSha256);
+  assert.ifError(failure);
+  const mark=row.measurement;
+  const info=await source.catalog(pdfId);
+  const modified=Buffer.from(bytes);
+  modified[modified.length-1]^=1;
+  await assert.rejects(verifyDocument(modified,info,[mark]),/Unverified/);
+  for(const change of [
+    m=>m.page=999, m=>m.points[0][0]=-99999, m=>m.scale.metres*=2,
+    m=>m.document.projectId=id(77),m=>m.review.quantity+=1
+  ]){
+    const altered=structuredClone(mark);
+    change(altered);
+    await assert.rejects(verifyDocument(bytes,info,[altered]),/Unverified/);
+  }
+  await assert.rejects(next.sql.query('select public.sbuild_record_pdf_checks($1,$2,$3)',[owner,id(91),'[]']),{code:'42501'});
+  t.diagnostic('Byte substitution, page, bounds, scale, project, quantity, forged SQL receipt and post-check modification rejected. Reopened exact mark.');
+  if(process.env.VERIFIED_DRAWINGS_ONLY){await next.finish();return;}
   await next.sql.query('select public.sbuild_approve_estimate_import_version(gen_random_uuid(),$1,$2,1)',args);
   await db.query(`insert into public.sbuild_estimate_items(id,project_id,zone_id,catalog_id,description,unit,quantity,status)
     values ($1,$2,$3,$4,'Line',$5,$6,'approved'),($7,$2,$8,$4,'Other',$5,$6,'approved')`,

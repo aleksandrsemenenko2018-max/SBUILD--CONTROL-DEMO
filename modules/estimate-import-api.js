@@ -84,7 +84,7 @@ export function getEstimateImport(client, { projectId, importId, version }) {
 export async function saveEstimateImport(client, {
   projectId, importId, operationId, expectedVersion, title, rows,
 }) {
-  return estimateImportRpc(client, 'sbuild_save_estimate_import', {
+  const args = {
     p_project_id: projectId,
     p_import_id: importId,
     p_operation_id: operationId,
@@ -93,5 +93,12 @@ export async function saveEstimateImport(client, {
     p_rows: normalizeEstimateImportRows(rows).map((row,i)=>row.measurement ? {
       ...row, measurement:{...row.measurement,binding:binding(projectId,importId,expectedVersion+1,i)},
     } : row),
-  });
+  };
+  const marks=args.p_rows.flatMap(row=>row.measurement?[row.measurement]:[]);
+  if (marks.length) {
+    if (marks.some(m=>!m.document?.pdfId)) throw Object.assign(new Error(),{estimateVersionKey:'registeredPdf'});
+    const {data,error}=await client.functions.invoke('verify-estimate-pdf',{body:{operation:operationId,marks}});
+    if(error || data?.verified!==true) throw Object.assign(new Error(),{estimateVersionKey:'pdfMismatch'});
+  }
+  return estimateImportRpc(client,'sbuild_save_estimate_import',args);
 }

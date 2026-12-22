@@ -1296,6 +1296,8 @@ const translations = Object.freeze({
   'estimateVersion.notFound': ["Версію чернетки не знайдено.","Версия черновика не найдена.","Draft version not found."],
   'estimateVersion.invalidSnapshot': ["Некоректна версія чернетки.","Некорректная версия черновика.","The draft version is invalid."],
   'estimateVersion.changedBeforeOpen': ["Редактор змінився. Відкрийте версію ще раз.","Редактор изменился. Откройте версию ещё раз.","The editor changed. Open the version again."],
+  'estimateVersion.registeredPdf': ["Для серверного збереження виконайте вимір із PDF в архіві проєкту.","Для сохранения измерьте PDF из архива проекта.","Measure a registered project PDF to save on the server."],
+  'estimateVersion.pdfMismatch': ["Сервер не підтвердив PDF. Перевірте файл, масштаб і обсяг.","Сервер не подтвердил PDF. Проверьте файл, масштаб и объём.","PDF verification failed. Check the document, scale and quantity."],
   'estimateVersion.verifyMeasure': ["Підтвердьте змінений вимір перед збереженням.","Подтвердите изменённый замер перед сохранением.","Verify the edited measurement before saving."],
   'estimateVersion.missingTitle': ["Введіть назву чернетки.","Введите название черновика.","Enter a draft title."],
   'estimateVersion.emptyRows': ["Додайте принаймні одну позицію.","Добавьте хотя бы одну позицию.","Add at least one line."],
