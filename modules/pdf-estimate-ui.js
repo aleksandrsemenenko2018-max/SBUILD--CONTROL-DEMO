@@ -1,3 +1,4 @@
+import { mountEstimateGenerator } from './estimate-generator-ui.js';
 import {matchesPage,reviewedInputs,validMeasurement} from './estimate-measurement.js';
 import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
 import { mountEstimateImportPanel } from './estimate-import-panel.js';
@@ -338,6 +339,10 @@ analyse.addEventListener('click', async () => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (current !== selection) return;
     if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw readError('pdfFormat');
+    // Bind the proposal to the exact array transferred to PDF.js. The digest stays local.
+    const digest = await globalThis.crypto?.subtle?.digest('SHA-256',bytes);
+    const pdfHash = digest && Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+    if (current !== selection) return;
     const pdfjs = await loadPdfJs();
     if (current !== selection) return;
     read.loading = pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true, useSystemFonts: false });
@@ -371,7 +376,7 @@ analyse.addEventListener('click', async () => {
     rows.splice(0, rows.length, ...result.candidates.map(row => ({ ...row, approved: false, workerRate: '', customerRate: '' })));
     drawRows();
     sourceReferences = result.references;
-    pdfInput.dispatchEvent(new Event('sbuild:pdf-read'));
+    pdfInput.dispatchEvent(new CustomEvent('sbuild:pdf-read',{detail:{pdfHash}}));
     references.textContent = result.references.map(describeEstimateReference).join('\n');
     const pagesWithoutText = pages.filter(page => !page.rows.length).map(page => page.page);
     const notice = rows.length ? (pagesWithoutText.length ? 'pdfFoundPartial' : 'pdfFound') : noItems;
@@ -502,8 +507,10 @@ export function mountPlanClassification(invoke) {
   const project = form.elements.project;
   const submit = form.querySelector('button');
   let version = 0;
+  let generator;
 
   function clear() {
+    generator?.clear();
     version++;
     lineList.replaceChildren();
     ui().clear(result);
@@ -511,7 +518,7 @@ export function mountPlanClassification(invoke) {
     submit.disabled = true;
   }
 
-  function fillLines() {
+  function fillLines(event) {
     clear();
     const seen = new Set();
     const sources = [...rows.filter(row => row.page && !row.measurement).map(row => ({ page: row.page, source: row.source })), ...sourceReferences];
@@ -533,6 +540,11 @@ export function mountPlanClassification(invoke) {
       lineList.append(label);
     }
     submit.disabled = !seen.size;
+    if (seen.size && event?.detail?.pdfHash) {
+      generator ??= mountEstimateGenerator({panel,form,lineList,project,invoke,getRows:()=>rows,
+        getReferences:()=>sourceReferences,getFile:getSelectedPdf,drawRows});
+      generator.prepare(event.detail.pdfHash);
+    }
   }
 
   pdfInput.addEventListener('change', clear);
