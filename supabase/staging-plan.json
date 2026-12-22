@@ -471,6 +471,7 @@
         "staged/project_pdf_catalog.sql"
       ]
     },
+    {"file": "staged/estimate_measurements.sql", "after": ["staged/estimate_import_room_provenance.sql", "staged/project_pdf_catalog.sql"]},
     {
       "file": "staged/open_job_listings.sql",
       "after": [
