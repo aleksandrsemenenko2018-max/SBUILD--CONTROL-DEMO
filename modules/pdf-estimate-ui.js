@@ -124,7 +124,7 @@ export function attachDrawingMeasure({file,frame,page,viewport,pdfSha256,isScan,
   const refresh = mountPdfMeasure({file,frame,page,viewport,isScan,
     marks:()=>measurements().filter(row=>validMeasurement(row.measurement,row)).map(row=>row.measurement),
     nextId:()=>{
-      const used = new Set(measurements().map(row=>row.measurement.id));
+      const used = new Set(rows.filter(row=>row.measurement?.pdfSha256===pdfSha256 && row.measurement.page===page).map(row=>row.measurement.id));
       let i=1;
       while (used.has('M'+page+'.'+i)) i++;
       return 'M'+page+'.'+i;
