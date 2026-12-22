@@ -1,0 +1,45 @@
+name: Isolated server contracts QA
+on:
+  push:
+    branches: ['qa-server-contracts/dd8caf8-20261222']
+permissions:
+  contents: read
+concurrency:
+  group: sbuild-server-contracts-dd8caf8-once
+  cancel-in-progress: false
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Run four targeted ordinary PostgreSQL contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=dd8caf801190d8b868f93794f36f1e10fa3abb72
+          [[ "$(git rev-parse HEAD^)" == "$base" ]]
+          payload=$(mktemp -d)
+          trap 'rm -rf -- "$payload"' EXIT
+          base64 --decode .github/qa-server-contracts-dd8caf8.zip.b64 > "$payload/qa.zip"
+          echo '353e0d21e213c23607ccc13c881bc9bbf25929d12d60cd779408bf0e1df331f6  qa.zip' | (cd "$payload" && sha256sum --strict -c -)
+          unzip -q "$payload/qa.zip" -d "$payload/checks"
+          (cd "$payload/checks" && sha256sum --strict -c SHA256SUMS)
+          git checkout --detach "$base"
+          docker pull postgres:17-bookworm
+          image=$(docker image inspect -f '{{.Id}}' postgres:17-bookworm)
+          failed=0
+          for lane in 120 121 344 296; do
+            echo "::group::Targeted SQL #$lane"
+            if SBUILD_QA_LANE="$lane" bash "$payload/checks/run-isolated-sql.sh" "$PWD" "$image"; then
+              echo "SBUILD_SQL_LANE_${lane}_PASS"
+            else
+              echo "::error::SBUILD_SQL_LANE_${lane}_FAIL"
+              failed=1
+            fi
+            echo '::endgroup::'
+          done
+          exit "$failed"
