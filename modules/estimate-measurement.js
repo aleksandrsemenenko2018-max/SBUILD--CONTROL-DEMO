@@ -1,3 +1,4 @@
+import {checkCalibration,footprint} from './plan-geometry.js';
 // PDF user-space coordinates, before rotation and display zoom. Never serialize a File.
 const positive = n => Number.isFinite(n) && n > 0;
 const point = p => Array.isArray(p) && p.length===2 && p.every(Number.isFinite);
@@ -16,6 +17,11 @@ export function validMeasurement(m, row) {
       !path(m.points,m.unit==='м.п.'?2:3,m.unit==='м.п.'?2:32) ||
       (m.unit==='м³' ? !positive(m.depthMetres) : m.depthMetres!==null) ||
       m.verified!==true || !positive(m.review?.quantity) || m.review.unit!==m.unit) return false;
+  const scan = m.scale.scanCheck;
+  if (scan!==undefined && (!path(scan?.points,2,2) || checkCalibration(m.scale,scan))) return false;
+  if (m.rings!==undefined && (m.unit==='м.п.' || !Array.isArray(m.rings) ||
+      !m.rings.length || m.rings.length>15 || !m.rings.every(r=>path(r?.points,3,32)) ||
+      footprint(m.points,m.rings).error)) return false;
   const [a,b] = m.scale.points;
   return (a[0]!==b[0] || a[1]!==b[1]) &&
     Object.entries(reviewedInputs(row)).every(([key,value])=>m.review[key]===value);
@@ -44,7 +50,9 @@ export function unpackMeasurements(snapshot) {
 
 export function matchesPage(m,hash,page,viewport) {
   if (!hash || m.pdfSha256!==hash || m.page!==page) return false;
-  return [...m.points,...m.scale.points].every(point=>{
+  const extra = m.rings?.flatMap(r=>r.points) ?? [];
+  const check = m.scale.scanCheck?.points ?? [];
+  return [...m.points,...m.scale.points,...extra,...check].every(point=>{
     const [x,y] = viewport.convertToViewportPoint(...point);
     return x>=-0.001 && x<=viewport.width+0.001 && y>=-0.001 && y<=viewport.height+0.001;
   });
