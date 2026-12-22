@@ -1,0 +1,32 @@
+name: S-BUILD One-Off Local Browser Load
+on:
+  push:
+    branches: ['qa-browser-load/dd8caf8-20261222']
+permissions:
+  contents: read
+jobs:
+  browser-load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          path: harness
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: dd8caf801190d8b868f93794f36f1e10fa3abb72
+          persist-credentials: false
+          path: pinned
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Set up disposable Chromium
+        working-directory: pinned
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
+      - name: Run twenty isolated synthetic app sessions
+        env:
+          SBUILD_ALLOW_SYNTHETIC_BROWSER_LOAD: isolated-loopback-only
+        run: node harness/tests/sbuild-browser-load-loopback-isolated.cjs pinned http://127.0.0.1:4173/app.html 20
