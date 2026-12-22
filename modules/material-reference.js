@@ -17,7 +17,7 @@ export const materialReference = [
   {"id":"acryl-putz-st10","name":"Śnieżka ACRYL-PUTZ ST10 Start","type":"Гіпсова стартова та фінішна шпаклівка","source":"https://www.sniezka.ua/produkt/acryl-putz-st10-start","note":"Суха суміш для внутрішнього вирівнювання; попри назву лінійки, ST10 має гіпсове в’яжуче. Окремі виїмки підготовлюйте за технічним листом.","technicalSheet":"https://www.sniezka.ua/file/products/__ST10_1.pdf"},
   {"id":"knauf-polymer-finish","name":"Knauf Polymer Finish","type":"Полімерна фінішна шпаклівка","source":"https://knauf.com/uk-UA/p/produkt/shpaklivka-polymer-finish-20875_0150","note":"Суха суміш для фінішу. Не змішуйте з готовою шпаклівкою в тарі; для підготовки основи та замішування відкрийте лист саме цього продукту.","technicalSheet":"https://knauf.com/api/download-center/v1/assets/c33ccbf3-c6e3-4ac0-ae50-cb19caddda4c?country=ua&download=true"},
   {"id":"farbex-acrylic-filler","name":"Farbex фінішна акрилова шпаклівка","type":"Акрилова фінішна шпаклівка","source":"https://farbex.ua/products/shpaklivka-finishna-akrilova/","note":"Готова гладь для фінішу стін та стель. Перед фарбуванням перевірте сумісність наступного шару і умови висихання за картою виробника.","technicalSheet":"https://my.farbex.ua/ru/portal/pdfgen/31?download=true&lang=ua"},
-  {"id":"caparol-latex-satin-20","name":"Caparol Latex Satin 20","type":"Латексна інтер’єрна фарба","source":"https://www.caparol.ua/caparol_pim_import/caparol_ua/products/ti/260564/TI_LatexSatin_20_UA.pdf","note":"Інтер’єрна латексна фарба із шовковистим блиском. Підготовка відрізняється для бетону, гіпсу й поглинальних основ; звірте відповідний розділ документа."},
+  {"id":"caparol-latex-satin-20","name":"Caparol Latex Satin 20","type":"Латексна інтер’єрна фарба","sourceLabel":"Технічна інформація виробника №324","source":"https://www.caparol.ua/caparol_pim_import/caparol_ua/products/ti/260564/TI_LatexSatin_20_UA.pdf","note":"Інтер’єрна латексна фарба із шовковистим блиском. Підготовка відрізняється для бетону, гіпсу й поглинальних основ; звірте відповідний розділ документа."},
   {"id":"ct48","name":"Ceresit CT 48 Silicone Self Clean","type":"Силіконова фасадна фарба","source":"https://www.ceresit.ua/catalog/uteplennja-fasadiv/fasadni-farby/produkti.html/ceresit-ct-48/SAP_0201IFC014J6.html","note":"Для мінеральної поверхні; до фарбування перевірте сухість, міцність і рівномірність поглинання. Сумісність зі старим шаром звіряйте за технічним описом.","technicalSheet":"https://datasheets.tdx.henkel.com/CERESIT-CT-48-uk_UA.pdf"},
   {"id":"ct54","name":"Ceresit CT 54 Silicate Aero","type":"Силікатна фасадна фарба","source":"https://www.ceresit.ua/catalog/uteplennja-fasadiv/fasadni-farby/produkti.html/ceresit-ct-54/SAP_0201IFC014J9.html","note":"Лугостійка силікатна фарба для мінеральних основ. Не підміняйте силіконовою або змішаною фарбою лише за схожою назвою: склад і основи перевіряйте окремо.","technicalSheet":"https://datasheets.tdx.henkel.com/CERESIT-CT-54-uk_UA.pdf"},
   {"id":"ct19","name":"Ceresit CT 19 Бетонконтакт","type":"Контактна ґрунтівка","source":"https://www.ceresit.ua/catalog/oblicjuvannja/gruntivky-kontaktni/produkti.html/ceresit-ct-19/SAP_0201SOC014F8.html","note":"Створює шорсткість і поліпшує зчеплення, зокрема на підготовленому бетоні. Не усуває вологість або руйнування основи.","technicalSheet":"https://datasheets.tdx.henkel.com/CERESIT-CT-19-uk_UA.pdf"},
@@ -35,7 +35,7 @@ export const materialReference = [
     packageCodes: { '5901793357355': '8 кг' },
     source: 'https://knauf.com/uk-UA/p/produkt/shpaklivka-rotband-finish-20928_0150',
     technicalSheet: 'https://knauf.com/api/download-center/v1/assets/ef516514-9266-48cb-8cb3-79eee4291a50?country=ua&download=true&locale=uk-UA',
-    note: 'Перед розрахунком звірте тип суміші та фасування з технічною документацією.'
+    note: 'Перед розрахунком звірте тип суміші та фасування з технічною документацією. Наступний шар наносіть лише після висихання попереднього. Час висихання залежить від температури й відносної вологості.'
   },
   {
     id: 'ct17', name: 'Ceresit CT 17', type: 'Ґрунтівка',
@@ -543,7 +543,7 @@ export function renderMaterialReference(root) {
         add(examples, 'li', condition + ' · ' + value + ' ' + unit);
       }
     }
-    link(section, 'Сторінка виробника', product.source);
+    link(section, product.sourceLabel ?? 'Сторінка виробника', product.source);
     if (product.technicalSheet) {
       section.append(' · ');
       link(section, 'Технічний лист', product.technicalSheet);

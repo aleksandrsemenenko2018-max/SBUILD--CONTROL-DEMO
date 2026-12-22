@@ -265,3 +265,14 @@ test('Knauf Polymer Finish exact lookup links its P514-2.ua technical passport',
   assert.equal(rotband.id, 'rotband-finish');
   assert.notEqual(rotband.technicalSheet, polymer.technicalSheet);
 });
+
+test('manufacturer evidence is specific to Caparol Satin 20 and Rotband Finish', () => {
+  const cap = materialReference.find(p => p.id === 'caparol-latex-satin-20');
+  const finish = materialReference.find(p => p.id === 'rotband-finish');
+  assert.equal(cap.sourceLabel, "Технічна інформація виробника №324");
+  assert.match(cap.source, /^https:\/\/www\.caparol\.ua\/.*\/TI_LatexSatin_20_UA\.pdf$/);
+  assert.equal(finish.note, "Перед розрахунком звірте тип суміші та фасування з технічною документацією. Наступний шар наносіть лише після висихання попереднього. Час висихання залежить від температури й відносної вологості.");
+  assert.equal(finish.technicalSheet, 'https://knauf.com/api/download-center/v1/assets/ef516514-9266-48cb-8cb3-79eee4291a50?country=ua&download=true&locale=uk-UA');
+  assert.deepEqual(materialReference.filter(p => p.sourceLabel === cap.sourceLabel), [cap]);
+  assert.deepEqual(materialReference.filter(p => p.note === finish.note), [finish]);
+});
