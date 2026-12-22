@@ -1,39 +1,38 @@
+import {distance, footprint, checkCalibration} from './plan-geometry.js';
+
 // All measurements use PDF user coordinates. Display pixels never define a metre.
-const distance = ([x,y], [u,v]) => Math.hypot(u-x,v-y);
-const cross = ([x,y], [u,v], [a,b]) => (u-x)*(b-y) - (v-y)*(a-x);
 const rounded = value => Math.round(value * 1e6) / 1e6;
 const coordinates = points => points.map(p => p.map(rounded).join(',')).join(' → ');
+const shapeErrors = {
+  shape:'Перевірте вершини. Контур має бути простим, без самоперетину.',
+  overlap:'Ділянки накладаються або повторюються. Виправте останній контур.',
+  outside:'Отвір має бути повністю всередині однієї ділянки, без дотику до краю.',
+  holes:'Отвори не можуть повторюватися, перекриватися або містити один одного.',
+  limit:'До 16 контурів на один вимір.',
+};
+const calibrationErrors = {
+  length:'Позначте два кінці другого відрізка та введіть відому довжину в метрах.',
+  angle:'Потрібен другий напрямок під кутом від 60° до 120° до першого.',
+  scale:'Розбіжність масштабів перевищує 1 %. Перевірте скан і відрізки.',
+};
 
-function intersects(a,b,c,d) {
-  for (const i of [0,1]) {
-    if (Math.max(a[i],b[i]) < Math.min(c[i],d[i]) ||
-        Math.max(c[i],d[i]) < Math.min(a[i],b[i])) return false;
-  }
-  return cross(a,b,c)*cross(a,b,d) <= 0 && cross(c,d,a)*cross(c,d,b) <= 0;
-}
-
-function area(points) {
-  const n = points.length;
-  let sum = 0;
-  for (let i=0; i<n; i++) {
-    const a = points[i], b = points[(i+1)%n];
-    if (!distance(a,b)) return 0;
-    for (let j=i+2; j<n; j++) {
-      if (i===0 && j===n-1) continue;
-      if (intersects(a,b,points[j],points[(j+1)%n])) return 0;
-    }
-    sum += cross(points[0],a,b);
-  }
-  return Math.abs(sum)/2;
-}
-
-export function mountPdfMeasure({file, page, viewport, frame, append, marks, nextId}) {
+export function mountPdfMeasure({file, page, viewport, frame, append, marks, nextId, isScan=false}) {
   const canvas = frame.querySelector('canvas');
   const panel = document.createElement('details');
   panel.id = 'pdfMeasure';
   panel.innerHTML = `
     <summary>Виміряти на кресленні</summary>
     <p>Лише для плоского креслення з єдиним масштабом. Для фото з перспективою потрібен випрямлений план з відомим розміром.</p>
+    <label>Джерело сторінки ${page}<select name="sourceType">
+      <option value="plan">Плоский план з єдиним масштабом</option>
+      <option value="scan">Випрямлений скан</option>
+      <option value="unknown">Перспективне фото або невідомий масштаб</option>
+    </select></label>
+    <div data-scan hidden>
+      <p>Виміряйте два відомі відрізки у різних напрямках. Кут між ними від 60° до 120°, розбіжність масштабу до 1 %.</p>
+      <label><input type="checkbox" name="flat"> Скан випрямлено, перспектива відсутня</label>
+    </div>
+    <p data-calibration></p>
     <label>Відомий відрізок, м<input name="length" type="number" min="0" step="any"></label>
     <button type="button" name="scale">Підтвердити масштаб</button>
     <button type="button" name="reset">Новий масштаб</button>
@@ -46,6 +45,11 @@ export function mountPdfMeasure({file, page, viewport, frame, append, marks, nex
     <div hidden data-depth>
       <label>Глибина або товщина, м<input name="depth" type="number" min="0" step="any"></label>
       <label><input type="checkbox" name="depthOK"> Підтверджую глибину або товщину</label>
+    </div>
+    <div data-rings hidden>
+      <button type="button" name="hole">Завершити контур і додати отвір</button>
+      <button type="button" name="area">Завершити контур і додати ділянку</button>
+      <p data-parts></p>
     </div>
     <button type="button" name="undo">Скасувати точку</button>
     <button type="button" name="rotate">Повернути на 90°</button>
@@ -64,7 +68,20 @@ export function mountPdfMeasure({file, page, viewport, frame, append, marks, nex
   frame.before(panel,scroll);
   scroll.append(stage);
   stage.append(frame);
-  let points = [], scale = null, rotation = 0;
+  const sourceType = control('sourceType');
+  if (isScan) {
+    sourceType.value = 'scan';
+    sourceType.querySelector('[value=plan]').disabled = true;
+  }
+  const isFlat = () => sourceType.value==='scan' ? control('flat').checked : sourceType.value==='plan' && !isScan;
+  let points = [], scale = null, primary = null, rotation = 0;
+  let completed = [], ringType = 'area';
+  const outline = () => [...completed,{type:ringType,points}];
+  const knownLength = () => control('length').valueAsNumber;
+  function calibrationIssue() {
+    if (!isFlat() || !(knownLength()>0) || points.length!==2 || !distance(...points)) return 'length';
+    return primary && checkCalibration(primary,{points,metres:knownLength()});
+  }
 
   function layout() {
     if (!panel.open) {
@@ -111,34 +128,58 @@ export function mountPdfMeasure({file, page, viewport, frame, append, marks, nex
   }
 
   function calculate() {
-    if (!scale) return {message:'Немає масштабу. Позначте дві точки відомого відрізка, введіть довжину в метрах і підтвердьте.'};
+    if (!isFlat()) return {message:sourceType.value==='scan'
+      ? 'Підтвердьте, що скан випрямлено та обидва розміри відомі.'
+      : 'Неможливо виміряти. Потрібен плоский план без перспективи та відомий розмір.'};
+    if (!scale) {
+      if (primary) return {message:calibrationErrors[calibrationIssue()] || 'Підтвердьте контрольний відрізок.'};
+      return {message:'Немає масштабу. Позначте дві точки відомого відрізка, введіть довжину в метрах і підтвердьте.'};
+    }
     const mode = control('mode').value;
     const line = mode==='line';
     if (points.length < (line?2:3)) return {message:line?'Позначте дві кінцеві точки.':'Позначте вершини по порядку. Контур замикається автоматично.'};
     const depth = control('depth').valueAsNumber;
-    const size = line ? distance(...points)*scale.ratio : area(points)*scale.ratio**2;
-    if (!size) return {message:'Перевірте точки, контур не повинен перетинати себе.'};
+    const [outer,...rings] = outline();
+    const net = line ? null : footprint(outer.points,rings);
+    if (net?.error) return {message:shapeErrors[net.error]};
+    const size = line ? distance(...points)*scale.ratio : net.area*scale.ratio**2;
+    if (!(size>0 && Number.isFinite(size))) return {message:'Перевірте розміри й масштаб.'};
     if (mode==='volume' && (!(depth>0) || !control('depthOK').checked))
-      return {message:'Площа '+rounded(size)+' м². Введіть і підтвердьте глибину або товщину.'};
+      return {canExtend:true,message:'Площа '+rounded(size)+' м². Введіть і підтвердьте глибину або товщину.'};
     const quantity = rounded(mode==='volume'?size*depth:size);
     if (!(quantity>0 && quantity<=1e12)) return {message:'Перевірте розміри й масштаб.'};
     const unit = line?'м.п.':mode==='area'?'м²':'м³';
-    return {quantity,unit,message:quantity+' '+unit};
+    return {quantity,unit,canExtend:!line,message:quantity+' '+unit};
   }
 
   function update() {
     const current = calculate();
-    const known = control('length').valueAsNumber;
-    control('scale').disabled = !!scale || !(known>0 && points.length===2 && distance(...points)>0);
-    control('length').disabled = !!scale;
+    const scan = sourceType.value==='scan';
+    panel.querySelector('[data-scan]').hidden = !scan;
+    panel.querySelector('[data-calibration]').textContent = scale
+      ? 'С. '+page+' · Еталон '+scale.metres+' м'+(scale.scanCheck?' · Контроль '+scale.scanCheck.metres+' м':'')
+      : primary?'Перший еталон '+primary.metres+' м. Позначте другий відрізок.':'';
+    control('scale').textContent = scan && !primary && !scale?'Задати перший відрізок':'Підтвердити масштаб';
+    control('scale').disabled = !!scale || !!calibrationIssue();
+    control('length').disabled = !!scale || !isFlat();
+    panel.querySelector('[data-rings]').hidden = !scale || control('mode').value==='line';
+    panel.querySelector('[data-parts]').textContent = 'Контур '+(completed.length+1)+' із 16 · '+
+      (ringType==='hole'?'отвір':'ділянка')+' · вершин '+points.length+' із 32';
+    control('area').disabled = control('hole').disabled = !current.canExtend || completed.length>=15;
     control('mode').disabled = !scale;
     panel.querySelector('[data-depth]').hidden = control('mode').value!=='volume';
     panel.querySelector('[role=status]').textContent = current.message;
     control('verified').disabled = !current.quantity || !control('label').value.trim();
     control('add').disabled = control('verified').disabled || !control('verified').checked;
     svg.replaceChildren();
-    for (const mark of marks()) draw(mark.points,'#087554',mark.unit!=='м.п.',mark.id);
+    for (const mark of marks()) {
+      draw(mark.points,'#087554',mark.unit!=='м.п.',mark.id);
+      for (const ring of mark.rings??[]) draw(ring.points,ring.type==='hole'?'#b83606':'#087554',true);
+    }
+    if (primary) draw(primary.points,'#1458cc',false);
     if (scale) draw(scale.points,'#1458cc',false);
+    if (scale?.scanCheck) draw(scale.scanCheck.points,'#235cc6',false);
+    for (const ring of completed) draw(ring.points,ring.type==='hole'?'#b83606':'#087554',true);
     draw(points,'#ce3923',!!scale && control('mode').value!=='line' && points.length>=3);
   }
   function revise() {
@@ -147,6 +188,8 @@ export function mountPdfMeasure({file, page, viewport, frame, append, marks, nex
   }
   function resetPoints() {
     points = [];
+    completed = [];
+    ringType = 'area';
     control('depthOK').checked = false;
     control('depth').value = '';
     revise();
@@ -159,15 +202,49 @@ export function mountPdfMeasure({file, page, viewport, frame, append, marks, nex
   control('depth').oninput = () => { control('depthOK').checked = false; revise(); };
   control('depthOK').onchange = revise;
   control('verified').onchange = update;
-  control('undo').onclick = () => { points.pop(); revise(); };
-  control('reset').onclick = () => { scale = null; control('length').value = ''; resetPoints(); };
+  for (const type of ['hole','area']) {
+    control(type).onclick = () => {
+      if (!calculate().canExtend || completed.length>=15) return;
+      completed.push({type:ringType,points});
+      points = [];
+      ringType = type;
+      revise();
+    };
+  }
+  control('undo').onclick = () => {
+    if (!points.length && completed.length) {
+      const last = completed.pop();
+      points = last.points;
+      ringType = last.type;
+    } else points.pop();
+    revise();
+  };
+  function resetScale() {
+    primary = scale = null;
+    control('length').value = '';
+    resetPoints();
+  }
+  sourceType.onchange = () => {
+    control('flat').checked = false;
+    resetScale();
+  };
+  control('flat').onchange = resetScale;
+  control('reset').onclick = resetScale;
   control('scale').onclick = () => {
-    const metres = control('length').valueAsNumber;
-    scale = {points,metres,ratio:metres/distance(...points)};
+    if (calibrationIssue() || scale) return;
+    const reference = {points,metres:knownLength()};
+    if (sourceType.value==='scan' && !primary) {
+      primary = reference;
+      control('length').value = '';
+    } else {
+      const first = primary??reference;
+      scale = {...first,ratio:first.metres/distance(...first.points),...(primary && {scanCheck:reference})};
+      primary = null;
+    }
     resetPoints();
   };
   svg.onclick = event => {
-    if (points.length >= (!scale || control('mode').value==='line'?2:32)) return;
+    if (!isFlat() || points.length >= (!scale || control('mode').value==='line'?2:32)) return;
     const pt = new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
     points.push(viewport.convertToPdfPoint(pt.x,pt.y));
     revise();
@@ -178,18 +255,24 @@ export function mountPdfMeasure({file, page, viewport, frame, append, marks, nex
     if (!quantity || !label || !control('verified').checked || !frame.isConnected) return;
     const id = nextId();
     const closed = control('mode').value!=='line';
-    const lengths = points.slice(1).map((p,i)=>rounded(distance(points[i],p)*scale.ratio));
-    if (closed) lengths.push(rounded(distance(points.at(-1),points[0])*scale.ratio));
-    const source = [file.name.slice(0,180),id,'Координати PDF: '+coordinates(points),
+    const [outer,...rings] = outline();
+    const boundary = outer.points;
+    const lengths = boundary.slice(1).map((p,i)=>rounded(distance(boundary[i],p)*scale.ratio));
+    if (closed) lengths.push(rounded(distance(boundary.at(-1),boundary[0])*scale.ratio));
+    const source = [file.name?.slice(0,180)||'PDF',id,'Координати PDF: '+coordinates(boundary),
       'Масштаб: '+coordinates(scale.points)+' = '+scale.metres+' м',
+      ...(scale.scanCheck?['Контроль: '+coordinates(scale.scanCheck.points)+' = '+scale.scanCheck.metres+' м']:[]),
       'Сторони (м): '+lengths.join(', '),
+      ...rings.map(ring=>(ring.type==='hole'?'Отвір −':'Ділянка +')+
+        rounded(footprint(ring.points).area*scale.ratio**2)+' м²'),
       ...(unit==='м³'?['Глибина: '+control('depth').valueAsNumber+' м']:[]),
       quantity+' '+unit].join(' · ');
     if (source.length>2000) {
       panel.querySelector('[role=status]').textContent = 'Забагато координат. Спростіть контур.';
       return;
     }
-    const mark = {points,closed,id,scale:{points:scale.points,metres:scale.metres},
+    const mark = {points:boundary,closed,id,...(rings.length && {rings}),
+      scale:{points:scale.points,metres:scale.metres,...(scale.scanCheck && {scanCheck:scale.scanCheck})},
       depthMetres:unit==='м³'?control('depth').valueAsNumber:null};
     append({label,unit,quantity,page,source,basis:{label,unit,quantity,description:source}}, mark);
     panel.querySelector('[data-added]').textContent = 'У чернетці: '+id+' · '+label+' · '+quantity+' '+unit;
