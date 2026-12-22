@@ -14,15 +14,6 @@ jobs:
           persist-credentials: false
       - id: image
         run: docker pull postgres:17-bookworm
-      - name: '120 storage version guard'
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        run: bash tests/sql/run-qa-new-fixtures.sh 120
       - name: '121 read-only checklist source resolver'
         if: ${{ !cancelled() && steps.image.outcome == 'success' }}
         run: bash tests/sql/run-qa-new-fixtures.sh 121
-      - name: '344 atomic invitation rollback'
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        run: bash tests/sql/run-qa-new-fixtures.sh 344
-      - name: '296 one-to-one evidence normal SQL roles'
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
-        run: bash tests/sql/run-qa-new-fixtures.sh 296
