@@ -15,7 +15,7 @@ test('estimate-v1 uses the official adapter and only confirmed PDF evidence', {t
   // No network fallback: even the provider transport is replaced here, not the handler.
   const transport = async (url,opts) => {
     if (url===config.supabaseUrl+'/auth/v1/user') return Response.json(user);
-    if (url===config.supabaseUrl+'/rest/v1/rpc/sbuild_claim_plan_analysis') {
+    if (url===config.supabaseUrl+'/rest/v1/rpc/sbuild_claim_estimate_review') {
       claims.push(JSON.parse(opts.body));
       return Response.json(true);
     }
@@ -126,7 +126,9 @@ test('estimate-v1 uses the official adapter and only confirmed PDF evidence', {t
   await apply.click();
   await section.getByText(/Рядки змінилися/).waitFor();
   assert.equal(await page.getByLabel('Обсяг · 1',{exact:true}).inputValue(),'16');
-  assert.deepEqual(claims,[{p_project_id:project.id},{p_project_id:project.id}]);
+  assert.deepEqual(claims.map(c=>c.p_project_id),[project.id,project.id]);
+  assert.ok(claims.every(c=>c.p_owner_consent===true));
+  assert.equal(claims[0].p_pdf_sha256,hash);
   assert.deepEqual(flow.seen.filter(r=>r.method==='POST'&&!r.pathname.startsWith('/auth/')).map(r=>r.pathname),
     Array(2).fill('/functions/v1/sbuild-plan-analysis'));
   flow.assertClean();

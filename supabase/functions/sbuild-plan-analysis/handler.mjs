@@ -54,7 +54,12 @@ function validatedInput(data) {
   });
   if (length > 12000) throw new Error('Text exceeds limit');
   if (data.mode !== undefined && data.mode !== 'estimate-v1') throw new Error('Invalid mode');
-  return { projectId: data.projectId, lines, estimate:data.mode==='estimate-v1' };
+  if (data.mode==='estimate-v1') {
+    if (typeof data.pdfSha256!=='string' || !/^[a-f0-9]{64}$/u.test(data.pdfSha256) ||
+        lines.some(({text})=>!/^\p{L}[\p{L}\p{M} ’'-]{0,119}$/u.test(text))) throw Error('Invalid evidence');
+    return {projectId:data.projectId,lines,estimate:true,pdfSha256:data.pdfSha256};
+  }
+  return {projectId:data.projectId,lines,estimate:false};
 }
 
 export function sourceGroundedSuggestions(lines, output) {
@@ -115,13 +120,14 @@ export function createPlanAnalysisHandler(config, fetcher = fetch) {
     if (!authorization?.startsWith('Bearer ')) return response(401, { error: 'Authentication required' }, allowedOrigin);
     let payload;
     try {
-      payload = validatedInput(await limitedJson(request, bodyLimit));
+      const input = await limitedJson(request, bodyLimit);
+      if (input?.mode==='estimate-v1' && config.estimateEnabled!==true)
+        return response(503, { error: 'Estimate generation is disabled' }, allowedOrigin);
+      if (input?.mode==='estimate-v1' && input.ownerConsent!==true)
+        return response(403, { error: 'Owner consent required' }, allowedOrigin);
+      payload = validatedInput(input);
     } catch {
       return response(400, { error: 'Invalid plan source lines' }, allowedOrigin);
-    }
-
-    if (payload.estimate && config.estimateEnabled!==true) {
-      return response(503, { error: 'Estimate generation is disabled' }, allowedOrigin);
     }
 
     const supabaseHeaders = { authorization, apikey: config.publishableKey };
@@ -132,16 +138,20 @@ export function createPlanAnalysisHandler(config, fetcher = fetch) {
       if (!result.ok) return response(401, { error: 'Authentication required' }, allowedOrigin);
       const user = await result.json();
       if (!uuidPattern.test(user?.id)) return response(401, { error: 'Authentication required' }, allowedOrigin);
-      const claim = await fetcher(config.supabaseUrl + '/rest/v1/rpc/sbuild_claim_plan_analysis', {
+      const rpc = payload.estimate ? 'sbuild_claim_estimate_review' : 'sbuild_claim_plan_analysis';
+      const claim = await fetcher(config.supabaseUrl + '/rest/v1/rpc/'+rpc, {
         method: 'POST',
         redirect: 'error',
         headers: { ...supabaseHeaders, 'content-type': 'application/json' },
-        body: JSON.stringify({ p_project_id: payload.projectId }),
+        body: JSON.stringify({ p_project_id: payload.projectId,
+          ...(payload.estimate ? {p_pdf_sha256:payload.pdfSha256,p_owner_consent:true} : {}) }),
         signal: AbortSignal.timeout(5000)
       });
       if (!claim.ok) return response(claim.status === 403 ? 403 : 503, { error: 'Plan analysis unavailable for this project' }, allowedOrigin);
       if (await claim.json() !== true) return response(429, { error: 'Plan analysis limit reached' }, allowedOrigin);
-      return response(200, await analyze(fetcher, config, payload), allowedOrigin);
+      const report=await analyze(fetcher, config, payload);
+      if (payload.estimate) report.pdfSha256=payload.pdfSha256;
+      return response(200, report, allowedOrigin);
     } catch {
       return response(502, { error: 'Plan analysis temporarily unavailable' }, allowedOrigin);
     }

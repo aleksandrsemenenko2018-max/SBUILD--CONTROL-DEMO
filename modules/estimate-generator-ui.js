@@ -1,4 +1,4 @@
-import {estimateProposals} from './estimate-generator.js';
+import {requestEstimate,applyConfirmed} from './estimate-generator.js';
 import {localizedUi} from './app-language.js';
 
 export function mountEstimateGenerator({panel,form,lineList,project,invoke,getRows,getReferences,getFile,drawRows}) {
@@ -70,11 +70,11 @@ export function mountEstimateGenerator({panel,form,lineList,project,invoke,getRo
     busy=submit.disabled=true;
     result.append(node('p','pending'));
     try {
-      const {data,error}=await invoke({mode:'estimate-v1',projectId:pid,lines});
+      const data=await requestEstimate({projectId:pid,ownerConsent:consent.checked,lines,rows:getRows(),
+        references:getReferences(),pdfHash:hash},invoke);
       if (!current()) return;
-      if (error) throw Error();
       if (!unchanged()) { result.replaceChildren(node('p','changed')); return; }
-      const proposals=estimateProposals({lines,rows:getRows(),references:getReferences(),pdfHash:hash,response:data});
+      const {proposals}=data;
       const usage=node('p');
       const counts=[data.tokens?.input,data.tokens?.output];
       if (counts.every(n=>Number.isSafeInteger(n) && n>=0))
@@ -107,7 +107,7 @@ export function mountEstimateGenerator({panel,form,lineList,project,invoke,getRo
         const confirmed=accepted.filter(p=>p.check.checked);
         if (!confirmed.length) return;
         // Resolve the original unapproved candidates in place. No duplication or automatic approval.
-        for (const {rowIndex,draft} of confirmed) Object.assign(getRows()[rowIndex],draft);
+        applyConfirmed(getRows(),confirmed);
         invalidate();
         drawRows();
         const message=node('p');
