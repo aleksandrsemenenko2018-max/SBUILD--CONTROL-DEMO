@@ -32,9 +32,11 @@ concurrency:
 jobs:
   browser:
     if: >-
+      !(github.event_name == 'push' && github.ref == 'refs/heads/codex/astra-load-dd8caf8') && (
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -60,9 +62,11 @@ jobs:
 
   isolated-sql:
     if: >-
+      !(github.event_name == 'push' && github.ref == 'refs/heads/codex/astra-load-dd8caf8') && (
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     services:
@@ -95,9 +99,11 @@ jobs:
 
   local-ocr:
     if: >-
+      !(github.event_name == 'push' && github.ref == 'refs/heads/codex/astra-load-dd8caf8') && (
       github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
@@ -118,6 +124,7 @@ jobs:
 
   synthetic-load:
     if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/codex/astra-load-dd8caf8') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/work') ||
       (github.event_name == 'workflow_dispatch' && contains(fromJSON('["refs/heads/work","refs/heads/codex/release-integration"]'), github.ref) && inputs.warehouse_load != 'off') ||
       (github.event_name == 'pull_request' && contains(fromJSON('["codex/load-acceptance","codex/issue21-load-controls"]'), github.head_ref) &&
@@ -130,12 +137,20 @@ jobs:
       - name: Run isolated warehouse load acceptance
         env:
           SBUILD_LOAD_LEVELS: ${{ (github.event_name == 'workflow_dispatch' && inputs.warehouse_load) || (github.event_name == 'push' && '20') || 'all' }}
+          SBUILD_LOAD_REVIEW: ${{ github.event_name == 'push' && github.ref == 'refs/heads/codex/astra-load-dd8caf8' }}
         run: |
           docker pull postgres:17-bookworm
-          bash tests/sql/run-synthetic-load.sh
+          if [[ "$SBUILD_LOAD_REVIEW" == true ]]; then
+            for level in 20 50 100; do
+              SBUILD_LOAD_LEVELS="$level" bash tests/sql/run-synthetic-load.sh
+            done
+          else
+            bash tests/sql/run-synthetic-load.sh
+          fi
 
   mixed-role-load:
     if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/codex/astra-load-dd8caf8') ||
       (github.event_name == 'push' && github.ref == 'refs/heads/codex/mixed-role-load') ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/release-integration' && inputs.mixed_role_load != 'off')
     runs-on: ubuntu-24.04
@@ -145,6 +160,13 @@ jobs:
       - name: Run isolated mixed-role SQL load
         env:
           SBUILD_LOAD_LEVELS: ${{ (github.event_name == 'workflow_dispatch' && inputs.mixed_role_load) || 'all' }}
+          SBUILD_LOAD_REVIEW: ${{ github.event_name == 'push' && github.ref == 'refs/heads/codex/astra-load-dd8caf8' }}
         run: |
           docker pull postgres:17-bookworm
-          bash tests/sql/run-mixed-role-load.sh
+          if [[ "$SBUILD_LOAD_REVIEW" == true ]]; then
+            for level in 20 50 100; do
+              SBUILD_LOAD_LEVELS="$level" bash tests/sql/run-mixed-role-load.sh
+            done
+          else
+            bash tests/sql/run-mixed-role-load.sh
+          fi
