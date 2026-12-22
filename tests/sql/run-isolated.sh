@@ -246,6 +246,8 @@ run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
   tests/sql/client-report-snapshot-fixture.sql supabase/staged/client_report_snapshots.sql \
   tests/sql/client-operation-publication-fixture.sql supabase/staged/client_operation_publication.sql \
   supabase/staged/client_operation_headings.sql \
+  supabase/staged/client_report_predecessor.sql tests/sql/client-report-predecessor.sql \
+  supabase/staged/client_report_identity_context.sql tests/sql/client-report-identity-context.sql \
   tests/sql/client-operation-publication.sql supabase/staged/client_report_charges.sql \
   tests/sql/client-operation-attachments-fixture.sql supabase/staged/client_operation_attachments.sql \
   supabase/staged/zone_hierarchy.sql \

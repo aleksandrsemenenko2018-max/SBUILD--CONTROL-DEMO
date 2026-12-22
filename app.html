@@ -1524,6 +1524,7 @@ import {mountChecklistPhotoLinks} from "./modules/checklist-photo-links.js";
 import {mountProjectPhotoArchive} from "./modules/project-photo-archive.js";
 import {mountCustomerHiddenPhotoShare} from "./modules/customer-hidden-archive.js";
 import {mountClientReportPayments} from "./modules/client-report-payments.js";
+import {mountClientReportIdentity} from "./modules/client-report-identity-ui.js";
 import {mountCustomerRecheckInbox} from "./modules/customer-volume-recheck.js";
 import {mountCustomerCabinet} from "./modules/customer-cabinet.js";
 import {mountBrigadeFinance} from "./modules/brigade-finance.js";
@@ -4199,6 +4200,12 @@ const reportPayments=mountClientReportPayments({
  }
 });
 e("clientReportPayments").addEventListener("sbuild:confirmed-ledger-reversal", event=>reportPayments.invalidateReversal(event.detail?.projectId));
+const reportIdentity=mountClientReportIdentity({
+ sb,sibling:e("clientReportPayments"),getScope:()=>{
+  if(!clientIsOwner()||!clientReport?.issuedProject)return null;
+  return {actor:user.id,projectId:clientReport.issuedProject,start:clientReport.period.start,end:clientReport.period.end};
+ }
+});
 e("clientShowForeignPayments").onclick=async()=>{
  const exact=clientReport,version=clientVersion,actor=user?.id,button=e("clientShowForeignPayments");
  const state=e("clientForeignPaymentStatus");
@@ -4224,6 +4231,7 @@ function clearClientReport(){
  e("clientShowForeignPayments").disabled=false;
  i18n.setPlainText(e("clientForeignPaymentStatus"),"");
  reportPayments.reset();
+ reportIdentity.reset();
  resetCustomerSharing();
  customerRecheckInbox.reset();
  clientPurchasePlanEditor.reset();
@@ -4531,6 +4539,7 @@ clientBuild.onclick=async()=>{
    if(work.length){
     clientReport.issuedProject=pid;
     reportPayments.show();
+    reportIdentity.show();
    }
    if(financialBalance.length)clientReport.financialBalance=financialBalance;
    if(purchasePlan){
