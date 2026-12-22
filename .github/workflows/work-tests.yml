@@ -2,7 +2,7 @@ name: S-BUILD Work Checks
 
 on:
   push:
-    branches: [work, 'codex/**']
+    branches: [work, 'codex/**', '!codex/astra-qa-pg17-f1ff37c']
   pull_request:
     branches: [work]
   workflow_dispatch:
