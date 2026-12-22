@@ -302,6 +302,7 @@ export function mountProjectPdfRemarks({ db, panel, getScope }) {
     controlState(expected);
   }
   function pick(event) {
+    if (event.target.closest?.('#drawingPagePreview svg')) return;
     const expected = context;
     if (!canPlace(expected)) return;
     const point = normalizePdfPoint(expected.frame.getBoundingClientRect(), event.clientX, event.clientY);

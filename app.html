@@ -2562,23 +2562,29 @@ const projectPdfRemarks=mountProjectPdfRemarks({
 bindPdfPagePreview({
   input:$("pdf"),number:$("page"),button:$("openPdf"),output:$("drawingPagePreview"),
   status:$("drawingPageStatus"),getFile:getSelectedPdf,onClear(){ detachDrawingMeasure(); projectPdfRemarks.detach(); },
-  onPageRendered({file,frame,page,viewport,pdfSha256}){
-    if(file===$("pdf").files[0]) attachDrawingMeasure({file,frame,page,viewport,pdfSha256});
+  onPageRendered({file,frame,page,viewport,pdfSha256,isScan}){
+    if(file===$("pdf").files[0]) attachDrawingMeasure({file,frame,page,viewport,pdfSha256,isScan});
     if(file!==storedDrawing?.blob)return;
-    const {id,projectId}=storedDrawing;
+    const {id,projectId,roomId,title}=storedDrawing;
+    const scope=privateDrawingScope();
+    if(scope?.projectId===projectId && scope.role==="owner"){
+      const roomName=scope.rooms.find(r=>r.id===roomId && r.project_id===projectId)?.name;
+      attachDrawingMeasure({file:{name:title},frame,page,viewport,pdfSha256,isScan,
+        registered:{pdfId:id,projectId,roomId,roomName}});
+    }
     void projectPdfRemarks.attach({frame,page,pdfId:id,projectId});
   }
 });
 const projectPdfs=mountPrivateProjectPdfs({
   sb,panel:$("sbuildPrivateProjectPdfs"),getScope:privateDrawingScope,localInput:$("pdf"),
-  onOpen({blob,id,projectId,title}){
+  onOpen({blob,id,projectId,title,roomId=null}){
     if(privateDrawingScope()?.projectId!==projectId)return;
     const page=$("page"),previous=page.valueAsNumber;
     const sameDrawing=storedDrawing?.id===id&&storedDrawing.projectId===projectId;
     const requestedPage=sameDrawing&&Number.isSafeInteger(previous)&&previous>=1?previous:1;
-    setStoredPdf(blob);
+    setStoredPdf(blob,projectId);
     storedDrawingProject=projectId;
-    storedDrawing={blob,id,projectId};
+    storedDrawing={blob,id,projectId,roomId,title};
     page.value=String(requestedPage);
     $("drawingOpenedName").textContent=title;
     const viewer=$("openPdf").closest("details");

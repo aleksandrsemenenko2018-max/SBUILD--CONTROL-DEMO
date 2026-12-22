@@ -108,8 +108,10 @@ export function detachDrawingMeasure() {
   drawingView = null;
 }
 
-export function attachDrawingMeasure({file,frame,page,viewport,pdfSha256}) {
-  const matches = m => frame.isConnected && matchesPage(m,pdfSha256,page,viewport);
+export function attachDrawingMeasure({file,frame,page,viewport,pdfSha256,isScan,registered}) {
+  const matches = m => frame.isConnected && matchesPage(m,pdfSha256,page,viewport) &&
+    (!m.document || (registered?.pdfId===m.document.pdfId && registered.projectId===m.document.projectId &&
+      registered.roomId===m.document.roomId));
   const measurements = () => rows.filter(row=>row.measurement && matches(row.measurement));
   const notice = document.createElement('p');
   notice.setAttribute('role','status');
@@ -118,7 +120,7 @@ export function attachDrawingMeasure({file,frame,page,viewport,pdfSha256}) {
     notice.textContent = 'Для звірки PDF потрібне захищене з’єднання та підтримка SHA-256.';
     return;
   }
-  const refresh = mountPdfMeasure({file,frame,page,viewport,
+  const refresh = mountPdfMeasure({file,frame,page,viewport,isScan,
     marks:()=>measurements().filter(row=>validMeasurement(row.measurement,row)).map(row=>row.measurement),
     nextId:()=>{
       const used = new Set(measurements().map(row=>row.measurement.id));
@@ -128,7 +130,13 @@ export function attachDrawingMeasure({file,frame,page,viewport,pdfSha256}) {
     },
     append(data,mark) {
       const row = {...data,kind:'work',approved:false,workerRate:'',customerRate:'',measurementVerified:true};
+      if (registered?.roomId && registered.roomName) {
+        row.roomLabel = registered.roomName;
+        row.roomSource = 'PDF '+registered.pdfId+' · '+registered.roomId;
+      }
       row.measurement = {schema:1,pdfSha256,page,id:mark.id,points:mark.points,scale:mark.scale,
+        ...(mark.rings && {rings:mark.rings}),
+        ...(registered && {document:{projectId:registered.projectId,pdfId:registered.pdfId,roomId:registered.roomId}}),
         unit:data.unit,depthMetres:mark.depthMetres,verified:true,review:reviewedInputs(row)};
       rows.push(row);
       drawRows();
@@ -247,8 +255,12 @@ export function getSelectedPdf() {
   return storedPdf ?? pdfInput.files[0];
 }
 
-export function setStoredPdf(file) {
-  resetPdfEstimate();
+export function setStoredPdf(file,projectId) {
+  const selected = document.querySelector('#estimateImportPanel [data-estimate-project]')?.value;
+  if (projectId && selected===projectId) {
+    pdfInput.value = '';
+    pdfInput.dispatchEvent(new Event('change'));
+  } else resetPdfEstimate();
   storedPdf = file;
 }
 
