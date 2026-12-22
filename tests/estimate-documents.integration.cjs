@@ -53,6 +53,7 @@ async function disposable(t) {
     'estimate_import_version_approval','estimate_import_room_provenance','estimate_measurements','estimate_pdf_checks',
     'approved_import_work_link','approved_import_work_drafts','additional_work_proposals',
     'estimate_version_trace'].map(p=>'supabase/staged/'+p));
+  await apply('supabase/migrations/20261128003100_plan_analysis_quota','supabase/staged/plan_analysis_caps','supabase/staged/estimate_ai_review');
   await db.query(`
     insert into public.sbuild_profiles values ('${owner}','Owner','owner',true),('${worker}','Worker','worker',true);
     insert into public.sbuild_projects values ('${project}');
@@ -74,6 +75,13 @@ async function disposable(t) {
 
 test('registered room PDF through real draft RPC, fresh session, immutable plan, actuals and separate extra', {timeout:90000},async t=>{
   const {db,session,close}=await disposable(t);
+  const claim=(c,consent)=>c.query('select public.sbuild_claim_estimate_review($1,$2,$3) ok',[project,'b'.repeat(64),consent]);
+  const userOwner=await session(owner);
+  await assert.rejects(claim(await session(worker),true),{code:'42501'});
+  await assert.rejects(claim(userOwner,false),{code:'42501'});
+  assert.equal((await claim(userOwner,true)).rows[0].ok,true);
+  assert.equal((await db.query('select count(*) from sbuild_private.plan_analysis_calls')).rows[0].count,'1');
+  t.diagnostic('AI: member denied, missing consent denied, one owner reservation');
   const browser=await launchBrowser();
   t.after(()=>browser.close());
   const {verifyBatch,verifyDocument}=await import('../supabase/functions/verify-estimate-pdf/check.mjs');

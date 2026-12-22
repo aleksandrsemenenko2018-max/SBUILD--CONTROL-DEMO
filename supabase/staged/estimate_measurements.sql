@@ -197,15 +197,20 @@ begin
   -- measurement keys. Reordering, reviewed edits and extra marks are allowed.
   -- A lost-response retry returns its original snapshot before any INSERT.
   if new.version > 1 and exists (
-    select (prior.value->'measurement') - array['binding','review','verified']
-      from sbuild_private.estimate_import_versions v
+    select 1 from sbuild_private.estimate_import_versions v
       cross join lateral jsonb_array_elements(v.rows) prior
      where (v.project_id,v.import_id,v.version)=(new.project_id,new.import_id,new.version-1)
        and prior.value ? 'measurement'
-    except all
-    select (incoming.value->'measurement') - array['binding','review','verified']
-      from jsonb_array_elements(new.rows) incoming
-     where incoming.value ? 'measurement'
+       -- The validator already enforces unique (hash, mark id). An older
+       -- local mark may gain a verified registration once, never change it.
+       and not exists (
+         select 1 from jsonb_array_elements(new.rows) incoming
+         where incoming.value ? 'measurement'
+           and (prior.value->'measurement') - array['binding','review','verified','document']
+             = (incoming.value->'measurement') - array['binding','review','verified','document']
+           and (not ((prior.value->'measurement') ? 'document') or
+             prior.value#>'{measurement,document}'=incoming.value#>'{measurement,document}')
+       )
   ) then
     raise serialization_failure using message='A saved drawing measurement would be lost. Reopen with a compatible client.';
   end if;

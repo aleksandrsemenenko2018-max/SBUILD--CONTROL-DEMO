@@ -116,3 +116,19 @@ test('measured history survives legacy saves, concurrent revisions and delayed r
   await assert.rejects(history(fresh),{code:'42501'});
   t.diagnostic('One concurrent writer, one conflict, exact prior retry, intact revisions and access revocation.');
 });
+
+test('a local mark can gain its registered PDF once without losing history',{skip},async t=>{
+  const {db,session}=await disposable(t);
+  const c=await session(owner);
+  await db.query(`insert into public.sbuild_project_pdfs(id,project_id,storage_path,title,uploaded_by,file_size)
+    values ($1,$2,'p1','Plan',$3,100),($4,$2,'p2','Other',$3,100)`,[id(20),project,owner,id(21)]);
+  const save=(version,pdfId)=>{
+    const row=mark(1,version,1);
+    if(pdfId) row.measurement.document={projectId:project,pdfId,roomId:null};
+    return c.query('select public.sbuild_save_estimate_import($1,$2,$3,$4,$5,$6)',[project,draft,id(30+version),version-1,'Plan',JSON.stringify([row])]);
+  };
+  await save(1);
+  await save(2,id(20));
+  await assert.rejects(save(3,id(21)),{code:'40001'});
+  await assert.rejects(save(3),{code:'40001'});
+});

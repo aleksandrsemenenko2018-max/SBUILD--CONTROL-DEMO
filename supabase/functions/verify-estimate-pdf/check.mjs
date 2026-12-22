@@ -1,3 +1,6 @@
+import * as worker from '../../../modules/vendor-pdfjs-worker.js';
+// Include the worker in the Edge bundle without dynamic filesystem access.
+globalThis.pdfjsWorker=worker;
 import {distance,footprint} from '../../../modules/plan-geometry.js';
 import {validMeasurement,matchesPage} from '../../../modules/estimate-measurement.js';
 import {loadPdfJs} from '../../../modules/local-pdfjs.js';

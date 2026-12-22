@@ -143,7 +143,25 @@ export function attachDrawingMeasure({file,frame,page,viewport,pdfSha256,isScan,
       drawRows();
     },
   });
+  const attach = document.createElement('button');
+  attach.type='button';
+  attach.textContent='Прив’язати локальні виміри цієї сторінки до PDF проєкту';
+  const localRows=()=>measurements().filter(row=>!row.measurement.document);
+  attach.onclick=()=>{
+    if (!registered || drawingView?.matches!==matches) return;
+    for(const row of localRows()){
+      row.measurement={...row.measurement,document:{pdfId:registered.pdfId,
+        projectId:registered.projectId,roomId:registered.roomId}};
+      if(registered.roomId && registered.roomName){
+        row.roomLabel=registered.roomName;
+        row.roomSource='PDF '+registered.pdfId+' · '+registered.roomId;
+      }
+    }
+    drawRows();
+  };
+  notice.after(attach);
   drawingView = {matches,refresh(){
+    attach.hidden=!registered || !localRows().length;
     const mismatch = rows.some(row=>row.measurement?.page===page && !matches(row.measurement));
     notice.textContent = mismatch ? 'Інший PDF або сторінка. Невідповідні позначки приховано.' : '';
     refresh();
@@ -258,7 +276,7 @@ export function getSelectedPdf() {
 
 export function setStoredPdf(file,projectId) {
   const selected = document.querySelector('#estimateImportPanel [data-estimate-project]')?.value;
-  if (projectId && selected===projectId) {
+  if (projectId && (selected===projectId || (!selected && rows.some(row=>row.measurement)))) {
     pdfInput.value = '';
     pdfInput.dispatchEvent(new Event('change'));
   } else resetPdfEstimate();
