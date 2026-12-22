@@ -1,0 +1,22 @@
+PostgreSQL 19.0 on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 7.5.0-3ubuntu1~18.04) 7.5.0, 64-bit
+Database session 2919
+tests/sql/work-assignments-fixture.sql
+supabase/staged/zone_hierarchy.sql
+tests/sql/project-pdf-catalog-fixture.sql
+supabase/staged/project_pdf_catalog.sql
+tests/sql/estimate-measurement-fixture.sql
+tests/sql/estimate-import-jsonb-contract-baseline.sql
+supabase/staged/estimate_import_version_approval.sql
+supabase/staged/estimate_import_room_provenance.sql
+supabase/staged/estimate_measurements.sql
+tests/sql/estimate-measurement-save.sql
+Database session 2920
+tests/sql/estimate-measurement-reopen.sql
+Fresh login, exact PDF evidence, lost-response replay, stale conflict, immutable v2 approval OK
+17 invalid measurements rolled back with no additional history
+Rich v3 restored; earlier retry stable; cross-project, actor and role guards OK
+Access revocation OK
+PASS
+Disposable database session 3221
+Disposable database session 3222
+PASS real JS saveEstimateImport → isolated PG snapshots → new session getEstimateImport with exact PDF and page. Mismatch rejected.

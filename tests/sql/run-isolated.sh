@@ -299,6 +299,8 @@ bash tests/sql/run-scheduler-activation.sh
 
 bash tests/sql/run-concurrency.sh
 
+bash tests/sql/run-estimate-measurements.sh
+
 run_suite sbuild_estimate_import_rooms_test tests/sql/work-assignments-fixture.sql tests/sql/estimate-import-room-baseline-fixture.sql \
   tests/sql/estimate-import-jsonb-contract-baseline.sql supabase/staged/estimate_import_version_approval.sql \
   supabase/staged/estimate_import_room_provenance.sql tests/sql/estimate-import-room-provenance.sql \

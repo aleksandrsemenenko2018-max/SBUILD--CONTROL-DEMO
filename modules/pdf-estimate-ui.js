@@ -1,3 +1,5 @@
+import { mountEstimateGenerator } from './estimate-generator-ui.js';
+import {matchesPage,reviewedInputs,validMeasurement} from './estimate-measurement.js';
 import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
 import { mountEstimateImportPanel } from './estimate-import-panel.js';
 import { buildReviewedEstimate, describeEstimateCandidateSource, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
@@ -7,6 +9,7 @@ import { maxEstimateCsvBytes, readEstimateCsv } from './estimate-csv-import.js';
 import { readEstimateXlsx } from './estimate-xlsx-import.js';
 import { estimateMaterialDraft, stageMaterialRequestDraft } from './material-request-draft.js';
 
+import { mountPdfMeasure } from './pdf-measure.js';
 import { loadPdfJs } from './local-pdfjs.js';
 const pdfInput = document.getElementById('pdf');
 const analyse = document.getElementById('analysePdf');
@@ -100,14 +103,71 @@ materialForm.addEventListener('submit', event => {
   }
 });
 
+const restoredRows = new WeakSet();
+let drawingView = null;
+export function detachDrawingMeasure() {
+  drawingView = null;
+}
+
+export function attachDrawingMeasure({file,frame,page,viewport,pdfSha256,isScan,registered}) {
+  const matches = m => frame.isConnected && matchesPage(m,pdfSha256,page,viewport) &&
+    (!m.document || (registered?.pdfId===m.document.pdfId && registered.projectId===m.document.projectId &&
+      registered.roomId===m.document.roomId));
+  const measurements = () => rows.filter(row=>row.measurement && matches(row.measurement));
+  const notice = document.createElement('p');
+  notice.setAttribute('role','status');
+  frame.before(notice);
+  if (!pdfSha256) {
+    notice.textContent = 'Для звірки PDF потрібне захищене з’єднання та підтримка SHA-256.';
+    return;
+  }
+  const refresh = mountPdfMeasure({file,frame,page,viewport,isScan,
+    marks:()=>measurements().filter(row=>validMeasurement(row.measurement,row)).map(row=>row.measurement),
+    nextId:()=>{
+      const used = new Set(rows.filter(row=>row.measurement?.pdfSha256===pdfSha256 && row.measurement.page===page).map(row=>row.measurement.id));
+      let i=1;
+      while (used.has('M'+page+'.'+i)) i++;
+      return 'M'+page+'.'+i;
+    },
+    append(data,mark) {
+      const row = {...data,kind:'work',approved:false,workerRate:'',customerRate:'',measurementVerified:true};
+      if (registered?.roomId && registered.roomName) {
+        row.roomLabel = registered.roomName;
+        row.roomSource = 'PDF '+registered.pdfId+' · '+registered.roomId;
+      }
+      row.measurement = {schema:1,pdfSha256,page,id:mark.id,points:mark.points,scale:mark.scale,
+        ...(mark.rings && {rings:mark.rings}),
+        ...(registered && {document:{projectId:registered.projectId,pdfId:registered.pdfId,roomId:registered.roomId}}),
+        unit:data.unit,depthMetres:mark.depthMetres,verified:true,review:reviewedInputs(row)};
+      rows.push(row);
+      drawRows();
+    },
+  });
+  drawingView = {matches,refresh(){
+    const mismatch = rows.some(row=>row.measurement?.page===page && !matches(row.measurement));
+    notice.textContent = mismatch ? 'Інший PDF або сторінка. Невідповідні позначки приховано.' : '';
+    refresh();
+  }};
+  drawingView.refresh();
+}
+
 function drawRows() {
   output.replaceChildren();
   for (const [index, row] of rows.entries()) {
     const item = document.createElement('tr');
+    function invalidateMeasurement() {
+      if (!row.measurement) return;
+      row.measurement = {...row.measurement,verified:false};
+      row.measurementVerified = false;
+      item.querySelector('[data-verified-measure]').checked = false;
+      approval.disabled = true;
+      drawingView?.refresh();
+    }
     const addField = (key, label, type) => {
       const cell = item.insertCell();
       const control = field(type, row[key], label + ' · ' + (index + 1), value => {
         row[key] = value;
+        if (['label','quantity','unit'].includes(key)) invalidateMeasurement();
         if (['label', 'quantity', 'unit'].includes(key) && row.approved) {
           row.approved = false;
           item.querySelector('input[type="checkbox"]').checked = false;
@@ -133,21 +193,51 @@ function drawRows() {
       kind.add(option);
     }
     kind.value = row.kind;
-    approval.disabled = !kind.value;
+    approval.disabled = !kind.value || row.measurementVerified === false;
     kind.onchange = () => {
       row.kind = kind.value;
+      invalidateMeasurement();
       row.approved = false;
       approval.checked = false;
-      approval.disabled = !kind.value;
+      approval.disabled = !kind.value || row.measurementVerified === false;
       updateEstimateChoices();
     };
     item.insertCell().append(kind);
-    item.insertCell().textContent = describeEstimateCandidateSource(row);
+    const evidence = item.insertCell();
+    evidence.textContent = describeEstimateCandidateSource(row);
+    if (row.measurement) {
+      const label = document.createElement('label');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.dataset.verifiedMeasure = '';
+      check.checked = row.measurementVerified;
+      check.onchange = () => {
+        if (check.checked && !drawingView?.matches(row.measurement)) {
+          statusUi().plain(status,'Відкрийте оригінальний PDF на сторінці '+row.page+' для звірки.');
+          check.checked = false;
+        }
+        const reviewed = {...row.measurement,verified:true,review:reviewedInputs(row)};
+        row.measurementVerified = check.checked && !!row.label.trim() && validMeasurement(reviewed,row);
+        row.measurement = row.measurementVerified ? reviewed : {...row.measurement,verified:false};
+        if (check.checked && !row.measurementVerified)
+          statusUi().plain(status,'Перевірте назву, обсяг і вихідну одиницю виміру '+row.measurement.unit+'.');
+        drawingView?.refresh();
+        check.checked = row.measurementVerified;
+        approval.disabled = !kind.value || !check.checked;
+        if (!check.checked) {
+          row.approved = approval.checked = false;
+          updateEstimateChoices();
+        }
+      };
+      label.append(check,' Вимір перевірено');
+      evidence.append(label);
+    }
     const room = item.insertCell();
     room.textContent = row.roomLabel || '—';
     if (row.roomSource) room.title = row.roomSource;
     output.append(item);
   }
+  drawingView?.refresh();
   updateEstimateChoices();
 }
 
@@ -166,8 +256,12 @@ export function getSelectedPdf() {
   return storedPdf ?? pdfInput.files[0];
 }
 
-export function setStoredPdf(file) {
-  resetPdfEstimate();
+export function setStoredPdf(file,projectId) {
+  const selected = document.querySelector('#estimateImportPanel [data-estimate-project]')?.value;
+  if (projectId && selected===projectId) {
+    pdfInput.value = '';
+    pdfInput.dispatchEvent(new Event('change'));
+  } else resetPdfEstimate();
   storedPdf = file;
 }
 
@@ -257,6 +351,10 @@ analyse.addEventListener('click', async () => {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (current !== selection) return;
     if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw readError('pdfFormat');
+    // Bind the proposal to the exact array transferred to PDF.js. The digest stays local.
+    const digest = await globalThis.crypto?.subtle?.digest('SHA-256',bytes);
+    const pdfHash = digest && Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+    if (current !== selection) return;
     const pdfjs = await loadPdfJs();
     if (current !== selection) return;
     read.loading = pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true, useSystemFonts: false });
@@ -290,7 +388,7 @@ analyse.addEventListener('click', async () => {
     rows.splice(0, rows.length, ...result.candidates.map(row => ({ ...row, approved: false, workerRate: '', customerRate: '' })));
     drawRows();
     sourceReferences = result.references;
-    pdfInput.dispatchEvent(new Event('sbuild:pdf-read'));
+    pdfInput.dispatchEvent(new CustomEvent('sbuild:pdf-read',{detail:{pdfHash}}));
     references.textContent = result.references.map(describeEstimateReference).join('\n');
     const pagesWithoutText = pages.filter(page => !page.rows.length).map(page => page.page);
     const notice = rows.length ? (pagesWithoutText.length ? 'pdfFoundPartial' : 'pdfFound') : noItems;
@@ -421,8 +519,10 @@ export function mountPlanClassification(invoke) {
   const project = form.elements.project;
   const submit = form.querySelector('button');
   let version = 0;
+  let generator;
 
   function clear() {
+    generator?.clear();
     version++;
     lineList.replaceChildren();
     ui().clear(result);
@@ -430,10 +530,10 @@ export function mountPlanClassification(invoke) {
     submit.disabled = true;
   }
 
-  function fillLines() {
+  function fillLines(event) {
     clear();
     const seen = new Set();
-    const sources = [...rows.filter(row => row.page).map(row => ({ page: row.page, source: row.source })), ...sourceReferences];
+    const sources = [...rows.filter(row => row.page && !row.measurement).map(row => ({ page: row.page, source: row.source })), ...sourceReferences];
     let total = 0;
     for (const { page, source } of sources) {
       const key = page + ':' + source;
@@ -452,6 +552,11 @@ export function mountPlanClassification(invoke) {
       lineList.append(label);
     }
     submit.disabled = !seen.size;
+    if (seen.size && event?.detail?.pdfHash) {
+      generator ??= mountEstimateGenerator({panel,form,lineList,project,invoke,getRows:()=>rows,
+        getReferences:()=>sourceReferences,getFile:getSelectedPdf,drawRows});
+      generator.prepare(event.detail.pdfHash);
+    }
   }
 
   pdfInput.addEventListener('change', clear);
@@ -509,13 +614,16 @@ export function mountProjectEstimateImports(db, getState) {
   return mountEstimateImportPanel({
     db, getState, panel: document.getElementById('estimateImportPanel'),
     editor: {
-      rows: () => rows.map(row => row.page && row.basis?.description
+      rows: () => rows.map(row => !restoredRows.has(row) && row.page && row.basis?.description
         ? { ...row, source: row.basis.description } : row),
       clear: resetPdfEstimate,
       replace(saved) {
         resetPdfEstimate();
-        rows.push(...saved.map(row => ({ ...row, kind: row.kind ?? '', approved: false,
-          workerRate: '', customerRate: '' })));
+        for (const item of saved) {
+          const row = {...item, kind:item.kind ?? '', approved:false, workerRate:'', customerRate:''};
+          restoredRows.add(row);
+          rows.push(row);
+        }
         drawRows();
       },
     },

@@ -6,7 +6,7 @@ const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
 const pdfs=readFileSync(new URL('../modules/private-project-pdfs.js',import.meta.url),'utf8');
 
 async function scenario(app,pdfs,eq) {
- const start=app.indexOf('  onOpen({blob,id,projectId,title}){');
+ const start=app.indexOf('  onOpen({blob,id,projectId,title');
  const callback=app.slice(start,app.indexOf('\n});',start)).trim().replace(/^onOpen/,'function');
  const project='00000000-0000-4000-8000-000000000001';
  const other='00000000-0000-4000-8000-000000000002';

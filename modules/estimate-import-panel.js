@@ -1,3 +1,4 @@
+import { mountVersionTrace } from './estimate-version-trace.js';
 import {
   getEstimateImport, listEstimateImports, listEstimateImportVersions,
   normalizeEstimateImportRows, saveEstimateImport,
@@ -223,6 +224,9 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
       const name = title.value.trim();
       if (!name) throw versionError('missingTitle');
       const editorRows = editor.rows();
+      if (editorRows.some(row => row.measurementVerified === false)) throw versionError('verifyMeasure');
+      if (editorRows.some(row=>row.measurement?.document && row.measurement.document.projectId!==pid))
+        throw versionError('invalidSnapshot');
       const formDraft = draftFingerprint(editorRows);
       const rows = normalizeEstimateImportRows(editorRows);
       if (!rows.length) throw versionError('emptyRows');
@@ -419,7 +423,11 @@ export function mountEstimateImportPanel({ db, panel, getState, editor }) {
           };
         }
       }
-      if (data.approved_at) return;
+      if (data.approved_at) {
+        if (data.rows.length) mountVersionTrace(linkWorkRows,db,args,
+          ()=>scope()===pid && active===selected && linkWorkVersion===selected);
+        return;
+      }
       if (!data.is_latest || data.rows.some(row=>!['work','material'].includes(row.kind))) {
         ui().plain(linkWorkStatus, 'Потрібна остання погоджена версія з типом кожного рядка.');
         return;

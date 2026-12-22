@@ -6,13 +6,31 @@ import { loadPdfJs } from './local-pdfjs.js';
 async function loadLocalPdf(file) {
   const blob = await pdfPreviewBlob(file);
   const pdfjs = await loadPdfJs();
-  return { loading: pdfjs.getDocument({
-    data: new Uint8Array(await blob.arrayBuffer()),
+  // Hash the same bytes sent to PDF.js, before the worker takes ownership.
+  const data = new Uint8Array(await blob.arrayBuffer());
+  const digest = await globalThis.crypto?.subtle?.digest('SHA-256',data);
+  const pdfSha256 = digest && Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+  return {pdfSha256, ops:pdfjs.OPS, loading: pdfjs.getDocument({
+    data,
     isEvalSupported: false,
     disableFontFace: true,
     useSystemFonts: false,
     maxImageSize: 16_000_000
   }) };
+}
+
+// A raster image may be the plan itself, even when a border or a few paths
+// are vector. Require the scan workflow in that case, also on unreadable ops.
+async function needsScanCheck(page, ops) {
+  if (!ops || !page.getOperatorList) return true;
+  try {
+    const images = new Set(Object.entries(ops)
+      .filter(([name])=>/^paint(?:Inline)?Image/.test(name)).map(([,id])=>id));
+    const {fnArray} = await page.getOperatorList();
+    return !images.size || fnArray.some(op=>images.has(op));
+  } catch {
+    return true;
+  }
 }
 
 export function bindPdfPagePreview({
@@ -55,14 +73,18 @@ export function bindPdfPagePreview({
     setBusy(true);
     ui.text(status, 'loading');
     const file = getFile();
-    let loading;
+    let loading, pdfSha256, ops;
     let render;
     try {
       if (!file || file.size > 20 * 1024 * 1024) {
         ui.text(status, 'fileSize');
         return;
       }
-      ({ loading } = await loadLocalPdf(file));
+      if (file.type?.startsWith('image/')) {
+        ui.plain(status,'Для виміру потрібен PDF із відомим відрізком. Фото без перевіреного масштабу не підходить.');
+        return;
+      }
+      ({ loading, pdfSha256, ops } = await loadLocalPdf(file));
       const pdf = await loading.promise;
       if (current !== selection) return;
       if (pageNumber > pdf.numPages) { ui.text(status, 'range', {pages:pdf.numPages}); return; }
@@ -85,6 +107,8 @@ export function bindPdfPagePreview({
       activeRender = render;
       await render.promise;
       if (current !== selection) return;
+      const isScan = await needsScanCheck(page,ops);
+      if (current !== selection) return;
       const frame = document.createElement('div');
       frame.style.position = 'relative';
       frame.style.display = 'inline-block';
@@ -92,7 +116,7 @@ export function bindPdfPagePreview({
       frame.append(canvas);
       output.replaceChildren(frame);
       ui.text(status, 'page', pageLabel);
-      onPageRendered({ file, frame, page: pageNumber, pageCount: pdf.numPages });
+      onPageRendered({ file, frame, viewport, pdfSha256, isScan, page: pageNumber, pageCount: pdf.numPages });
     } catch (error) {
       if (current === selection) ui.plain(status, error.message);
     } finally {
