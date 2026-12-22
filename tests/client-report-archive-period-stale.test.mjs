@@ -7,8 +7,8 @@ test('an archived week stalled on weak network does not lock or replace the new 
   const clear=app.slice(app.indexOf('function clearClientReport(){'),app.indexOf('function clearClientChargeForm(){'));
   const action=app.slice(app.indexOf('clientSnapshot.onclick=async()=>'),app.indexOf('function downloadClientCsv('));
   assert.ok(clear.includes('clientVersion++')&&action.includes('sbuild_client_report_snapshots'));
-  const request=[],render=[];
-  const mount=new Function('request','render',`
+  const request=[],render=[],identityResets=[];
+  const mount=new Function('request','render','identityResets',`
     let clientVersion=0, clientReport=null;
     const first='2026-12-14', second='2026-12-21';
     const value={
@@ -28,6 +28,7 @@ test('an archived week stalled on weak network does not lock or replace the new 
       setAttribute:(name,value)=>attributes.set(name,value),
     },clientStatus={},clientPrint={},clientCsv={},clientXlsx={};
     const reportPayments={reset(){}},customerRecheckInbox=reportPayments,clientPurchasePlanEditor=reportPayments;
+    const reportIdentity={reset(){identityResets.push(clientVersion);}};
     const resetCustomerSharing=()=>{};
     const locationCsv={classList:{add(){}}};
     const clientReceiptSelection={setContext(){}};
@@ -52,12 +53,13 @@ test('an archived week stalled on weak network does not lock or replace the new 
     ${action}
     return {clientSnapshot, clientStatus, document, outside, first, second, setWeek(){value.clientWeek.value=second;clearClientReport();}};
   `);
-  const view=mount(request,render);
+  const view=mount(request,render,identityResets);
   const click=()=>view.clientSnapshot.disabled ? undefined : view.clientSnapshot.onclick();
   const a=click();
   assert.equal(view.clientSnapshot.disabled,true);
   view.setWeek();
   const b=click();
+  assert.deepEqual(identityResets,[0,1,2]);
   assert.deepEqual(request.map(({table,filters})=>[table,filters]),[
     ['sbuild_client_report_snapshots',{project_id:'project-a',week_start:view.first}],
     ['sbuild_client_report_snapshots',{project_id:'project-a',week_start:view.second}],
@@ -89,4 +91,5 @@ test('an archived week stalled on weak network does not lock or replace the new 
   await moved;
   assert.equal(clientStatus.textContent,'clientCharge.archiveOpened');
   assert.equal(document.activeElement,outside);
+  assert.deepEqual(identityResets,[0,1,2,3,4]);
 });
