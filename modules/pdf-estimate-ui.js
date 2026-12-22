@@ -478,7 +478,19 @@ for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCu
       const style = doc.createElement('style');
       style.textContent = 'body{font:14px system-ui;padding:1rem}table{border-collapse:collapse;width:100%}td,th{border:1px solid #777;padding:.4rem;text-align:left}tr{break-inside:avoid}@media print{button{display:none}}';
       if (audience === 'customer') style.textContent += 'h2{break-after:avoid}td{overflow-wrap:anywhere}th{white-space:normal;overflow-wrap:normal;word-break:normal}@media print{thead{display:table-header-group;break-inside:avoid;page-break-inside:avoid}th{font-size:12px;padding:.25rem}table:has(tbody[data-estimate-print-section-tail]),table[data-estimate-print-evidence]{table-layout:fixed}table:has(tbody[data-estimate-print-section-tail]) th:nth-child(1){width:6%}table:has(tbody[data-estimate-print-section-tail]) th:nth-child(2){width:43%}table:has(tbody[data-estimate-print-section-tail]) th:nth-child(4){width:12%}table[data-estimate-print-evidence] th:first-child{width:27%}table[data-estimate-print-evidence] th:nth-child(6){width:10%}table[data-estimate-print-evidence] th:nth-child(7){width:17%}tbody[data-estimate-print-section-tail]{break-inside:avoid;page-break-inside:avoid}}';
-      doc.head.append(style);
+      // A mobile popup defaults to a scaled 980px layout. Let the tables
+      // scroll locally on screen while preserving the original print layout.
+      const viewport = doc.createElement('meta');
+      viewport.name = 'viewport';
+      viewport.content = 'width=device-width, initial-scale=1';
+      style.textContent += `@media screen and (max-width:760px){
+        body{padding:.5rem;overflow-wrap:anywhere}
+        button{font:inherit;min-height:44px;max-width:100%}
+        table{display:block;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+        td,th{min-width:4em;overflow-wrap:normal}
+        td:nth-child(2),table[data-estimate-print-evidence] td:first-child{min-width:9em;overflow-wrap:anywhere}
+      }`;
+      doc.head.append(viewport,style);
       const title = doc.createElement('h1');
       title.textContent = doc.title;
       const print = doc.createElement('button');
