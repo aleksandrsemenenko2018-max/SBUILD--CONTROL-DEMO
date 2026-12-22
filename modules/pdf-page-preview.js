@@ -6,8 +6,12 @@ import { loadPdfJs } from './local-pdfjs.js';
 async function loadLocalPdf(file) {
   const blob = await pdfPreviewBlob(file);
   const pdfjs = await loadPdfJs();
-  return { loading: pdfjs.getDocument({
-    data: new Uint8Array(await blob.arrayBuffer()),
+  // Hash the same bytes sent to PDF.js, before the worker takes ownership.
+  const data = new Uint8Array(await blob.arrayBuffer());
+  const digest = await globalThis.crypto?.subtle?.digest('SHA-256',data);
+  const pdfSha256 = digest && Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
+  return {pdfSha256, loading: pdfjs.getDocument({
+    data,
     isEvalSupported: false,
     disableFontFace: true,
     useSystemFonts: false,
@@ -55,7 +59,7 @@ export function bindPdfPagePreview({
     setBusy(true);
     ui.text(status, 'loading');
     const file = getFile();
-    let loading;
+    let loading, pdfSha256;
     let render;
     try {
       if (!file || file.size > 20 * 1024 * 1024) {
@@ -66,7 +70,7 @@ export function bindPdfPagePreview({
         ui.plain(status,'Для виміру потрібен PDF із відомим відрізком. Фото без перевіреного масштабу не підходить.');
         return;
       }
-      ({ loading } = await loadLocalPdf(file));
+      ({ loading, pdfSha256 } = await loadLocalPdf(file));
       const pdf = await loading.promise;
       if (current !== selection) return;
       if (pageNumber > pdf.numPages) { ui.text(status, 'range', {pages:pdf.numPages}); return; }
@@ -96,7 +100,7 @@ export function bindPdfPagePreview({
       frame.append(canvas);
       output.replaceChildren(frame);
       ui.text(status, 'page', pageLabel);
-      onPageRendered({ file, frame, viewport, page: pageNumber, pageCount: pdf.numPages });
+      onPageRendered({ file, frame, viewport, pdfSha256, page: pageNumber, pageCount: pdf.numPages });
     } catch (error) {
       if (current === selection) ui.plain(status, error.message);
     } finally {

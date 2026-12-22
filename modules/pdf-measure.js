@@ -27,7 +27,7 @@ function area(points) {
   return Math.abs(sum)/2;
 }
 
-export function mountPdfMeasure({file, page, viewport, frame, append, marks}) {
+export function mountPdfMeasure({file, page, viewport, frame, append, marks, nextId}) {
   const canvas = frame.querySelector('canvas');
   const panel = document.createElement('details');
   panel.id = 'pdfMeasure';
@@ -137,7 +137,7 @@ export function mountPdfMeasure({file, page, viewport, frame, append, marks}) {
     control('verified').disabled = !current.quantity || !control('label').value.trim();
     control('add').disabled = control('verified').disabled || !control('verified').checked;
     svg.replaceChildren();
-    for (const mark of marks) draw(mark.points,'#087554',mark.closed,mark.id);
+    for (const mark of marks()) draw(mark.points,'#087554',mark.unit!=='м.п.',mark.id);
     if (scale) draw(scale.points,'#1458cc',false);
     draw(points,'#ce3923',!!scale && control('mode').value!=='line' && points.length>=3);
   }
@@ -176,7 +176,7 @@ export function mountPdfMeasure({file, page, viewport, frame, append, marks}) {
     const {quantity,unit} = calculate();
     const label = control('label').value.trim();
     if (!quantity || !label || !control('verified').checked || !frame.isConnected) return;
-    const id = 'M'+page+'.'+(marks.length+1);
+    const id = nextId();
     const closed = control('mode').value!=='line';
     const lengths = points.slice(1).map((p,i)=>rounded(distance(points[i],p)*scale.ratio));
     if (closed) lengths.push(rounded(distance(points.at(-1),points[0])*scale.ratio));
@@ -189,12 +189,13 @@ export function mountPdfMeasure({file, page, viewport, frame, append, marks}) {
       panel.querySelector('[role=status]').textContent = 'Забагато координат. Спростіть контур.';
       return;
     }
-    const mark = {points,closed,id};
+    const mark = {points,closed,id,scale:{points:scale.points,metres:scale.metres},
+      depthMetres:unit==='м³'?control('depth').valueAsNumber:null};
     append({label,unit,quantity,page,source,basis:{label,unit,quantity,description:source}}, mark);
-    marks.push(mark);
     panel.querySelector('[data-added]').textContent = 'У чернетці: '+id+' · '+label+' · '+quantity+' '+unit;
     control('label').value = '';
     resetPoints();
   };
   update();
+  return update;
 }

@@ -1,3 +1,5 @@
+import {binding, unpackMeasurements, validMeasurement} from './estimate-measurement.js';
+
 function estimateQuantity(value) {
   if (typeof value === 'string' && /^\d+(?:\.\d+)?(?:e[+-]?\d+)?$/iu.test(value.trim())) {
     return Number(value);
@@ -48,6 +50,10 @@ export function normalizeEstimateImportRows(rows) {
     if (row.kind != null) normalized.kind = kind;
     if (page !== undefined) normalized.page = page;
     if (!normalizeProvenance(row, normalized)) throw invalid();
+    if (row.measurement!=null) {
+      if (!validMeasurement(row.measurement,normalized)) throw invalid();
+      normalized.measurement = row.measurement;
+    }
     return normalized;
   });
 }
@@ -72,7 +78,7 @@ export function listEstimateImportVersions(client, { projectId, importId }) {
 export function getEstimateImport(client, { projectId, importId, version }) {
   const args = { p_project_id: projectId, p_import_id: importId };
   if (version != null) args.p_version = version;
-  return estimateImportRpc(client, 'sbuild_get_estimate_import', args);
+  return estimateImportRpc(client, 'sbuild_get_estimate_import', args).then(unpackMeasurements);
 }
 
 export async function saveEstimateImport(client, {
@@ -84,6 +90,8 @@ export async function saveEstimateImport(client, {
     p_operation_id: operationId,
     p_expected_version: expectedVersion,
     p_title: title,
-    p_rows: normalizeEstimateImportRows(rows),
+    p_rows: normalizeEstimateImportRows(rows).map((row,i)=>row.measurement ? {
+      ...row, measurement:{...row.measurement,binding:binding(projectId,importId,expectedVersion+1,i)},
+    } : row),
   });
 }

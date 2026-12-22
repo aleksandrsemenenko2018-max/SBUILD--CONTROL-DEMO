@@ -1228,3 +1228,115 @@ test('graphic plan to verified draft across zoom, rotation and missing scale', a
   flow.assertClean();
   t.diagnostic('5 sourced rows, unscaled page and unconfirmed edit blocked, no prices or approvals');
 });
+
+test('versioned graphic mark survives fresh open only for the exact PDF', async t => {
+  const browser = await launchBrowser();
+  t.after(()=>browser.close());
+  const {createHash} = require('node:crypto');
+  const pdf = require('node:fs').readFileSync(join(__dirname,'fixtures','graphic-plan.pdf'));
+  const hash = createHash('sha256').update(pdf).digest('hex');
+  const user = {id:'00000000-0000-4000-8000-000000000001',aud:'authenticated'};
+  const project = {id:'00000000-0000-4000-8000-000000000010',name:'Local',status:'active'};
+  const id = '00000000-0000-4000-8000-000000000002';
+  const legacy = {label:'Legacy',kind:'work',quantity:2,unit:'м',page:1,source:'Original page text',
+    basis:{label:'Legacy',quantity:2,unit:'м',description:'Original basis'}};
+  const versions = [{project_id:project.id,import_id:id,version:1,title:'Plan',rows:[legacy]}];
+  let stale = false;
+  const mock = ({method,pathname,body})=>{
+    if (pathname==='/auth/v1/token') return {json:{access_token:'mock-access',refresh_token:'mock-refresh',expires_in:3600,user}};
+    if (pathname==='/auth/v1/user') return {json:user};
+    if (method==='GET' && pathname.startsWith('/rest/v1/')) return {json:
+      pathname.endsWith('/sbuild_profiles') ? [{full_name:'Local',role:'owner',active:true}] :
+      pathname.endsWith('/sbuild_projects') ? [project] : []};
+    const latest = versions.at(-1);
+    if (pathname.endsWith('/sbuild_list_estimate_imports')) return {json:[latest]};
+    if (pathname.endsWith('/sbuild_list_estimate_import_versions')) return {json:versions};
+    if (pathname.endsWith('/sbuild_get_estimate_import')) {
+      const snapshot = structuredClone(versions[(body.p_version??latest.version)-1]);
+      if (stale) snapshot.rows[1].measurement.binding.version = 1;
+      return {json:snapshot};
+    }
+    if (pathname.endsWith('/sbuild_save_estimate_import')) {
+      assert.equal(body.p_expected_version,latest.version);
+      versions.push({...latest,version:latest.version+1,rows:body.p_rows});
+      return {json:versions.at(-1)};
+    }
+  };
+  async function load() {
+    const flow = await openPage(browser,mock,{viewport:{width:1440,height:1320}});
+    const {page} = flow;
+    await openEstimate(page);
+    const control = k=>page.locator('#estimateImportPanel [data-estimate-'+k+']');
+    await control('project').selectOption(project.id);
+    await control('import').selectOption(id);
+    await control('open').click();
+    await page.getByText('Відкрито версію '+versions.length+'.',{exact:true}).waitFor();
+    await page.getByText('Креслення та перегляд PDF',{exact:true}).click();
+    const show = async(buffer,name='plan.pdf',number=1)=>{
+      await page.locator('#pdf').setInputFiles({name,mimeType:'application/pdf',buffer});
+      await page.locator('#page').fill(String(number));
+      await page.locator('#openPdf').click();
+      await page.locator('#pdfMeasure summary').click();
+      await page.locator('#drawingPagePreview svg').waitFor();
+    };
+    return {...flow,show,control};
+  }
+
+  const initial = await load();
+  await initial.show(pdf);
+  const field = name=>initial.page.locator('#pdfMeasure [name='+name+']');
+  const svg = initial.page.locator('#drawingPagePreview svg');
+  async function segment(y) {
+    await svg.evaluate(el=>el.scrollIntoView({block:'center'}));
+    const b = await svg.boundingBox();
+    for(const x of [0.15,0.42]) await initial.page.mouse.click(b.x+x*b.width,b.y+y*b.height);
+  }
+  await segment(0.2);
+  await field('length').fill('5');
+  await field('scale').click();
+  await segment(0.4);
+  await field('label').fill('Persisted');
+  await field('verified').check();
+  await field('add').click();
+  const geometry = await svg.locator('polyline[stroke="#087554"]').getAttribute('points');
+  await initial.page.getByText('Попередній кошторис із PDF',{exact:true}).click();
+  await initial.control('save').click();
+  await initial.page.getByText('Збережено версію 2.',{exact:true}).waitFor();
+  const [old,measured] = versions[1].rows;
+  assert.deepEqual(old,legacy);
+  const m = measured.measurement;
+  assert.deepEqual(m.binding,{projectId:project.id,importId:id,version:2,row:2});
+  assert.equal(m.pdfSha256,hash);
+  assert.equal(m.page,1);
+  assert.equal(m.scale.metres,5);
+  assert.equal(m.scale.points.length,2);
+  assert.equal(m.points.length,2);
+  assert.equal(m.unit,'м.п.');
+  assert.equal(m.verified,true);
+  initial.assertClean();
+  await initial.context.close();
+
+  const fresh = await load();
+  const {page} = fresh;
+  const tag = page.locator('#drawingPagePreview svg text');
+  assert.equal(await tag.count(),0);
+  await fresh.show(Buffer.concat([pdf,Buffer.from('\n% different bytes\n')]));
+  assert.equal(await tag.count(),0);
+  await page.getByText(/Інший PDF або сторінка/).waitFor();
+  await fresh.show(pdf,'renamed.pdf',2);
+  assert.equal(await tag.count(),0);
+  await fresh.show(pdf,'renamed.pdf');
+  assert.equal(await tag.textContent(),m.id);
+  assert.equal(await page.locator('#drawingPagePreview svg polyline').getAttribute('points'),geometry);
+  await page.getByText('Попередній кошторис із PDF',{exact:true}).click();
+  assert.ok(await page.locator('[data-verified-measure]').isChecked());
+  await page.getByLabel('Обсяг · 2',{exact:true}).fill('9');
+  assert.ok(!await page.locator('[data-verified-measure]').isChecked());
+  assert.equal(await tag.count(),0);
+  stale = true;
+  await fresh.control('open').click();
+  await page.getByText('Некоректна версія чернетки.',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Обсяг · 2',{exact:true}).inputValue(),'9');
+  fresh.assertClean();
+  t.diagnostic('PDF SHA-256 '+hash+'; legacy intact; v2 row 2 restored in fresh context; absent, different bytes, wrong page and stale binding rejected; edit invalidated mark');
+});

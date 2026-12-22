@@ -1,3 +1,4 @@
+import {matchesPage,reviewedInputs,validMeasurement} from './estimate-measurement.js';
 import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
 import { mountEstimateImportPanel } from './estimate-import-panel.js';
 import { buildReviewedEstimate, describeEstimateCandidateSource, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
@@ -101,32 +102,63 @@ materialForm.addEventListener('submit', event => {
   }
 });
 
-// Raw geometry is local to the selected document. Only the text evidence enters the draft.
-const drawingMarks = new WeakMap();
-export function attachDrawingMeasure({file,frame,page,viewport}) {
-  const marks = rows.filter(row=>row.page===page && drawingMarks.get(row)?.file===file)
-    .map(row=>drawingMarks.get(row).mark);
-  mountPdfMeasure({file,frame,page,viewport,marks,append(data,mark) {
-    const row = {...data,kind:'work',approved:false,workerRate:'',customerRate:'',measurementVerified:true};
-    drawingMarks.set(row,{file,mark});
-    rows.push(row);
-    drawRows();
-  }});
+const restoredRows = new WeakSet();
+let drawingView = null;
+export function detachDrawingMeasure() {
+  drawingView = null;
+}
+
+export function attachDrawingMeasure({file,frame,page,viewport,pdfSha256}) {
+  const matches = m => frame.isConnected && matchesPage(m,pdfSha256,page,viewport);
+  const measurements = () => rows.filter(row=>row.measurement && matches(row.measurement));
+  const notice = document.createElement('p');
+  notice.setAttribute('role','status');
+  frame.before(notice);
+  if (!pdfSha256) {
+    notice.textContent = 'Для звірки PDF потрібне захищене з’єднання та підтримка SHA-256.';
+    return;
+  }
+  const refresh = mountPdfMeasure({file,frame,page,viewport,
+    marks:()=>measurements().filter(row=>validMeasurement(row.measurement,row)).map(row=>row.measurement),
+    nextId:()=>{
+      const used = new Set(measurements().map(row=>row.measurement.id));
+      let i=1;
+      while (used.has('M'+page+'.'+i)) i++;
+      return 'M'+page+'.'+i;
+    },
+    append(data,mark) {
+      const row = {...data,kind:'work',approved:false,workerRate:'',customerRate:'',measurementVerified:true};
+      row.measurement = {schema:1,pdfSha256,page,id:mark.id,points:mark.points,scale:mark.scale,
+        unit:data.unit,depthMetres:mark.depthMetres,verified:true,review:reviewedInputs(row)};
+      rows.push(row);
+      drawRows();
+    },
+  });
+  drawingView = {matches,refresh(){
+    const mismatch = rows.some(row=>row.measurement?.page===page && !matches(row.measurement));
+    notice.textContent = mismatch ? 'Інший PDF або сторінка. Невідповідні позначки приховано.' : '';
+    refresh();
+  }};
+  drawingView.refresh();
 }
 
 function drawRows() {
   output.replaceChildren();
   for (const [index, row] of rows.entries()) {
     const item = document.createElement('tr');
+    function invalidateMeasurement() {
+      if (!row.measurement) return;
+      row.measurement = {...row.measurement,verified:false};
+      row.measurementVerified = false;
+      item.querySelector('[data-verified-measure]').checked = false;
+      approval.disabled = true;
+      drawingView?.refresh();
+    }
     const addField = (key, label, type) => {
       const cell = item.insertCell();
       const control = field(type, row[key], label + ' · ' + (index + 1), value => {
         row[key] = value;
-        if (drawingMarks.has(row) && ['quantity','unit'].includes(key)) {
-          row.measurementVerified = false;
-          item.querySelector('[data-verified-measure]').checked = false;
-          approval.disabled = true;
-        }
+        if (['label','quantity','unit'].includes(key)) invalidateMeasurement();
         if (['label', 'quantity', 'unit'].includes(key) && row.approved) {
           row.approved = false;
           item.querySelector('input[type="checkbox"]').checked = false;
@@ -155,6 +187,7 @@ function drawRows() {
     approval.disabled = !kind.value || row.measurementVerified === false;
     kind.onchange = () => {
       row.kind = kind.value;
+      invalidateMeasurement();
       row.approved = false;
       approval.checked = false;
       approval.disabled = !kind.value || row.measurementVerified === false;
@@ -163,14 +196,23 @@ function drawRows() {
     item.insertCell().append(kind);
     const evidence = item.insertCell();
     evidence.textContent = describeEstimateCandidateSource(row);
-    if (drawingMarks.has(row)) {
+    if (row.measurement) {
       const label = document.createElement('label');
       const check = document.createElement('input');
       check.type = 'checkbox';
       check.dataset.verifiedMeasure = '';
       check.checked = row.measurementVerified;
       check.onchange = () => {
-        row.measurementVerified = check.checked && Number(row.quantity)>0 && !!row.unit.trim();
+        if (check.checked && !drawingView?.matches(row.measurement)) {
+          statusUi().plain(status,'Відкрийте оригінальний PDF на сторінці '+row.page+' для звірки.');
+          check.checked = false;
+        }
+        const reviewed = {...row.measurement,verified:true,review:reviewedInputs(row)};
+        row.measurementVerified = check.checked && !!row.label.trim() && validMeasurement(reviewed,row);
+        row.measurement = row.measurementVerified ? reviewed : {...row.measurement,verified:false};
+        if (check.checked && !row.measurementVerified)
+          statusUi().plain(status,'Перевірте назву, обсяг і вихідну одиницю виміру '+row.measurement.unit+'.');
+        drawingView?.refresh();
         check.checked = row.measurementVerified;
         approval.disabled = !kind.value || !check.checked;
         if (!check.checked) {
@@ -186,6 +228,7 @@ function drawRows() {
     if (row.roomSource) room.title = row.roomSource;
     output.append(item);
   }
+  drawingView?.refresh();
   updateEstimateChoices();
 }
 
@@ -471,7 +514,7 @@ export function mountPlanClassification(invoke) {
   function fillLines() {
     clear();
     const seen = new Set();
-    const sources = [...rows.filter(row => row.page && !drawingMarks.has(row)).map(row => ({ page: row.page, source: row.source })), ...sourceReferences];
+    const sources = [...rows.filter(row => row.page && !row.measurement).map(row => ({ page: row.page, source: row.source })), ...sourceReferences];
     let total = 0;
     for (const { page, source } of sources) {
       const key = page + ':' + source;
@@ -547,13 +590,16 @@ export function mountProjectEstimateImports(db, getState) {
   return mountEstimateImportPanel({
     db, getState, panel: document.getElementById('estimateImportPanel'),
     editor: {
-      rows: () => rows.map(row => row.page && row.basis?.description
+      rows: () => rows.map(row => !restoredRows.has(row) && row.page && row.basis?.description
         ? { ...row, source: row.basis.description } : row),
       clear: resetPdfEstimate,
       replace(saved) {
         resetPdfEstimate();
-        rows.push(...saved.map(row => ({ ...row, kind: row.kind ?? '', approved: false,
-          workerRate: '', customerRate: '' })));
+        for (const item of saved) {
+          const row = {...item, kind:item.kind ?? '', approved:false, workerRate:'', customerRate:''};
+          restoredRows.add(row);
+          rows.push(row);
+        }
         drawRows();
       },
     },
