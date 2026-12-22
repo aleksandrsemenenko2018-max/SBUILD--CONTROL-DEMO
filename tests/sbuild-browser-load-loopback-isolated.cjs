@@ -27,8 +27,10 @@ function makeRuntimeAssetGate(pinnedApp) {
   assert.equal(origins.length,1,'pinned source origin declaration must be unique');
   assert.equal(keys.length,1,'pinned source client declaration must be unique');
   const [, origin, ref]=origins[0], [, key]=keys[0];
-  const exactlyOnce = value => pinnedApp.split(value).length===2;
-  assert.ok(exactlyOnce(origin)&&exactlyOnce(key),'runtime-only exact origin/key substitution requires unique literals');
+  const occurrences = value => pinnedApp.split(value).length-1;
+  // Pinned dd8caf8 uses both literals in the client declaration and two UI callbacks.
+  assert.equal(occurrences(origin),3,'unexpected pinned provider origin literal count');
+  assert.equal(occurrences(key),3,'unexpected pinned publishable key literal count');
   const safeBody = buffer => {
     const content=Buffer.isBuffer(buffer)?buffer:Buffer.from(buffer);
     assert.ok(!content.includes(ref)&&!content.includes(key),'refuse asset containing a pinned provider identity');
@@ -36,7 +38,7 @@ function makeRuntimeAssetGate(pinnedApp) {
   };
   // The single runtime-only adaptation, with two precise literal replacements.
   // All other app data and static modules come from the pinned Git object.
-  const runtimeApp=safeBody(pinnedApp.replace(origin,fixtureOrigin).replace(key,fixtureKey));
+  const runtimeApp=safeBody(pinnedApp.replaceAll(origin,fixtureOrigin).replaceAll(key,fixtureKey));
   return {runtimeApp,safeBody};
 }
 async function run() {
@@ -86,7 +88,7 @@ async function run() {
         }
         if ((url.hostname==='images.unsplash.com' && req.resourceType()==='image') ||
             (url.origin===target.origin && path==='/favicon.ico')) return route.abort(); // Decorative, never fetched.
-        if (url.origin!==fixtureOrigin) return abort();
+        if (url.origin!==fixtureOrigin || path.startsWith('/functions/')) return abort();
         const cors={'access-control-allow-origin':target.origin,'access-control-allow-methods':'GET, POST, OPTIONS',
           'access-control-allow-headers':'authorization, apikey, content-type, x-client-info, accept-profile, content-profile, prefer'};
         if (method==='OPTIONS') return route.fulfill({status:204,headers:cors});
