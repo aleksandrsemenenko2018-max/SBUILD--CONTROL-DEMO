@@ -603,6 +603,7 @@
     {"file": "staged/client_report_payment_attribution.sql", "after": ["staged/client_operation_headings.sql", "staged/project_finance_ledger.sql"]},
     {"file": "staged/client_report_predecessor.sql", "after": ["staged/client_operation_headings.sql"]},
     {"file": "staged/client_report_identity_context.sql", "after": ["staged/client_report_predecessor.sql"]},
+    {"file": "staged/client_report_expense_evidence.sql", "after": ["staged/client_report_identity_context.sql", "staged/client_operation_attachments.sql"]},
     {"file": "staged/customer_hidden_work_archive.sql", "after": ["staged/client_receipt_png_privacy.sql", "staged/work_photo_evidence.sql"]},
     {"file": "staged/work_photo_detail_categories.sql", "after": ["staged/work_photo_subjects.sql"]},
     {"file": "staged/hidden_photo_reminders.sql", "after": ["staged/photo_requirements_control.sql", "staged/work_photo_evidence.sql"]},

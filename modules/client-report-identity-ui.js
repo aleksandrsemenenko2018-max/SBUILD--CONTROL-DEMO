@@ -1,5 +1,7 @@
 import { createClientReportIdentityAdapter } from './client-report-identity.js';
 
+import { mountClientReportExpenseEvidence } from './client-report-expense-evidence.js';
+
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 export function normalizeReportIdentityContext(row, scope) {
@@ -43,11 +45,12 @@ export function mountClientReportIdentity({ sb, sibling, getScope, createOperati
   label.append(select); form.append(label,submit);
   panel.append(make('summary','Ідентифікатор виданого звіту'),status,refresh,form);
   sibling.after(panel);
+  const expenseEvidence=mountClientReportExpenseEvidence({sb,host:panel,getScope});
   let epoch = 0, context = null;
   const pending = new Map(), inFlight = new Set();
   const scopeKey = scope => scope && [scope.actor,scope.projectId,scope.start,scope.end].join('|');
   const live = (scope, stamp) => stamp === epoch && panel.open && scopeKey(scope) === scopeKey(getScope());
-  const clear = () => { ++epoch; context = null; form.hidden = true; submit.disabled = true; select.replaceChildren(); };
+  const clear = () => { expenseEvidence.reset(); ++epoch; context = null; form.hidden = true; submit.disabled = true; select.replaceChildren(); };
   const reset = () => { clear(); panel.open = false; panel.hidden = true; status.textContent = ''; };
   const show = () => { panel.hidden = !getScope(); };
 
@@ -94,6 +97,7 @@ export function mountClientReportIdentity({ sb, sibling, getScope, createOperati
     if (result.status === 'not-issued') return paintChoice(scope,result);
     if (result.status === 'issued' || result.status === 'cancelled') pending.delete(scopeKey(scope));
     if (result.status === 'issued') {
+      expenseEvidence.show({...scope,reportId:result.reportId});
       const prior = result.predecessor;
       status.textContent = 'Видано: ' + result.reportId + '. ' +
         (prior.status === 'confirmed-none' ? 'Підтверджено відсутність попереднього звіту.' :

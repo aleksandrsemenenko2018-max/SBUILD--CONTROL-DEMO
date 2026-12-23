@@ -250,6 +250,7 @@ run_suite sbuild_client_operations_test tests/sql/work-assignments-fixture.sql \
   supabase/staged/client_report_identity_context.sql tests/sql/client-report-identity-context.sql \
   tests/sql/client-operation-publication.sql supabase/staged/client_report_charges.sql \
   tests/sql/client-operation-attachments-fixture.sql supabase/staged/client_operation_attachments.sql \
+  supabase/staged/client_report_expense_evidence.sql tests/sql/client-report-expense-evidence.sql \
   supabase/staged/zone_hierarchy.sql \
   tests/sql/client-operation-dimensions-fixture.sql supabase/staged/client_operation_dimensions.sql \
   tests/sql/client-operation-dimensions.sql tests/sql/client-operation-document-types-fixture.sql \
