@@ -344,9 +344,11 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
         const button = document.createElement('button');
         button.type = 'button';
         local(button,'record');
+        let payoutPending = false;
         button.addEventListener('click', async () => {
-          if (button.disabled || !selected()) return;
-          button.disabled = true;
+          if (payoutPending || !selected()) return;
+          payoutPending = true;
+          button.setAttribute('aria-disabled','true');
           let refreshRequired = false;
           const uncertain = () => {
             refreshRequired = true;
@@ -365,12 +367,18 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
               uncertain();
               return;
             }
+            if (panel.open && button.ownerDocument.activeElement === button) {
+              panel.querySelector('#weeklyFinanceRefresh')?.focus({ preventScroll: true });
+            }
             await load();
             if (!message.textContent) local(message,'stored');
           } catch {
             uncertain();
           } finally {
-            if (!refreshRequired) button.disabled = false;
+            if (!refreshRequired) {
+              payoutPending = false;
+              button.removeAttribute('aria-disabled');
+            }
           }
         });
         return [...values, button];

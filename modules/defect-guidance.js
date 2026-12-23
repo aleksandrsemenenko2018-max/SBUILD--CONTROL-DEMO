@@ -21,6 +21,11 @@ const guidance = Object.freeze({
     source:'https://knauf.com/uk-UA/sistemi/sistemi-sukhogo-budivnictva/sistemi-stin/w11',
     action:'Не закривайте ділянку до огляду. Звірте фактичні стики і кріплення обох шарів саме із системою W112 та проєктом. Зафіксуйте, який шар доступний для огляду; заміну або перекладання погодьте після перевірки, а не за схемою W111.',
   }),
+  'topcem-pronto-unbonded-unverified-work-joint': Object.freeze({
+    product:'Mapei Topcem Pronto', condition:'Незчеплена стяжка: після перерви вузол стику не підтверджено',
+    source:'https://cdnmedia.mapei.com/docs/librariesprovider57/products-documents/1_00209_topcem-pronto_en_5c131bd0c38e4a01bab21ddf791e0175.pdf?sfvrsn=e2828a21_0#page=3',
+    action:'Не закривайте стик покриттям до огляду. Для перерваного укладання незчепленої Topcem Pronto техлист описує окремий вузол робочого стику з поперечними стрижнями. Звірте редакцію з упаковкою, зафіксуйте фактичний вузол і передайте на огляд; спосіб ремонту вже затверділого стику цей лист не підтверджує.',
+  }),
 });
 
 export function guidanceForDefect(id) {

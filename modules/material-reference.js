@@ -101,7 +101,7 @@ export const materialReference = [
     id: 'ct190', name: 'Ceresit CT 190 MW Flex', type: 'Суміш для мінераловатного утеплення',
     source: 'https://www.ceresit.ua/catalog/uteplennja-fasadiv/sumisi-dlja-priklejuvannja-ta-armuvannja/produkti.html/ceresit-ct-190/SAP_0201IAC014F9.html',
     technicalSheet: 'https://datasheets.tdx.henkel.com/CERESIT-CT-190-uk_UA.pdf',
-    note: 'Передбачено окремі операції приклеювання плит та влаштування армованого шару. Витрату вибирайте за операцією та станом основи.',
+    note: 'Передбачено окремі операції приклеювання плит та влаштування армованого шару. Витрату вибирайте за операцією та станом основи. За українським техописом для фасадних плит з пінополістиролу не застосовуйте CT 190 MW Flex: CT 83 передбачена лише для приклеювання, CT 85 — для приклеювання та армованого шару.',
     consumptionExamples: [
       { condition: 'Приклеювання мінераловатних плит', quantity: 6, unit: 'кг/м²' },
       { condition: 'Армований захисний шар', quantity: 4, maximum: 6, unit: 'кг/м²' }
