@@ -109,8 +109,12 @@ test('accountant can re-review drifted earnings and retry an idempotent correcti
     await page.locator('#email').fill('accountant@example.invalid');
     await page.locator('#password').fill('mock-password');
     await page.locator('#login button').first().click();
+    await page.locator('#identity').filter({ hasText: 'Бухгалтер QA' }).waitFor({ state: 'attached' });
     await page.locator('nav [data-tab=reports]').click();
     await page.locator('#sbuildWeeklyFinance > summary').click();
+    const projectPicker = page.locator('#weeklyFinanceProject');
+    await projectPicker.locator('option').filter({ hasText: project.name }).waitFor({ state: 'attached' });
+    await projectPicker.selectOption(project.id);
     await page.locator('#weeklyFinanceDate').fill('2026-11-23');
     const panel = page.locator('#weeklyPayrollReview');
     await panel.locator('summary').click();
@@ -152,13 +156,16 @@ test('delegated approver decides a correction and keeps the original payout sepa
   const proposal = '00000000-0000-4000-8000-000000000125';
   const proposedBy = '00000000-0000-4000-8000-000000000126';
   const decisions = [];
-  const flow = await openPage(browser, ({ method, pathname, body }) => {
+  let releaseReview;
+  const reviewGate = new Promise(resolve => { releaseReview = resolve; });
+  const flow = await openPage(browser, async ({ method, pathname, body }) => {
     if (method === 'POST' && pathname === '/auth/v1/token') {
       return { json: { access_token: 'mock', refresh_token: 'mock', expires_in: 3600, user: actor } };
     }
     if (method === 'GET' && pathname === '/auth/v1/user') return { json: actor };
     if (method === 'POST' && pathname.endsWith('/sbuild_weekly_payout_summary')) return { json: [] };
     if (method === 'POST' && pathname.endsWith('/sbuild_payroll_review_sheet')) {
+      await reviewGate;
       return { json: { duty: 'approver', items: [] } };
     }
     if (method === 'POST' && pathname.endsWith('/sbuild_payroll_correction_journal')) {
@@ -190,12 +197,23 @@ test('delegated approver decides a correction and keeps the original payout sepa
     await page.locator('#login button').first().click();
     await page.locator('nav [data-tab=reports]').click();
     await page.locator('#sbuildWeeklyFinance > summary').click();
+    const projectPicker = page.locator('#weeklyFinanceProject');
+    await projectPicker.locator('option').filter({ hasText: project.name }).waitFor({ state: 'attached' });
+    await projectPicker.selectOption(project.id);
     await page.locator('#weeklyFinanceDate').fill('2026-11-23');
     const panel = page.locator('#weeklyPayrollReview');
     await panel.locator('summary').click();
+    await panel.locator('[data-payroll-correction-open]').waitFor({ state: 'hidden' });
+    releaseReview();
     await panel.getByRole('button', { name: 'Журнал коригувань виплат' }).click();
     const journal = panel.locator('[data-payroll-correction-journal]');
-    await journal.getByLabel('Примітка до коригування').fill('Звірив документи');
+    const note = journal.getByLabel('Примітка до коригування');
+    await note.fill('Звірив документи');
+    await panel.dispatchEvent('toggle');
+    const parentReload = page.waitForResponse(response => response.url().endsWith('/sbuild_weekly_payout_summary'));
+    await page.locator('#weeklyFinanceDate').dispatchEvent('change');
+    await parentReload;
+    assert.equal(await note.inputValue(), 'Звірив документи');
     await journal.getByRole('button', { name: 'Погодити коригування' }).click();
     await journal.getByText(/Погоджено.*Звірення виплати.*Звірив документи/).waitFor();
     await journal.getByText(/Зафіксована сума · 125,00.*Скоригований підсумок · 120,00/).waitFor();
@@ -205,6 +223,7 @@ test('delegated approver decides a correction and keeps the original payout sepa
     assert.equal(flow.seen.some(request => request.pathname.endsWith('/sbuild_record_weekly_payout')), false);
     flow.assertClean();
   } finally {
+    releaseReview();
     await flow.context.close();
     await browser.close();
   }

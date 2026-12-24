@@ -5,9 +5,14 @@ export function identifyMaterialLabel(source) {
   const codes = [...new Set(text.match(/(?<!\d)\d{13}(?!\d)/g) || [])];
   const catalog = new Map(materialReference.map(item => [item.id, item]));
   const matches = new Map();
+  const packages = new Map();
   for (const code of codes) {
     const match = findMaterialByBarcode(code);
-    if (match) matches.set(match.product.id, { id: match.product.id, text: code, packageSize: match.packageSize });
+    if (!match) continue;
+    const { id } = match.product;
+    if (packages.has(id) && packages.get(id) !== match.packageSize) return { state: 'ambiguous' };
+    packages.set(id, match.packageSize);
+    matches.set(id, { id, text: code, packageSize: match.packageSize });
   }
 
   const lines = text.split(/\r?\n/u).map(line => line.replace(/\s+/gu, ' ').trim()).filter(Boolean);
@@ -26,8 +31,31 @@ export function identifyMaterialLabel(source) {
       if (!matches.has(id)) matches.set(id, { id, text: line });
     }
   }
+  // A wrapped variant label is not sufficient for recognition, but it
+  // can rule out treating a conflicting standard-package barcode as certain.
+  const wrappedFinish = lines.some((line, index) => lines[index + 1] === 'FINISH' &&
+    (line === 'KNAUF ROTBAND' || (line === 'ROTBAND' && lines[index - 1] === 'KNAUF')));
+  if (wrappedFinish && matches.has('rotband')) return { state: 'ambiguous' };
+  // An unsupported explicit PRO variant cannot confirm the standard Rotband
+  // package, whether OCR puts its variant word on the same line or the next one.
+  const explicitRotbandPro = lines.some((line, index) =>
+    line === 'KNAUF ROTBAND PRO' ||
+    (line === 'ROTBAND PRO' && lines[index - 1] === 'KNAUF') ||
+    (lines[index + 1] === 'PRO' &&
+      (line === 'KNAUF ROTBAND' || (line === 'ROTBAND' && lines[index - 1] === 'KNAUF'))));
+  if (explicitRotbandPro && matches.has('rotband')) return { state: 'ambiguous' };
   if (matches.size !== 1) return { state: matches.size ? 'ambiguous' : 'unknown' };
   const [match] = matches.values();
+  // Compare only explicitly labelled net mass in comparable kilograms.
+  // Other weights, consumption instructions and non-mass package sizes
+  // are not package-size evidence, and no unit conversion is inferred.
+  const packageMass = /^(\d+(?:[.,]\d+)?)\s*(?:КГ|KG)$/u.exec((match.packageSize || '').toUpperCase());
+  const massIdentity = value => value.replace(',', '.').replace(/^0+(?=\d)/u, '')
+    .replace(/(\.[0-9]*?)0+$/u, '$1').replace(/\.$/u, '');
+  if (packageMass && lines.some(line => {
+    const netMass = /^(?:МАСА НЕТТО|МАССА НЕТТО|NET WEIGHT)\s*:?\s*(\d+(?:[.,]\d+)?)\s*(?:КГ|KG)$/u.exec(line);
+    return netMass && massIdentity(netMass[1]) !== massIdentity(packageMass[1]);
+  })) return { state: 'ambiguous' };
   const product = catalog.get(match.id);
   return {
     state: 'matched', id: product.id, name: product.name, source: product.source,

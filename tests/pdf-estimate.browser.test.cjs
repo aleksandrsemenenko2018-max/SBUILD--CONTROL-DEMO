@@ -4,8 +4,8 @@ const { join } = require('node:path');
 const { test } = require('node:test');
 const { launchBrowser, openPage, siteOrigin } = require('./browser-fixture.cjs');
 
-function fixture() {
-  const commands = 'BT /F1 12 Tf 40 150 Td (Painting 12 m2) Tj ET';
+function fixture(secondPage = false, line = 'Painting 12 m2') {
+  const commands = 'BT /F1 12 Tf 40 150 Td (' + line + ') Tj ET';
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -13,6 +13,14 @@ function fixture() {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
     '<< /Length ' + Buffer.byteLength(commands) + ' >>\nstream\n' + commands + '\nendstream'
   ];
+  if (secondPage) {
+    const drawing = '0 0 1 rg 0 0 300 200 re f';
+    objects[1] = '<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>';
+    objects.push(
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 7 0 R >>',
+      '<< /Length ' + Buffer.byteLength(drawing) + ' >>\nstream\n' + drawing + '\nendstream'
+    );
+  }
   let pdf = '%PDF-1.4\n';
   const offsets = objects.map((body, index) => {
     const offset = Buffer.byteLength(pdf);
@@ -20,8 +28,8 @@ function fixture() {
     return offset;
   });
   const cross = Buffer.byteLength(pdf);
-  pdf += 'xref\n0 6\n0000000000 65535 f \n' + offsets.map(offset => String(offset).padStart(10, '0') + ' 00000 n \n').join('');
-  pdf += 'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + cross + '\n%%EOF\n';
+  pdf += 'xref\n0 ' + (objects.length + 1) + '\n0000000000 65535 f \n' + offsets.map(offset => String(offset).padStart(10, '0') + ' 00000 n \n').join('');
+  pdf += 'trailer\n<< /Size ' + (objects.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + cross + '\n%%EOF\n';
   return Buffer.from(pdf);
 }
 
@@ -62,9 +70,25 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
     try {
       const { page } = flow;
       await openEstimate(page);
-      await page.locator('#pdf').setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: fixture() });
+      await page.getByText('Креслення та перегляд PDF', { exact: true }).click();
+      await page.locator('#pdf').setInputFiles({ name: 'two-pages.pdf', mimeType: 'application/pdf', buffer: fixture(true) });
+      for (const [number, expected] of [[1, [255, 255, 255, 255]], [2, [0, 0, 255, 255]]]) {
+        await page.locator('#page').fill(String(number));
+        await page.locator('#openPdf').click();
+        const canvas = page.locator('#drawingPagePreview canvas[aria-label="Сторінка ' + number + ' з 2"]');
+        await canvas.waitFor({ timeout: 20000 });
+        const pixel = await canvas.evaluate(element => Array.from(element.getContext('2d').getImageData(5, 5, 1, 1).data));
+        assert.deepEqual(pixel, expected);
+      }
+      await page.locator('#page').fill('3');
+      await page.locator('#openPdf').click();
+      await page.locator('#drawingPageStatus').filter({ hasText: 'У PDF сторінок: 2.' }).waitFor();
+      assert.equal(await page.locator('#drawingPagePreview canvas').count(), 0);
+      await page.locator('#pdf').setInputFiles({ name: 'plan.pdf', mimeType: 'application/pdf', buffer: fixture(true) });
+      await page.getByText('Попередній кошторис із PDF', { exact: true }).click();
       await page.locator('#analysePdf').click();
       await page.locator('#pdfEstimateStatus').filter({ hasText: 'Знайдено позицій: 1' }).waitFor({ timeout: 20000 });
+      assert.match(await page.locator('#pdfEstimateStatus').textContent(), /частковий результат: сторінки без тексту: 2\./u);
       assert.equal(await page.getByLabel('Назва · 1').inputValue(), 'Painting');
       assert.equal(await page.getByLabel('Обсяг · 1').inputValue(), '12');
       const classify = page.locator('#pdfClassification');
@@ -102,8 +126,12 @@ test('extracts text from a real PDF and exports only reviewed customer rates', a
       ]);
       await preview.getByRole('heading', { name: 'Кошторис замовника' }).waitFor();
       assert.equal((await preview.pdf()).subarray(0, 4).toString(), '%PDF');
-      assert.match(await preview.locator('table').innerText(), /Painting.*180/s);
-      assert.match(await preview.locator('table').innerText(), /Обсяг у PDF: 12 m2/);
+      const evidence = preview.locator('table[data-estimate-print-evidence]');
+      assert.match(await evidence.innerText(), /Painting.*180/s);
+      assert.match(await evidence.innerText(), /Обсяг у PDF: 12 m2/);
+      assert.deepEqual(await preview.locator('h2').allTextContents(), [
+        'Зведення кошторису', 'Роботи · Без підтвердженого приміщення', 'Деталі та підстави обсягів',
+      ]);
       await preview.close();
       await page.getByText('Розрахувати потребу в матеріалі', { exact: true }).click();
       const material = page.locator('#pdfEstimateMaterialForm');
@@ -277,6 +305,83 @@ test('imports an existing CSV estimate locally and requires type review before a
   }
 });
 
+test('320px estimate worksheet scroll stays inside the review region', async t => {
+  const browser = await launchBrowser();
+  let activeContext;
+  t.after(async () => {
+    try { await activeContext?.close(); }
+    finally { await browser.close(); }
+  });
+  const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const flow = await openPage(browser, ({method, pathname}) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return {json: {access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user}};
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return {json: user};
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+      return {json: pathname.endsWith('/sbuild_profiles') ? [{full_name: 'QA', role: 'owner', active: true}] : []};
+    }
+  }, {
+    viewport: {width: 320, height: 640},
+    screen: {width: 320, height: 640},
+    isMobile: true,
+    hasTouch: true,
+  });
+  activeContext = flow.context;
+  const {page} = flow;
+  await openEstimate(page);
+  const importer = page.locator('#estimateCsvImport');
+  await importer.locator(':scope > summary').tap();
+  await importer.locator('input[type="file"]').setInputFiles({
+    name: 'narrow-estimate.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Позиція;Одиниця;Обсяг;Тип\nМонтаж панелі;м²;24,5;Робота\n', 'utf8'),
+  });
+  await importer.getByRole('button', {name: 'Прочитати файл'}).tap();
+  await page.locator('#pdfEstimateStatus').filter({hasText: 'Імпортовано позицій: 1'}).waitFor();
+
+  const region = page.locator('#pdfEstimateTableRegion');
+  await region.scrollIntoViewIfNeeded();
+  const position = await region.evaluate(element => {
+    element.scrollLeft = element.scrollWidth;
+    const bounds = element.getBoundingClientRect();
+    const lastHeader = element.querySelector('thead th:last-child');
+    const last = lastHeader.getBoundingClientRect();
+    const clientLeft = bounds.left + element.clientLeft;
+    const clientTop = bounds.top + element.clientTop;
+    const left = Math.max(last.left, clientLeft, 0);
+    const top = Math.max(last.top, clientTop, 0);
+    const right = Math.min(last.right, clientLeft + element.clientWidth, innerWidth);
+    const bottom = Math.min(last.bottom, clientTop + element.clientHeight, innerHeight);
+    const headerHit = right - left > 1 && bottom - top > 1 &&
+      lastHeader.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+    return {
+      overflow: element.scrollWidth > element.clientWidth, offset: element.scrollLeft,
+      inside: bounds.left >= -1 && bounds.right <= innerWidth + 1,
+      lastReachable: last.right <= clientLeft + element.clientWidth + 1 && headerHit,
+    };
+  });
+  assert.equal(position.overflow, true);
+  assert.ok(position.offset > 0);
+  assert.equal(position.inside, true);
+  assert.equal(position.lastReachable, true);
+  const assertDocumentFits = async () => assert.equal(await page.evaluate(() =>
+    innerWidth === 320 && document.scrollingElement.scrollWidth <= innerWidth + 1 && scrollX === 0), true);
+  await assertDocumentFits();
+
+  await page.locator('details:has(> #pdfEstimateMaterialForm) > summary').tap();
+  const calculator = page.locator('#pdfEstimateMaterialForm');
+  await calculator.waitFor({state: 'visible'});
+  const button = calculator.getByRole('button', {name: 'Додати розрахунок до кошторису'});
+  await button.tap({trial: true});
+  assert.equal(await button.evaluate(control => {
+    const rect = control.getBoundingClientRect();
+    return rect.left >= -1 && rect.right <= innerWidth + 1;
+  }), true);
+  await assertDocumentFits();
+  flow.assertClean();
+});
+
 test('opens a real XLSX estimate with sparse and invalid values under local review', async () => {
   const browser = await launchBrowser();
   const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
@@ -309,10 +414,622 @@ test('opens a real XLSX estimate with sparse and invalid values under local revi
     await page.getByLabel('Тип · 2').selectOption('work');
     await page.getByLabel('Погодити позицію · 2').check();
     assert.match(await page.locator('#pdfEstimateRows').innerText(), /Запис XLSX №8: 6,25 m2/);
+    await page.getByLabel('Обсяг · 2').fill('24.5');
+    await page.getByLabel('Розцінка замовника · 2').fill('12.34');
+    await page.getByLabel('Погодити позицію · 2').check();
+    const [exported] = await Promise.all([
+      page.waitForEvent('download'), page.locator('#exportPdfCustomerXlsx').click()
+    ]);
+    const sheet = await sheetXml(exported);
+    assert.match(sheet, /<c r="C2"><v>24\.5<\/v><\/c>/);
+    assert.match(sheet, /<v>302\.33<\/v>/);
+    await importer.locator('input[type="file"]').setInputFiles({
+      name: 'round-trip.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: await require('node:fs/promises').readFile(await exported.path())
+    });
+    page.once("dialog", dialog => dialog.accept());
+    await importer.getByRole('button', { name: 'Прочитати файл' }).click();
+    await status.filter({ hasText: 'Імпортовано позицій: 1' }).waitFor();
+    assert.equal(await page.getByLabel('Назва · 1').inputValue(), 'Монтаж панелі');
+    assert.equal(await page.getByLabel('Обсяг · 1').inputValue(), '24.5');
+    assert.equal(await page.getByLabel('Тип · 1').inputValue(), 'work');
+    assert.equal(await page.getByLabel('Розцінка замовника · 1').inputValue(), '');
+    assert.equal(await page.getByLabel('Погодити позицію · 1').isChecked(), false);
     assert.ok(!flow.seen.some(({ pathname }) => pathname.startsWith('/functions/')));
     flow.assertClean();
   } finally {
     await flow.context.close();
     await browser.close();
+  }
+});
+
+test('saves an XLSX review draft with an idempotent retry and reopens after a version conflict', async () => {
+  const browser = await launchBrowser();
+  const user = { id: '00000000-0000-4000-8000-000000000001', aud: 'authenticated' };
+  const project = { id: '00000000-0000-4000-8000-000000000010', name: 'Об’єкт QA', status: 'active' };
+  const drafts = [];
+  const saves = [];
+  const reads = [];
+  const approvals = [];
+  const workLinks = [];
+  const draftWork = [];
+  const promotedWork = [];
+  const draftItem = '00000000-0000-4000-8000-000000000088';
+  const confirmedCatalogue = '00000000-0000-4000-8000-000000000089';
+  let catalogueItemAvailable = false;
+  const issueZone = '00000000-0000-4000-8000-000000000079';
+  const capsWrites = [];
+  const mock = ({ method, pathname, body }) => {
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      return { json: { access_token: 'mock-access', refresh_token: 'mock-refresh', expires_in: 3600, user } };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+    if (pathname.endsWith('/sbuild_get_plan_analysis_caps')) {
+      return { json: [{ deployment_cap: 30, actor_cap: 3, deployment_reserved: 2, actor_reserved: 1 }] };
+    }
+    if (pathname.endsWith('/sbuild_set_plan_analysis_caps')) {
+      capsWrites.push(body);
+      return { json: [{ deployment_cap: body.p_deployment_cap, actor_cap: body.p_actor_cap,
+        deployment_reserved: 2, actor_reserved: 1 }] };
+    }
+    if (method === 'GET' && pathname.endsWith('/sbuild_estimate_import_version_approvals')) {
+      return { json: approvals.length ? [{ approved_at: '2026-12-12T10:00:00Z' }] : [] };
+    }
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) return {
+      json: pathname.endsWith('/sbuild_profiles') ? [{ full_name: 'QA', role: 'owner', active: true }]
+        : pathname.endsWith('/sbuild_projects') ? [project]
+        : pathname.endsWith('/sbuild_zones') ? [{ id: issueZone, project_id: project.id, name: 'Кімната Б' }] : []
+    };
+    if (method !== 'POST' || body?.p_project_id !== project.id) return;
+    const latest = drafts.at(-1);
+    const metadata = ({ rows, ...item }) => item;
+    switch (pathname) {
+      case '/rest/v1/rpc/sbuild_list_estimate_imports':
+        return { json: latest ? [metadata(latest)] : [] };
+      case '/rest/v1/rpc/sbuild_list_estimate_import_versions':
+        if (body.p_import_id !== latest?.import_id) return;
+        return { json: drafts.toReversed().map(metadata) };
+      case '/rest/v1/rpc/sbuild_get_estimate_import':
+        if (body.p_import_id !== latest?.import_id) return;
+        reads.push(body);
+        return { json: body.p_version == null ? latest : drafts.find(draft => draft.version === body.p_version) };
+      case '/rest/v1/rpc/sbuild_approve_estimate_import_version':
+        approvals.push(body);
+        return { json: body.p_operation_id };
+      case '/rest/v1/rpc/sbuild_review_approved_import_work_link':
+        assert.equal(approvals.at(-1)?.p_version, body.p_version);
+        return { json: { ...metadata(latest), is_latest: true, approved_at: null, rows: [
+          { row_number: 1, label: 'Суміш суха', kind: 'material', unit: 'кг', quantity: 12.75, candidates: [] },
+          { row_number: 2, label: 'Монтаж панелі', kind: 'work', unit: 'м²', quantity: 6.25,
+            candidates: catalogueItemAvailable ? [{ id: draftItem, description: 'Панель чинна', zone_name:'Кімната Б' }] : [] },
+        ] } };
+      case '/rest/v1/rpc/sbuild_draft_approved_import_work':
+        draftWork.push(body);
+        return { json: draftItem };
+      case '/rest/v1/rpc/sbuild_read_import_work_draft':
+        assert.equal(body.p_row_number, 2);
+        return { json: { id: draftItem, status:'draft', candidates:[{id:confirmedCatalogue,title:'Погоджений вид робіт'}] } };
+      case '/rest/v1/rpc/sbuild_promote_import_work_draft':
+        promotedWork.push(body);
+        catalogueItemAvailable = true;
+        return { json: draftItem };
+      case '/rest/v1/rpc/sbuild_link_approved_import_work':
+        workLinks.push(body);
+        return { json: metadata(latest) };
+      case '/rest/v1/rpc/sbuild_save_estimate_import': {
+        saves.push(body);
+        if (saves.length === 2) return { json: metadata(latest) };
+        if (saves.length === 3) {
+          drafts.push({ ...latest, version: 2, title: 'Чернетка іншого редактора' });
+          return { status: 409, json: { code: '40001', message: 'version conflict' } };
+        }
+        const saved = {
+          import_id: body.p_import_id, version: (latest?.version ?? 0) + 1,
+          title: body.p_title, rows: body.p_rows, project_id: project.id,
+          row_count: body.p_rows.length, created_at: '2026-12-12T09:00:00Z'
+        };
+        drafts.push(saved);
+        if (saves.length === 1) return { status: 503, json: { message: 'Тимчасова помилка' } };
+        return { json: metadata(saved) };
+      }
+    }
+  };
+  const flow = await openPage(browser, mock);
+  let fresh;
+
+  try {
+    const { page } = flow;
+    await openEstimate(page);
+    const caps = page.locator('#planAnalysisCaps');
+    await caps.locator('summary').click();
+    await caps.getByText('Зарезервовані виклики за 24 години: 2 загалом, 1 для вашого облікового запису.').waitFor();
+    await caps.locator('[name=deployment]').fill('0');
+    await caps.getByRole('button', { name: 'Зберегти ліміти аналізу' }).click();
+    await caps.getByText(/Нові виклики призупинено/).waitFor();
+    assert.deepEqual(capsWrites, [{ p_deployment_cap: 0, p_actor_cap: 3 }]);
+    assert.ok(!flow.seen.some(({ pathname }) => pathname.endsWith('/sbuild-plan-analysis')));
+    await caps.locator('summary').click();
+    const panel = page.locator('#estimateImportPanel');
+    const control = name => panel.locator('[data-estimate-' + name + ']');
+    const status = panel.getByRole('status');
+    const importer = page.locator('#estimateCsvImport');
+    await control('project').selectOption(project.id);
+    await control('new').click();
+    await importer.locator(':scope > summary').click();
+    await importer.locator('input[type=file]').setInputFiles(join(__dirname, 'fixtures', 'existing-estimate.xlsx'));
+    await importer.getByRole('button', { name: 'Прочитати файл' }).click();
+    await page.locator('#pdfEstimateStatus').filter({ hasText: 'Імпортовано позицій: 2' }).waitFor();
+    await control('title').fill('Перевірка XLSX');
+
+    await control('save').click();
+    await status.filter({ hasText: /^Не вдалося виконати операцію з чернеткою\.$/u }).waitFor();
+    assert.equal(saves.length, 1);
+    assert.equal(await control('save').isEnabled(), true);
+    assert.doesNotMatch(await status.textContent(), /Тимчасова помилка|Збережено версію/u);
+    await control('save').click();
+    await status.filter({ hasText: 'Збережено версію 1.' }).waitFor();
+    assert.equal(saves.length, 2);
+    assert.deepEqual(saves[1], saves[0]);
+    assert.match(saves[0].p_import_id, /^[0-9a-f-]{36}$/u);
+    assert.match(saves[0].p_operation_id, /^[0-9a-f-]{36}$/u);
+    assert.equal(saves[0].p_expected_version, 0);
+    assert.equal(saves[0].p_title, 'Перевірка XLSX');
+    assert.deepEqual(saves[0].p_rows.map(({ label, unit, quantity }) => ({ label, unit, quantity })), [
+      { label: 'Суміш суха', unit: 'кг', quantity: 12.75 },
+      { label: 'Монтаж панелі', unit: 'м²', quantity: 6.25 },
+    ]);
+    assert.match(saves[0].p_rows[1].source, /XLSX №8/u);
+    const importId = saves[0].p_import_id;
+    await control('import').locator('option').filter({ hasText: 'Перевірка XLSX · v1' }).waitFor({ state: 'attached' });
+    await control('version').selectOption('1');
+    page.once('dialog', dialog => dialog.accept());
+    await control('open').click();
+    await status.filter({ hasText: 'Відкрито версію 1.' }).waitFor();
+    assert.deepEqual(reads[0], { p_project_id: project.id, p_import_id: importId, p_version: 1 });
+
+    await control('title').fill('Застаріле редагування');
+    await control('save').click();
+    await status.filter({ hasText: 'Чернетку вже змінено' }).waitFor();
+    assert.ok(await control('save').isDisabled());
+    assert.equal(drafts.length, 2);
+    assert.equal(saves[2].p_import_id, importId);
+    assert.equal(saves[2].p_expected_version, 1);
+    assert.notEqual(saves[2].p_operation_id, saves[1].p_operation_id);
+
+    await control('version').selectOption('');
+    page.once('dialog', dialog => dialog.accept());
+    await control('open').click();
+    await status.filter({ hasText: 'Відкрито версію 2.' }).waitFor();
+    assert.deepEqual(reads[1], { p_project_id: project.id, p_import_id: importId });
+    assert.equal(await control('title').inputValue(), 'Чернетка іншого редактора');
+    assert.equal(await page.getByLabel('Назва · 1').inputValue(), 'Суміш суха');
+    await control('title').fill('Оновлено після повторного відкриття');
+    await control('save').click();
+    await status.filter({ hasText: 'Збережено версію 3.' }).waitFor();
+    assert.equal(saves[3].p_expected_version, 2);
+    assert.equal(saves[3].p_import_id, importId);
+    assert.notEqual(saves[3].p_operation_id, saves[2].p_operation_id);
+    assert.equal(drafts.length, 3);
+    fresh = await openPage(browser, mock);
+    await openEstimate(fresh.page);
+    const restored = fresh.page.locator('#estimateImportPanel');
+    await restored.locator('[data-estimate-project]').selectOption(project.id);
+    await restored.locator('[data-estimate-import]').selectOption(importId);
+    await restored.locator('[data-estimate-open]').click();
+    await restored.getByRole('status').getByText('Відкрито версію 3.').waitFor();
+    assert.equal(await restored.locator('[data-estimate-title]').inputValue(), 'Оновлено після повторного відкриття');
+    const approve = restored.locator('[data-estimate-approve]');
+    const approvalStatus = restored.locator('[data-estimate-approval-status]');
+    const reviewLink = restored.locator('[data-estimate-review-work-link]');
+    assert.ok(await reviewLink.isDisabled());
+    await restored.locator('[data-estimate-check-approval]').click();
+    await approvalStatus.filter({ hasText: 'Версія 3 ще не погоджена.' }).waitFor();
+    await restored.locator('[data-estimate-title]').fill('Незбережена зміна');
+    await approve.click();
+    await approvalStatus.filter({ hasText: 'Збережіть редагування або відкрийте збережену версію повторно.' }).waitFor();
+    assert.deepEqual(approvals, []);
+    await restored.locator('[data-estimate-title]').fill('Оновлено після повторного відкриття');
+    fresh.page.once('dialog', dialog => dialog.accept());
+    await approve.click();
+    await approvalStatus.filter({ hasText: 'Погоджено версію 3.' }).waitFor();
+    assert.equal(approvals.length, 1);
+    assert.equal(approvals[0].p_project_id, project.id);
+    assert.equal(approvals[0].p_import_id, importId);
+    assert.equal(approvals[0].p_version, 3);
+    await reviewLink.click();
+    const mapped = restored.locator('[data-estimate-work-link-rows]');
+    const draftAction = mapped.getByRole('button', { name: 'Створити чернетку позиції' });
+    await draftAction.click();
+    await restored.getByText('Спочатку виберіть зону цієї роботи.').waitFor();
+    assert.deepEqual(draftWork, []);
+    await mapped.getByLabel('Зона нової чернетки: Монтаж панелі', { exact: true }).selectOption(issueZone);
+    fresh.page.once('dialog', dialog => dialog.accept());
+    await draftAction.click();
+    await restored.getByText(/Чернетку створено/).waitFor();
+    assert.deepEqual(draftWork,[{ p_project_id: project.id, p_import_id: importId, p_version: 3, p_row_number: 2, p_zone_id: issueZone }]);
+    assert.deepEqual(workLinks, []);
+    await mapped.getByRole('button',{name:'Підготувати погодження чернетки'}).click();
+    await mapped.getByLabel('Каталог для чернетки: Монтаж панелі').selectOption(confirmedCatalogue);
+    await mapped.getByLabel('Підстава погодження: Монтаж панелі').fill('Планові обсяги звірено');
+    fresh.page.once('dialog', dialog => dialog.accept());
+    await mapped.getByRole('button',{name:'Погодити позицію без ставок'}).click();
+    await restored.getByText(/Позицію погоджено без ставок/).waitFor();
+    assert.deepEqual(promotedWork,[{p_project_id:project.id,p_import_id:importId,p_version:3,p_row_number:2,
+      p_catalogue_id:confirmedCatalogue,p_reason:'Планові обсяги звірено'}]);
+    assert.deepEqual(workLinks, []);
+    await reviewLink.click();
+    await mapped.getByLabel(/Монтаж панелі/).selectOption(draftItem);
+    assert.deepEqual(workLinks, []);
+    fresh.page.once('dialog', dialog => dialog.accept());
+    await mapped.getByRole('button', { name: 'Зберегти зіставлення' }).click();
+    await restored.getByText(/Відповідність збережено/).waitFor();
+    assert.deepEqual(workLinks, [{ p_project_id: project.id, p_import_id: importId, p_version: 3, p_mapping: { 2: draftItem } }]);
+    assert.equal(saves.length, 4);
+    assert.equal(await fresh.page.getByLabel('Розцінка виконавця · 1').inputValue(), '');
+    assert.ok(!(await fresh.page.getByLabel('Погодити позицію · 1').isChecked()));
+    flow.assertClean();
+    fresh.assertClean();
+  } finally {
+    await fresh?.context.close();
+    await flow.context.close();
+    await browser.close();
+  }
+});
+
+test('opens a private project PDF in the page viewer and removes it when the project changes', async () => {
+  const browser = await launchBrowser();
+  const id = number => '10000000-0000-4000-8000-' + String(number).padStart(12, '0');
+  const user = { id: id(901), aud: 'authenticated' };
+  const first = { id: id(902), name: 'Архів А', status: 'active' };
+  const second = { id: id(903), name: 'Архів Б', status: 'active' };
+  const drawing = fixture();
+  const path = first.id + '/project/' + id(905) + '.pdf';
+  const record = {
+    id: id(904), project_id: first.id, room_id: null, title: 'Приватний план',
+    storage_path: path, file_size: drawing.length
+  };
+  const downloads = [];
+  try {
+    const flow = await openPage(browser, ({ method, pathname, searchParams, authorization }) => {
+      if (method === 'POST' && pathname === '/auth/v1/token') return { json: {
+        user, access_token: 'mock-access', refresh_token: 'mock-refresh', token_type: 'bearer', expires_in: 3600
+      } };
+      if (method === 'GET' && pathname === '/auth/v1/user') return { json: user };
+      if (method === 'GET' && pathname === '/storage/v1/object/sbuild-project-pdfs/' + path) {
+        assert.equal(authorization, 'Bearer mock-access');
+        downloads.push(pathname);
+        return { body: drawing, headers: { 'content-type': 'application/pdf' } };
+      }
+      if (method === 'GET' && pathname.startsWith('/rest/v1/')) {
+        if (pathname.endsWith('/sbuild_profiles')) return { json: [{ role: 'worker', active: true, full_name: 'QA' }] };
+        if (pathname.endsWith('/sbuild_projects')) return { json: [first, second] };
+        if (pathname.endsWith('/sbuild_project_pdf_remarks')) {
+          assert.equal(searchParams.get('pdf_id'), 'eq.' + record.id);
+          assert.equal(searchParams.get('page_number'), 'eq.1');
+          return { json: [{ id: id(906), pdf_id: record.id, page_number: 1,
+            x: 0.5, y: 0.25, note: 'Перевірити примикання' }] };
+        }
+        if (pathname.endsWith('/sbuild_project_pdfs')) {
+          return { json: searchParams.get('project_id') === 'eq.' + first.id ? [record] : [] };
+        }
+        return { json: [] };
+      }
+    });
+    try {
+      const { page } = flow;
+      await openEstimate(page);
+      const archive = page.locator('#privateDrawingArchive');
+      await archive.locator(':scope > summary').click();
+      await archive.getByRole('button', { name: 'Відкрити PDF' }).click();
+      await page.locator('#drawingOpenedName').filter({ hasText: record.title }).waitFor();
+      await page.locator('#openPdf').click();
+      await page.locator('#drawingPagePreview canvas[aria-label="Сторінка 1 з 1"]').waitFor({ timeout: 20000 });
+      const remarks = page.locator('#drawingPageRemarks');
+      await remarks.getByText('Перевірити примикання', { exact: true }).waitFor();
+      assert.equal(await remarks.locator('[data-remark-editor]').isVisible(), false);
+      assert.equal(downloads.length, 1);
+      await archive.locator(':scope > summary').click();
+      await page.locator('#privateDrawingProject').selectOption(second.id);
+      await archive.getByText('Збережених PDF ще немає.').waitFor();
+      assert.equal(await page.locator('#drawingPagePreview canvas').count(), 0);
+      assert.equal(await page.locator('#drawingOpenedName').textContent(), '');
+      assert.equal(await remarks.isVisible(), false);
+      flow.assertClean();
+    } finally {
+      await flow.context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+async function openPdfComponent(page, classifier = '<script type="module" src="/modules/pdf-estimate-ui.js"></script>') {
+  const url=siteOrigin+'/pdf-component-test.html';
+    await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`
+      <!doctype html><input id="pdf" type="file"><input id="estimateCsvFile" type="file">
+      <div id="pdfEstimateRows"></div><p id="pdfEstimateStatus"></p><pre id="pdfEstimateReferences"></pre>
+      <form id="pdfEstimateMaterialForm"><select name="work"></select></form>
+      <select id="pdfEstimateProcurement"></select>
+      ${['analysePdf','readEstimateCsv','pdfEstimateProcurementDraft','addPdfEstimateRow',
+        'exportPdfWorkerEstimate','exportPdfCustomerEstimate','exportPdfWorkerXlsx','exportPdfCustomerXlsx',
+        'printPdfWorkerEstimate','printPdfCustomerEstimate'].map(id=>'<button id="'+id+'">Run</button>').join('')}
+      ${classifier}`}));
+    await page.goto(url);
+}
+
+test('replacing a stalled PDF cancels that read and leaves the next file usable', async () => {
+  const browser = await launchBrowser();
+  const flow=await openPage(browser,()=>undefined);
+  try {
+    const {page}=flow;
+    await page.route(siteOrigin + '/modules/vendor-pdfjs.js',route=>route.fulfill({
+      contentType:'application/javascript',headers:{'access-control-allow-origin':'*'},
+      body:`export const GlobalWorkerOptions={};
+      window.qaPdfReads=[];
+      export function getDocument(){
+        const n=window.qaPdfReads.length;
+        const next={destroyed:0};
+        window.qaPdfReads.push(next);
+        const promise=new Promise(resolve=>{ next.release=()=>resolve({numPages:1,
+          async getPage(){return {async getTextContent(){return {items:[{str:n?'New work 22 m2':'Old work 90 m2',width:100,transform:[1,0,0,1,20,80]}]};}};}});});
+        return {promise,async destroy(){next.destroyed++;}};
+      }`,
+    }));
+
+    await openPdfComponent(page);
+
+    const input=page.locator('#pdf'), analyse=page.locator('#analysePdf'), data=fixture();
+    await input.setInputFiles({name:'old.pdf',mimeType:'application/pdf',buffer:data});
+    await analyse.click();
+    await page.waitForFunction(()=>window.qaPdfReads?.length===1);
+    await input.setInputFiles({name:'new.pdf',mimeType:'application/pdf',buffer:data});
+    await page.waitForFunction(()=>window.qaPdfReads[0].destroyed===1);
+    await analyse.click();
+    await page.waitForFunction(()=>window.qaPdfReads.length===2);
+    await page.evaluate(async()=>{window.qaPdfReads[0].release();await new Promise(requestAnimationFrame);});
+    assert.equal(await analyse.isDisabled(),true);
+    await page.evaluate(()=>window.qaPdfReads[1].release());
+    await page.getByLabel('Назва · 1').waitFor();
+    assert.equal(await page.getByLabel('Назва · 1').inputValue(),'New work');
+    assert.equal(await page.getByLabel('Обсяг · 1').inputValue(),'22');
+    assert.equal(await page.evaluate(()=>window.qaPdfReads[0].destroyed),1);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
+
+test('classification consent and delayed result are cleared if the selected project is removed', async () => {
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>undefined);
+  try {
+    const {page}=flow;
+    await page.route(siteOrigin + '/modules/vendor-pdfjs.js', route=>route.fulfill({
+      contentType:'application/javascript', headers:{'access-control-allow-origin':'*'},
+      body:`export const GlobalWorkerOptions={};
+      export function getDocument(){
+        return {async destroy(){}, promise:Promise.resolve({numPages:1,
+          async getPage(){return {async getTextContent(){return {items:[{str:'Painting 12 m2',width:100,transform:[1,0,0,1,20,80]}]};}};}})};
+      }`
+    }));
+    await openPdfComponent(page,`
+      <section id="pdfClassification"><form>
+        <select name="project"></select><div data-classification-lines></div>
+        <input name="consent" type="checkbox"><button type="submit">Classify</button>
+      </form><p role="status"></p></section>
+      <script type="module">
+      import {mountPlanClassification} from '/modules/pdf-estimate-ui.js';
+      window.projects=mountPlanClassification(body=>new Promise(resolve=>{window.releaseClassification=()=>resolve({
+        data:{items:body.lines.map(line=>({...line,category:'painting'}))}
+      });}));
+      window.projects([{id:'A',name:'A'},{id:'B',name:'B'}]);
+      </script>`);
+    await page.waitForFunction(()=>typeof window.projects==='function');
+    await page.locator('#pdf').setInputFiles({name:'synthetic.pdf',mimeType:'application/pdf',buffer:fixture()});
+    await page.locator('#analysePdf').click();
+    const panel=page.locator('#pdfClassification');
+    await panel.locator('select').selectOption('A');
+    const line=panel.locator('[data-classification-lines] input');
+    await line.check();
+    await panel.locator('[name=consent]').check();
+    await panel.getByRole('button',{name:'Classify'}).click();
+    await page.waitForFunction(()=>typeof window.releaseClassification==='function');
+    await page.evaluate(async()=>{window.projects([{id:'B',name:'B'}]);window.releaseClassification();
+      await new Promise(requestAnimationFrame);});
+    assert.equal(await line.count(),0);
+    assert.equal(await panel.locator('[name=consent]').isChecked(),false);
+    assert.equal((await panel.locator('[role=status]').textContent()).trim(),'');
+    assert.equal(await panel.getByRole('button',{name:'Classify'}).isDisabled(),true);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
+
+test('shipment form and an already visible invalid-PDF error translate without changing inputs', async () => {
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>undefined);
+  try {
+    const {page}=flow;
+    await openPdfComponent(page);
+    await page.evaluate(async()=>{
+      document.body.insertAdjacentHTML('afterbegin',
+        '<select data-app-language><option value="uk">UK</option><option value="en">EN</option><option value="ru">RU</option></select><div id="newShipments"></div>');
+      const {mountAppLanguage}=await import('/modules/app-language.js');
+      const {mountMaterialShipments}=await import('/modules/material-shipment-ui.js');
+      mountAppLanguage({storage:null});
+      globalThis.shipReads=0;
+      mountMaterialShipments({
+        from(){return {select(){return this},eq(){return this},order(){return this},async limit(){
+          shipReads++;return {data:[{id:'QA',supplier_name:'Оригінал QA',delivery_on:'2026-11-23',priority:'urgent',status:'planned',revision:1}]};
+        }};},
+        async rpc(){shipReads++;return {data:[]};}
+      },document.querySelector('#newShipments'),{project:'synthetic',request:'synthetic',canManage:true,isCurrent:()=>true});
+    });
+    await page.getByText('Доставка матеріалів',{exact:true}).click();
+    const shipments=page.locator('#newShipments');
+    await shipments.getByLabel('Постачальник',{exact:true}).fill('Чернетка постачальника');
+    await shipments.getByLabel('Планова дата доставки').fill('2026-11-24');
+    await shipments.getByLabel('Терміновість').selectOption('urgent');
+    await page.locator('#pdf').setInputFiles({name:'bad.pdf',mimeType:'application/pdf',buffer:Buffer.from('synthetic invalid PDF')});
+    await page.locator('#analysePdf').click();
+    await page.locator('#pdfEstimateStatus').filter({hasText:'Невірний формат PDF.'}).waitFor();
+    const before=await page.evaluate(()=>globalThis.shipReads);
+    await page.locator('[data-app-language]').selectOption('en');
+    assert.match(await shipments.innerText(),/Оригінал QA · 2026-11-23 · Urgent · Planned/);
+    assert.equal(await shipments.getByLabel('Supplier',{exact:true}).inputValue(),'Чернетка постачальника');
+    assert.equal(await shipments.getByLabel('Planned delivery date').inputValue(),'2026-11-24');
+    assert.equal(await shipments.getByLabel('Priority').inputValue(),'urgent');
+    assert.equal(await page.locator('#pdfEstimateStatus').textContent(),'Could not read the PDF. The file is not a valid PDF.');
+    await page.locator('[data-app-language]').selectOption('ru');
+    assert.equal(await page.locator('#pdfEstimateStatus').textContent(),'Не удалось прочитать PDF. Неверный формат PDF.');
+    assert.equal(await page.evaluate(()=>globalThis.shipReads),before);
+    flow.assertClean();
+  } finally {
+    await flow.context.close();
+    await browser.close();
+  }
+});
+
+test('a replacement PDF cannot discard reviewed estimate rows before a successful explicitly approved analysis',async()=>{
+ const browser=await launchBrowser();
+ const flow=await openPage(browser,()=>undefined);
+ try{
+   const {page}=flow;
+   await openPdfComponent(page);
+   const input=page.locator('#pdf'), analyse=page.locator('#analysePdf'), status=page.locator('#pdfEstimateStatus');
+   await page.locator('#addPdfEstimateRow').click();
+   const label=page.getByLabel('Назва · 1',{exact:true});
+   await label.fill('Збережений вручну рядок');
+   await page.getByLabel('Обсяг · 1',{exact:true}).fill('9.75');
+   await page.getByLabel('Погодити позицію · 1',{exact:true}).check();
+   await input.setInputFiles({name:'invalid.pdf',mimeType:'application/pdf',buffer:Buffer.from('not a PDF fixture')});
+   await status.filter({hasText:'Новий PDF вибрано, але ще не застосовано.'}).waitFor();
+   assert.match(await status.textContent(),/Показані рядки залишено з попередньої чернетки/u);
+   await analyse.click();
+   await status.filter({hasText:'Невірний формат PDF.'}).waitFor();
+   assert.match(await status.textContent(),/Показані рядки залишено з попередньої чернетки/u);
+   assert.equal(await label.count(),1);
+   assert.equal(await label.inputValue(),'Збережений вручну рядок');
+   assert.equal(await page.getByLabel('Обсяг · 1',{exact:true}).inputValue(),'9.75');
+   assert.equal(await page.getByLabel('Погодити позицію · 1',{exact:true}).isChecked(),true);
+   await input.setInputFiles({name:'candidate.pdf',mimeType:'application/pdf',buffer:fixture()});
+   const dialog=page.waitForEvent('dialog');
+   const clicking=analyse.click();
+   const confirm=await dialog;
+   assert.match(confirm.message(),/Замінити відкритий кошторис/);
+   await confirm.dismiss();
+   await clicking;
+   await status.filter({hasText:'Попередній кошторис залишився без змін.'}).waitFor();
+   assert.match(await status.textContent(),/Показані рядки залишено з попередньої чернетки/u);
+   assert.equal(await label.inputValue(),'Збережений вручну рядок');
+   flow.assertClean();
+ }finally{await flow.context.close();await browser.close();}
+});
+
+test('a reference-only replacement PDF shows its source page without changing the draft or enabling AI', async () => {
+  const browser=await launchBrowser();
+  const flow=await openPage(browser,()=>undefined);
+  try {
+    const {page}=flow;
+    await openPdfComponent(page,`
+      <section id="pdfClassification"><form><select name="project"></select>
+        <div data-classification-lines></div><input name="consent" type="checkbox"><button>Classify</button>
+      </form><p role="status"></p></section>
+      <script type="module">
+      import {mountPlanClassification} from '/modules/pdf-estimate-ui.js';
+      window.aiCalls=0;
+      window.readEvents=0;
+      document.querySelector('#pdf').addEventListener('sbuild:pdf-read',()=>window.readEvents++);
+      mountPlanClassification(()=>{window.aiCalls++; throw Error('Unexpected AI call');})([{id:'A',name:'A'}]);
+      window.referenceTestReady=true;
+      </script>`);
+    await page.waitForFunction(()=>window.referenceTestReady);
+    await page.locator('#addPdfEstimateRow').click();
+    const field=key=>page.getByLabel(key+' · 1',{exact:true});
+    await field('Назва').fill('Збережений вручну рядок');
+    await field('Обсяг').fill('9.75');
+    await field('Погодити позицію').check();
+    await page.locator('#pdf').setInputFiles({name:'notes.pdf',mimeType:'application/pdf',
+      buffer:fixture(false,'Finish area reference only 18 m2')});
+    await page.locator('#analysePdf').click();
+    await page.locator('#pdfEstimateStatus').filter({hasText:'Однозначних обсягів не знайдено.'}).waitFor();
+    assert.match(await page.locator('#pdfEstimateReferences').textContent(),/^С\. 1 · .*Finish area reference only 18 m2$/u);
+    assert.equal(await field('Назва').count(),1);
+    assert.equal(await field('Назва').inputValue(),'Збережений вручну рядок');
+    assert.equal(await field('Обсяг').inputValue(),'9.75');
+    assert.equal(await field('Погодити позицію').isChecked(),true);
+    assert.equal(await page.locator('[data-classification-lines] input').count(),0);
+    assert.equal(await page.locator('#pdfClassification button').isDisabled(),true);
+    assert.deepEqual(await page.evaluate(()=>[window.readEvents,window.aiCalls]),[0,0]);
+    assert.ok(!flow.seen.some(({method})=>['POST','PUT','PATCH','DELETE'].includes(method)));
+    flow.assertClean();
+  } finally { await flow.context.close(); await browser.close(); }
+});
+
+test('customer estimate PDF repeats table headings and keeps the subtotal with the last item across pages', {
+  skip: process.env.BROWSER_TEST_INSPECT_PDF !== '1', timeout: 60000,
+}, async () => {
+  const {spawnSync} = require('node:child_process');
+  const browser = await launchBrowser();
+  let flow;
+  try {
+    flow = await openPage(browser, () => undefined);
+    const {page} = flow;
+    await openPdfComponent(page);
+    const ids = Array.from({length: 80}, (_, i) => 'ITEM' + String(i + 1).padStart(3, '0'));
+    const names = ids.map(id => id + ' Підготовка поверхні в зоні з довгою назвою та перевірка перед початком опоряджувальних робіт');
+    const csv = ['Позиція;Одиниця;Обсяг;Тип', ...names.map(name => name + ';м²;2;Робота'),
+      'UNAPPROVEDROW;м²;2;Робота'].join('\n');
+    await page.locator('#estimateCsvFile').setInputFiles({name:'synthetic-print.csv',mimeType:'text/csv',buffer:Buffer.from(csv)});
+    await page.locator('#readEstimateCsv').click();
+    await page.locator('#pdfEstimateStatus').filter({hasText:'Імпортовано позицій: 81'}).waitFor();
+    await page.locator('#pdfEstimateRows > tr').evaluateAll(rows => {
+      for (const row of rows.slice(0, -1)) {
+        for (const [field, value] of [['виконавця','987654321'], ['замовника','13']]) {
+          const input = row.querySelector('input[aria-label^="Розцінка ' + field + '"]');
+          input.value = value;
+          input.dispatchEvent(new Event('input', {bubbles:true}));
+        }
+        row.querySelector('input[type="checkbox"]').click();
+      }
+    });
+    const [preview] = await Promise.all([
+      page.waitForEvent('popup'), page.locator('#printPdfCustomerEstimate').click(),
+    ]);
+    await preview.getByRole('heading', {name:'Кошторис замовника'}).waitFor();
+    const pdf = await preview.pdf({format:'A4', printBackground:true});
+    const extracted = spawnSync('pdftotext', ['-layout', '-', '-'], {input:pdf, encoding:'utf8', timeout:10000});
+    assert.ifError(extracted.error);
+    assert.equal(extracted.status, 0, extracted.stderr);
+    const pages = extracted.stdout.split('\f').filter(text => text.trim());
+    assert.ok(pages.length > 1, 'Expected a multipage PDF');
+    const rowPattern = /\bITEM\d{3}\b/g;
+    assert.deepEqual(pages.flatMap(text => text.match(rowPattern) || []), [...ids, ...ids], 'All rows must remain in order in details and quantity evidence');
+    const detailPages = pages.filter(text => text.match(rowPattern) && /Кількість/u.test(text));
+    const evidencePages = pages.filter(text => text.match(rowPattern) && /Сторінка/u.test(text));
+    const pageSummary = pages.map((text, index) => {
+      const rows = text.match(rowPattern) || [];
+      const beforeRows = text.split(/\bITEM\d{3}\b/u, 1)[0];
+      return { page:index + 1, rows:rows.length, first:rows[0], last:rows.at(-1),
+        detail:/Кількість/u.test(beforeRows), detailPrefix:/Кільк/u.test(beforeRows),
+        evidence:/Сторінка/u.test(beforeRows), evidencePrefix:/Сторін/u.test(beforeRows) };
+    });
+    assert.ok(detailPages.length > 1, 'Expected a repeated detail table heading: ' + JSON.stringify(pageSummary));
+    assert.ok(evidencePages.length > 1, 'Expected a repeated quantity evidence heading: ' + JSON.stringify(pageSummary));
+    assert.ok(pages.filter(text => text.match(rowPattern)).every(text => /Кількість|Сторінка/u.test(text)), 'Every page with a row needs a table heading');
+    const subtotalPages = pages.filter(text => /Підсумок\s+розділу/u.test(text));
+    assert.equal(subtotalPages.length, 1);
+    assert.match(subtotalPages[0], /\bITEM080\b[\s\S]*?Підсумок\s+розділу\s*·\s*2080/u);
+    assert.doesNotMatch(extracted.stdout.replace(/\s+/g, ''), /987654321|UNAPPROVEDROW|Розцінкавиконавця/u);
+    flow.assertClean();
+    const privateOutput = !process.env.CI && process.env.SBUILD_SYNTHETIC_ESTIMATE_PDF;
+    if (privateOutput) await require('node:fs/promises').writeFile(privateOutput, pdf, {flag:'wx', mode:0o600});
+  } finally {
+    try { await flow?.context.close(); }
+    finally { await browser.close(); }
   }
 });

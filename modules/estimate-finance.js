@@ -11,14 +11,44 @@ const money=n=>{
  if(!Number.isSafeInteger(cents)) throw new Error("Invalid monetary range");
  return cents/100;
 };
+function decimalParts(value) {
+ const [coefficient, exponent = '0'] = String(number(value)).split('e');
+ const [whole, fraction = ''] = coefficient.split('.');
+ return { significand: BigInt(whole + fraction), scale: Number(exponent) - fraction.length };
+}
+function costingCents(quantity, rate) {
+ const units = decimalParts(quantity), price = decimalParts(rate);
+ const product = units.significand * price.significand;
+ const scale = units.scale + price.scale + 2;
+ if (scale >= 0) return product * 10n ** BigInt(scale);
+ const divisor = 10n ** BigInt(-scale);
+ return (product * 2n + divisor) / (2n * divisor);
+}
+// Shared, row-level pricing from the same approved quantity and stored rate.
+export function approvedWorkAccrualCents(quantity, rate) {
+ return costingCents(quantity,rate);
+}
+// Mirror the accrual rule on report cards while retaining the old unavailable-rate display.
+export function reportRateAmount(quantity, rate) {
+ try {
+  const cents=approvedWorkAccrualCents(quantity,rate);
+  return (cents/100n).toString()+'.'+String(cents%100n).padStart(2,'0')+' грн';
+ } catch { return (Number(quantity)*Number(rate)).toFixed(2)+' грн'; }
+}
+function amountFromCents(cents) {
+ const value = Number(cents);
+ if (!Number.isSafeInteger(value)) throw new Error('Invalid monetary range');
+ return value / 100;
+}
 export function estimateLine(row){
  const quantity=number(row.quantity), workerRate=number(row.worker_rate), clientRate=number(row.client_rate);
- const laborCost=money(quantity*workerRate), revenue=money(quantity*clientRate);
- return {...row,quantity,laborCost,revenue,margin:money(revenue-laborCost)};
+ const laborCents=costingCents(quantity,workerRate), revenueCents=costingCents(quantity,clientRate);
+ return {...row,quantity,laborCost:amountFromCents(laborCents),revenue:amountFromCents(revenueCents),
+  margin:amountFromCents(revenueCents-laborCents)};
 }
 export function materialLine(row){
- const quantity=number(row.quantity),cost=money(quantity*number(row.purchase_price)),revenue=money(quantity*number(row.customer_price));
- return {cost,revenue,margin:money(revenue-cost)};
+ const cost=costingCents(row.quantity,row.purchase_price),revenue=costingCents(row.quantity,row.customer_price);
+ return {cost:amountFromCents(cost),revenue:amountFromCents(revenue),margin:amountFromCents(revenue-cost)};
 }
 export function planFact(planned,actual){
  const plan=number(planned),fact=number(actual);
@@ -26,8 +56,14 @@ export function planFact(planned,actual){
 }
 export function summarizeApproved(rows,approvedStatuses){
  if(!Array.isArray(approvedStatuses)||!approvedStatuses.length) throw new Error("Explicit approved statuses required");
- const totals=rows.filter(r=>approvedStatuses.includes(r.status)).map(estimateLine).reduce((a,r)=>({laborCost:a.laborCost+r.laborCost,revenue:a.revenue+r.revenue}),{laborCost:0,revenue:0});
- return {laborCost:money(totals.laborCost),revenue:money(totals.revenue),laborMargin:money(totals.revenue-totals.laborCost)};
+ let laborCost=0n,revenue=0n;
+ for(const row of rows){
+  if(!approvedStatuses.includes(row.status))continue;
+  laborCost+=costingCents(row.quantity,row.worker_rate);
+  revenue+=costingCents(row.quantity,row.client_rate);
+ }
+ return {laborCost:amountFromCents(laborCost),revenue:amountFromCents(revenue),
+  laborMargin:amountFromCents(revenue-laborCost)};
 }
 export function plasterConsumption(area,thicknessMm,kgPerMmM2,bagKg,wastePercent=0){
  const bag=number(bagKg); if(!bag)throw new Error("Bag weight must be positive");
@@ -41,7 +77,7 @@ export function summarizeProjectFinance(approvedWork, expenseTotal, payoutRecord
  function totalRate(rateKey) {
   if(!approved)return null;
   try {
-   return safeMoney(approved.reduce((total,row)=>total+money(number(row.quantity)*number(row[rateKey])),0));
+   return amountFromCents(approved.reduce((total,row)=>total+costingCents(row.quantity,row[rateKey]),0n));
   } catch {
    return null;
   }

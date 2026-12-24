@@ -1,0 +1,56 @@
+-- Each session submits a committed production/financial workflow for its own project.
+begin;
+select quote_literal(own.project_id) as project_id, quote_literal(own.zone_id) as zone_id,
+  quote_literal(own.report_id) as report_id, quote_literal(own.worker_id) as worker_id,
+  quote_literal(own.foreman_id) as foreman_id, quote_literal(own.accountant_id) as accountant_id,
+  quote_literal(own.owner_id) as owner_id, quote_literal(other.project_id) as foreign_project,
+  quote_literal(path.prefix || gen_random_uuid() || '.jpg') as before_path,
+  quote_literal(path.prefix || gen_random_uuid() || '.jpg') as during_path,
+  quote_literal(path.prefix || gen_random_uuid() || '.jpg') as after_path
+from sbuild_mixed_load.scenarios own
+join sbuild_mixed_load.scenarios other on other.level = own.level
+  and other.client_no = ((own.client_no + 1) % own.level)
+cross join lateral (select own.project_id::text || '/' || own.report_id::text || '/') path(prefix)
+where own.level = :level and own.client_no = :client_id \gset
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', :worker_id, true);
+select sbuild_mixed_load.require(not exists (
+  select 1 from public.sbuild_zones where project_id = :foreign_project
+), 'foreign project zones are hidden by row-level security');
+insert into public.sbuild_work_reports (id,project_id,zone_id,worker_id,status,work_date,description,quantity,unit,worker_rate,client_rate)
+values (:report_id,:project_id,:zone_id,auth.uid(),'submitted','2025-06-11','Synthetic installation',3,'шт',125,410);
+
+select set_config('request.jwt.claim.sub', :foreman_id, true);
+update public.sbuild_work_reports set status = 'foreman_approved', foreman_approved_by = auth.uid()
+where id = :report_id;
+
+select set_config('request.jwt.claim.sub', :worker_id, true);
+select sbuild_mixed_load.require(not public.sbuild_can_finalize_work_report(:report_id), 'worker cannot finalize own technically reviewed report');
+
+select set_config('request.jwt.claim.sub', :owner_id, true);
+select sbuild_mixed_load.check_missing_photos(:report_id);
+
+select set_config('request.jwt.claim.sub', :worker_id, true);
+insert into storage.objects (bucket_id,name,owner_id,metadata)
+select 'sbuild-work-photos', path, auth.uid()::text, '{"mimetype":"image/jpeg","size":1000}'::jsonb
+from (values (:before_path),(:during_path),(:after_path)) staged(path);
+select public.sbuild_register_work_photo(:report_id,path,phase,'Synthetic load evidence')
+from (values (:before_path,'before'),(:during_path,'during'),(:after_path,'after')) evidence(path,phase);
+
+select set_config('request.jwt.claim.sub', :owner_id, true);
+select sbuild_mixed_load.require(public.sbuild_finalize_work_report(:report_id), 'owner finalizes reviewed report with required evidence');
+select public.sbuild_set_payroll_project_access(:project_id,:accountant_id,'accountant');
+
+select set_config('request.jwt.claim.sub', :accountant_id, true);
+select public.sbuild_review_weekly_payroll(:project_id,:worker_id,'2025-06-09',0,'account_review','Verified staggered synthetic work');
+
+select set_config('request.jwt.claim.sub', :owner_id, true);
+select public.sbuild_review_weekly_payroll(:project_id,:worker_id,'2025-06-09',1,'approve','Approved staged payroll');
+select quote_literal(public.sbuild_record_weekly_payout(:project_id,:worker_id,'2025-06-09')) as payout_id \gset
+select sbuild_mixed_load.require(
+  public.sbuild_record_weekly_payout(:project_id,:worker_id,'2025-06-09') = :payout_id, 'payout retry returns the same row');
+
+set local role service_role;
+select sbuild_mixed_load.require(public.sbuild_capture_client_report_week('2025-06-09',:project_id) = 1, 'snapshot captures approved client output');
+commit;

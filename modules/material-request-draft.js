@@ -1,4 +1,6 @@
-const formatQuantity = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 3 });
+import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
+
+const locale = { uk: 'uk-UA', ru: 'ru-RU', en: 'en-US' };
 
 export function roundUpQuantity(quantity) {
   const nearest = Math.round(quantity);
@@ -24,10 +26,11 @@ export function estimateMaterialDraft(row) {
 export function stageMaterialRequestDraft(draft) {
   const request = document.getElementById('matRequestForm');
   const { material, unit, qty } = request.elements;
-  const replacement = [material, unit, qty].some(input => input.value.trim())
-    ? ' Матеріал, кількість та одиницю в поточній чернетці буде замінено.' : '';
-  const amount = formatQuantity.format(draft.quantity) + ' ' + draft.unit;
-  if (!window.confirm('Перенести в чернетку: ' + draft.material + ' · ' + amount + '?' + replacement)) return false;
+  const language = getAppLanguage(document)?.language ?? 'uk';
+  const translate = (key, params) => translateAppText(language, 'materialDraftCopy.' + key, params);
+  const message = [material, unit, qty].some(input => input.value.trim()) ? translate('overwrite') : '';
+  const quantity = new Intl.NumberFormat(locale[language], { maximumFractionDigits: 3 }).format(draft.quantity);
+  if (!window.confirm(translate('confirm', { name: draft.material, quantity, unit: draft.unit, message }))) return false;
 
   material.value = draft.material;
   unit.value = draft.unit;
@@ -35,8 +38,7 @@ export function stageMaterialRequestDraft(draft) {
   document.getElementById('matZone').value = '';
   document.querySelector('nav [data-tab="reports"]')?.click();
   document.getElementById('sbuildMaterials').open = true;
-  document.getElementById('matRequestDraftStatus').textContent =
-    'Чернетку заповнено. Уточніть матеріал, перевірте об’єкт, оберіть зону та вкажіть вид робіт перед надсиланням.';
+  localizedUi(document, 'materialDraftCopy').text(document.getElementById('matRequestDraftStatus'), 'ready');
   material.focus();
   return true;
 }

@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
+import {mountAppLanguage} from '../modules/app-language.js';
+const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
+const module=readFileSync(new URL('../modules/material-reference.js',import.meta.url),'utf8');
+test('manufacturer documentation search localizes its captions without altering the typed query or visibility',()=>{
+ const markup=app.match(/<label>[^<]*(?:<span[^>]*>[^<]*<\/span>)?<input data-reference-search[^>]*><\/label>[\s\S]*?<p data-reference-empty[^>]*>[^<]*<\/p>/)?.[0];
+ assert.ok(markup);
+ const make=attrs=>({attrs,textContent:'',childElementCount:0,hidden:false,getAttribute(k){return this.attrs[k]??null;},setAttribute(k,v){this.attrs[k]=v;},removeAttribute(k){delete this.attrs[k];}});
+ const nodes=[...markup.matchAll(/<(span|input|p)\b([^>]*)>/g)].map(m=>{
+   const attrs=Object.fromEntries([...m[2].matchAll(/([\w-]+)="([^"]*)"/g)].map(x=>[x[1],x[2]]));
+   const node=make(attrs);node.hidden=/\bhidden\b/.test(m[2]);node.tag=m[1];return node;
+ });
+ const query=nodes.find(n=>n.tag==='input'),empty=nodes.find(n=>n.tag==='p'),label=nodes.find(n=>n.tag==='span');
+ assert.ok(query&&empty);
+ assert.equal(query.attrs.type,'search');assert.equal(query.attrs.maxlength,'100');assert.equal(empty.attrs.role,'status');assert.equal(empty.hidden,true);
+ const doc={documentElement:{},addEventListener(){},removeEventListener(){},querySelectorAll(selector){
+   const marker=selector.match(/^\[([^\]]+)\]$/)?.[1];return marker?nodes.filter(n=>Object.hasOwn(n.attrs,marker)):[];}};
+ const i18n=mountAppLanguage({document:doc,storage:null});
+ i18n.setLanguage('en');
+ assert.ok(label,'manufacturer label needs a locale marker');
+ assert.equal(label.textContent,'Manufacturer documentation');
+ assert.equal(query.attrs.placeholder,'Material name, brand or type');
+ assert.equal(empty.textContent,'No verified documentation in the reference for this search.');
+ const sources=[make({id:'product-a'}),make({id:'product-b'})],cards=new Map([['product-a',sources[0]],['product-b',sources[1]]]);
+ let calls=[];
+ query.addEventListener=(event,callback)=>{assert.equal(event,'input');query.input=callback;};
+ const first=module.indexOf("  query?.addEventListener('input', () => {"),last=module.indexOf("  const scan = root.querySelector('[data-reference-scan]');",first);
+ assert.ok(first>=0&&last>first);
+ const install=new Function('query','cards','emptySearch','searchMaterialDocumentation',module.slice(first,last));
+ install(query,cards,empty,value=>{calls.push(value);return value==='Synthetic brand A'?[{id:'product-a'}]:[];});
+ query.value='Unlisted synthetic material';query.input();
+ assert.equal(empty.hidden,false);assert.equal(sources[0].hidden,true);
+ i18n.setLanguage('ru');
+ assert.equal(query.value,'Unlisted synthetic material');assert.equal(empty.hidden,false);
+ assert.equal(query.attrs.placeholder,'Название, марка или тип материала');
+ assert.equal(empty.textContent,'В справочнике нет подтверждённой документации по этому запросу.');
+ assert.deepEqual(calls,['Unlisted synthetic material']);
+ query.value='Synthetic brand A';query.input();
+ assert.equal(empty.hidden,true);assert.equal(sources[0].hidden,false);assert.equal(sources[1].hidden,true);
+ assert.deepEqual(calls,['Unlisted synthetic material','Synthetic brand A']);
+});

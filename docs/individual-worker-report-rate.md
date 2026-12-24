@@ -1,0 +1,3 @@
+# Individual worker rate before approval (№66)
+
+The owner may agree a rate per submitted work report, with a reason. Different workers on the same operation can have different rates while the estimate does not have a formally fixed worker rate. The server rejects conflicts with a fixed rate, a stale previous rate, another project's report, a worker acting for themselves, or an already final status. The previous and new rates are recorded without client prices; retries do not add duplicate decisions. No payment or final approval is triggered. This is a planned report input to later approved payroll, not authorization to pay a worker.

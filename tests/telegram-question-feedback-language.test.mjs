@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { mountAppLanguage } from '../modules/app-language.js';
+test('Telegram question feedback relocalizes without routing uncertain or unlinked states to send', async () => {
+ const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
+ const source=app.slice(app.indexOf('function sbuildRenderTelegramSend'),app.indexOf('async function sbuildCheckTelegramDelivery'));
+ const nodes=[];
+ const make=()=>{const attrs=new Map();return {children:[],textContent:'',get childElementCount(){return this.children.length;},append(...items){this.children.push(...items);},setAttribute(k,v){attrs.set(k,v);},getAttribute(k){return attrs.get(k)??null;},removeAttribute(k){attrs.delete(k);}};};
+ const doc={documentElement:{},createElement(){const e=make();nodes.push(e);return e;},querySelectorAll(sel){const attr=sel.match(/^\[([^\]]+)\]$/)?.[1];return attr?nodes.filter(e=>e.getAttribute(attr)!=null):[];},addEventListener(){},removeEventListener(){}};
+ const i18n=mountAppLanguage({document:doc,storage:null});
+ let checks=0,sends=0;const sendState=new Map();
+ const render=Function('document','i18n','sbuildTelegramSends','sbuildCheckTelegramDelivery','sbuildSendTelegramQuestion',source+'\nreturn sbuildRenderTelegramSend;')(doc,i18n,sendState,async()=>{checks++;},async()=>{sends++;});
+ const q={id:'synthetic-question'};
+ sendState.set(q.id,{phase:'unknown',messageKey:'telegramQuestion.sendUnknown'});
+ const row=make();render(row,q,{telegram_connected:true});
+ i18n.setLanguage('en');
+ assert.equal(row.children[0].textContent,'The send result is unknown. Check the status to avoid sending a duplicate.');
+ assert.equal(row.children[1].textContent,'Check delivery status');
+ assert.equal(row.children[1].disabled,false);await row.children[1].onclick();
+ assert.deepEqual([checks,sends],[1,0]);
+ const next=make();sendState.set(q.id,{phase:'failed',messageKey:'telegramQuestion.sendFailed'});
+ render(next,q,{telegram_connected:false});await next.children[1].onclick();i18n.setLanguage('ru');
+ assert.equal(next.children[0].textContent,'Telegram этого получателя ещё не привязан. Сначала откройте персональное приглашение контакта.');
+ assert.equal(next.children[1].textContent,'Повторить отправку');assert.deepEqual([checks,sends],[1,0]);
+});

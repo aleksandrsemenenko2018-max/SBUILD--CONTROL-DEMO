@@ -1,14 +1,16 @@
+import { localizedUi } from './app-language.js';
 const groups = [
-  ['Відкриті завдання', 'open_tasks'],
-  ['До виконання сьогодні', 'tasks_due_today'],
-  ['Прострочені', 'overdue_tasks'],
-  ['Звіти на погодженні у виконроба', 'reports_waiting_foreman'],
-  ['Звіти на погодженні у директора', 'reports_waiting_owner'],
-  ['Чернетки звернень', 'issue_drafts'],
-  ['Звернення очікують відповіді', 'issues_waiting_reply'],
+  'open_tasks',
+  'tasks_due_today',
+  'overdue_tasks',
+  'reports_waiting_foreman',
+  'reports_waiting_owner',
+  'issue_drafts',
+  'issues_waiting_reply',
 ];
 
 export function mountOwnerDailySummary(supabase) {
+  const ui = localizedUi(document, 'dailyDigest');
   const panel = document.getElementById('ownerDailySummary');
   const refresh = document.getElementById('ownerDailySummaryRefresh');
   const status = document.getElementById('ownerDailySummaryStatus');
@@ -25,7 +27,7 @@ export function mountOwnerDailySummary(supabase) {
       panel.open = false;
       preferences.reset();
       list.replaceChildren();
-      status.textContent = '';
+      ui.clear(status);
       refresh.disabled = false;
     }
   }
@@ -35,25 +37,25 @@ export function mountOwnerDailySummary(supabase) {
     const activeRevision = revision;
     refresh.disabled = true;
     list.replaceChildren();
-    status.textContent = 'Завантажуємо зведення…';
+    ui.text(status, 'loading');
     try {
       const { data, error } = await supabase.rpc('sbuild_owner_daily_summary', {}, { get: true });
       if (activeRevision !== revision || !allowed) return;
       if (error) throw error;
       if (!data?.length) {
-        status.textContent = 'Немає доступних об’єктів.';
+        ui.text(status, 'none');
         return;
       }
       const [year, month, day] = data[0].summary_day.split('-');
-      status.textContent = `${day}.${month}.${year} · За київським часом`;
+      ui.text(status, 'day', { date: `${day}.${month}.${year}` });
       for (const row of data) {
         const item = document.createElement('li');
         const title = document.createElement('strong');
         title.textContent = row.project_name;
         const counts = document.createElement('ul');
-        for (const [label, field] of groups) {
+        for (const field of groups) {
           const count = document.createElement('li');
-          count.textContent = `${label}: ${row[field]}`;
+          ui.text(count, field, { count: row[field] });
           counts.append(count);
         }
         item.append(title, counts);
@@ -61,9 +63,7 @@ export function mountOwnerDailySummary(supabase) {
       }
     } catch (error) {
       if (activeRevision !== revision || !allowed) return;
-      status.textContent = error.code === 'PGRST202'
-        ? 'Зведення стане доступним після оновлення сервера.'
-        : 'Не вдалося завантажити зведення. Спробуйте оновити.';
+      ui.text(status, error.code === 'PGRST202' ? 'upgrade' : 'failed');
     } finally {
       if (activeRevision === revision) refresh.disabled = false;
     }
@@ -78,10 +78,13 @@ export function mountOwnerDailySummary(supabase) {
 
 
 function mountDigestPreferences(supabase) {
+  const ui = localizedUi(document, 'dailyDigest');
   const settings = document.getElementById('ownerDigestPreferences');
   const form = document.getElementById('ownerDigestForm');
   const enabled = document.getElementById('ownerDigestEnabled');
   const hour = document.getElementById('ownerDigestHour');
+  const interval = document.getElementById('ownerDigestInterval');
+  const intervalField = document.getElementById('ownerDigestIntervalField');
   const save = document.getElementById('ownerDigestSave');
   const status = document.getElementById('ownerDigestStatus');
   const links = document.getElementById('ownerDigestLinkControls');
@@ -93,6 +96,7 @@ function mountDigestPreferences(supabase) {
   const botLink = document.getElementById('ownerDigestBotLink');
   let revision = 0;
   let chatReady = false;
+  let supportsInterval = false;
   let busy = false;
 
   function syncControls() {
@@ -101,12 +105,14 @@ function mountDigestPreferences(supabase) {
     disconnect.hidden = !chatReady;
     beginLink.disabled = disconnect.disabled = checkLink.disabled = busy;
     hour.disabled = busy || !enabled.checked;
+    intervalField.hidden = !supportsInterval;
+    interval.disabled = busy || !enabled.checked || !supportsInterval;
     save.disabled = busy || (!chatReady && enabled.checked);
   }
 
   function clearCode() {
     instructions.hidden = true;
-    code.textContent = '';
+    ui.clear(code);
     botLink.removeAttribute('href');
   }
 
@@ -118,36 +124,53 @@ function mountDigestPreferences(supabase) {
     form.hidden = true;
     form.reset();
     chatReady = false;
+    supportsInterval = false;
     busy = false;
-    status.textContent = '';
+    ui.clear(status);
     syncControls();
   }
 
-  async function update(operation, params, saved) {
+  async function update(saved = false) {
     const request = ++revision;
     busy = true;
     syncControls();
-    status.textContent = saved ? 'Зберігаємо…' : 'Завантажуємо налаштування…';
+    ui.text(status, saved ? 'saving' : 'preferences');
     try {
-      const { data, error } = await supabase.rpc(operation, params);
+      let modern = !saved || supportsInterval;
+      const call = () => {
+        if (!saved) return supabase.rpc(modern
+          ? 'sbuild_get_owner_digest_preferences_v2' : 'sbuild_get_owner_digest_preference');
+        const local = enabled.checked ? hour.valueAsNumber : null;
+        return modern ? supabase.rpc('sbuild_set_owner_digest_preferences_v2', {
+          p_local_hour: local, p_interval_days: Number(interval.value),
+        }) : supabase.rpc('sbuild_set_owner_digest_preference', { p_local_hour: local });
+      };
+      let { data, error } = await call();
       if (request !== revision) return;
+      if (!saved && error?.code === 'PGRST202') {
+        modern = false;
+        ({ data, error } = await call());
+        if (request !== revision) return;
+      }
       if (error) throw error;
       const [preference] = data ?? [];
       if (!preference) throw new Error('Missing preference');
+      const days = Number(preference.interval_days);
+      if (modern && ![1, 2, 3].includes(days)) throw new Error('Invalid digest interval');
+      supportsInterval = modern;
+      interval.value = modern ? String(days) : '1';
       chatReady = preference.chat_ready === true;
       if (chatReady) clearCode();
       links.hidden = false;
       enabled.checked = preference.local_hour != null;
       hour.value = preference.local_hour ?? 9;
       form.hidden = false;
-      status.textContent = chatReady
-        ? (saved ? 'Налаштування збережено.' : '')
-        : 'Для сповіщень підтвердьте особистий чат Telegram.';
+      if (!chatReady) ui.text(status, 'connect');
+      else if (saved) ui.text(status, 'saved');
+      else ui.clear(status);
     } catch (error) {
       if (request !== revision) return;
-      status.textContent = error.code === 'PGRST202'
-        ? 'Налаштування стануть доступними після оновлення сервера.'
-        : 'Не вдалося оновити налаштування. Спробуйте ще раз.';
+      ui.text(status, error.code === 'PGRST202' ? 'settingsUpgrade' : 'settingsError');
     } finally {
       if (request === revision) {
         busy = false;
@@ -162,7 +185,7 @@ function mountDigestPreferences(supabase) {
     busy = true;
     clearCode();
     syncControls();
-    status.textContent = 'Оновлюємо прив’язку…';
+    ui.text(status, 'linking');
     try {
       const { data, error } = await supabase.rpc(attach
         ? 'sbuild_begin_owner_telegram_link' : 'sbuild_disconnect_owner_telegram', {});
@@ -175,15 +198,15 @@ function mountDigestPreferences(supabase) {
         code.textContent = `/start ${parameter}`;
         botLink.href = `https://t.me/SBuildControlBot?start=${parameter}`;
         instructions.hidden = false;
-        status.textContent = 'Код прив’язки створено.';
+        ui.text(status, 'created');
       } else {
         if (data !== true) throw new Error('Disconnect not confirmed');
         chatReady = false;
         form.reset();
-        status.textContent = 'Telegram від’єднано.';
+        ui.text(status, 'disconnected');
       }
     } catch {
-      if (request === revision) status.textContent = 'Не вдалося оновити прив’язку. Спробуйте ще раз.';
+      if (request === revision) ui.text(status, 'linkError');
     } finally {
       if (request === revision) {
         busy = false;
@@ -193,10 +216,10 @@ function mountDigestPreferences(supabase) {
   }
 
   settings.addEventListener('toggle', () => {
-    if (settings.open && !busy) update('sbuild_get_owner_digest_preference', {}, false);
+    if (settings.open && !busy) update();
   });
   checkLink.addEventListener('click', () => {
-    if (!busy) update('sbuild_get_owner_digest_preference', {}, false);
+    if (!busy) update();
   });
   beginLink.addEventListener('click', () => changeLink(true));
   disconnect.addEventListener('click', () => changeLink(false));
@@ -204,7 +227,7 @@ function mountDigestPreferences(supabase) {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (save.disabled || form.hidden) return;
-    update('sbuild_set_owner_digest_preference', { p_local_hour: enabled.checked ? hour.valueAsNumber : null }, true);
+    update(true);
   });
   return { reset };
 }

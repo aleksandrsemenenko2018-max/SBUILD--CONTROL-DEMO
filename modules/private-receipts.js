@@ -1,4 +1,5 @@
 import { httpsUrl, isStorageObjectPath } from './upload-safety.js';
+import { localizedUi } from './app-language.js';
 
 const extensionMime = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', pdf: 'application/pdf',
@@ -10,21 +11,34 @@ export function privateReceiptMime(path, projectId) {
   return Object.hasOwn(extensionMime, extension) ? extensionMime[extension] : null;
 }
 
+const knownExpenseTotal = total => (typeof total === 'number' ||
+  (typeof total === 'string' && /^-?\d+(?:\.\d+)?$/.test(total))) && Number.isFinite(Number(total));
+
 export async function ownerExpenseSummary(supabase, projectId, includeItems = true) {
   const { data, error } = await supabase.rpc(
     'sbuild_owner_expense_summary', { p_project_id: projectId, p_include_items: includeItems }, { get: true },
   );
-  if (error?.code !== 'PGRST202') return { data, error };
+  if (error?.code !== 'PGRST202') {
+    if (error) return { data, error };
+    const total = data?.total_amount;
+    return knownExpenseTotal(total) ? { data, error } : { data: null, error: new Error('Фактичні витрати не підтверджено.') };
+  }
 
   const [expenses, total] = await Promise.all([
     includeItems ? supabase.from('sbuild_expenses').select('description,amount,incurred_on,receipt_path')
       .eq('project_id', projectId).order('incurred_on', { ascending: false }).limit(50) : { data: [] },
     supabase.from('sbuild_project_expense_totals').select('amount').eq('project_id', projectId).maybeSingle(),
   ]);
-  return {
-    data: { items: expenses.data ?? [], total_amount: total.data?.amount ?? 0 },
-    error: expenses.error || total.error,
-  };
+  const readError = expenses.error || total.error;
+  if (readError) return { data: null, error: readError };
+  const items = expenses.data;
+  const knownEmptyTotal = total.data === null && Array.isArray(items) && !items.length;
+  const validTotal = total.data && typeof total.data === 'object' && !Array.isArray(total.data) &&
+    knownExpenseTotal(total.data.amount);
+  if (!Array.isArray(items) || (!knownEmptyTotal && !validTotal)) {
+    return { data: null, error: new Error('Фактичні витрати не підтверджено.') };
+  }
+  return { data: { items, total_amount: knownEmptyTotal ? 0 : total.data.amount }, error: null };
 }
 
 async function receiptFile(blob, path, mime) {
@@ -43,45 +57,50 @@ async function receiptFile(blob, path, mime) {
 
 export function appendReceiptActions(item, { supabase, path, projectId, hasAccess }) {
   if (!hasAccess()) return;
+  const ui = localizedUi(item.ownerDocument, 'privateReceipt');
   const external = httpsUrl(path);
   if (external) {
     const link = document.createElement('a');
     link.href = external;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.textContent = 'Зовнішнє посилання на чек';
+    ui.text(link, 'external');
     item.append(link);
     return;
   }
 
   const mime = privateReceiptMime(path, projectId);
   if (!mime) {
-    item.append(' · Файл чека недоступний');
+    const message = document.createElement('span');
+    ui.text(message, 'unavailable');
+    item.append(message);
     return;
   }
 
   const details = document.createElement('details');
   const heading = document.createElement('summary');
-  heading.textContent = 'Чек';
+  ui.text(heading, 'title');
   const hint = document.createElement('p');
-  hint.textContent = 'Копія може містити персональні дані. Перевірте, кому передаєте файл.';
+  ui.text(hint, 'hint');
   const consent = document.createElement('input');
   consent.type = 'checkbox';
   const label = document.createElement('label');
-  label.append(consent, ' Підтверджую підготовку копії');
+  const caption = document.createElement('span');
+  ui.text(caption, 'consent');
+  label.append(consent, ' ', caption);
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
 
-  function button(text) {
+  function button(key) {
     const element = document.createElement('button');
     element.type = 'button';
-    element.textContent = text;
+    ui.text(element, key);
     return element;
   }
 
-  const prepare = button('Підготувати копію');
-  const download = button('Завантажити копію');
-  const share = button('Поділитися копією');
+  const prepare = button('prepare');
+  const download = button('download');
+  const share = button('share');
   prepare.disabled = true;
   download.hidden = true;
   share.hidden = true;
@@ -96,7 +115,7 @@ export function appendReceiptActions(item, { supabase, path, projectId, hasAcces
     prepare.disabled = !consent.checked;
     download.hidden = true;
     share.hidden = true;
-    status.textContent = '';
+    ui.clear(status);
   }
 
   consent.addEventListener('change', reset);
@@ -111,7 +130,7 @@ export function appendReceiptActions(item, { supabase, path, projectId, hasAcces
     if (!active() || prepare.disabled) return;
     const current = ++revision;
     prepare.disabled = true;
-    status.textContent = 'Готуємо копію…';
+    ui.text(status, 'pending');
     try {
       const { data, error } = await supabase.storage.from('sbuild-receipts').download(path);
       if (error) throw error;
@@ -120,11 +139,11 @@ export function appendReceiptActions(item, { supabase, path, projectId, hasAcces
       prepared = file;
       download.hidden = false;
       share.hidden = !navigator.canShare?.({ files: [file] });
-      status.textContent = 'Копію підготовлено.';
+      ui.text(status, 'ready');
     } catch {
       if (!active() || current !== revision) return;
       prepare.disabled = false;
-      status.textContent = 'Не вдалося підготувати копію. Спробуйте ще раз.';
+      ui.text(status, 'prepareFailed');
     }
   });
 
@@ -144,7 +163,7 @@ export function appendReceiptActions(item, { supabase, path, projectId, hasAcces
     try {
       await navigator.share({ files: [prepared] });
     } catch (error) {
-      if (error.name !== 'AbortError' && active()) status.textContent = 'Не вдалося поділитися копією.';
+      if (error.name !== 'AbortError' && active()) ui.text(status, 'shareFailed');
     }
   });
 }

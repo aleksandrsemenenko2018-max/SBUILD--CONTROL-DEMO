@@ -13,8 +13,8 @@ function legacyQuery(client, { projectId, start, end, reportIds, finalOnly }, af
 }
 
 export async function readOwnerWorkReportRates(client, allowed, filters = {}) {
-  const { projectId, start, end, reportIds, finalOnly = true } = filters;
-  if (reportIds?.length === 0) return [];
+  const { projectId, start, end, reportIds, finalOnly = true, includeSource = false } = filters;
+  if (reportIds?.length === 0) return includeSource ? { rows:[], fromRpc:false } : [];
   const rows = [];
   let after = null;
   let legacy = false;
@@ -40,9 +40,10 @@ export async function readOwnerWorkReportRates(client, allowed, filters = {}) {
     if (legacy) result = await legacyQuery(client, options, after);
     requireAccess();
     if (result.error) throw result.error;
+    if (includeSource && !Array.isArray(result.data)) throw new Error('Не вдалося звірити ставки за звітами.');
     const page = result.data ?? [];
     rows.push(...page);
-    if (page.length < pageSize) return rows;
+    if (page.length < pageSize) return includeSource ? { rows, fromRpc:!legacy } : rows;
     const cursor = page.at(-1)?.id;
     if (!cursor || cursor === after) throw new Error('Не вдалося продовжити читання звітів.');
     after = cursor;

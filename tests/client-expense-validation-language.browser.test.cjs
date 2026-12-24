@@ -1,0 +1,38 @@
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const {launchBrowser,openPage,siteOrigin}=require('./browser-fixture.cjs');
+test('expense evidence validation repaints without another RPC and does not overwrite the next status',async t=>{
+  const browser=await launchBrowser();t.after(()=>browser.close());
+  const {page}=await openPage(browser,()=>undefined);
+  await page.route(siteOrigin+'/expense-evidence-fixture.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><div id="host"></div>'}));
+  await page.goto(siteOrigin+'/expense-evidence-fixture.html');
+  const result=await page.evaluate(async()=>{
+    const {mountAppLanguage}=await import('/modules/app-language.js');
+    const {mountClientReportExpenseEvidence}=await import('/modules/client-report-expense-evidence.js');
+    const lang=mountAppLanguage({document,storage:null});
+    const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+    const scope={actor:id(1),projectId:id(2),start:'2026-12-01',end:'2026-12-07',reportId:id(3)};
+    const data={...scope,status:'available',expenses:[{expenseId:id(4),actualCents:'9000',description:'QA',incurredOn:'2026-12-03',hasReceipt:false,sourceVersion:'version'}],charges:[{chargeId:id(5),chargeCents:'12000',description:'QA'}],approved:[]};
+    const calls=[];
+    let finish;
+    const sb={rpc(name,params){calls.push(name);if(name.endsWith('_context'))return Promise.resolve({data});return new Promise(resolve=>{finish=resolve;});}};
+    const host=document.querySelector('#host');
+    const panel=mountClientReportExpenseEvidence({sb,host,getScope:()=>scope,operationId:()=>id(6)});
+    panel.show(scope);
+    host.querySelector('button').click();
+    await new Promise(r=>setTimeout(r,0));
+    const form=host.querySelector('form'),status=host.querySelector('[role=status]'),reason=form.querySelector('textarea');
+    reason.value='QA';form.requestSubmit();
+    const uk=status.textContent;lang.setLanguage('en');const en=status.textContent;
+    const unchanged=reason.value, count=calls.length;
+    const sels=form.querySelectorAll('select');sels[0].value=id(4);sels[1].value=id(5);sels[2].value='UAH';form.querySelector('input').checked=true;
+    form.requestSubmit();const pending=status.textContent;lang.setLanguage('ru');const after=status.textContent;
+    finish({data:id(6)});await new Promise(r=>setTimeout(r,0));
+    return {uk,en,unchanged,count,pending,after,calls};
+  });
+  assert.match(result.uk,/Оберіть обидва/);
+  assert.equal(result.en,'Select both records and the actual currency, then confirm. Give a reason if the expense has no receipt.');
+  assert.equal(result.unchanged,'QA');assert.equal(result.count,1);
+  assert.equal(result.pending,result.after);
+  assert.deepEqual(result.calls,['sbuild_client_report_expense_evidence_context','sbuild_confirm_client_report_expense_evidence','sbuild_client_report_expense_evidence_context']);
+});

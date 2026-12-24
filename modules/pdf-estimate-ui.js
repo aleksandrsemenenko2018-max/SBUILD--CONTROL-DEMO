@@ -1,16 +1,42 @@
-import { buildReviewedEstimate, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
+import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
+import { mountEstimateImportPanel } from './estimate-import-panel.js';
+import { buildReviewedEstimate, describeEstimateCandidateSource, describeEstimateReference, estimateCandidates, estimateCsv, estimateMaterialRequirement, estimateRows, positionedRows } from './pdf-estimate.js';
+import { buildEstimatePresentation, renderEstimatePresentation } from './estimate-presentation.js';
 import { downloadSpreadsheet, spreadsheetBlob } from './spreadsheet.js';
 import { maxEstimateCsvBytes, readEstimateCsv } from './estimate-csv-import.js';
 import { readEstimateXlsx } from './estimate-xlsx-import.js';
 import { estimateMaterialDraft, stageMaterialRequestDraft } from './material-request-draft.js';
 
-const endpoint = 'https://esm.sh/pdfjs-dist@4.10.38/legacy/build/';
+import { loadPdfJs } from './local-pdfjs.js';
 const pdfInput = document.getElementById('pdf');
 const analyse = document.getElementById('analysePdf');
 const csvInput = document.getElementById('estimateCsvFile');
 const csvImport = document.getElementById('readEstimateCsv');
 const output = document.getElementById('pdfEstimateRows');
 const status = document.getElementById('pdfEstimateStatus');
+for (const control of [csvInput,csvImport]) control.setAttribute('aria-describedby',status.id);
+function setImportBusy(busy) {
+  csvImport.setAttribute('aria-disabled',String(busy));
+}
+function focusImportFileForCorrection() {
+  if (document.activeElement===csvImport) csvInput.focus();
+}
+const statusUi = () => localizedUi(status.ownerDocument,'estimateAnalysis');
+function showUnappliedPdfStatus(key) {
+  if (!rows.length) statusUi().text(status,key);
+  else statusUi().text(status,'pdfPreviousRows', translate => ({message:translate('estimateAnalysis.'+key)}));
+}
+const readError = (key, issueRows) => Object.assign(new Error(key), { estimateAnalysisKey:key, issueRows });
+const readErrorKeys = new Set(['pdfFormat','pdfPageLimit','pdfItemLimit']);
+const importReadErrorKeys = new Set(['importCsvColumns','importXlsxColumns','importNoUsableRows']);
+function showEstimateImportError(error) {
+  if (error?.estimateAnalysisKey==='importNoUsableRows'&&error.issueRows?.length) {
+    statusUi().text(status,'importNoUsableRowsWithIssues',{
+      count:error.issueRows.length,message:error.issueRows.slice(0, 12).join(', '),
+    });
+  } else if (importReadErrorKeys.has(error?.estimateAnalysisKey)) statusUi().text(status,error.estimateAnalysisKey);
+  else statusUi().plain(status,error.message);
+}
 const references = document.getElementById('pdfEstimateReferences');
 const rows = [];
 const materialForm = document.getElementById('pdfEstimateMaterialForm');
@@ -20,6 +46,8 @@ const openProcurement = document.getElementById('pdfEstimateProcurementDraft');
 let selection = 0;
 let csvVersion = 0;
 let sourceReferences = [];
+let storedPdf = null;
+let activePdfRead = null;
 
 function field(type, value, label, update) {
   const input = document.createElement('input');
@@ -39,8 +67,9 @@ function field(type, value, label, update) {
 function updateEstimateChoices() {
   const prior = materialWork.value;
   const priorProcurement = procurement.value;
-  procurement.replaceChildren(new Option('Оберіть погоджений матеріал', ''));
-  materialWork.replaceChildren(new Option('Оберіть погоджену роботу', ''));
+  const ui = localizedUi(document, 'estimateEditor');
+  procurement.replaceChildren(ui.option('chooseApprovedMaterial'));
+  materialWork.replaceChildren(ui.option('chooseApprovedWork'));
   for (const [index, row] of rows.entries()) {
     if (row.approved && row.kind === 'work') {
       materialWork.append(new Option(row.label + ' · ' + row.quantity + ' ' + row.unit, String(index)));
@@ -66,9 +95,9 @@ materialForm.addEventListener('submit', event => {
     const { work, ...data } = Object.fromEntries(new FormData(materialForm));
     rows.push(estimateMaterialRequirement(work === '' ? null : rows[Number(work)], data));
     drawRows();
-    status.textContent = 'Розрахунок матеріалу додано. Перевірте та погодьте позицію.';
+    statusUi().text(status,'materialAdded');
   } catch (error) {
-    status.textContent = error.message;
+    statusUi().plain(status,error.message);
   }
 });
 
@@ -78,14 +107,16 @@ function drawRows() {
     const item = document.createElement('tr');
     const addField = (key, label, type) => {
       const cell = item.insertCell();
-      cell.append(field(type, row[key], label + ' · ' + (index + 1), value => {
+      const control = field(type, row[key], label + ' · ' + (index + 1), value => {
         row[key] = value;
         if (['label', 'quantity', 'unit'].includes(key) && row.approved) {
           row.approved = false;
           item.querySelector('input[type="checkbox"]').checked = false;
         }
         if (['approved', 'label', 'quantity', 'unit'].includes(key)) updateEstimateChoices();
-      }));
+      });
+      getAppLanguage(document)?.setLabel(control, 'estimateEditor.' + key, { count:index + 1 });
+      cell.append(control);
     };
     for (const [key, label, type] of [
       ['approved', 'Погодити позицію', 'checkbox'], ['label', 'Назва', 'text'],
@@ -95,9 +126,13 @@ function drawRows() {
     const approval = item.querySelector('input[type="checkbox"]');
     const kind = document.createElement('select');
     kind.setAttribute('aria-label', 'Тип · ' + (index + 1));
-    kind.add(new Option('Оберіть тип', ''));
-    kind.add(new Option('Робота', 'work'));
-    kind.add(new Option('Матеріал', 'material'));
+    const language = getAppLanguage(document);
+    language?.setLabel(kind, 'estimateEditor.kind', { count:index + 1 });
+    for (const [name,value,key] of [['Оберіть тип','','chooseKind'],['Робота','work','work'],['Матеріал','material','material']]) {
+      const option = new Option(name,value);
+      language?.setText(option, 'estimateEditor.'+key);
+      kind.add(option);
+    }
     kind.value = row.kind;
     approval.disabled = !kind.value;
     kind.onchange = () => {
@@ -108,7 +143,10 @@ function drawRows() {
       updateEstimateChoices();
     };
     item.insertCell().append(kind);
-    item.insertCell().textContent = row.page ? 'С. ' + row.page + ' · ' + row.source + (row.calculation ? ' · Колонки: ' + row.calculation : '') : row.source || 'Введено вручну';
+    item.insertCell().textContent = describeEstimateCandidateSource(row);
+    const room = item.insertCell();
+    room.textContent = row.roomLabel || '—';
+    if (row.roomSource) room.title = row.roomSource;
     output.append(item);
   }
   updateEstimateChoices();
@@ -117,35 +155,52 @@ function drawRows() {
 export function resetPdfEstimate() {
   csvVersion++;
   csvInput.value = '';
-  csvImport.disabled = false;
+  setImportBusy(false);
   pdfInput.value = '';
+  rows.length = 0;
+  materialForm.reset();
+  drawRows();
   pdfInput.dispatchEvent(new Event('change'));
 }
 
+export function getSelectedPdf() {
+  return storedPdf ?? pdfInput.files[0];
+}
+
+export function setStoredPdf(file) {
+  resetPdfEstimate();
+  storedPdf = file;
+}
+
 pdfInput.addEventListener('change', () => {
+  storedPdf = null;
   selection++;
-  rows.length = 0;
+  const previous = activePdfRead;
+  activePdfRead = null;
+  if (previous) void disposePdfRead(previous);
+  analyse.disabled = false;
   sourceReferences = [];
-  materialForm.reset();
-  drawRows();
   references.replaceChildren();
-  status.textContent = '';
+  if (rows.length && pdfInput.files[0]) showUnappliedPdfStatus('pdfSelected');
+  else statusUi().clear(status);
 });
 
 csvInput.addEventListener('change', () => {
   csvVersion++;
-  csvImport.disabled = false;
+  setImportBusy(false);
 });
 
 csvImport.addEventListener('click', async () => {
+  if (csvImport.getAttribute('aria-disabled')==='true') return;
   const file = csvInput.files[0];
   if (!file || file.size > maxEstimateCsvBytes) {
-    status.textContent = 'Оберіть CSV або XLSX до 2 МБ.';
+    statusUi().text(status,'importSize');
+    focusImportFileForCorrection();
     return;
   }
   const current = ++csvVersion;
   const priorSelection = selection;
-  csvImport.disabled = true;
+  setImportBusy(true);
   try {
     const bytes = await file.arrayBuffer();
     if (current !== csvVersion || priorSelection !== selection) return;
@@ -159,66 +214,94 @@ csvImport.addEventListener('click', async () => {
       imported = readEstimateCsv(text);
     } else throw new Error('Підтримуються файли CSV та XLSX.');
     if (current !== csvVersion || priorSelection !== selection) return;
-    if (!imported.rows.length) throw new Error('У файлі немає придатних позицій.');
-    if (rows.length && !window.confirm('Замінити відкритий кошторис імпортованими рядками?')) return;
+    if (!imported.rows.length) throw readError('importNoUsableRows', imported.issues);
+    if (rows.length && !window.confirm(statusUi().translate('replaceImport'))) return;
 
     resetPdfEstimate();
     rows.push(...imported.rows);
     drawRows();
-    const skipped = imported.issues.length
-      ? ' Пропущено записів: ' + imported.issues.length + ' (№ ' + imported.issues.slice(0, 12).join(', ') + ').' : '';
-    status.textContent = 'Імпортовано позицій: ' + imported.rows.length + '. Перевірте типи, обсяги й погодження.' + skipped;
+    statusUi().text(status,'imported',translate=>({
+      count:imported.rows.length,
+      skipped:imported.issues.length ? ' '+translate('estimateAnalysis.importSkipped',{
+        count:imported.issues.length,message:imported.issues.slice(0, 12).join(', '),
+      }) : '',
+    }));
   } catch (error) {
-    if (current === csvVersion && priorSelection === selection) status.textContent = error.message;
+    if (current === csvVersion && priorSelection === selection) {
+      showEstimateImportError(error);
+      focusImportFileForCorrection();
+    }
   } finally {
-    if (current === csvVersion) csvImport.disabled = false;
+    if (current === csvVersion) setImportBusy(false);
   }
 });
 
+function disposePdfRead(read) {
+  if (!read.loading) return Promise.resolve();
+  if (!read.disposal) read.disposal = Promise.resolve().then(() => read.loading.destroy()).catch(() => {});
+  return read.disposal;
+}
+
 analyse.addEventListener('click', async () => {
-  const file = pdfInput.files[0];
+  const file = getSelectedPdf();
   if (!file || file.size > 20 * 1024 * 1024) {
-    status.textContent = 'Оберіть PDF до 20 МБ.';
+    showUnappliedPdfStatus('pdfSize');
     return;
   }
   const current = ++selection;
   analyse.disabled = true;
-  status.textContent = 'Читаємо текст PDF…';
-  let loading;
+  pdfInput.dispatchEvent(new Event('sbuild:pdf-reading'));
+  showUnappliedPdfStatus('readingPdf');
+  const read = {loading:null,disposal:null};
+  activePdfRead = read;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw new Error('Невірний формат PDF.');
-    const pdfjs = await import(endpoint + 'pdf.mjs');
-    pdfjs.GlobalWorkerOptions.workerSrc = endpoint + 'pdf.worker.mjs';
-    loading = pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true, useSystemFonts: false });
-    const document = await loading.promise;
-    if (document.numPages > 60) throw new Error('Для аналізу оберіть PDF до 60 сторінок.');
+    if (current !== selection) return;
+    if (new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') throw readError('pdfFormat');
+    const pdfjs = await loadPdfJs();
+    if (current !== selection) return;
+    read.loading = pdfjs.getDocument({ data: bytes, isEvalSupported: false, disableFontFace: true, useSystemFonts: false });
+    const document = await read.loading.promise;
+    if (current !== selection) return;
+    if (document.numPages > 60) throw readError('pdfPageLimit');
     const pages = [];
     let extractedItems = 0;
     for (let page = 1; page <= document.numPages && current === selection; page++) {
       const content = await (await document.getPage(page)).getTextContent();
       extractedItems += content.items.length;
-      if (extractedItems > 60000) throw new Error('Забагато текстових елементів. Розділіть PDF на частини.');
+      if (extractedItems > 60000) throw readError('pdfItemLimit');
       pages.push({ page, rows: positionedRows(content.items) });
     }
     if (current !== selection) return;
     const result = estimateCandidates(pages);
+    const noItems = pages.some(page => page.rows.length) ? 'pdfNoQuantities' : 'pdfNoText';
+    if (rows.length) {
+      if (!result.candidates.length) {
+        references.textContent = result.references.map(describeEstimateReference).join('\n');
+        showUnappliedPdfStatus(noItems);
+        return;
+      }
+      const language = getAppLanguage(status.ownerDocument)?.language ?? 'uk';
+      if (!window.confirm(translateAppText(language,'estimateAnalysis.replacePdf'))) {
+        showUnappliedPdfStatus('pdfDraftKept');
+        return;
+      }
+    }
+    materialForm.reset();
     rows.splice(0, rows.length, ...result.candidates.map(row => ({ ...row, approved: false, workerRate: '', customerRate: '' })));
     drawRows();
     sourceReferences = result.references;
     pdfInput.dispatchEvent(new Event('sbuild:pdf-read'));
-    references.textContent = result.references.map(row => 'С. ' + row.page + ' · ' + row.source).join('\n');
-    status.textContent = rows.length
-      ? 'Знайдено позицій: ' + rows.length + '. Перевірте джерела та позначте погоджені рядки.'
-      : pages.some(page => page.rows.length)
-        ? 'Однозначних обсягів не знайдено. Додайте підтверджені позиції вручну.'
-        : 'У PDF немає текстового шару. Підготуйте скан локально командою npm run ocr:pdf або введіть обсяги вручну.';
+    references.textContent = result.references.map(describeEstimateReference).join('\n');
+    const pagesWithoutText = pages.filter(page => !page.rows.length).map(page => page.page);
+    const notice = rows.length ? (pagesWithoutText.length ? 'pdfFoundPartial' : 'pdfFound') : noItems;
+    statusUi().text(status, notice, {count:rows.length,message:pagesWithoutText.join(', ')});
   } catch (error) {
-    if (current === selection) status.textContent = 'Не вдалося прочитати PDF. ' + error.message;
+    if (current === selection) showUnappliedPdfStatus(readErrorKeys.has(error?.estimateAnalysisKey) ? error.estimateAnalysisKey : 'pdfFailed');
   } finally {
-    try {
-      await loading?.destroy().catch(() => {});
-    } finally {
+    await disposePdfRead(read);
+    if (activePdfRead === read) {
+      activePdfRead = null;
       analyse.disabled = false;
     }
   }
@@ -240,29 +323,44 @@ for (const [id, audience] of [['exportPdfWorkerEstimate', 'worker'], ['exportPdf
       download.download = 'sbuild-estimate-' + audience + '.csv';
       download.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      status.textContent = 'Експортовано погоджених позицій: ' + estimate.length;
+      statusUi().text(status,'exported',{count:estimate.length});
     } catch (error) {
-      status.textContent = error.message;
+      statusUi().plain(status,error.message);
     }
   });
 }
 
+function estimateWorkbookWidths(header) {
+  const widths = new Map([
+    ['Позиція',48], ['Одиниця',12], ['Обсяг',12], ['Розцінка',14], ['Сума',14],
+    ['Сторінка',12], ['Підстава обсягу',38], ['Тип',14], ['Приміщення з PDF',26],
+  ]);
+  return header.map(name=>widths.get(name)??14);
+}
 for (const [id, audience] of [['exportPdfWorkerXlsx', 'worker'], ['exportPdfCustomerXlsx', 'customer']]) {
   const button = document.getElementById(id);
+  let exporting = false;
   button.addEventListener('click', async () => {
+    if (exporting || button.disabled) return;
+    exporting = true;
     const selected = selection;
-    button.disabled = true;
+    const preserveFocus = document.activeElement === button;
+    if (preserveFocus) button.setAttribute('aria-disabled','true');
+    else button.disabled = true;
     try {
       const estimate = buildReviewedEstimate(rows, audience);
       if (!estimate.length) throw new Error('Позначте погоджені позиції.');
-      const file = await spreadsheetBlob(estimateRows(estimate));
+      const workbookRows = estimateRows(estimate);
+      const file = await spreadsheetBlob(workbookRows, [], { columnWidths: estimateWorkbookWidths(workbookRows[0]) });
       if (selected !== selection) return;
       downloadSpreadsheet(file, 'sbuild-estimate-' + audience);
-      status.textContent = 'Експортовано погоджених позицій: ' + estimate.length;
+      statusUi().text(status,'exported',{count:estimate.length});
     } catch (error) {
-      if (selected === selection) status.textContent = error.message;
+      if (selected === selection) statusUi().plain(status,error.message);
     } finally {
-      button.disabled = false;
+      exporting = false;
+      if (preserveFocus) button.removeAttribute('aria-disabled');
+      else button.disabled = false;
     }
   });
 }
@@ -272,32 +370,47 @@ for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCu
     try {
       const estimate = buildReviewedEstimate(rows, audience);
       if (!estimate.length) throw new Error('Позначте погоджені позиції.');
+      const locale = audience === 'customer' ? getAppLanguage(output.ownerDocument)?.language ?? 'uk' : 'uk';
+      const presentation = audience === 'customer' ? buildEstimatePresentation(estimate, locale) : null;
       const preview = window.open('', '_blank');
       if (!preview) throw new Error('Дозвольте відкрити вікно попереднього перегляду.');
       preview.opener = null;
       const doc = preview.document;
-      doc.documentElement.lang = 'uk';
+      doc.documentElement.lang = locale;
       doc.title = audience === 'worker' ? 'Кошторис виконавця' : 'Кошторис замовника';
       const style = doc.createElement('style');
       style.textContent = 'body{font:14px system-ui;padding:1rem}table{border-collapse:collapse;width:100%}td,th{border:1px solid #777;padding:.4rem;text-align:left}tr{break-inside:avoid}@media print{button{display:none}}';
+      if (audience === 'customer') style.textContent += 'h2{break-after:avoid}td{overflow-wrap:anywhere}th{white-space:normal;overflow-wrap:normal;word-break:normal}@media print{thead{display:table-header-group;break-inside:avoid;page-break-inside:avoid}th{font-size:12px;padding:.25rem}table:has(tbody[data-estimate-print-section-tail]),table[data-estimate-print-evidence]{table-layout:fixed}table:has(tbody[data-estimate-print-section-tail]) th:nth-child(1){width:6%}table:has(tbody[data-estimate-print-section-tail]) th:nth-child(2){width:43%}table:has(tbody[data-estimate-print-section-tail]) th:nth-child(4){width:12%}table[data-estimate-print-evidence] th:first-child{width:27%}table[data-estimate-print-evidence] th:nth-child(6){width:10%}table[data-estimate-print-evidence] th:nth-child(7){width:17%}tbody[data-estimate-print-section-tail]{break-inside:avoid;page-break-inside:avoid}}';
       doc.head.append(style);
       const title = doc.createElement('h1');
       title.textContent = doc.title;
       const print = doc.createElement('button');
-      print.textContent = 'Друкувати / зберегти PDF';
+      const commandLocale = getAppLanguage(output.ownerDocument)?.language ?? 'uk';
+      print.lang = commandLocale;
+      print.textContent = translateAppText(commandLocale, 'estimateEditor.printCommand');
       print.onclick = () => preview.print();
       const table = doc.createElement('table');
+      const customerHead = presentation ? table.createTHead() : null;
+      const customerBody = presentation ? table.createTBody() : null;
       for (const [rowIndex, values] of estimateRows(estimate).entries()) {
-        const row = table.insertRow();
+        const row = (rowIndex ? customerBody ?? table : customerHead ?? table).insertRow();
         for (const value of values) {
           const cell = doc.createElement(rowIndex ? 'td' : 'th');
+          if (customerHead && !rowIndex) cell.scope = 'col';
           cell.textContent = value ?? '';
           row.append(cell);
         }
       }
-      doc.body.append(title, print, table);
+      doc.body.append(title, print);
+      if (audience === 'customer') {
+        const evidence = doc.createElement('h2');
+        evidence.textContent = presentation.evidence;
+        table.setAttribute('data-estimate-print-evidence','');
+        doc.body.append(renderEstimatePresentation(doc,presentation),evidence);
+      }
+      doc.body.append(table);
     } catch (error) {
-      status.textContent = error.message;
+      statusUi().plain(status,error.message);
     }
   });
 }
@@ -307,6 +420,7 @@ export function mountPlanClassification(invoke) {
   const form = panel.querySelector('form');
   const lineList = panel.querySelector('[data-classification-lines]');
   const result = panel.querySelector('[role="status"]');
+  const ui = () => localizedUi(panel.ownerDocument, 'estimateClassifier');
   const project = form.elements.project;
   const submit = form.querySelector('button');
   let version = 0;
@@ -314,7 +428,7 @@ export function mountPlanClassification(invoke) {
   function clear() {
     version++;
     lineList.replaceChildren();
-    result.textContent = '';
+    ui().clear(result);
     form.elements.consent.checked = false;
     submit.disabled = true;
   }
@@ -335,17 +449,21 @@ export function mountPlanClassification(invoke) {
       box.dataset.page = page;
       box.value = source;
       const label = document.createElement('label');
-      label.append(box, ' С. ' + page + ' · ' + source);
+      const caption = document.createElement('span');
+      ui().text(caption,'source',{page,message:source});
+      label.append(box,caption);
       lineList.append(label);
     }
     submit.disabled = !seen.size;
   }
 
   pdfInput.addEventListener('change', clear);
+  pdfInput.addEventListener('sbuild:pdf-reading', clear);
   pdfInput.addEventListener('sbuild:pdf-read', fillLines);
   project.addEventListener('change', () => {
     version++;
-    result.textContent = '';
+    form.elements.consent.checked = false;
+    ui().clear(result);
     submit.disabled = !lineList.childElementCount;
   });
   form.addEventListener('submit', async event => {
@@ -354,27 +472,25 @@ export function mountPlanClassification(invoke) {
     const lines = [...lineList.querySelectorAll('input:checked')]
       .map(input => ({ page: Number(input.dataset.page), text: input.value }));
     if (!projectId || !lines.length || !form.elements.consent.checked) {
-      result.textContent = 'Оберіть об’єкт, позначте рядки та підтвердьте передачу.';
+      ui().text(result,'missingSelection');
       return;
     }
     const current = ++version;
     submit.disabled = true;
-    result.textContent = 'Класифікуємо вибрані рядки…';
+    ui().text(result,'pending');
     try {
       const { data, error } = await invoke({ projectId, lines });
-      if (current !== version) return;
-      if (error || !Array.isArray(data?.items)) throw new Error('Серверна класифікація недоступна.');
-      const labels = {
-        painting: 'фарбування', plaster: 'штукатурення', electrical: 'електрика', plumbing: 'сантехніка',
-        concrete: 'бетонні роботи', roofing: 'покрівля', flooring: 'підлоги', masonry: 'мурування',
-        material: 'матеріал', other: 'інше'
-      };
-      const classified = data.items.filter(item => Object.hasOwn(labels, item?.category) &&
+      if (current !== version || project.value !== projectId) return;
+      if (error || !Array.isArray(data?.items)) throw new Error();
+      const categories = new Set(['painting','plaster','electrical','plumbing','concrete','roofing','flooring','masonry','material','other']);
+      const classified = data.items.filter(item => categories.has(item?.category) &&
         lines.some(line => line.page === item.page && line.text === item.text));
-      result.textContent = classified.map(item => 'С. ' + item.page + ' · ' + labels[item.category] + ' · ' + item.text).join('\n')
-        || 'Класифікацію для вибраних рядків не отримано.';
-    } catch (error) {
-      if (current === version) result.textContent = error.message;
+      if (!classified.length) ui().text(result,'empty');
+      else ui().text(result,'results',translate=>({message:classified.map(item=>
+        translate('estimateClassifier.resultLine',{page:item.page,message:item.text,
+          name:translate('estimateClassifier.'+item.category)})).join('\n')}));
+    } catch {
+      if (current === version) ui().text(result,'unavailable');
     } finally {
       if (current === version) submit.disabled = false;
     }
@@ -383,8 +499,28 @@ export function mountPlanClassification(invoke) {
   return function update(availableProjects) {
     const pending = project.value;
     panel.classList.toggle('hidden', !availableProjects.length);
-    project.replaceChildren(new Option('Оберіть об’єкт', ''), ...availableProjects.map(row => new Option(row.name, row.id)));
-    if (availableProjects.some(row => row.id === pending)) project.value = pending;
-    if (!availableProjects.length) clear();
+    const placeholder = new Option('Оберіть об’єкт', '');
+    ui().text(placeholder,'chooseProject');
+    project.replaceChildren(placeholder, ...availableProjects.map(row => new Option(row.name, row.id)));
+    const retainsSelected = availableProjects.some(row => row.id === pending);
+    if (retainsSelected) project.value = pending;
+    if (!availableProjects.length || (pending && !retainsSelected)) clear();
   };
+}
+
+export function mountProjectEstimateImports(db, getState) {
+  return mountEstimateImportPanel({
+    db, getState, panel: document.getElementById('estimateImportPanel'),
+    editor: {
+      rows: () => rows.map(row => row.page && row.basis?.description
+        ? { ...row, source: row.basis.description } : row),
+      clear: resetPdfEstimate,
+      replace(saved) {
+        resetPdfEstimate();
+        rows.push(...saved.map(row => ({ ...row, kind: row.kind ?? '', approved: false,
+          workerRate: '', customerRate: '' })));
+        drawRows();
+      },
+    },
+  });
 }

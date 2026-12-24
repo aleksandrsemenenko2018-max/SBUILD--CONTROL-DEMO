@@ -103,4 +103,26 @@ begin
 end
 $$;
 
+reset role;
+insert into public.sbuild_project_contacts (id,project_id,role,name) values
+ ('00000000-0000-4000-8000-000000000024','00000000-0000-4000-8000-000000000001','foreman','Synthetic foreman'),
+ ('00000000-0000-4000-8000-000000000025','00000000-0000-4000-8000-000000000001','director','Synthetic director');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000011',true);
+
+insert into public.sbuild_questions values
+ ('00000000-0000-4000-8000-000000000035','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000024','foreman','draft'),
+ ('00000000-0000-4000-8000-000000000036','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000025','director','draft');
+do $$
+begin
+  assert (select count(*) from public.sbuild_questions where recipient_role in ('foreman','director')) = 2;
+  begin
+    insert into public.sbuild_questions values
+      ('00000000-0000-4000-8000-000000000037','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000024','director','draft');
+    raise exception 'A foreman was accepted as a director';
+  exception when insufficient_privilege then null;
+  end;
+end
+$$;
+
 rollback;

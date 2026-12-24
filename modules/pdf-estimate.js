@@ -1,17 +1,38 @@
-import { readDrawingScheduleHeader, readDrawingScheduleRow } from './drawing-schedule.js';
+import { plainCellNumber } from './spreadsheet.js';
+import { isDrawingScheduleMeasure, readDrawingScheduleHeader, readDrawingScheduleRow } from './drawing-schedule.js';
 
 const number = '[0-9]+(?:[.,][0-9]+)?';
-const unit = '(?:м²|м³|м2|м3|м|m²|m³|m2|m3|m|шт\\.?|pcs|кг|kg|т|t|л|l)';
+const unit = '(?:м\\.п\\.|м²|м³|м2|м3|м|m²|m³|m2|m3|m|шт\\.?|pcs|кг|kg|т|t|л|l)';
 const quantityRow = new RegExp('^(.+?)\\s+(?:[|;]\\s*)?(' + number + ')\\s*(' + unit + ')$', 'iu');
 const rectangleRow = new RegExp('^(.+?)\\s*[|;]\\s*(' + number + ')\\s*(м|m|см|cm|мм|mm)\\s*[×xх]\\s*(' + number + ')\\s*(м|m|см|cm|мм|mm)$', 'iu');
 const dimension = new RegExp('(?:^|\\s)' + number + '\\s*(?:мм|mm|см|cm|м|m)(?=\\s|$|[×xх])', 'iu');
 
 const decimal = value => Number(value.replace(',', '.'));
-const meters = (value, unit) => decimal(value) / ({ мм: 1000, mm: 1000, см: 100, cm: 100 }[unit.toLowerCase()] ?? 1);
+export function decimalIdentity(value) {
+  const [mantissa, exponent = '0'] = value.replace(',', '.').toLowerCase().split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const coefficient = (whole + fraction).replace(/^0+/u, '');
+  const significant = coefficient.replace(/0+$/u, '');
+  return significant + 'e' + (Number(exponent) - fraction.length + coefficient.length - significant.length);
+}
+
+function rectangleArea(first, firstUnit, second, secondUnit) {
+  // Combine the written decimal dimensions before converting to Number.
+  // Intermediate floating-point unit conversion can invent digits in the review row.
+  const scaled = (value, unit) => {
+    const [whole, fraction = ''] = value.split(/[.,]/u);
+    const unitScale = ({ мм: 3, mm: 3, см: 2, cm: 2 })[unit.toLowerCase()] ?? 0;
+    return { factor: BigInt(whole + fraction), scale: fraction.length + unitScale };
+  };
+  const left = scaled(first, firstUnit);
+  const right = scaled(second, secondUnit);
+  return Number((left.factor * right.factor) + 'e-' + (left.scale + right.scale));
+}
 const finitePositive = value => Number.isFinite(value) && value > 0;
+const maxPositionedRowGap = 48;
 
 const canonicalUnits = new Map([
-  ['m', 'м'], ['m²', 'м²'], ['m2', 'м²'], ['м2', 'м²'],
+  ['м.п.', 'м.п.'], ['m', 'м'], ['m²', 'м²'], ['m2', 'м²'], ['м2', 'м²'],
   ['m³', 'м³'], ['m3', 'м³'], ['м3', 'м³'],
   ['kg', 'кг'], ['t', 'т'], ['l', 'л'], ['pcs', 'шт.'], ['шт', 'шт.']
 ]);
@@ -35,11 +56,20 @@ function reviewedBasis(row, label, quantity, unit) {
 
 export function positionedRows(items) {
   const blocks = [];
+  const orientationReferences = [];
   for (const item of items) {
     const text = item.str?.trim();
     if (!text || !item.transform) continue;
-    const [, , , , x, y] = item.transform;
+    const [a, b, c, d, x, y] = item.transform;
     if (Number.isFinite(x) && Number.isFinite(y)) {
+      const upright = [a,b,c,d].every(Number.isFinite) && a > 0 && d > 0
+        && Math.abs(b) <= a * 0.02 && Math.abs(c) <= d * 0.02 && item.dir !== 'ttb';
+      // A vertical or rotated drawing dimension belongs to its own axis.
+      // Do not drop the evidence, but do not put it into a horizontal table cell.
+      if (!upright) {
+        orientationReferences.push({ y, source:text, orientationReference:true });
+        continue;
+      }
       const width = Number.isFinite(item.width) && item.width > 0 ? item.width : 0;
       blocks.push({ x, y, text, end: x + width });
     }
@@ -54,7 +84,7 @@ export function positionedRows(items) {
     }
     row.blocks.push(block);
   }
-  return rows.map(({ y, blocks }) => {
+  const positioned = rows.map(({ y, blocks }) => {
     blocks.sort((left, right) => left.x - right.x);
     const cells = [];
     let cell;
@@ -69,6 +99,7 @@ export function positionedRows(items) {
     }
     return { y, blocks, cells, source: cells.map(cell => cell.text).join(' | ') };
   });
+  return [...positioned,...orientationReferences].sort((left,right)=>right.y-left.y);
 }
 
 export function positionedLines(items) {
@@ -79,7 +110,7 @@ const exactUnit = new RegExp('^' + unit + '$', 'iu');
 const exactQuantity = new RegExp('^' + number + '$', 'u');
 const columnNames = {
   label: /^(назва|найменування|опис роботи|description|item|name)$/iu,
-  unit: /^(од|од вим|одиниця|одиниця виміру|unit|uom)$/iu,
+  unit: /^(од|од вим|одиниця|одиниця вим|одиниця виміру|unit|uom)$/iu,
   quantity: /^(обсяг|кількість|кільк|qty|quantity)$/iu
 };
 
@@ -100,16 +131,39 @@ function tableQuantity(columns, layout) {
   return exactQuantity.test(rawQuantity) && exactUnit.test(rawUnit) ? [null, label, rawQuantity, rawUnit] : null;
 }
 
-const aggregateLabel = /^(?:total|subtotal|grand total|sum|разом|усього|всього|підсумок|проміжний підсумок)\s*:?$/iu;
+const aggregateLabel = /^(?:total|subtotal|grand total|sum|разом|усього|всього|підсумок|проміжний підсумок|всего|итого)(?:\s+(?:робіт|матеріалів|работ|материалов|work|materials))?(?:\s*[:–—]\s*.*|\s+(?:за|по|for)\s+.+)?$/iu;
+const labelledQuantity = new RegExp('^(.+?)\\s*[|;]\\s*(' + number + ')\\s*(' + unit + ')$', 'iu');
+const trailingNumericToken = /(?:^|\s)\d[\d.,]*$/u;
+const qualifiedQuantity = new RegExp(
+  '(?:^|[\\s|;])(?:[+−–—±≈~\\-]\\s*|(?:приблизно|близько|мінус|минус|minus|довідково|справочно|reference only|примерно|приблизительно|около|до|від|не більше|about|approx\\.?|up to)\\s+|' +
+  number + '(?:\\s*(?:[−–—-]|…|[.]{3})\\s*|\\s+(?:to|or|або|или)\\s+))' + number + '\\s*' + unit + '$','iu');
 
-function spatialQuantity(row, layout) {
-  const cells = Array.from({ length: layout.count }, () => []);
+// OCR can emit either a Unicode operator or its ASCII equivalent, with no space.
+const comparisonQuantity = new RegExp(
+  '(?:[<>]=?\\s*|[≤≥]\\s*|(?:^|[\\s|;])(?:не менше|не менее|не более|at least|at most|no less than|no more than)\\s+)' +
+  number + '\\s*' + unit + '$', 'iu');
+
+// An explicit nonrectangular shape is not a rectangle even when two
+// measures are printed; they may be a base/height or bounding dimensions.
+const nonrectangularArea = /(?:^|[^\p{L}])(?:трикутн\p{L}*|треугольн\p{L}*|трапец\p{L}*|triangle|triangular|ellipse|еліпс(?:а|у)?|эллипс(?:а|у)?)(?!\p{L})/iu;
+
+const competingQuantities = new RegExp(
+  number + '\\s*' + unit + '\\s*/\\s*' + number + '\\s*' + unit + '$', 'iu');
+
+function positionedTableCells(row, layout) {
+  const cells = Array.from({ length: layout.spatialColumnCount }, () => []);
   for (const block of row.blocks) {
     const index = layout.boundaries.findIndex(boundary => block.x < boundary);
     if (index < 0 || block.end > layout.boundaries[index]) return null;
     cells[index].push(block);
   }
 
+  return cells;
+}
+
+function spatialQuantity(row, layout) {
+  const cells=positionedTableCells(row,layout);
+  if(!cells)return null;
   // Counts and unit symbols must land close to their own title. A price in an
   // otherwise empty row cannot shift into quantity merely by being next in order.
   for (const index of [layout.unit, layout.quantity]) {
@@ -121,15 +175,25 @@ function spatialQuantity(row, layout) {
   return tableQuantity(cells.map(items => items.map(item => item.text).join(' ')), layout);
 }
 
-function spatialLayout(row) {
-  if (row.cells.length < 3 || row.cells.length > 24) return null;
-  const header = estimateColumns(row.cells.map(cell => cell.text));
-  if (!header) return null;
+function withTablePositions(row, header) {
+  if (!header || row.cells.length < 3 || row.cells.length > 24) return null;
   const boundaries = row.cells.slice(1).map((cell, index) =>
     cell.x - Math.min(14, (cell.x - row.cells[index].end) / 2));
   boundaries.push(Infinity);
-  return { ...header, cells: row.cells, boundaries, y: row.y, source: row.source };
+  return { ...header, spatialColumnCount: row.cells.length, cells: row.cells, boundaries, y: row.y, source: row.source };
 }
+
+function spatialLayout(row) {
+  return withTablePositions(row, estimateColumns(row.cells.map(cell => cell.text)));
+}
+
+function explicitRoomHeading(line) {
+  const match = /^(?:приміщення|кімната|room):\s+([^|;]{1,120})$/iu.exec(line);
+  const name = match?.[1]?.trim();
+  return name && /\p{L}|[0-9]/u.test(name) ? name : null;
+}
+
+const roundedAreaNote = ' (площу округлено до 6 знаків після коми)';
 
 export function estimateCandidates(pages) {
   const candidates = [];
@@ -138,15 +202,28 @@ export function estimateCandidates(pages) {
     let layout = null;
     let coordinates = null;
     let drawing = null;
+    let room;
     for (const row of rows ?? lines.map(source => ({ source }))) {
       const { source } = row;
+      if (row.orientationReference) {
+        references.push({page,source,reason:'orientation'});
+        continue;
+      }
       const line = source.trim().replace(/\s+/g, ' ');
+      const roomLabel = explicitRoomHeading(line);
+      if (roomLabel) {
+        room = { roomLabel, roomSource: source };
+        layout = coordinates = drawing = null;
+        continue;
+      }
       const columns = line.split(/\s*[|;]\s*/);
       const drawingHeader = columns.length >= 4 ? readDrawingScheduleHeader(columns) : null;
       if (drawingHeader) {
-        drawing = drawingHeader;
+        // An ambiguous new schedule is a boundary, not a row in the previous schedule.
+        drawing = drawingHeader.ambiguous ? null : row.blocks ? withTablePositions(row, drawingHeader) : drawingHeader;
         layout = null;
         coordinates = null;
+        if (!drawing) references.push({ page, source, reason: 'geometry' });
         continue;
       }
       const spatialHeader = row.blocks ? spatialLayout(row) : null;
@@ -157,43 +234,86 @@ export function estimateCandidates(pages) {
         drawing = null;
         continue;
       }
-      if (coordinates && coordinates.y - row.y > 48) coordinates = null;
-      if (drawing && columns.length === drawing.totalColumns) {
-        const value = readDrawingScheduleRow(columns, drawing);
-        if (value) {
-          const { operands, ...result } = value;
-          const basis = sourceBasis(result.label, result.quantity, result.unit, 'Розрахунок за розмірами PDF: ' + operands);
-          candidates.push({ page, source, kind: 'work', ...result, basis });
-        } else references.push({ page, source });
+      if (coordinates && coordinates.y - row.y > maxPositionedRowGap) coordinates = null;
+      if (drawing?.boundaries && drawing.y - row.y > maxPositionedRowGap) drawing = null;
+      if (drawing) {
+        // Resolve by the physical columns, not by the number of nonempty cells:
+        // a rectangle needs no height, and a price must never shift into a missing dimension.
+        const cells = drawing.boundaries && row.blocks ? positionedTableCells(row, drawing) : null;
+        const drawingColumns = drawing.boundaries
+          ? cells?.map(parts => parts.map(part => part.text).join(' ')) : columns;
+        const evidence = drawing.header + ' · ' + source;
+        const value = drawingColumns && readDrawingScheduleRow(drawingColumns, drawing);
+        if (value && !aggregateLabel.test(value.label)) {
+          // Only a complete, accepted geometry row can extend the schedule.
+          // A missing operand or subtotal must not bridge to an unbound block.
+          if (drawing.boundaries) drawing.y = row.y;
+          const { operands, roundedArea, ...result } = value;
+          const basis = sourceBasis(result.label, result.quantity, result.unit, 'Розрахунок за розмірами PDF: ' + operands + (roundedArea ? roundedAreaNote : ''));
+          candidates.push({ page, source: evidence, kind: 'work', ...result, basis, ...room });
+        } else references.push({ page, source: evidence, reason:value ? 'total' : 'geometry' });
         continue;
       }
 
+      if (!coordinates && !layout && columns.length >= 4 && columns.slice(1).some(isDrawingScheduleMeasure)) {
+        references.push({ page, source, reason: 'geometry' });
+        continue;
+      }
       const tableMatch = coordinates ? spatialQuantity(row, coordinates) : tableQuantity(columns, layout);
-      const match = tableMatch ??
-        (coordinates || (layout && columns.length === layout.count) ? null : quantityRow.exec(line.replace(/\s*\|\s*/g, ' ')));
+      const freeMatch = coordinates || (layout && columns.length === layout.count)
+        ? null : labelledQuantity.exec(line) ?? quantityRow.exec(line.replace(/\s*\|\s*/g, ' '));
+      // A naked amount like "1 200 м²" must not silently become 200 м².
+      // A real product ID may end in digits, but then a delimiter or declared
+      // quantity column is needed to keep its amount unambiguous.
+      const ambiguousNumber = !!freeMatch && trailingNumericToken.test(freeMatch[1].trim()) &&
+        !labelledQuantity.test(line);
+      const qualified = !tableMatch && (qualifiedQuantity.test(line) || comparisonQuantity.test(line) || competingQuantities.test(line));
+      const match = tableMatch ?? (ambiguousNumber || qualified ? null : freeMatch);
       const rect = coordinates ? null : rectangleRow.exec(line);
-      const rectangle = rect && /^(площа|area)(?=\s|:)/iu.test(rect[1]);
+      const nonrectangular = rect && nonrectangularArea.test(rect[1]);
+      const rectangle = rect && !nonrectangular && /^(площа|area)(?=\s|:)/iu.test(rect[1]);
       const label = (rectangle ? rect[1] : match?.[1])?.trim();
       const quantity = rectangle
-        ? meters(rect[2], rect[3]) * meters(rect[4], rect[5])
+        ? rectangleArea(rect[2], rect[3], rect[4], rect[5])
         : match ? decimal(match[2]) : null;
+      const inexactQuantity = Boolean(match && !rectangle &&
+        (!finitePositive(quantity) || decimalIdentity(match[2]) !== decimalIdentity(String(quantity))));
       const evidence = coordinates ? coordinates.source + ' · ' + source : source;
-      if (label && finitePositive(quantity) && /\p{L}/u.test(label) &&
-          (!tableMatch || !aggregateLabel.test(label)) && (rectangle || !dimension.test(label))) {
+      if (!inexactQuantity && label && finitePositive(quantity) && /\p{L}/u.test(label) &&
+          !aggregateLabel.test(label) && (rectangle || !dimension.test(label))) {
         const candidateUnit = rectangle ? 'м²' : canonicalEstimateUnit(match[3]);
         const description = rectangle
           ? 'Розрахунок площі за розмірами PDF: ' + rect[2] + ' ' + rect[3] + ' × ' + rect[4] + ' ' + rect[5]
           : 'Обсяг у PDF: ' + match[2] + ' ' + match[3];
         const basis = sourceBasis(label, quantity, candidateUnit, description);
-        candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, basis,
+        candidates.push({ page, source: evidence, label, quantity, unit: candidateUnit, basis, ...room,
           kind: /^(матеріал|material)\s*:/iu.test(label) ? 'material' : 'work' });
-      } else if (coordinates || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
-        references.push({ page, source: evidence });
+      } else if (coordinates || ambiguousNumber || qualified || inexactQuantity || (label && aggregateLabel.test(label)) || dimension.test(line) || /(?:[×xх]\s*\d|(?:специфікація|specification|поз\.))/iu.test(line)) {
+        const reason = ambiguousNumber || qualified || inexactQuantity ? 'number' : label && aggregateLabel.test(label) ? 'total' : nonrectangular ? 'geometry' : null;
+        references.push({ page, source: evidence, ...(reason ? {reason} : {}) });
       }
       if (coordinates) coordinates.y = row.y;
     }
   }
   return { candidates, references };
+}
+
+const referenceReason=Object.freeze({
+  orientation:'Позначка повернута відносно таблиці',
+  total:'Підсумок, а не окрема робота',
+  geometry:'Не підтверджено потрібні розміри чи одиниці',
+  number:'Запис обсягу неоднозначний',
+});
+
+export function describeEstimateReference({page,source,reason}) {
+  return 'С. ' + page + ' · ' + (Object.hasOwn(referenceReason,reason) ? referenceReason[reason] + ' · ' : '') + source;
+}
+
+export function describeEstimateCandidateSource(row) {
+  if (!row.page) return row.source || 'Введено вручну';
+  const previewNote = row.basis?.description?.endsWith(roundedAreaNote) &&
+    !row.source?.endsWith(roundedAreaNote) ? ' · ' + roundedAreaNote.trim().slice(1,-1) : '';
+  return 'С. ' + row.page + ' · ' + row.source + (row.calculation ? ' · Колонки: ' + row.calculation : '') + previewNote;
 }
 
 export function buildReviewedEstimate(candidates, audience) {
@@ -211,13 +331,14 @@ export function buildReviewedEstimate(candidates, audience) {
     const amount = rate === null ? null : Math.round(quantity * rate * 100) / 100;
     if (amount !== null && !Number.isFinite(amount)) throw new Error('Сума поза допустимим діапазоном.');
     return { label, unit, quantity, rate, amount, page: row.page, kind: row.kind,
-      basis: reviewedBasis(row, label, quantity, unit) };
+      basis: reviewedBasis(row, label, quantity, unit),
+      ...(row.roomLabel ? { roomLabel: row.roomLabel, roomSource: row.roomSource } : {}) };
   });
 }
 
 export function estimateCsv(rows) {
   const cell = value => {
-    const raw = value == null ? '' : String(value);
+    const raw = value == null ? '' : typeof value === 'number' && Number.isFinite(value) ? plainCellNumber(value) : String(value);
     const text = typeof value === 'string' && /^[\s\uFEFF]*[=+\-@\t\r\n]/u.test(raw) ? "'" + raw : raw;
     return '"' + text.replaceAll('"', '""') + '"';
   };
@@ -226,7 +347,17 @@ export function estimateCsv(rows) {
 
 export function estimateRows(rows) {
   const header = ['Позиція', 'Одиниця', 'Обсяг', 'Розцінка', 'Сума', 'Сторінка', 'Підстава обсягу', 'Тип'];
-  return [header, ...rows.map(row => [row.label, row.unit, row.quantity, row.rate, row.amount, row.page, row.basis, row.kind === "material" ? "Матеріал" : "Робота"])];
+  const separateRooms = rows.some(row => row.roomLabel);
+  if (separateRooms) header.push('Приміщення з PDF');
+  const groups = new Map();
+  for (const row of rows) {
+    const room = row.roomLabel ?? '';
+    if (!groups.has(room)) groups.set(room, []);
+    groups.get(room).push(row);
+  }
+  const ordered = separateRooms ? [...groups.values()].flat() : rows;
+  return [header, ...ordered.map(row => [row.label, row.unit, row.quantity, row.rate, row.amount, row.page,
+    row.basis, row.kind === 'material' ? 'Матеріал' : 'Робота', ...(separateRooms ? [row.roomLabel ?? ''] : [])])];
 }
 
 export function estimateMaterialRequirement(work, input) {
@@ -246,6 +377,7 @@ export function estimateMaterialRequirement(work, input) {
     label: name, unit, quantity, kind: 'material', approved: false,
     page: Number.isSafeInteger(work.page) && work.page > 0 ? work.page : null, workerRate: '', customerRate: '',
     basis: sourceBasis(name, quantity, unit, 'Розрахунок потреби за погодженим обсягом роботи'),
+    ...(work.roomLabel ? { roomLabel: work.roomLabel, roomSource: work.roomSource } : {}),
     source: work.label + ' · ' + basis + ' ' + work.unit + ' × ' + rate + ' ' + unit + '/' + work.unit +
       (reserve ? ' · запас ' + reserve + ' %' : '')
   };

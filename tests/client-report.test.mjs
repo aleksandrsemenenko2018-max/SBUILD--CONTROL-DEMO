@@ -118,10 +118,10 @@ test('exports exact zonal and section subtotals without pricing unknown work', (
   ]);
   const rows = clientReportRows(report);
   assert.deepEqual(rows.filter(row => !row[4]).map(row => [row[3], row[5], row[9]]), [
+    ['', 'Разом матеріали', 12.34],
     ['A', 'Підсумок зони (позиції із зазначеною ціною)', 1.01],
     ['B', 'Підсумок зони', 6],
-    ['', 'Сума робіт із зазначеною ціною', 7.01],
-    ['', 'Разом додаткові позиції', 12.34]
+    ['', 'Сума робіт із зазначеною ціною', 7.01]
   ]);
   assert.match(clientReportCsv(report), /Сума робіт із зазначеною ціною","","","","7\.01"/);
   assert.equal(rows.filter(row => row[3] === 'A' && row[4])[1][8], '');
@@ -139,14 +139,17 @@ test('Excel recalculates zone, work and charge subtotals from customer amounts o
     { date: '2024-03-01', kind: 'material', description: 'Матеріали', subtotal: 249 },
     { date: '2024-03-02', kind: 'other', description: 'Сервіс', subtotal: 1101 }
   ]);
+  report.publishedTotal = 1951;
   const sheet = workbookParts(clientReportXlsxRows(report))['xl/worksheets/sheet1.xml'];
   const totals = [...sheet.matchAll(/<c r="(J\d+)"><f>([^<]+)<\/f><v>([^<]+)<\/v><\/c>/g)]
     .map(([, cell, formula, cached]) => [cell, formula, Number(cached)]);
   const expected = [
-    ['J4', 'ROUND(SUM(I2:I3),2)', 1.01],
-    ['J6', 'ROUND(SUM(I5:I5),2)', 5],
-    ['J7', 'ROUND(SUM(I2:I6),2)', 6.01],
-    ['J10', 'ROUND(SUM(I8:I9),2)', 13.5]
+    ['J3', 'ROUND(SUM(I2:I2),2)', 2.49],
+    ['J6', 'ROUND(SUM(I4:I5),2)', 1.01],
+    ['J8', 'ROUND(SUM(I7:I7),2)', 5],
+    ['J9', 'ROUND(SUM(I4:I8),2)', 6.01],
+    ['J11', 'ROUND(SUM(I10:I10),2)', 11.01],
+    ['J12', 'ROUND(SUM(I2:I11),2)', 19.51]
   ];
   assert.deepEqual(totals, expected);
   for (const [cell, formula, cached] of totals) {
@@ -157,8 +160,85 @@ test('Excel recalculates zone, work and charge subtotals from customer amounts o
     assert.equal(sum / 100, cached);
     assert.equal(cached, rows[Number(cell.slice(1)) - 1][9]);
   }
-  assert.match(sheet, /<c r="I3"\/>/);
-  assert.match(sheet, /<c r="F2" t="inlineStr">.*=SUM\(J1:J2\)/);
+  assert.match(sheet, /<c r="I5"\/>/);
+  assert.match(sheet, /<c r="F4" t="inlineStr">.*=SUM\(J1:J2\)/);
   assert.doesNotMatch(sheet, /9999|<f>=SUM/);
-  assert.doesNotMatch(clientReportCsv(report), /ROUND\(SUM/);
+  const csv = clientReportCsv(report);
+  assert.ok(csv.indexOf('Матеріали · Матеріали') < csv.indexOf('SUM(J1:J2)'));
+  assert.doesNotMatch(csv, /ROUND\(SUM/);
+});
+
+test('published operations preserve exact cents and reject duplicate lines', async () => {
+  const { buildPublishedClientReport } = await import('../modules/client-report.js');
+  const period = { start: '2026-11-23', end: '2026-11-29' };
+  const row = { operation_id: 'wall', description: 'Стіна', quantity: 100, unit: 'м²', subtotal: 1250001 };
+  const report = buildPublishedClientReport('Об’єкт', period, [row], []);
+  assert.equal(report.knownTotal, 1250001);
+  assert.equal(report.groups[0][1][0].quantity, '100');
+  assert.throws(() => buildPublishedClientReport('Об’єкт', period, [row, row], []), /Некоректний/);
+});
+
+test('accepts exact calendar windows and keeps the weekly default', async () => {
+  const { reportPeriod } = await import('../modules/client-report.js');
+  assert.deepEqual(reportPeriod('2026-11-23', ''), { start: '2026-11-23', end: '2026-11-29' });
+  assert.deepEqual(reportPeriod('2026-11-25', '2026-12-08'), { start: '2026-11-25', end: '2026-12-08' });
+  assert.throws(() => reportPeriod('2026-11-25', '2026-11-24'), /межі/);
+  assert.throws(() => reportPeriod('2026-11-25', '2026-11-31'), /межі/);
+});
+
+test('issued reports use frozen zone labels and reject incomplete headings', async () => {
+  const { buildPublishedClientReport, frozenPublicationHeadings } = await import('../modules/client-report.js');
+  const period = { start: '2026-11-23', end: '2026-11-29' };
+  const operations = [{ operation_id: 'op', zone_id: 'zone', description: 'Стіна', quantity: 100, unit: 'м²', subtotal: 1250000 }];
+  const headings = [{ operation_id: 'op', project_name: 'Виданий об’єкт', zone_label: 'Поверх / Кімната / А1' }];
+  const issued = frozenPublicationHeadings(operations, headings);
+  const report = buildPublishedClientReport(issued.projectName, period, issued.operations, issued.zones);
+  assert.equal(report.project, 'Виданий об’єкт');
+  assert.equal(report.groups[0][0], 'Поверх / Кімната / А1');
+  assert.equal(report.knownTotal, 1250000);
+  assert.throws(() => frozenPublicationHeadings(operations, []), /недоступні/);
+  assert.throws(() => frozenPublicationHeadings(operations, [...headings, ...headings]), /некоректні/);
+});
+
+test('exports approved material quantities and unit prices without changing the payable total', () => {
+  const material = {
+    date: period.start, kind: 'material', description: 'Шпаклівка', subtotal: 306128,
+    unit: 'кг', quantity: '24.5', unitPriceCents: 12495, purchase_price: 100000
+  };
+  const report = buildClientReport('Об’єкт', period, [], [], [material]);
+  assert.deepEqual(clientReportRows(report)[1].slice(5), [
+    'Матеріали · Шпаклівка', '24.5', 'кг', 3061.28, '', 124.95
+  ]);
+  const sheet = workbookParts(clientReportXlsxRows(report))['xl/worksheets/sheet1.xml'];
+  assert.match(sheet, /<c r="G2"><v>24\.5<\/v><\/c>/);
+  assert.match(sheet, /<c r="K2"><v>124\.95<\/v><\/c>/);
+  assert.match(clientReportCsv(report), /"24\.5","кг","3061\.28","","124\.95"/);
+  assert.doesNotMatch(sheet, /purchase_price|100000/);
+  assert.throws(() => buildClientReport('Об’єкт', period, [], [], [{ ...material, subtotal: 1 }]), /сума/i);
+});
+
+test('client CSV and XLSX start with existing financial facts and exclude them from payable formulas', () => {
+  const report=buildClientReport('Об’єкт QA',period,[
+    {id:'work',date:period.start,work_date:period.start,description:'Робота QA',quantity:'1',unit:'м²',status:'owner_approved',client_rate:7.01,worker_rate:98765}
+  ],[],[
+    {date:period.start,kind:'material',description:'Матеріал QA',quantity:'2',unit:'шт',unitPriceCents:123,subtotal:246},
+    {date:period.start,kind:'other',description:'Сервіс QA',subtotal:101}
+  ]);
+  report.financialBalance=[{label:'Отримано QA',cents:12345}];
+  report.foreignPayments=[{date:period.end,original:'3.00 EUR',booked:'127.00 UAH'}];
+  report.publishedTotal=1048;
+  report.purchasePlan=[{planned_on:period.end,description:'Майбутня закупівля QA',quantity:'3',unit:'шт'}];
+  const rows=clientReportRows(report);
+  assert.deepEqual(rows.slice(1,5).map(row=>row[5]),['Отримано QA','3.00 EUR · облік: 127.00 UAH (вже у балансі)','Матеріали · Матеріал QA','Разом матеріали']);
+  assert.deepEqual(rows[3].slice(6),['2','шт',2.46,'',1.23]);
+  assert.equal(rows[1][9],123.45);
+  assert.equal(rows.at(-1)[5],'Майбутня закупівля QA');
+  const payable=rows.findIndex(row=>row[5]==='Разом до оплати');
+  assert.equal(rows[payable][9],10.48);
+  const sheet=workbookParts(clientReportXlsxRows(report))['xl/worksheets/sheet1.xml'];
+  assert.match(sheet,new RegExp('<c r="J'+(payable+1)+'"><f>ROUND\\(SUM\\(I4:I'+payable+'\\),2\\)</f><v>10\\.48</v>'));
+  assert.doesNotMatch(sheet,/98765/);
+  const csv=clientReportCsv(report);
+  assert.ok(csv.indexOf('Отримано QA')<csv.indexOf('Матеріали · Матеріал QA'));
+  assert.ok(csv.indexOf('Майбутня закупівля QA')>csv.indexOf('Разом до оплати'));
 });

@@ -94,3 +94,19 @@ test('rejects unsafe or invalid requests without overwriting files', async t => 
   await assert.rejects(output(source, missing, 'does_not_exist'), /Бракує локальних мовних пакетів/);
   assert.deepEqual(await readdir(directory), ['retain.pdf']);
 });
+
+test('warns when a synthetic page with native text and a raster amount skips OCR', async t => {
+  // The printed digital title is "Native estimate heading"; the image on the same
+  // page contains "Wall plaster 12.50 m2" (confirmed separately by Tesseract).
+  const directory = await temporaryDirectory(t);
+  const source = join(fixtures, 'estimate-hybrid-page-en.pdf');
+  const destination = join(directory, 'hybrid.pdf');
+  const original = await readFile(source);
+  const { stderr } = await output(source, destination);
+  assert.match(stderr, /OCR пропущено на сторінках: 1\./u);
+  assert.match(stderr, /растрові дані\s+можуть бути відсутні/u);
+  const recognized = await text(destination);
+  assert.match(recognized, /Native estimate heading/);
+  assert.doesNotMatch(recognized, /Wall plaster 12\.50 m2/);
+  assert.deepEqual(await readFile(source), original);
+});

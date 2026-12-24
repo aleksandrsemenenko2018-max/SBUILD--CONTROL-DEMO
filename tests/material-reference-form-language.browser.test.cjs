@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const {launchBrowser,openPage,siteOrigin}=require('./browser-fixture.cjs');
+test('material form labels relocalize without altering technical input, option IDs or barcode',async()=>{
+ const app=readFileSync(join(__dirname,'../app.html'),'utf8');
+ const start=app.indexOf('<details id="materialReference"'),end=app.indexOf('<div id="materialLearning">',start);assert.ok(start>=0&&end>start);
+ const template=app.slice(start,end)+'</div></details>';
+ const browser=await launchBrowser(),flow=await openPage(browser,()=>undefined);
+ try{const {page}=flow,url=siteOrigin+'/material-form-language-fixture.html';
+ await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><meta charset="utf-8">'+template+'<script type="module">import {mountAppLanguage} from "/modules/app-language.js";window.locale=mountAppLanguage();</script>'}));
+ await page.goto(url);await page.waitForFunction(()=>!!window.locale);
+ const root=page.locator('#materialReference');await root.locator(':scope > summary').click();
+ const primer=root.locator('[data-reference-primer]');await primer.locator(':scope > summary').click();
+ await primer.getByLabel('Ґрунтівка',{exact:true}).selectOption('ct19');await primer.getByLabel('Тип основи',{exact:true}).selectOption('concrete');
+ const tiling=root.locator('[data-reference-cl51-tiling]');await tiling.locator(':scope > summary').click();
+ await tiling.locator('[name=exact]').check();await tiling.locator('[name=elapsed]').fill('7');
+ const scan=root.locator('[data-reference-scan]');await scan.locator(':scope > summary').click();await scan.locator('[name=code]').fill('4003982245694');
+ const optionIds=await root.locator('select option').evaluateAll(nodes=>nodes.map(x=>x.value));assert.deepEqual(optionIds,['','','ct17','ct19','ct16','','plaster','decorative','other','','mineral','concrete','other','','absorbent','dense','unknown','','prepared','unchecked','','interior-tiled-wet-room','other','','prepared-mineral','other','unverified','required-pending','taped','not-required']);
+ await page.evaluate(()=>window.locale.setLanguage('en'));
+ assert.equal(await primer.getByLabel('Primer',{exact:true}).inputValue(),'ct19');
+ assert.equal(await primer.locator('[name=primerProduct] option:checked').textContent(),'CT 19 · bonding');
+ assert.equal(await primer.getByLabel('Substrate type',{exact:true}).inputValue(),'concrete');
+ assert.equal(await tiling.getByLabel('CL 51 Express and the Ukrainian edition of the technical data sheet confirmed',{exact:true}).isChecked(),true);
+ assert.equal(await tiling.locator('[name=elapsed]').inputValue(),'7');assert.equal(await scan.getByLabel('13 barcode digits',{exact:true}).inputValue(),'4003982245694');
+ await page.evaluate(()=>window.locale.setLanguage('ru'));assert.equal(await primer.locator('[name=primerProduct] option:checked').textContent(),'CT 19 · контактная');assert.deepEqual(await root.locator('select option').evaluateAll(nodes=>nodes.map(x=>x.value)),optionIds);
+ const missing=await root.locator('[data-i18n]').evaluateAll(async nodes=>{const {translateAppText}=await import('/modules/app-language.js');return nodes.filter(n=>n.childElementCount||!translateAppText('en',n.getAttribute('data-i18n'))||n.textContent!==translateAppText('ru',n.getAttribute('data-i18n'))).map(n=>n.getAttribute('data-i18n'));});assert.deepEqual(missing,[]);
+ flow.assertClean();}finally{await flow.context.close();await browser.close();}
+});

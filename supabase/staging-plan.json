@@ -48,6 +48,14 @@
       "after": []
     },
     {
+      "file": "staged/staff_access_status.sql",
+      "after": []
+    },
+    {
+      "file": "staged/project_membership_revocation.sql",
+      "after": []
+    },
+    {
       "file": "staged/work_instruction_acknowledgement.sql",
       "after": [
         "staged/work_assignments.sql"
@@ -67,6 +75,12 @@
       ]
     },
     {
+      "file": "staged/quality_deviations.sql",
+      "after": [
+        "staged/quality_checklist_review.sql"
+      ]
+    },
+    {
       "file": "staged/quality_defects.sql",
       "after": [
         "staged/work_assignments.sql",
@@ -82,6 +96,10 @@
       "after": [
         "staged/photo_requirements_control.sql"
       ]
+    },
+    {
+      "file": "staged/work_photo_questions.sql",
+      "after": ["staged/work_photo_evidence.sql"]
     },
     {
       "file": "staged/work_photo_rechecks.sql",
@@ -118,6 +136,12 @@
       "after": []
     },
     {
+      "file": "staged/attendance_days_off.sql",
+      "after": [
+        "staged/attendance_weekly_payroll.sql"
+      ]
+    },
+    {
       "file": "staged/brigade_pay.sql",
       "after": [
         "staged/attendance_weekly_payroll.sql"
@@ -145,6 +169,12 @@
       "after": []
     },
     {
+      "file": "staged/project_transport_trips.sql",
+      "after": [
+        "staged/project_finance_ledger.sql"
+      ]
+    },
+    {
       "file": "staged/project_cost_plan.sql",
       "after": []
     },
@@ -170,6 +200,54 @@
       "after": [
         "staged/client_report_snapshots.sql"
       ]
+    },
+    {
+      "file": "staged/work_report_submit_once.sql",
+      "after": [
+        "staged/work_report_client_rates.sql",
+        "staged/work_report_estimate_limits.sql"
+      ]
+    },
+    {
+      "file": "staged/additional_work_proposals.sql",
+      "after": []
+    },
+    {
+      "file": "staged/local_helper_finance_blocks.sql",
+      "after": []
+    },
+    {
+      "file": "staged/project_construction_guidance.sql",
+      "after": []
+    },
+    {
+      "file": "staged/project_staff_titles.sql",
+      "after": []
+    },
+    {
+      "file": "staged/work_report_creation_overrides.sql",
+      "after": []
+    },
+    {
+      "file": "staged/work_report_description_corrections.sql",
+      "after": ["staged/work_report_final_delegation.sql"]
+    },
+    {
+      "file": "staged/work_report_quantity_corrections.sql",
+      "after": ["staged/work_report_description_corrections.sql"]
+    },
+    {
+      "file": "staged/estimate_import_version_approval.sql",
+      "after": []
+    },
+    {"file": "staged/estimate_import_room_provenance.sql", "after": ["staged/estimate_import_version_approval.sql"]},
+    {
+      "file": "staged/estimate_fixed_worker_rates.sql",
+      "after": ["staged/work_report_submit_once.sql"]
+    },
+    {
+      "file": "staged/work_report_supplements.sql",
+      "after": ["staged/work_report_submit_once.sql"]
     },
     {
       "file": "staged/client_report_charges.sql",
@@ -223,11 +301,327 @@
       ]
     },
     {
+      "file": "staged/owner_digest_cadence.sql",
+      "after": ["staged/owner_digest_preferences.sql"]
+    },
+    {
       "file": "staged/owner_telegram_link.sql",
       "after": [
         "staged/owner_digest_preferences.sql"
       ]
-    }
+    },
+    {
+      "file": "staged/client_operation_publication.sql",
+      "after": [
+        "staged/weekly_payroll_review.sql",
+        "staged/client_report_snapshots.sql"
+      ]
+    },
+    {
+      "file": "staged/material_issue_margin.sql",
+      "after": [
+        "migrations/20261128003000_warehouse_operations.sql"
+      ]
+    },
+    {
+      "file": "staged/client_operation_attachments.sql",
+      "after": [
+        "staged/client_operation_publication.sql",
+        "staged/client_report_charges.sql"
+      ]
+    },
+    {
+      "file": "staged/work_report_returns.sql",
+      "after": [
+        "staged/work_report_final_delegation.sql",
+        "staged/work_report_client_rates.sql"
+      ]
+    },
+    {
+      "file": "staged/client_operation_headings.sql",
+      "after": [
+        "staged/client_operation_publication.sql"
+      ]
+    },
+    {
+      "file": "staged/material_request_integrity.sql",
+      "after": [
+        "migrations/20261128003000_warehouse_operations.sql",
+        "staged/material_request_progress.sql"
+      ]
+    },
+    {
+      "file": "staged/material_worker_custody.sql",
+      "after": [
+        "staged/material_request_integrity.sql",
+        "staged/work_assignments.sql"
+      ]
+    },
+    {
+      "file": "staged/material_custody_margin.sql",
+      "after": [
+        "staged/material_issue_margin.sql",
+        "staged/material_worker_custody.sql"
+      ]
+    },
+    {
+      "file": "staged/plan_analysis_caps.sql",
+      "after": ["migrations/20261128003100_plan_analysis_quota.sql"]
+    },
+    {
+      "file": "staged/warehouse_private_price_history.sql",
+      "after": [
+        "migrations/20261128003000_warehouse_operations.sql"
+      ]
+    },
+    {
+      "file": "staged/inventory_movement_history.sql",
+      "after": ["migrations/20261128003000_warehouse_operations.sql", "staged/warehouse_private_price_history.sql"]
+    },
+    {"file": "staged/inventory_movement_search.sql", "after": ["staged/inventory_movement_history.sql"]},
+    {
+      "file": "staged/material_request_routing.sql",
+      "after": [
+        "staged/material_request_integrity.sql"
+      ]
+    },
+    {"file": "staged/material_request_manual_assignment.sql", "after": ["staged/material_request_routing.sql"]},
+    {
+      "file": "staged/material_shipments.sql",
+      "after": ["staged/material_request_routing.sql"]
+    },
+    {
+      "file": "staged/material_overrun_approval.sql",
+      "after": ["staged/material_shipments.sql"]
+    },
+    {
+      "file": "staged/material_request_estimate_links.sql",
+      "after": ["staged/material_request_integrity.sql", "migrations/20261128003000_warehouse_operations.sql"]
+    },
+    {
+      "file": "staged/work_report_bulk_approval.sql",
+      "after": [
+        "staged/work_report_final_delegation.sql"
+      ]
+    },
+    {
+      "file": "staged/project_issue_assignment.sql",
+      "after": [
+        "staged/project_notification_queue.sql"
+      ]
+    },
+    {
+      "file": "staged/telegram_report_return_notice.sql",
+      "after": [
+        "staged/telegram_notification_delivery.sql"
+      ]
+    },
+    {
+      "file": "staged/zone_subsegments.sql",
+      "after": [
+        "staged/zone_hierarchy.sql"
+      ]
+    },
+    {
+      "file": "staged/service_visits.sql",
+      "after": [
+        "staged/work_assignments.sql"
+      ]
+    },
+    {
+      "file": "staged/urgent_service_requests.sql",
+      "after": [
+        "staged/project_notification_queue.sql",
+        "staged/service_visits.sql"
+      ]
+    },
+    {
+      "file": "staged/service_night_intervals.sql",
+      "after": [
+        "staged/service_visits.sql"
+      ]
+    },
+    {
+      "file": "staged/service_visit_rates.sql",
+      "after": [
+        "staged/service_visits.sql"
+      ]
+    },
+    {
+      "file": "staged/project_currency.sql",
+      "after": [
+        "staged/service_visit_rates.sql"
+      ]
+    },
+    {
+      "file": "staged/service_visit_recognition.sql",
+      "after": [
+        "staged/service_visit_rates.sql"
+      ]
+    },
+    {
+      "file": "staged/project_pdf_catalog.sql",
+      "after": [
+        "staged/zone_hierarchy.sql"
+      ]
+    },
+    {
+      "file": "staged/project_pdf_remarks.sql",
+      "after": [
+        "staged/project_pdf_catalog.sql"
+      ]
+    },
+    {
+      "file": "staged/open_job_listings.sql",
+      "after": [
+        "staged/work_instruction_acknowledgement.sql"
+      ]
+    },
+    {
+      "file": "staged/work_assignment_priority.sql",
+      "after": [
+        "staged/work_assignments.sql"
+      ]
+    },
+    {
+      "file": "staged/work_assignment_predecessors.sql",
+      "after": [
+        "staged/work_assignments.sql",
+        "staged/work_report_final_delegation.sql"
+      ]
+    },
+    {
+      "file": "staged/quality_checklist_order.sql",
+      "after": [
+        "staged/quality_checklist_review.sql"
+      ]
+    },
+    {
+      "file": "staged/quality_checklist_pause.sql",
+      "after": ["staged/quality_checklist_order.sql", "staged/quality_checklist_review.sql"]
+    },
+    {
+      "file": "staged/quality_checklist_ambient.sql",
+      "after": ["staged/quality_checklist_order.sql", "staged/quality_checklist_review.sql"]
+    },
+    {
+      "file": "staged/quality_checklist_thickness.sql",
+      "after": [
+        "staged/quality_checklist_review.sql"
+      ]
+    },
+    {
+      "file": "staged/client_operation_dimensions.sql",
+      "after": [
+        "staged/client_operation_headings.sql",
+        "staged/zone_hierarchy.sql"
+      ]
+    },
+    {
+      "file": "staged/client_operation_document_types.sql",
+      "after": [
+        "staged/client_operation_attachments.sql",
+        "staged/private_receipts.sql"
+      ]
+    },
+    {
+      "file": "staged/client_operation_work_types.sql",
+      "after": [
+        "staged/client_operation_attachments.sql"
+      ]
+    },
+    {
+      "file": "staged/client_operation_project_scope.sql",
+      "after": [
+        "staged/client_operation_work_types.sql",
+        "staged/client_operation_headings.sql",
+        "staged/client_operation_dimensions.sql",
+        "staged/client_operation_document_types.sql"
+      ]
+    },
+    {
+      "file": "staged/client_receipt_png_privacy.sql",
+      "after": [
+        "staged/client_operation_project_scope.sql"
+      ]
+    },
+    {
+      "file": "staged/client_material_detail.sql",
+      "after": ["staged/client_operation_project_scope.sql"]
+    },
+    {
+      "file": "staged/client_report_financial_balance.sql",
+      "after": ["staged/client_operation_project_scope.sql", "staged/project_finance_ledger.sql"]
+    },
+    {
+      "file": "staged/client_purchase_plan.sql",
+      "after": ["staged/client_operation_project_scope.sql"]
+    },
+    {
+      "file": "staged/technical_decisions.sql",
+      "after": ["migrations/20261127230500_scope_project_communications.sql"]
+    },
+    {
+      "file": "staged/technical_decision_reviewer_candidates.sql",
+      "after": ["staged/technical_decisions.sql"]
+    },
+    {"file": "staged/project_lifecycle.sql", "after": ["staged/work_assignments.sql"]}
+    ,
+    {"file": "staged/work_report_history.sql", "after": ["staged/work_report_returns.sql"]}
+    ,
+    {"file": "staged/work_photo_subjects.sql", "after": ["staged/work_photo_evidence.sql"]}
+    ,
+    {"file": "staged/checklist_item_photos.sql", "after": [
+      "staged/quality_checklist_review.sql", "staged/work_photo_evidence.sql"
+    ]},
+    {"file": "staged/worker_production_finance.sql", "after": ["staged/attendance_weekly_payroll.sql"]}
+    ,
+    {"file": "staged/work_photo_subject_requirements.sql", "after": ["staged/work_photo_subjects.sql"]},
+    {"file": "staged/work_photo_measurements.sql", "after": ["staged/work_photo_questions.sql"]},
+    {"file": "staged/error_journal.sql", "after": []},
+    {"file": "staged/brigade_percentage.sql", "after": ["staged/brigade_pay.sql"]},
+    {"file": "staged/member_telegram_link.sql", "after": ["staged/owner_telegram_link.sql", "staged/telegram_notification_delivery.sql"]},
+    {"file": "staged/material_request_notifications.sql", "after": ["staged/project_notification_queue.sql", "staged/telegram_notification_delivery.sql", "staged/material_request_integrity.sql", "staged/material_request_routing.sql"]},
+    {"file": "staged/project_supplier_directory.sql", "after": ["staged/material_shipments.sql"]},
+    {"file": "staged/client_snapshot_owner_scope.sql", "after": ["staged/client_report_snapshots.sql"]},
+    {"file": "staged/client_report_charge_project_scope.sql", "after": ["staged/client_report_charges.sql"]},
+    {"file": "staged/client_consumption_charge.sql", "after": ["staged/material_worker_custody.sql", "staged/client_material_detail.sql", "staged/client_operation_project_scope.sql", "staged/client_report_charge_project_scope.sql"]},
+    {"file": "staged/project_historical_fx_quotes.sql", "after": ["staged/project_currency.sql", "staged/project_finance_ledger.sql"]},
+    {"file": "staged/preapproval_individual_worker_rate.sql", "after": ["staged/estimate_fixed_worker_rates.sql", "staged/work_report_submit_once.sql"]},
+    {"file": "staged/estimate_worker_plan_fact.sql", "after": ["staged/estimate_fixed_worker_rates.sql", "staged/work_report_estimate_limits.sql"]},
+    {"file": "staged/project_cash_projection_drafts.sql", "after": ["staged/project_finance_ledger.sql"]},
+    {"file": "staged/project_finance_ledger_scope.sql", "after": ["staged/project_finance_ledger.sql"]},
+    {"file": "staged/company_ledger_period.sql", "after": ["staged/project_finance_ledger.sql"]},
+    {"file": "staged/project_transport_forecast.sql", "after": ["staged/project_finance_ledger.sql"]},
+    {"file": "staged/brigade_finance.sql", "after": ["staged/brigade_percentage.sql"]},
+    {"file": "staged/customer_project_requests.sql", "after": []},
+    {"file": "staged/customer_snapshot_access.sql", "after": ["staged/client_report_snapshots.sql"]},
+    {"file": "staged/material_estimate_consumption_warning.sql", "after": ["staged/material_request_estimate_links.sql", "staged/material_worker_custody.sql"]},
+    {"file": "staged/material_purchase_overrun_hold.sql", "after": ["staged/material_request_estimate_links.sql", "staged/material_overrun_approval.sql", "migrations/20261128003000_warehouse_operations.sql"]},
+    {"file": "staged/customer_report_notifications.sql", "after": ["staged/customer_snapshot_access.sql", "staged/material_request_notifications.sql", "staged/member_telegram_link.sql"]},
+    {"file": "staged/customer_volume_rechecks.sql", "after": ["staged/customer_snapshot_access.sql"]},
+    {"file": "staged/client_report_payment_attribution.sql", "after": ["staged/client_operation_headings.sql", "staged/project_finance_ledger.sql"]},
+    {"file": "staged/client_report_predecessor.sql", "after": ["staged/client_operation_headings.sql"]},
+    {"file": "staged/client_report_identity_context.sql", "after": ["staged/client_report_predecessor.sql"]},
+    {"file": "staged/client_report_expense_evidence.sql", "after": ["staged/client_report_identity_context.sql", "staged/client_operation_attachments.sql"]},
+    {"file": "staged/customer_hidden_work_archive.sql", "after": ["staged/client_receipt_png_privacy.sql", "staged/work_photo_evidence.sql"]},
+    {"file": "staged/work_photo_detail_categories.sql", "after": ["staged/work_photo_subjects.sql"]},
+    {"file": "staged/hidden_photo_reminders.sql", "after": ["staged/photo_requirements_control.sql", "staged/work_photo_evidence.sql"]},
+    {"file": "staged/private_project_photo_archive.sql", "after": ["staged/work_photo_evidence.sql"]},
+    {"file": "staged/report_evidence_preflight.sql", "after": ["staged/quality_report_link.sql", "staged/work_photo_evidence.sql", "staged/quality_defects.sql"]},
+    {"file": "staged/private_work_photo_context.sql", "after": ["staged/work_photo_evidence.sql", "staged/zone_hierarchy.sql", "staged/work_instruction_acknowledgement.sql"]},
+    {"file": "staged/estimate_operation_identity.sql", "after": ["staged/work_report_estimate_limits.sql"]},
+    {"file": "staged/staff_nicknames.sql", "after": ["staged/project_membership_revocation.sql"]},
+    {"file": "staged/approved_import_work_link.sql", "after": ["staged/estimate_import_version_approval.sql", "staged/work_report_estimate_limits.sql"]},
+    {"file": "staged/approved_import_work_drafts.sql", "after": ["staged/approved_import_work_link.sql"]},
+    {"file": "staged/approved_import_work_promotions.sql", "after": ["staged/approved_import_work_drafts.sql"]},
+    {"file": "staged/project_payment_currency_source.sql", "after": ["staged/project_historical_fx_quotes.sql", "staged/project_finance_ledger.sql"]},
+    {"file": "staged/client_report_foreign_payments.sql", "after": ["staged/project_payment_currency_source.sql", "staged/client_report_payment_attribution.sql"]},
+    {"file": "staged/project_cash_projection_compare.sql", "after": ["staged/project_cash_projection_drafts.sql", "staged/project_finance_ledger_scope.sql"]},
+    {"file": "staged/project_submission_overrides.sql", "after": ["staged/material_request_integrity.sql", "staged/project_issue_assignment.sql"]},
+    {"file": "staged/worker_report_issues.sql", "after": ["staged/project_issue_assignment.sql"]},
+    {"file": "staged/submitted_report_issue.sql", "after": ["staged/work_report_submit_once.sql", "staged/project_submission_overrides.sql"]},
+    {"file": "staged/work_report_quantity_impact.sql", "after": ["staged/work_report_quantity_corrections.sql", "staged/client_operation_publication.sql", "staged/attendance_weekly_payroll.sql"]}
   ],
   "activation": [
     {

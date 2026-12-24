@@ -1,8 +1,10 @@
+import { localizedUi, financeAdjustmentErrorKey } from './app-language.js';
 import { previewFinanceAdjustment } from './finance-adjustment-preview.js';
 
 const currency = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
 
 export function mountFinanceAdjustment(panel) {
+  const ui = localizedUi(panel.ownerDocument, 'financeAdjustment');
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
   const methodFields = [...form.querySelectorAll('[data-finance-method]')];
@@ -25,23 +27,22 @@ export function mountFinanceAdjustment(panel) {
     panel.hidden = !actor || !project;
     panel.open = false;
     form.reset();
-    status.textContent = '';
+    ui.clear(status);
     syncFields();
   }
 
   form.addEventListener('input', () => {
     syncFields();
-    status.textContent = '';
+    ui.clear(status);
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (panel.hidden || !actor || !project) return;
     try {
       const draft = previewFinanceAdjustment(Object.fromEntries(new FormData(form)));
-      status.textContent = 'Вплив на витрати: ' + currency.format(Number(draft.costImpactCents) / 100) +
-        '. Чернетка потребує погодження директора.';
+      ui.text(status, 'result', { message: currency.format(Number(draft.costImpactCents) / 100) });
     } catch (error) {
-      status.textContent = error.message;
+      ui.text(status, financeAdjustmentErrorKey(error));
     }
   });
   syncFields();

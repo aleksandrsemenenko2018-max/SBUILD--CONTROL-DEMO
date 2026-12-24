@@ -97,6 +97,15 @@ async function main() {
       throw error;
     }
     console.log('Підготовлено PDF: ' + destination + ' · сторінок: ' + pages + '.');
+    // Report OCRmyPDF's native text skip without rasterizing or replacing it.
+    const skippedPages = [...new Set([...stderr.matchAll(
+      /^\s*(\d+)\s+skipping all processing on this page\.?\s*$/gmu
+    )].map(match => Number(match[1])).filter(page => page >= 1 && page <= pages))]
+      .sort((a, b) => a - b);
+    if (skippedPages.length) {
+      console.warn('OCR пропущено на сторінках: ' + skippedPages.join(', ') +
+        '. Цифровий текст збережено, але растрові дані можуть бути відсутні в текстовому шарі. Звірте ці сторінки з оригіналом.');
+    }
     if (/timed out|timeout exceeded/i.test(stderr)) {
       console.warn('Деякі сторінки перевищили час OCR. Перевірте їх вручну.');
     }

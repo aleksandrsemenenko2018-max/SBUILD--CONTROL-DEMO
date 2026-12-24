@@ -1,9 +1,6 @@
-const stateLabels = {
-  pending: 'Очікуємо фото наступного спеціаліста.',
-  submitted: 'Фото на перевірці керівника.',
-  changes_requested: 'Потрібно зробити нове фото.',
-  accepted: 'Повторне фото прийнято. Цю вимогу виконано.',
-};
+import { localizedUi } from './app-language.js';
+
+const states = new Set(['pending','submitted','changes_requested','accepted']);
 const allowedImages = new Map([['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp']]);
 const recheckFields = 'report_id,project_id,next_assignment_id,reviewer_id,status,photo_id,review_note';
 
@@ -11,6 +8,7 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
   const manager = document.getElementById('workPhotoRecheckManager');
   const queue = document.getElementById('workPhotoRecheckQueue');
   const queueTitle = queue.querySelector('summary');
+  const ui = localizedUi(queue.ownerDocument, 'photoRecheck');
   const queueRows = queue.querySelector('[data-recheck-rows]');
   let managerVersion = 0;
   let queueVersion = 0;
@@ -22,21 +20,26 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
     if (text !== undefined) item.textContent = text;
     return item;
   }
-  function button(text, type = 'button') {
-    const item = make('button', text);
+  const translated = (tag,key,params) => {
+    const item = make(tag);
+    ui.text(item,key,params);
+    return item;
+  };
+  function button(key, type = 'button') {
+    const item = translated('button',key);
     item.type = type;
     return item;
   }
-  function status(text) {
-    const item = make('p', text);
+  function status(key) {
+    const item = key ? translated('p',key) : make('p');
     item.role = 'status';
     return item;
   }
-  function textInput(label, maxLength) {
-    const element = make('label', label);
+  function textInput(key, maxLength) {
+    const element = make('label');
     const field = make('textarea');
     field.maxLength = maxLength;
-    element.append(field);
+    element.append(translated('span',key),field);
     return { element, field };
   }
 
@@ -49,34 +52,33 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
     const isCurrent = () => version === managerVersion && getSelectedReport() === report.id && getSession()?.id === session.id;
     const { data: handoff, error } = await sb.from('sbuild_work_photo_rechecks').select(recheckFields)
       .eq('report_id', report.id).maybeSingle();
-    if (!isCurrent() || (!handoff && !requiresRecheck)) return;
+    if (!isCurrent() || (!error && !handoff && !requiresRecheck)) return;
     manager.hidden = false;
-    const message = status(error ? 'Не вдалося завантажити повторну перевірку.' :
-      stateLabels[handoff?.status] || 'Призначте наступного спеціаліста. Без прийнятого фото остаточне затвердження заблоковано.');
-    manager.append(make('h4', 'Повторна перевірка прихованих робіт'), message);
+    const message = status(error ? 'loadFailed' : states.has(handoff?.status) ? handoff.status : 'assignHint');
+    manager.append(translated('h4','heading'), message);
     if (handoff?.review_note) manager.append(make('p', handoff.review_note));
     if (error || report.status === 'owner_approved') return;
 
     if (handoff?.status === 'submitted') {
       if (handoff.reviewer_id === session.id) {
-        manager.append(make('p', 'Це фото має перевірити інший керівник.'));
+        manager.append(translated('p','otherReviewer'));
         return;
       }
-      const thumbnail = button('Переглянути надіслане повторне фото');
+      const thumbnail = button('openPhoto');
       thumbnail.onclick = async () => {
         try {
           await readProof(handoff.photo_id);
         } catch {
-          if (isCurrent()) message.textContent = 'Не вдалося відкрити повторне фото.';
+          if (isCurrent()) ui.text(message,'openFailed');
         }
       };
-      const { element, field } = textInput('Коментар перевірки', 1000);
-      const accept = button('Прийняти повторне фото');
-      const revise = button('Повернути на повторне фото');
+      const { element, field } = textInput('reviewNote', 1000);
+      const accept = button('accept');
+      const revise = button('return');
       const review = async approved => {
         const note = field.value.trim();
         if (!approved && !note) {
-          message.textContent = 'Опишіть, що треба виправити.';
+          ui.text(message,'needNote');
           return;
         }
         accept.disabled = revise.disabled = true;
@@ -85,7 +87,7 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
             p_report_id: report.id, p_photo_id: handoff.photo_id, p_accept: approved, p_note: note,
           });
           if (!isCurrent()) return;
-          if (reviewError) message.textContent = reviewError.message;
+          if (reviewError) ui.text(message,'reviewFailed');
           else await reloadPhotoPanel();
         } finally {
           accept.disabled = revise.disabled = false;
@@ -99,7 +101,7 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
 
     if (handoff?.status === 'accepted' || (!requiresRecheck && !handoff)) return;
     if (!report.zone_id) {
-      message.textContent = 'Для зв’язку з наступною роботою звіт має містити зону.';
+      ui.text(message,'needZone');
       return;
     }
     const { data: tasks, error: taskError } = await sb.from('sbuild_work_assignments').select('id,title,due_on')
@@ -107,18 +109,20 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
       .neq('assigned_to', report.worker_id).in('status', ['assigned', 'in_progress']).order('title').limit(100);
     if (!isCurrent()) return;
     if (taskError || !tasks?.length) {
-      manager.append(make('p', 'Потрібне активне завдання іншого виконавця в цій зоні.'));
+      manager.append(translated('p','needTask'));
       return;
     }
     const form = make('form');
-    const label = make('label', 'Наступне завдання в цій зоні');
+    const label = make('label');
     const select = make('select');
     select.required = true;
-    select.append(new Option('Оберіть завдання', ''));
+    const placeholder = new Option('', '');
+    ui.text(placeholder,'chooseTask');
+    select.append(placeholder);
     for (const task of tasks) select.append(new Option(task.due_on ? task.title + ' · ' + task.due_on : task.title, task.id));
     if (tasks.some(task => task.id === handoff?.next_assignment_id)) select.value = handoff.next_assignment_id;
-    label.append(select);
-    const submit = button('Призначити повторну перевірку', 'submit');
+    label.append(translated('span','nextTask'),select);
+    const submit = button('assign', 'submit');
     form.append(label, submit);
     form.onsubmit = async event => {
       event.preventDefault();
@@ -128,7 +132,7 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
           p_report_id: report.id, p_next_assignment_id: select.value,
         });
         if (!isCurrent()) return;
-        if (assignError) message.textContent = assignError.message;
+        if (assignError) ui.text(message,'assignFailed');
         else await reloadPhotoPanel();
       } finally {
         submit.disabled = false;
@@ -140,22 +144,23 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
   function renderQueueRow(item, session, version) {
     const row = make('article');
     row.className = 'item';
-    row.append(make('h4', item.sbuild_work_assignments?.title || 'Повторна перевірка прихованої роботи'));
-    const message = status(stateLabels[item.status]);
+    const title = item.sbuild_work_assignments?.title;
+    row.append(title ? make('h4',title) : translated('h4','item'));
+    const message = status(states.has(item.status) ? item.status : null);
     row.append(message);
     if (item.review_note) row.append(make('p', item.review_note));
     if (!['pending', 'changes_requested'].includes(item.status)) return row;
 
     const form = make('form');
-    const fileLabel = make('label', 'Повторне фото');
+    const fileLabel = make('label');
     const input = make('input');
     input.type = 'file';
     input.accept = [...allowedImages.keys()].join(',');
     input.setAttribute('capture', 'environment');
     input.required = true;
-    fileLabel.append(input);
-    const { element, field } = textInput('Коментар до повторного фото', 1000);
-    const submit = button('Надіслати повторне фото', 'submit');
+    fileLabel.append(translated('span','file'),input);
+    const { element, field } = textInput('retakeNote', 1000);
+    const submit = button('submit', 'submit');
     form.append(fileLabel, element, submit);
     form.onsubmit = async event => {
       event.preventDefault();
@@ -163,11 +168,12 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
       const file = input.files[0];
       const extension = allowedImages.get(file?.type);
       if (!extension || file.size < 1 || file.size > 15728640) {
-        message.textContent = 'Виберіть JPG, PNG або WebP до 15 МБ.';
+        ui.text(message,'fileInvalid');
         return;
       }
       const isCurrent = () => version === queueVersion && getSession()?.id === session.id;
       const note = field.value.trim();
+      const matchesDraft = () => isCurrent() && input.files[0] === file && field.value.trim() === note;
       const pending = pendingUploads.get(item.report_id);
       const attempt = pending?.file === file && pending?.note === note ? pending : {
         file, note, path: item.project_id + '/' + item.report_id + '/' + crypto.randomUUID() + '.' + extension,
@@ -178,28 +184,36 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
         if (!attempt.uploaded) {
           const storage = sb.storage.from('sbuild-work-photos');
           const { error } = await storage.upload(attempt.path, file, { contentType: file.type, upsert: false });
-          if (!isCurrent()) return;
-          if (error && !(await storage.exists(attempt.path)).data) {
-            message.textContent = 'Не вдалося завантажити фото. Переконайтеся, що оригінальне фото додано, та повторіть.';
-            return;
+          if (!matchesDraft()) return;
+          if (error) {
+            const { data: exists } = await storage.exists(attempt.path);
+            if (!matchesDraft()) return;
+            if (!exists) {
+              ui.text(message,'uploadFailed');
+              return;
+            }
           }
           attempt.uploaded = true;
         }
-        if (!isCurrent()) return;
+        if (!matchesDraft()) return;
+        // Once registration starts, this submission can no longer be replaced.
+        input.disabled = field.disabled = true;
+        form.setAttribute('aria-busy', 'true');
         const { error } = await sb.rpc('sbuild_submit_work_photo_recheck', {
           p_report_id: item.report_id, p_storage_path: attempt.path, p_note: note,
         });
         if (!isCurrent()) return;
         if (error) {
-          message.textContent = 'Фото завантажено. Повторіть збереження: ' + error.message;
+          ui.text(message,'retrySave');
           return;
         }
         pendingUploads.delete(item.report_id);
         await loadQueue();
       } catch {
-        if (isCurrent()) message.textContent = 'Не вдалося зберегти повторне фото. Спробуйте ще раз.';
+        if (matchesDraft()) ui.text(message,'submitFailed');
       } finally {
-        submit.disabled = false;
+        input.disabled = field.disabled = submit.disabled = false;
+        form.setAttribute('aria-busy', 'false');
       }
     };
     row.append(form);
@@ -217,12 +231,15 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
     queueLoaded = !error;
     const items = data || [];
     const pending = items.filter(item => ['pending', 'changes_requested'].includes(item.status)).length;
-    queueTitle.textContent = 'Мої повторні перевірки' + (pending ? ' · ' + pending : '');
+    ui.text(queueTitle,pending ? 'queueCount' : 'queue',{count:pending});
     queueRows.replaceChildren(...(items.length ? items.map(item => renderQueueRow(item, session, version))
-      : [status(error ? 'Черга повторних перевірок недоступна.' : 'Призначених повторних перевірок немає.')]));
+      : [status(error ? 'queueFailed' : 'queueEmpty')]));
   }
 
-  queue.querySelector('[data-recheck-refresh]').onclick = () => loadQueue();
+  const refresh = queue.querySelector('[data-recheck-refresh]');
+  ui.text(queueTitle,'queue');
+  ui.text(refresh,'refresh');
+  refresh.onclick = () => loadQueue();
   queue.addEventListener('toggle', () => { if (queue.open && !queueLoaded) void loadQueue(); });
   return {
     loadManager,
@@ -235,7 +252,7 @@ export function mountWorkPhotoRechecks(sb, getSession, getSelectedReport, readPr
       manager.hidden = true;
       manager.replaceChildren();
       queue.open = false;
-      queueTitle.textContent = 'Мої повторні перевірки';
+      ui.text(queueTitle,'queue');
       queueRows.replaceChildren();
     },
   };

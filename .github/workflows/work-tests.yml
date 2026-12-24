@@ -13,9 +13,21 @@ on:
         default: 'off'
         type: choice
         options: ['off', '20', '50', '100', '200', 'all']
+      mixed_role_load:
+        description: 'Isolated mixed production, payroll and snapshot concurrency'
+        required: true
+        default: 'off'
+        type: choice
+        options: ['off', '20', '50', '100', '200', 'all']
 
 permissions:
   contents: read
+
+# A newer commit on the integration branch includes the earlier candidate.
+# Leave manual release checks and other branches/PRs independent.
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.event_name == 'push' && github.ref == 'refs/heads/codex/release-integration') && 'release-integration-push' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/codex/release-integration' }}
 
 jobs:
   browser:
@@ -31,8 +43,15 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      - name: Avoid unrelated package feed on disposable runner
+        run: bash scripts/avoid-unused-ci-package-feed.sh
       - run: npx playwright install --with-deps chromium webkit
-      - run: npm test
+      - name: Install PDF inspection tools
+        run: sudo apt-get install -y poppler-utils
+      - name: Run browser and unit tests
+        env:
+          BROWSER_TEST_INSPECT_PDF: '1'
+        run: npm test
       - name: Run iPhone viewport checks on WebKit
         env:
           BROWSER_TEST_WEBKIT: '1'
@@ -67,6 +86,10 @@ jobs:
       - name: Verify migrations in disposable databases
         shell: bash
         run: bash tests/sql/run-isolated.sh
+      - name: Rehearse database and four private file classes
+        run: |
+          docker pull postgres:17-bookworm
+          bash tests/sql/run-backup-restore-rehearsal.sh
       - name: Verify real pg_cron job execution
         run: bash tests/sql/run-pg-cron-integration.sh
 
@@ -82,6 +105,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Avoid unrelated package feed on disposable runner
+        run: bash scripts/avoid-unused-ci-package-feed.sh
       - name: Install local OCR runtimes
         run: |
           sudo apt-get update
@@ -94,7 +119,7 @@ jobs:
   synthetic-load:
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/work') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/work' && inputs.warehouse_load != 'off') ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["refs/heads/work","refs/heads/codex/release-integration"]'), github.ref) && inputs.warehouse_load != 'off') ||
       (github.event_name == 'pull_request' && contains(fromJSON('["codex/load-acceptance","codex/issue21-load-controls"]'), github.head_ref) &&
        github.event.pull_request.head.repo.full_name == github.repository &&
        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
@@ -108,3 +133,18 @@ jobs:
         run: |
           docker pull postgres:17-bookworm
           bash tests/sql/run-synthetic-load.sh
+
+  mixed-role-load:
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/codex/mixed-role-load') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/release-integration' && inputs.mixed_role_load != 'off')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Run isolated mixed-role SQL load
+        env:
+          SBUILD_LOAD_LEVELS: ${{ (github.event_name == 'workflow_dispatch' && inputs.mixed_role_load) || 'all' }}
+        run: |
+          docker pull postgres:17-bookworm
+          bash tests/sql/run-mixed-role-load.sh

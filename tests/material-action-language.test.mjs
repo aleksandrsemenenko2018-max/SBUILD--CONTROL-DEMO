@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { mountAppLanguage } from '../modules/app-language.js';
+const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
+
+test('budget and material expense actions translate only app feedback, preserve raw upstream errors and requests',async()=>{
+ const attrs=new Map(),m={childElementCount:0,textContent:'',getAttribute:k=>attrs.get(k)??null,setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)};
+ const document={documentElement:{},querySelectorAll:selector=>selector==='[data-i18n]'&&attrs.has('data-i18n')?[m]:[],addEventListener(){},removeEventListener(){}};
+ const i18n=mountAppLanguage({document,storage:null});
+ const helpersStart=app.indexOf('const writeMaterialStatus=(text,readFailure=false)=>{'),helpersEnd=app.indexOf('const fill=(id,rows,placeholder)=>',helpersStart);
+ const {writeMaterialStatus,translateMaterialStatus}=new Function('i18n','m',app.slice(helpersStart,helpersEnd)+'\nreturn {writeMaterialStatus,translateMaterialStatus};')(i18n,m);
+ const fields={matProject:{value:'project-A'},matBudgetForm:{},matExpenseForm:{}},e=id=>fields[id];
+ const user={id:'owner'},profile={role:'owner'};let loads=0;
+ const calls=[];let result={error:null,status:201};
+ const sb={from:table=>({upsert:async(data,options)=>{calls.push({table,data,options});return result},insert:async(data)=>{calls.push({table,data});return result}})};
+ const button={disabled:false};let resets=0;
+ const form={values:new Map([['receiptFile',{size:0}],['document_type','invoice'],['description','Raw description'],['amount','12.50'],['receipt','raw reference']]),elements:{receiptFile:{files:[]}},querySelector:()=>button,reset(){resets++}};
+ class FormData{constructor(f){this.values=f.values}get(k){return this.values.get(k)}[Symbol.iterator](){return this.values[Symbol.iterator]()}}
+ const start=app.indexOf('e("matBudgetForm").onsubmit=async ev=>'),end=app.indexOf('\n})();',start);
+ new Function('e','sb','user','profile','FormData','writeMaterialStatus','translateMaterialStatus','load','materialRequestVisit','authEpoch','hasPrivateExpenseAccess','uploadReceipt',app.slice(start,end))(e,sb,user,profile,FormData,writeMaterialStatus,translateMaterialStatus,()=>{loads++},1,1,()=>true,()=>{throw Error('unexpected upload')});
+ const event=f=>({preventDefault(){},currentTarget:f});
+ await fields.matBudgetForm.onsubmit(event({values:new Map([['budget','14.75']])}));
+ i18n.setLanguage('en');assert.equal(m.textContent,'Limit saved');
+ assert.deepEqual(calls[0],{table:'sbuild_material_budgets',data:{project_id:'project-A',budget_amount:14.75,updated_by:'owner'},options:{onConflict:'project_id'}});
+ await fields.matExpenseForm.onsubmit(event(form));
+ assert.equal(m.textContent,'Attach the invoice or delivery note file.');assert.equal(calls.length,1);
+ form.values.set('document_type','receipt');
+ result={error:{},status:400};await fields.matExpenseForm.onsubmit(event(form));
+ assert.equal(m.textContent,'Could not confirm the expense.');
+ result={error:{message:'exact server error'},status:400};await fields.matExpenseForm.onsubmit(event(form));
+ i18n.setLanguage('ru');assert.equal(m.textContent,'exact server error');
+ result={error:null,status:201};await fields.matExpenseForm.onsubmit(event(form));
+ assert.equal(m.textContent,'Расход сохранён');assert.equal(resets,1);assert.equal(loads,2);
+ assert.equal(button.disabled,false);
+ const {incurred_on,...data}=calls.at(-1).data;
+ assert.equal(calls.at(-1).table,'sbuild_expenses');
+ assert.deepEqual(data,{project_id:'project-A',description:'Raw description',amount:12.5,receipt_path:'raw reference',entered_by:'owner'});
+ assert.match(incurred_on,/^\d{4}-\d{2}-\d{2}$/);
+});

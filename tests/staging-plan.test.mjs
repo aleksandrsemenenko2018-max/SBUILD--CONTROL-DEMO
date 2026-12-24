@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { checkStagingPlan, validateStagingPlan } from '../scripts/check-staging-plan.mjs';
 
 const base = 'migrations/base.sql';
@@ -68,4 +69,17 @@ test('does not accept an unsupported declaration that the baseline is ready', ()
   const { plan, sources } = fixture();
   plan.baseline.available = true;
   assert.throws(() => validateStagingPlan(plan, sources), /baseline gate closed/);
+});
+
+test('movement search and history are ordered after their shared price-history index', () => {
+  const plan = JSON.parse(readFileSync(new URL('../supabase/staging-plan.json', import.meta.url), 'utf8'));
+  const files = plan.schema.map(entry => entry.file);
+  const priceHistory = 'staged/warehouse_private_price_history.sql';
+  const movementHistory = 'staged/inventory_movement_history.sql';
+  const movementSearch = 'staged/inventory_movement_search.sql';
+  assert.ok(files.indexOf(priceHistory) >= 0);
+  assert.ok(files.indexOf(movementHistory) > files.indexOf(priceHistory));
+  assert.ok(files.indexOf(movementSearch) > files.indexOf(movementHistory));
+  assert.ok(plan.schema.find(e => e.file === movementHistory).after.includes(priceHistory));
+  assert.ok(plan.schema.find(e => e.file === movementSearch).after.includes(movementHistory));
 });

@@ -33,12 +33,14 @@ function mockAuth(scenario) {
       if (scenario === 'password login') return { json: session };
     }
     if (method === 'POST' && pathname === '/auth/v1/signup' && hasCredentials) {
+      assert.equal(searchParams.get('redirect_to'),siteOrigin + '/app.html');
       if (scenario === 'registration error') {
         return { status: 422, json: { code: 'user_already_exists', msg: 'User already registered' } };
       }
       if (scenario === 'email registration') return { json: user };
     }
     if (scenario === 'email registration' && method === 'POST' && pathname === '/auth/v1/resend' && body?.type === 'signup' && body.email === email) {
+      assert.equal(searchParams.get('redirect_to'),siteOrigin + '/app.html');
       return { json: {} };
     }
     if (scenario === 'phone registration' && method === 'POST') {
@@ -189,3 +191,119 @@ for (const file of ['index.html', 'app.html', 'premium-dashboard.html', 'directo
     }
   });
 }
+
+it('revalidates worker access when reopening the mobile workspace with an existing login', async t => {
+  const project = { id: '00000000-0000-4000-8000-000000000010', name: 'Закритий для працівника об’єкт', status: 'active' };
+  const passwordLogin = mockAuth('password login');
+  let active = true;
+  const fixture = await openPage(browser, request => {
+    const { method, pathname } = request;
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_profiles') {
+      return { json: [{ full_name: 'Test Worker', role: 'worker', active }] };
+    }
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_projects') {
+      return { json: active ? [project] : [] };
+    }
+    return passwordLogin(request);
+  }, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  t.after(() => fixture.context.close());
+  const { page } = fixture;
+  await page.goto(siteOrigin + '/app.html', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => typeof document.getElementById('login').onsubmit === 'function');
+  await login(page);
+  await checkWorkspace(page, () => page.getByRole('button', { name: 'Увійти', exact: true }).click());
+  const option = page.locator('#reportProject option[value="' + project.id + '"]');
+  await option.waitFor({ state: 'attached' });
+  assert.equal(await option.textContent(), project.name);
+
+  active = false;
+  const reloadedProjects = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/rest/v1/sbuild_projects' && response.ok());
+  await Promise.all([reloadedProjects, page.reload({ waitUntil: 'domcontentloaded' })]);
+  await page.locator('#identity').filter({ hasText: 'Обліковий запис очікує підтвердження адміністратором' })
+    .waitFor({ state: 'attached' });
+  await option.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('#projectList').getByText(project.name, { exact: true }).count(), 0);
+  assert.equal(fixture.seen.filter(({ method, pathname }) => method === 'POST' && pathname === '/auth/v1/token').length, 1);
+  fixture.assertClean();
+});
+
+it('keeps an invited user without project access until an owner approves the request', async t => {
+  const project = { id: '00000000-0000-4000-8000-000000000019', name: 'Об’єкт після підтвердження', status: 'active' };
+  const owner = { ...user, id: '00000000-0000-4000-8000-000000000020', email: 'synthetic-owner@example.invalid' };
+  const token = 'synthetic-invitation-token';
+  const approvedName = 'Synthetic Invitee';
+  let accepted = false;
+  let pending = false;
+  const mock = actor => request => {
+    const { method, pathname, body } = request;
+    if (method === 'POST' && pathname === '/auth/v1/token') {
+      assert.equal(body.email, actor.email);
+      return { json: { ...session, user: actor } };
+    }
+    if (method === 'GET' && pathname === '/auth/v1/user') return { json: actor };
+    if (method === 'POST' && pathname === '/functions/v1/sbuild-invitations') {
+      assert.equal(actor.id, user.id);
+      assert.deepEqual(body, { action: 'redeem', token, name: approvedName });
+      pending = true;
+      return { json: { status: 'pending' } };
+    }
+    if (method === 'POST' && pathname === '/functions/v1/sbuild-approvals') {
+      if (actor.id !== owner.id) return { status: 403, json: { error: 'Forbidden' } };
+      if (body.action === 'list') return { json: { requests: pending ? [{
+        user_id: user.id, requested_name: approvedName, requested_role: 'worker',
+      }] : [] } };
+      assert.deepEqual(body, { action: 'approve', user_id: user.id });
+      assert.equal(pending, true);
+      pending = false;
+      accepted = true;
+      return { json: { status: 'approved' } };
+    }
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_profiles') {
+      return { json: [{ full_name: actor.id === owner.id ? 'Synthetic Owner' : approvedName,
+        role: actor.id === owner.id ? 'owner' : 'worker', active: actor.id === owner.id || accepted }] };
+    }
+    if (method === 'GET' && pathname === '/rest/v1/sbuild_projects') {
+      return { json: actor.id === owner.id || accepted ? [project] : [] };
+    }
+    if (method === 'GET' && pathname.startsWith('/rest/v1/')) return { json: [] };
+  };
+  const candidate = await openPage(browser, mock(user));
+  const supervisor = await openPage(browser, mock(owner));
+  t.after(() => Promise.all([candidate.context.close(), supervisor.context.close()]));
+  async function signIn({ page }, actor, hash = '') {
+    await page.goto(siteOrigin + '/app.html' + hash);
+    await page.waitForFunction(() => typeof document.getElementById('login').onsubmit === 'function');
+    await page.locator('#email').fill(actor.email);
+    await page.locator('#password').fill(password);
+    await page.locator('#login button').first().click();
+  }
+  await signIn(candidate, user, '#invite=' + token);
+  await status(candidate.page, /Запрошення отримано/);
+  assert.equal(await candidate.page.locator('#reportProject option[data-project]').count(), 0);
+  await candidate.page.locator('#invite summary').filter({ hasText: /^Приєднатися за кодом$/ }).click();
+  await candidate.page.locator('#redeemForm [name=name]').fill(approvedName);
+  await candidate.page.locator('#redeemForm button').click();
+  await status(candidate.page, 'Заявку подано: pending');
+  assert.equal(await candidate.page.locator('#reportProject option[data-project]').count(), 0);
+  assert.equal(accepted, false);
+
+  await signIn(supervisor, owner);
+  await supervisor.page.locator('#navMenu').click();
+  await supervisor.page.locator('#navMore [data-tab=invite]').click();
+  await supervisor.page.locator('#invite summary').filter({ hasText: /^Заявки на підключення$/ }).click();
+  await supervisor.page.locator('#loadApprovals').click();
+  const request = supervisor.page.locator('#approvalList .item').filter({ hasText: approvedName });
+  await request.getByRole('button', { name: 'Підтвердити' }).click();
+  await status(supervisor.page, 'Заявку погоджено.');
+  await request.waitFor({ state: 'detached' });
+
+  await candidate.page.reload();
+  await candidate.page.locator('#identity').filter({ hasText: approvedName }).waitFor({ state: 'attached' });
+  const option = candidate.page.locator('#reportProject option[data-project]');
+  await option.waitFor({ state: 'attached' });
+  assert.equal(await option.getAttribute('value'), project.id);
+  assert.equal(accepted, true);
+  candidate.assertClean();
+  supervisor.assertClean();
+});

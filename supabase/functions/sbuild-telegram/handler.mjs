@@ -36,7 +36,10 @@ async function sendQuestion(request, gateway, telegram, logError) {
   if (delivery) return reply({ ok: true, already_sent: true, telegram_message_id: delivery.telegram_message_id, attachments_sent: 0 });
 
   const contact = await gateway.contact(question.recipient_contact_id);
-  if (!contact?.telegram_chat_id || contact.project_id !== question.project_id) {
+  const chatId = contact?.telegram_chat_id;
+  const validChat = (typeof chatId === 'string' || Number.isSafeInteger(chatId))
+    && /^[1-9]\d{0,18}$/.test(String(chatId));
+  if (!validChat || contact.project_id !== question.project_id) {
     return reply({ error: 'Contact has not connected Telegram for this project' }, 400);
   }
 
@@ -93,11 +96,14 @@ async function sendQuestion(request, gateway, telegram, logError) {
       try {
         const url = await gateway.attachmentUrl(attachment.media_path);
         if (!url) continue;
-        await telegram.call(method, {
+        const deliveredAttachment = await telegram.call(method, {
           chat_id: contact.telegram_chat_id,
           [field]: url,
           reply_to_message_id: message.message_id,
         });
+        if (!Number.isSafeInteger(deliveredAttachment?.message_id) || deliveredAttachment.message_id < 1) {
+          throw new Error('Provider did not return a valid attachment message ID');
+        }
         attachmentsSent++;
       } catch {
         logError('Telegram attachment was not confirmed');
@@ -110,8 +116,11 @@ async function sendQuestion(request, gateway, telegram, logError) {
 }
 
 async function createReplyMedia({ message, questionId, telegram, gateway }) {
-  const file = message.photo?.at(-1) || message.video || message.document;
-  const type = message.photo ? 'image/jpeg' : message.video ? 'video/mp4' : message.document?.mime_type;
+  const isPhoto = Array.isArray(message.photo) && message.photo.length > 0;
+  const file = isPhoto
+    ? message.photo.findLast(size => size?.file_id && !(size.file_size > telegram.maxBytes))
+    : message.video || message.document;
+  const type = isPhoto ? 'image/jpeg' : message.video ? 'video/mp4' : message.document?.mime_type;
   if (!file?.file_id || !allowedMedia.has(type) || file.file_size > telegram.maxBytes) return {};
   const { bytes, filename } = await telegram.download(file.file_id);
   const path = `telegram/${questionId}/${message.message_id}-${filename}`;
@@ -127,18 +136,19 @@ async function receiveUpdate(request, gateway, telegram, logError) {
   if (!Number.isSafeInteger(message?.chat?.id) ||
       !Number.isSafeInteger(message.message_id) || message.message_id < 1) return reply({ ok: true });
 
+  if (message.chat.type !== 'private' || message.chat.id < 1
+      || message.from?.id !== message.chat.id || message.from.is_bot !== false) return reply({ ok: true });
+
   const chat = String(message.chat.id);
   const text = providerText(message.text || message.caption, 4096);
   const sendNotice = notice => telegram.call('sendMessage', { chat_id: chat, text: notice })
     .catch(() => logError('Telegram acknowledgement was not confirmed'));
   const link = typeof message.text === 'string'
-    ? /^\/start sbuild_owner_([0-9a-f]{32})$/.exec(message.text.trim())
+    ? /^\/start sbuild_(owner|member)_([0-9a-f]{32})$/.exec(message.text.trim())
     : null;
   if (link) {
-    if (message.chat.type === 'private' && message.chat.id > 0
-        && message.from?.id === message.chat.id && message.from.is_bot === false) {
-      await gateway.redeemOwnerLink(link[1], chat);
-    }
+    if (link[1] === 'owner') await gateway.redeemOwnerLink(link[2], chat);
+    else await gateway.redeemMemberLink(link[2], chat);
     return reply({ ok: true });
   }
   if (text.trim() === '/start') {

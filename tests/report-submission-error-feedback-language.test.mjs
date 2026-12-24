@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {mountAppLanguage} from '../modules/app-language.js';
+import {createReportSubmission,displayReportSubmissionState,displayReportSubmissionError} from '../modules/report-submission.js';
+test('known report transport details relocalize at the actual app display boundary without touching the saved retry',async()=>{
+ const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
+ assert.match(app,/displayReportSubmissionState\(i18n,\$\("reportSubmissionStatus"\),\{messageKey,messageParameters,message\}\)/);
+ assert.match(app,/displayReportSubmissionError\(i18n,\$\("status"\),message,err\)/);
+ assert.match(app,/reportSubmission\.retry\(\)\.catch\(e=>reportSubmissionError\(e\.message\)\)/);
+ assert.match(app,/if\(reportDraft\.isCurrentSubmission\(ticket\)\)reportSubmissionError\(error\.message\)/);
+ const attrs=new Map(),node={textContent:'',setAttribute(k,v){attrs.set(k,v)},getAttribute(k){return attrs.get(k)},removeAttribute(k){attrs.delete(k)}};
+ const doc={documentElement:{},querySelectorAll:s=>s==='[data-i18n]'&&attrs.has('data-i18n')?[node]:[],addEventListener(){}};
+ const i18n=mountAppLanguage({document:doc,storage:null}),map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const scope={actor:'owner',projectId:'project'},calls=[];
+ const submission=createReportSubmission({sb:{rpc:async(name,args)=>{calls.push([name,args]);return name==='sbuild_work_report_submission_version'?{data:1}:{data:[]}}},storage,getScope:()=>scope,onAcknowledged:()=>assert.fail('no ack'),onState:state=>displayReportSubmissionState(i18n,node,state),isOnline:()=>true});
+ await submission.submit([{project_id:'project',worker_id:'owner',quantity:1,description:'Тест',unit:'м²',work_date:'2026-12-22'}],{saved:true});
+ assert.match(node.textContent,/Сервер не підтвердив усі позиції/);
+ const queued=[...map.values()];assert.equal(queued.length,1);assert.equal(calls.length,2);
+ i18n.setLanguage('en');assert.match(node.textContent,/The server did not confirm all entries/);
+ i18n.setLanguage('ru');assert.match(node.textContent,/Сервер не подтвердил все позиции/);
+ assert.deepEqual([...map.values()],queued);assert.equal(calls.length,2);
+ displayReportSubmissionError(i18n,node,'Браузер не зберіг дані для безпечного повтору. Перевірте налаштування цієї вкладки.',()=>assert.fail('known'));
+ assert.match(node.textContent,/Ошибка: Браузер не сохранил/);
+ i18n.setLanguage('en');assert.match(node.textContent,/Error: The browser did not save/);
+ let raw;displayReportSubmissionError(i18n,node,'arbitrary server detail',m=>{raw=m});
+ assert.equal(raw,'arbitrary server detail');
+});

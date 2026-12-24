@@ -1,4 +1,7 @@
 import { portfolioDocument, portfolioImages } from './portfolio.js';
+import { mountAppLanguage, translateAppText } from './app-language.js';
+
+const i18n = mountAppLanguage();
 
 const form = document.querySelector('form');
 const gallery = document.querySelector('section');
@@ -19,7 +22,7 @@ form.elements.photos.addEventListener('change', async () => {
   download.disabled = true;
   images = [];
   clearPreview();
-  status.textContent = '';
+  i18n.setPlainText(status, '');
   const files = [...form.elements.photos.files];
   if (!files.length) return;
   try {
@@ -40,7 +43,10 @@ form.elements.photos.addEventListener('change', async () => {
     }
     download.disabled = false;
   } catch (error) {
-    if (selected === revision) status.textContent = error.message;
+    if (selected === revision) {
+      const key = ['portfolioUi.limit', 'portfolioUi.unsupported'].find(key => translateAppText('uk', key) === error?.message);
+      i18n.setText(status, key ?? 'portfolioUi.readFailed');
+    }
   }
 });
 
@@ -70,9 +76,9 @@ form.addEventListener('submit', async event => {
     anchor.download = 'sbuild-portfolio.html';
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
-    status.textContent = 'Портфоліо підготовлено.';
+    i18n.setText(status, 'portfolioUi.ready');
   } catch {
-    if (selected === revision) status.textContent = 'Не вдалося підготувати портфоліо.';
+    if (selected === revision) i18n.setText(status, 'portfolioUi.failed');
   } finally {
     if (selected === revision) download.disabled = false;
   }
