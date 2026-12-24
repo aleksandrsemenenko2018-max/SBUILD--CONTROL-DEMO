@@ -10,7 +10,7 @@ test('mobile material forms translate accessible labels and feedback without cha
   const dict=await readFile(join(root,'modules/app-language.js'));
   const submission=await readFile(join(root,'modules/material-request-submission.js'));
   const start=app.indexOf('<details id="sbuildMaterials">');
-  const end=app.indexOf('<h3>Інші витрати</h3>',start);
+  const end=app.indexOf('<h3 data-i18n="financeStatic.otherExpenses">',start);
   const handler=app.slice(app.indexOf('const submitMaterialRequest=createMaterialRequestSubmission(sb);'),app.indexOf('e("matBudgetForm").onsubmit'));
   const declarations=app.split('\n').filter(line=>/^(?:let materialRequestVisit=|const (?:pendingMaterialRequests|materialRequestKey)=)/.test(line)).join('\n');
   assert.equal(declarations.split('\n').length,3);

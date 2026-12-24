@@ -35,13 +35,17 @@ test('rate and completed quote captions switch locale in-place, with actual amou
 });
 test('purchase-plan known fallback follows locale while raw server error and selected plan stay unchanged',async()=>{
  const {node,doc,lang}=fixture(),rows=node(),status=node(),add=node(),submit=node(),fields={description:{value:'Не перекладати'},quantity:{value:'2'},unit:{value:'шт'},planned_on:{value:''}};
- const item=()=>Object.assign(node(),{querySelector:s=>s==='[data-plan-remove]'?node():fields[s.slice(6,-1)]});
+ const item=()=>{
+  const leaves=['zoneHierarchy.name','materialForms.quantity','materialForms.unit','purchasePlanControls.date','purchasePlanControls.remove'].map(key=>{const leaf=node();leaf.setAttribute('data-i18n',key);return leaf});
+  const remove=leaves.at(-1);
+  return Object.assign(node(),{querySelector:s=>s==='[data-plan-remove]'?remove:fields[s.slice(6,-1)],querySelectorAll:s=>s==='[data-i18n]'?leaves:[]});
+ };
  const template={content:{firstElementChild:{cloneNode:item}}};
  const form={elements:{approved:{checked:true}},reset(){},querySelector:s=>({'[data-plan-rows]':rows,'template':template,'[data-plan-status]':status,'[data-plan-add]':add,'[type=submit]':submit}[s])};
  const panel={ownerDocument:doc,querySelector:()=>form};let calls=0,err=new Error('');
  const context={project:'p'},ctrl=mountClientPurchasePlanEditor(panel,{publish:async(c,items)=>{calls++;assert.equal(c,context);assert.equal(items[0].description,'Не перекладати');throw err},onSaved:()=>assert.fail('not saved')});ctrl.open(context);await form.onsubmit({preventDefault(){}});
  assert.equal(status.textContent,'План закупівель не опубліковано.');
- lang.setLanguage('en');assert.equal(status.textContent,'Purchase plan was not published.');
+ lang.setLanguage('en');assert.equal(status.textContent,'Purchase plan was not published.');assert.equal(rows.children[0].querySelector('[data-plan-remove]').textContent,'Remove row');
  lang.setLanguage('ru');assert.equal(status.textContent,'План закупок не опубликован.');assert.equal(calls,1);
  err=new Error('raw server text');await form.onsubmit({preventDefault(){}});lang.setLanguage('uk');assert.equal(status.textContent,'raw server text');assert.equal(calls,2);
 });
