@@ -41,7 +41,7 @@ async function scenario(app, eq) {
     const pendingMaterialRequests=new Set(), materialRequestKey=()=>'', appendReceiptActions=()=>{};
     const mountMaterialShipments=()=>{};
     `+app.slice(fillStart,fillEnd)+version+core+'\nreturn {load,reset:resetPrivateReceiptRows};');
-  const {load,reset}=mount(e,projects,sb,function(label,value){this.value=value;}, {setText(){}},
+  const {load,reset}=mount(e,projects,sb,function(label,value){this.value=value;}, {setText(){},setPlainText(node,value){node.textContent=value;}},
     {createElement:node},()=>false,{id:'foreman'},1,{active:true,role:'foreman'});
   const selects=['matZone','matDest','matMoveRequest'];
   const choose=()=>selects.forEach((id,i)=>{e(id).value=['z','c','r'][i];});
