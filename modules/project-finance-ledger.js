@@ -265,7 +265,7 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId, onCon
       const description = data.get('description').trim();
       if (!kindLabels.has(kind) || kind === 'reversal') throw new Error('Оберіть тип операції.');
       if (!description) {
-        plain(status,'Додайте опис операції.');
+        local(status,'descriptionRequired');
         form.elements.description.focus();
         return;
       }
@@ -286,7 +286,9 @@ export function mountProjectLedger(supabase, hasOwnerAccess, getProjectId, onCon
         p_occurred_on: data.get('occurredOn'), p_description: description, p_reverses_entry_id: null
       });
     } catch (error) {
-      plain(status,error.message);
+      const key=['invalidKind','invalidAmount','amountRange','quoteRequired','invalidQuoteAmount','convertedRange']
+        .find(key=>translateAppText('uk','ledgerEntry.'+key)===error?.message);
+      if(key)local(status,key);else plain(status,error.message);
     }
   };
   for (const input of [form.elements.kind, form.elements.occurredOn, paymentCurrency]) {

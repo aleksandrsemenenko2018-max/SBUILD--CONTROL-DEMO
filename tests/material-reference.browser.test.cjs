@@ -198,3 +198,25 @@ test('CN 69 handoff separates foot traffic from finishing and refuses unsupporte
     await browser.close();
   }
 });
+
+test('barcode status locale changes preserve exact package identity and clear stale messages',async()=>{
+ const browser=await launchBrowser(),user={id:'00000000-0000-4000-8000-000000000001',aud:'authenticated'};
+ const flow=await openPage(browser,({method,pathname})=>{
+  if(method==='POST'&&pathname==='/auth/v1/token')return {json:{access_token:'mock-access',refresh_token:'mock-refresh',expires_in:3600,user}};
+  if(method==='GET'&&pathname==='/auth/v1/user')return {json:user};
+  if(method==='GET'&&pathname.startsWith('/rest/v1/'))return {json:pathname.endsWith('/sbuild_profiles')?[{full_name:'QA',role:'worker',active:true}]:[]};
+ });
+ try{const {page}=flow;await page.goto(siteOrigin+'/app.html');await page.waitForFunction(()=>typeof document.querySelector('#login').onsubmit==='function');await page.locator('#email').fill('guidance@example.invalid');await page.locator('#password').fill('mock-password');await page.locator('#login button').first().click();await page.locator('nav [data-tab="reports"]').click();
+ const catalog=page.locator('#materialReference');await catalog.locator(':scope > summary').click();const scan=catalog.locator('[data-reference-scan]');await scan.locator(':scope > summary').click();
+ const code=scan.locator('[name=code]'),status=scan.getByRole('status'),submit=scan.locator('form button');
+ await code.fill('1234567890123');await submit.click();await status.filter({hasText:'Штрихкод відсутній у довіднику.'}).waitFor();
+ const locale=async code=>page.evaluate(async code=>{const {getAppLanguage}=await import('/modules/app-language.js');getAppLanguage(document).setLanguage(code);},code);
+ await locale('en');await status.filter({hasText:'Barcode not found in the directory.'}).waitFor();assert.equal(await code.inputValue(),'1234567890123');
+ await code.fill('4003982245694');assert.equal(await status.textContent(),'');await submit.click();const link=status.getByRole('link',{name:'Manufacturer website'});await link.waitFor();const href=await link.getAttribute('href');assert.match(await status.innerText(),/Knauf Uniflott · 5 кг/);
+ await locale('ru');assert.equal(await status.getByRole('link',{name:'Страница производителя'}).getAttribute('href'),href);assert.match(await status.innerText(),/Knauf Uniflott · 5 кг/);assert.equal(await code.inputValue(),'4003982245694');
+ await scan.locator('input[type=file]').setInputFiles({name:'synthetic-invalid.txt',mimeType:'text/plain',buffer:Buffer.from('synthetic')});
+ await status.filter({hasText:'Выберите фото JPG, PNG или WebP до 12 МБ.'}).waitFor();assert.equal(await status.getByRole('link').count(),0);
+ await locale('en');await status.filter({hasText:'Choose a JPG, PNG or WebP photo up to 12 MB.'}).waitFor();
+ await code.fill('');await locale('uk');assert.equal(await status.textContent(),'');assert.ok(!flow.seen.some(request=>request.pathname.startsWith('/functions/')));flow.assertClean();
+ }finally{await flow.context.close();await browser.close();}
+});

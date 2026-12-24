@@ -1568,7 +1568,7 @@ import { mountDictatedWorkPreview } from "./modules/dictated-work-ui.js";
 import { mountWorkCatalog } from "./modules/work-catalog-ui.js";
 import { mountWorkerReportPeriods } from "./modules/worker-report-periods.js";
 import { renderWorkProgress } from "./modules/work-progress.js";
-import { createReportSubmission } from "./modules/report-submission.js";
+import { createReportSubmission, displayReportSubmissionState, displayReportSubmissionError } from "./modules/report-submission.js";
 import { mountReportDraft, maxReportMeasures } from "./modules/report-draft.js";
 import { mountInternalWorkReport } from "./modules/internal-work-report.js";
 import { readOwnerWorkReportRates } from "./modules/work-report-rates.js";
@@ -1648,7 +1648,7 @@ let resetWorkerReportIssues=()=>{};
 let resetPrivateFinance=()=>{};
 const hasPrivateExpenseAccess=()=>profile?.active===true&&profile.role==="owner";
 const inviteToken=new URLSearchParams(location.hash.slice(1)).get("invite");if(inviteToken)i18n.setText($("joinHint"),"auth.invited");
-const err=e=>{const m=e?.message||String(e);if(m==="Invalid login credentials")i18n.setText($("status"),"auth.invalidCredentials");else status("Помилка: "+m)};
+const err=e=>{const m=e?.message||String(e);if(m==="Invalid login credentials")i18n.setText($("status"),"auth.invalidCredentials");else i18n.setText($("status"),"status.error",{message:m})};
 async function refresh(verified){
 const epoch=authEpoch;
 const u=verified?verified.user:(await sb.auth.getUser()).data.user;
@@ -1674,7 +1674,7 @@ if(profile?.active&&profile.role==="client"){
 }
 customerCabinet.reset();
 $("workspace").classList.remove("hidden");
-errorJournal.sync();projectEstimateImports.sync();if(!hasPrivateExpenseAccess())resetPrivateReceiptRows();ownerDailySummary.setAccess(hasPrivateExpenseAccess());$("identity").dataset.profileRole=profile?.active?String(profile.role||""):"";if(profile?.active){const currentProfile=profile;i18n.setText($("identity"),"account.identity",t=>({name:currentProfile.full_name||t("account.user"),role:t("account.role."+currentProfile.role)||currentProfile.role}))}else i18n.setText($("identity"),"account.pending");$("projectForm").classList.add("hidden");status("Підключено до Supabase");await loadProjects(verified?.projects);if(u.id===user?.id)reportDraft.setActor(profile?.active?u.id:null);if(u.id===user?.id)updatePlanClassification(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)?projects:[]);await loadReports();updateDashboard();if(inviteToken&&!profile?.active){document.querySelector('[data-tab="invite"]').click();$("redeemForm").querySelector('input[name="code"]').value=inviteToken;status("Запрошення отримано. Введіть ім’я та натисніть «Надіслати заявку»")}}
+errorJournal.sync();projectEstimateImports.sync();if(!hasPrivateExpenseAccess())resetPrivateReceiptRows();ownerDailySummary.setAccess(hasPrivateExpenseAccess());$("identity").dataset.profileRole=profile?.active?String(profile.role||""):"";if(profile?.active){const currentProfile=profile;i18n.setText($("identity"),"account.identity",t=>({name:currentProfile.full_name||t("account.user"),role:t("account.role."+currentProfile.role)||currentProfile.role}))}else i18n.setText($("identity"),"account.pending");$("projectForm").classList.add("hidden");status("Підключено до Supabase");await loadProjects(verified?.projects);if(u.id===user?.id)reportDraft.setActor(profile?.active?u.id:null);if(u.id===user?.id)updatePlanClassification(profile?.active&&["owner","foreman","technical_director"].includes(profile.role)?projects:[]);await loadReports();updateDashboard();if(inviteToken&&!profile?.active){document.querySelector('[data-tab="invite"]').click();$("redeemForm").querySelector('input[name="code"]').value=inviteToken;i18n.setText($("status"),"status.inviteReceived")}}
 function mountProjectEdit(card,project,actor,epoch){
   const current=()=>actor===user?.id&&epoch===authEpoch&&profile?.active&&profile.role==="owner"&&card.isConnected;
   const edit=document.createElement("button");
@@ -2265,8 +2265,7 @@ const reportSubmission=createReportSubmission({
     updateReportSubmitButton();
     $("reportRetry").classList.toggle("hidden",!pending);
     $("reportRetry").disabled=busy;
-    if(messageKey)i18n.setText($("reportSubmissionStatus"),messageKey,messageParameters);
-    else i18n.setPlainText($("reportSubmissionStatus"),message);
+    displayReportSubmissionState(i18n,$("reportSubmissionStatus"),{messageKey,messageParameters,message});
   }
 });
 const reportMeasureLinks=new WeakMap();
@@ -2378,7 +2377,8 @@ async function copyExistingWorkReport(report){
   });
   status("Скопійовано в новий звіт. Перевірте дані перед поданням.");
 }
-const retryReportSubmission=()=>reportSubmission.retry().catch(e=>err(e.message));
+const reportSubmissionError=message=>displayReportSubmissionError(i18n,$("status"),message,err);
+const retryReportSubmission=()=>reportSubmission.retry().catch(e=>reportSubmissionError(e.message));
 $("reportRetry").onclick=retryReportSubmission;
 const foregroundAccess=mountForegroundAccess({
  sb,page:document,windowTarget:window,
@@ -2469,7 +2469,7 @@ $("reportForm").onsubmit=async e=>{
     if(error)throw error;
     await acknowledgeReportSubmission({actor:rows[0].worker_id,count:rows.length,ticket});
   }catch(error){
-    if(reportDraft.isCurrentSubmission(ticket))err(error.message);
+    if(reportDraft.isCurrentSubmission(ticket))reportSubmissionError(error.message);
   }finally{
     reportSubmitting=false;
     updateReportSubmitButton();

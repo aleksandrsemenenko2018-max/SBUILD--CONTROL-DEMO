@@ -590,10 +590,12 @@ export function renderMaterialReference(root) {
   const scan = root.querySelector('[data-reference-scan]');
   const status = scan.querySelector('[role="status"]');
   const setMatch = match => {
-    status.textContent = match ? match.product.name + ' · ' + match.packageSize : 'Штрихкод відсутній у довіднику.';
+    ui.clear(status);
+    if (match) ui.plain(status, match.product.name + ' · ' + match.packageSize);
+    else ui.text(status, 'barcodeMissing');
     if (match) {
       status.append(' · ');
-      link(status, 'Сторінка виробника', match.product.source);
+      ui.text(link(status, '', match.product.source), 'barcodeManufacturer');
     }
   };
   const codeForm = scan.querySelector('form');
@@ -604,7 +606,7 @@ export function renderMaterialReference(root) {
     if (event.target !== codeForm.elements.code) return;
     scanVersion++;
     photoOwnsResult = false;
-    status.replaceChildren();
+    ui.clear(status);
   });
   codeForm.addEventListener('submit', event => {
     event.preventDefault();
@@ -616,17 +618,26 @@ export function renderMaterialReference(root) {
     const current = ++scanVersion;
     const file = photo.files[0];
     if (!file) {
-      if (photoOwnsResult) status.replaceChildren();
+      if (photoOwnsResult) ui.clear(status);
       photoOwnsResult = false;
       return;
     }
     photoOwnsResult = true;
-    status.textContent = 'Читаємо штрихкод…';
+    ui.clear(status);
+    ui.text(status, 'barcodeLoading');
     try {
       const match = await readMaterialPhoto(file);
       if (scanVersion === current) setMatch(match);
     } catch (error) {
-      if (scanVersion === current) status.textContent = error.message;
+      if (scanVersion === current) {
+        const key = new Map([
+          ['Оберіть фото JPG, PNG або WebP до 12 МБ.','barcodeFile'],
+          ['Цей браузер не читає штрихкоди з фото. Введіть цифри зі штрихкоду вручну.','barcodeUnsupported'],
+          ['Штрихкод на фото не прочитано.','barcodeUnreadable'],
+          ['На фото кілька штрихкодів. Зніміть одну упаковку.','barcodeMultiple']
+        ]).get(error.message);
+        if (key) ui.text(status,key); else ui.plain(status,error.message);
+      }
     }
   });
   const selects = [...root.querySelectorAll('[data-reference-pair] select')];

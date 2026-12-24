@@ -12,6 +12,28 @@ const notice = (state, detail = '') => {
 };
 
 
+// The transport contract and stored messages stay unchanged. Translate only
+// exact app-owned detail text at the UI boundary, preserving unknown server text.
+function reportSubmissionDisplayKey(message) {
+  return ['damaged', 'unknownVersion', 'queueSaveFailed', 'incompleteConfirmation']
+    .map(key => 'reportSubmit.' + key)
+    .find(key => translateAppText('uk', key) === message);
+}
+
+export function displayReportSubmissionState(i18n, node, {messageKey, messageParameters, message}) {
+  if (!messageKey) { i18n.setPlainText(node, message); return; }
+  const detailKey = reportSubmissionDisplayKey(messageParameters?.message);
+  i18n.setText(node, messageKey, detailKey
+    ? tr => ({...messageParameters, message:tr(detailKey)})
+    : messageParameters);
+}
+
+export function displayReportSubmissionError(i18n, node, message, fallback) {
+  const key = reportSubmissionDisplayKey(message);
+  if (!key) { fallback(message); return; }
+  i18n.setText(node, 'reportSubmit.knownError', tr => ({message:tr(key)}));
+}
+
 export function createReportSubmission({ sb, storage, getScope, onAcknowledged, onState, isOnline = () => navigator.onLine }) {
   let capability;
   const inFlight = new Map();

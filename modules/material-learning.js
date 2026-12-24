@@ -1,3 +1,4 @@
+import { localizedUi } from './app-language.js';
 import { checkMaterialPair, materialReference } from './material-reference.js';
 
 const normalize = value => String(value ?? '').normalize('NFKC').toLocaleLowerCase('uk')
@@ -60,21 +61,24 @@ export function reviewMaterialLesson(id, choice) {
 
 export function mountMaterialLearning(root) {
   const doc = root.ownerDocument;
+  const ui = localizedUi(doc,'materialLearning');
   const add = (parent, tag, text = '') => {
     const node = doc.createElement(tag);
     node.textContent = text;
     parent.append(node);
     return node;
   };
+  const localized = (parent,tag,key,params) => { const node=add(parent,tag); ui.text(node,key,params); return node; };
   const sourceLink = (parent, url, title) => {
-    const link = add(parent, 'a', title);
+    const link = localized(parent, 'a', title);
     link.href = url;
     link.rel = 'noopener noreferrer';
     link.target = '_blank';
   };
   const search = add(root, 'section');
-  add(search, 'h3', 'Пошук матеріалів');
-  const searchLabel = add(search, 'label', 'Назва, матеріал або сфера застосування');
+  localized(search, 'h3', 'title');
+  const searchLabel = add(search, 'label');
+  localized(searchLabel,'span','searchLabel');
   const input = add(searchLabel, 'input');
   input.type = 'search';
   const status = add(search, 'p');
@@ -85,20 +89,20 @@ export function mountMaterialLearning(root) {
   function renderSearch() {
     const products = searchMaterialReference(input.value);
     results.replaceChildren();
-    status.textContent = products.length ? 'Знайдено карток — ' + products.length : 'Карток за цим запитом немає.';
+    ui.text(status, products.length ? 'found' : 'empty', {count:products.length});
     for (const product of products) {
       const item = add(results, 'li');
       const details = add(item, 'details');
       add(details, 'summary', product.name + ' · ' + product.type);
       add(details, 'p', product.note);
       sourceLink(details, product.technicalSheet || product.source,
-        product.technicalSheet ? 'Технічний лист виробника' : 'Сторінка виробника');
+        product.technicalSheet ? 'technicalSheet' : 'manufacturer');
     }
   }
   renderSearch();
 
   const lessons = add(root, 'section');
-  add(lessons, 'h3', 'Короткі вправи для працівників');
+  localized(lessons, 'h3', 'lessons');
   for (const lesson of materialLessons) {
     const details = add(lessons, 'details');
     add(details, 'summary', lesson.title);
@@ -114,20 +118,22 @@ export function mountMaterialLearning(root) {
       choice.required = true;
       label.append(answer.label);
     }
-    const button = add(form, 'button', 'Перевірити відповідь');
+    const button = localized(form, 'button', 'check');
     button.type = 'submit';
     const feedback = add(form, 'p');
     feedback.setAttribute('role', 'status');
-    form.addEventListener('change', () => { feedback.textContent = ''; });
+    form.addEventListener('change', () => { ui.clear(feedback); });
     form.addEventListener('submit', event => {
       event.preventDefault();
       const choice = form.querySelector('input:checked');
       const result = reviewMaterialLesson(lesson.id, choice?.value);
       if (!result) return;
-      feedback.textContent = (result.correct ? 'Правильно. ' : 'Спробуйте ще раз. ') + result.text;
+      ui.clear(feedback);
+      localized(feedback,'span',result.correct ? 'correct' : 'retry');
+      feedback.append(result.text);
       if (result.source) {
         feedback.append(' ');
-        sourceLink(feedback, result.source, 'Джерело виробника');
+        sourceLink(feedback, result.source, 'source');
       }
     });
   }
