@@ -1,3 +1,4 @@
+import { localizedUi } from './app-language.js';
 import { createClientReportIdentityAdapter } from './client-report-identity.js';
 
 import { mountClientReportExpenseEvidence } from './client-report-expense-evidence.js';
@@ -30,20 +31,22 @@ export function normalizeReportIdentityContext(row, scope) {
 }
 
 export function mountClientReportIdentity({ sb, sibling, getScope, createOperationId = () => crypto.randomUUID() }) {
+  const ui = localizedUi(sibling.ownerDocument, 'clientReportIdentityUi');
   const adapter = createClientReportIdentityAdapter(sb);
   const make = (tag, text = '') => {
     const element = sibling.ownerDocument.createElement(tag);
     element.textContent = text;
     return element;
   };
+  const caption = (tag,key) => {const node=make(tag);ui.text(node,key);return node;};
   const panel = make('details'), status = make('p'), form = make('form');
-  const select = make('select'), label = make('label','Попередній виданий звіт');
-  const submit = make('button','Видати та зафіксувати вибір');
-  const refresh = make('button','Перевірити стан');
+  const select = make('select'), label = make('label');
+  const submit = caption('button','issue');
+  const refresh = caption('button','refresh');
   status.setAttribute('role','status');
   refresh.type = 'button'; submit.type = 'submit';
-  label.append(select); form.append(label,submit);
-  panel.append(make('summary','Ідентифікатор виданого звіту'),status,refresh,form);
+  label.append(caption('span','priorLabel'),select); form.append(label,submit);
+  panel.append(caption('summary','title'),status,refresh,form);
   sibling.after(panel);
   const expenseEvidence=mountClientReportExpenseEvidence({sb,host:panel,getScope});
   let epoch = 0, context = null;
@@ -51,17 +54,17 @@ export function mountClientReportIdentity({ sb, sibling, getScope, createOperati
   const scopeKey = scope => scope && [scope.actor,scope.projectId,scope.start,scope.end].join('|');
   const live = (scope, stamp) => stamp === epoch && panel.open && scopeKey(scope) === scopeKey(getScope());
   const clear = () => { expenseEvidence.reset(); ++epoch; context = null; form.hidden = true; submit.disabled = true; select.replaceChildren(); };
-  const reset = () => { clear(); panel.open = false; panel.hidden = true; status.textContent = ''; };
+  const reset = () => { clear(); panel.open = false; panel.hidden = true; ui.clear(status); };
   const show = () => { panel.hidden = !getScope(); };
 
   function paintChoice(scope, data) {
     const retry = pending.get(scopeKey(scope));
-    const add = (value, text) => {
-      const option = make('option',text); option.value = value; select.append(option);
+    const add = (value, text, key) => {
+      const option = key ? caption('option',key) : make('option',text); option.value = value; select.append(option);
     };
     select.replaceChildren();
-    add('','Оберіть явно');
-    add('none','Попереднього звіту немає');
+    add('','','choose');
+    add('none','','none');
     for (const item of data.candidates)
       add(item.reportId,item.start + ' – ' + item.end + ' · ' + item.reportId);
     const stored = retry?.selection.reportId ?? (retry ? 'none' : '');
@@ -72,8 +75,7 @@ export function mountClientReportIdentity({ sb, sibling, getScope, createOperati
     select.disabled = Boolean(retry);
     submit.disabled = !retry || inFlight.has(scopeKey(scope));
     form.hidden = false;
-    status.textContent = retry ? 'Запис не підтверджено. Можна повторити той самий запит.' :
-      'Вибір стане незмінним. Суми звіту не перераховуються.';
+    ui.text(status,retry ? 'retry' : 'immutableChoice');
   }
 
   async function load(expectedId) {
@@ -81,7 +83,7 @@ export function mountClientReportIdentity({ sb, sibling, getScope, createOperati
     clear();
     const stamp = epoch;
     if (!scope || !panel.open) return;
-    status.textContent = 'Завантаження…';
+    ui.text(status,'loading');
     let result = { status:'unavailable' };
     try {
       const {data,error} = await sb.rpc('sbuild_client_report_identity_context',
@@ -90,7 +92,7 @@ export function mountClientReportIdentity({ sb, sibling, getScope, createOperati
     } catch {}
     if (!live(scope,stamp)) return;
     if (expectedId && (result.status !== 'issued' || result.reportId !== expectedId)) {
-      status.textContent = 'Видання ще не підтверджено. Перевірте стан.';
+      ui.text(status,'notConfirmed');
       return;
     }
     context = result;
@@ -99,11 +101,10 @@ export function mountClientReportIdentity({ sb, sibling, getScope, createOperati
     if (result.status === 'issued') {
       expenseEvidence.show({...scope,reportId:result.reportId});
       const prior = result.predecessor;
-      status.textContent = 'Видано: ' + result.reportId + '. ' +
-        (prior.status === 'confirmed-none' ? 'Підтверджено відсутність попереднього звіту.' :
-        prior.status === 'confirmed-reference' ? 'Попередній: ' + prior.reportId : 'Попередній звіт недоступний.');
-    } else status.textContent = result.status === 'cancelled' ? 'Ідентифікатор виданого звіту скасовано.' :
-      'Підтверджені дані про видання недоступні.';
+      ui.text(status,prior.status === 'confirmed-none' ? 'issuedNone' :
+        prior.status === 'confirmed-reference' ? 'issuedReference' : 'issuedUnknown',
+        {name:result.reportId,reference:prior.reportId});
+    } else ui.text(status,result.status === 'cancelled' ? 'cancelled' : 'unavailable');
   }
   select.addEventListener('change',()=>{ submit.disabled = !select.value; });
   refresh.addEventListener('click',()=>load());
@@ -122,7 +123,7 @@ export function mountClientReportIdentity({ sb, sibling, getScope, createOperati
     }
     inFlight.add(key);
     submit.disabled = true; select.disabled = true;
-    status.textContent = 'Очікуємо підтвердження…';
+    ui.text(status,'pending');
     try {
       const id = await adapter.issue(request);
       inFlight.delete(key);

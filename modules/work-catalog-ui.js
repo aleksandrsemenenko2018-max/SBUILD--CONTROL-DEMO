@@ -1,3 +1,4 @@
+import { localizedUi } from './app-language.js';
 import { getCatalogWork, listWorkSpecialties, measurePanelBreakers, searchWorkCatalog } from './work-catalog.js';
 
 function element(tag, text) {
@@ -6,8 +7,11 @@ function element(tag, text) {
   return node;
 }
 
-function quantityInput(row, label) {
-  const wrapper = element('label',label);
+function quantityInput(row, ui, key, parameters) {
+  const wrapper = element('label');
+  const caption = element('span');
+  ui.text(caption,key,parameters);
+  wrapper.append(caption);
   const input = element('input');
   input.inputMode = 'numeric';
   input.maxLength = 9;
@@ -18,22 +22,25 @@ function quantityInput(row, label) {
 
 export function mountWorkCatalog({ panel, getScope, onApply }) {
   panel.innerHTML = `
-    <h3>Довідник будівельних робіт</h3>
-    <label>Пошук роботи<input type="search" data-work-search maxlength="120"></label>
-    <label>Спеціальність<select data-work-specialty></select></label>
+    <h3><span data-work-ui="title"></span></h3>
+    <label><span data-work-ui="search"></span><input type="search" data-work-search maxlength="120"></label>
+    <label><span data-work-ui="specialty"></span><select data-work-specialty></select></label>
     <p data-work-status role="status"></p>
     <div data-work-results></div>
     <details data-breaker-counter>
-      <summary>Облік автоматів за штуками або полюсами</summary>
-      <label>Спосіб підрахунку<select data-breaker-mode></select></label>
+      <summary><span data-work-ui="counter"></span></summary>
+      <label><span data-work-ui="mode"></span><select data-breaker-mode></select></label>
       <div data-breaker-groups></div>
-      <button type="button" data-breaker-add>Додати групу автоматів</button>
-      <button type="button" data-breaker-calculate>Порахувати автомати</button>
+      <button type="button" data-breaker-add><span data-work-ui="add"></span></button>
+      <button type="button" data-breaker-calculate><span data-work-ui="calculate"></span></button>
       <output data-breaker-preview></output>
       <p data-breaker-status role="status"></p>
-      <button type="button" data-breaker-apply disabled>Перенести кількість у чернетку</button>
+      <button type="button" data-breaker-apply disabled><span data-work-ui="apply"></span></button>
     </details>
   `;
+  const ui = localizedUi(panel.ownerDocument, 'workCatalogUi');
+  for (const node of panel.querySelectorAll('[data-work-ui]')) ui.text(node,node.getAttribute('data-work-ui'));
+  const label = (tag,key,parameters) => { const node = element(tag); ui.text(node,key,parameters); return node; };
   const search = panel.querySelector('[data-work-search]');
   const specialty = panel.querySelector('[data-work-specialty]');
   const list = panel.querySelector('[data-work-results]');
@@ -52,10 +59,10 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
   let preview = null;
   let pending = null;
 
-  specialty.add(new Option('Усі спеціальності',''));
+  specialty.add(ui.option('all',''));
   for (const row of listWorkSpecialties()) specialty.add(new Option(row.label,row.id));
-  mode.add(new Option('Оберіть спосіб підрахунку',''));
-  for (const option of modes) mode.add(new Option(option.label,option.id));
+  mode.add(ui.option('pickMode',''));
+  for (const option of modes) mode.add(ui.option(option.id,option.id));
 
   function renderWork() {
     const renderedScope = scope;
@@ -66,11 +73,11 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
       if (work.operationIds.length) {
         const operations = element('ul');
         operations.append(...work.operationIds.map(id => element('li',getCatalogWork(id).label)));
-        card.append(element('p','Окремі роботи в довіднику'),operations);
+        card.append(label('p','operations'),operations);
       }
       if (work.unit) {
         const discrete = ['шт', 'комплект', 'полюс'].includes(work.unit);
-        const count = quantityInput(card, 'Обсяг, ' + work.unit);
+        const count = quantityInput(card, ui, 'amount', { unit:work.unit });
         const draftKey = renderedScope && JSON.stringify([
           renderedScope.actor, renderedScope.projectId, renderedScope.zoneId, work.id
         ]);
@@ -84,7 +91,7 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
           count.inputMode = 'decimal';
           count.maxLength = 13;
         }
-        const use = element('button', 'Перенести операцію в чернетку');
+        const use = label('button','transfer');
         use.type = 'button';
         const feedback = element('p');
         feedback.setAttribute('role','status');
@@ -92,24 +99,24 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
           sync();
           if (!sameScope(renderedScope,scope)) return;
           if (!scope) {
-            feedback.textContent = 'Спочатку виберіть об’єкт і зону звіту.';
+            ui.text(feedback,'pickScope');
             return;
           }
           const text = count.value.trim();
           const format = discrete ? /^[1-9][0-9]{0,8}$/ : /^\d{1,9}(?:[.,]\d{1,3})?$/;
           const quantity = Number(text.replace(',', '.'));
           if (!format.test(text) || quantity <= 0) {
-            feedback.textContent = discrete ? 'Введіть додатну цілу кількість.' : 'Введіть додатний обсяг до трьох десяткових знаків.';
+            ui.text(feedback,discrete ? 'positiveInteger' : 'positiveDecimal');
             return;
           }
           const applied = onApply({ ...scope, description:work.label, unit:work.unit, quantity });
-          feedback.textContent = applied ? 'Операцію перенесено в чернетку. Звіт ще не надіслано.' : '';
+          if (applied) ui.text(feedback,'transferred'); else ui.clear(feedback);
         };
         card.append(use, feedback);
       }
       if (work.inspectionSteps.length) {
         const checklist = element('details');
-        checklist.append(element('summary','Контроль якості'));
+        checklist.append(label('summary','quality'));
         const items = element('ol');
         items.append(...work.inspectionSteps.map(step => element('li',step.label)));
         checklist.append(items);
@@ -117,7 +124,7 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
       }
       return card;
     }));
-    searchStatus.textContent = hits.length ? '' : 'Робіт за цим запитом не знайдено.';
+    if (hits.length) ui.clear(searchStatus); else ui.text(searchStatus,'noResults');
   }
 
   function readScope() {
@@ -133,8 +140,8 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
 
   function invalidate() {
     preview = null;
-    output.value = '';
-    counterStatus.textContent = '';
+    ui.clear(output);
+    ui.clear(counterStatus);
     apply.disabled = true;
   }
 
@@ -151,7 +158,7 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
   function updateGroups() {
     add.disabled = inputs.length >= 50;
     for (const [index,row] of inputs.entries()) {
-      row.container.querySelector('legend').textContent = 'Група ' + (index + 1);
+      ui.text(row.container.querySelector('legend'),'group',{count:index+1});
       row.poles.disabled = mode.value !== 'poles';
       row.remove.disabled = inputs.length === 1;
     }
@@ -161,9 +168,9 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
   function appendGroup() {
     const container = element('fieldset');
     container.append(element('legend'));
-    const count = quantityInput(container,'Кількість автоматів');
-    const poles = quantityInput(container,'Полюсів в одному автоматі');
-    const remove = element('button','Видалити групу');
+    const count = quantityInput(container,ui,'deviceCount');
+    const poles = quantityInput(container,ui,'polesPerDevice');
+    const remove = label('button','remove');
     remove.type = 'button';
     const row = { container,count,poles,remove };
     remove.onclick = () => {
@@ -188,12 +195,11 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
         deviceCount:integer(row.count.value),polesPerDevice:integer(row.poles.value),
       })) });
       preview = { ...measurement,scope };
-      output.value = (measurement.mode === 'poles' ? 'Полюсів: ' + measurement.quantity : measurement.quantity + ' шт') +
-        ' · автоматів: ' + measurement.deviceCount;
-      if (!scope) counterStatus.textContent = 'Оберіть об’єкт і зону у формі звіту, щоб перенести кількість.';
+      ui.text(output,measurement.mode === 'poles' ? 'previewPoles' : 'previewDevices',{quantity:measurement.quantity,count:measurement.deviceCount});
+      if (!scope) ui.text(counterStatus,'pickReportScope');
       apply.disabled = !scope || Boolean(pending);
     } catch {
-      counterStatus.textContent = 'Оберіть спосіб підрахунку та введіть додатні цілі значення для кожної групи.';
+      ui.text(counterStatus,'invalidGroups');
     }
   };
 
@@ -215,10 +221,10 @@ export function mountWorkCatalog({ panel, getScope, onApply }) {
       if (pending !== ticket || preview !== calculation || !sameScope(calculation.scope,readScope())) return;
       if (result === false) throw new Error('The report draft refused the quantity');
       invalidate();
-      counterStatus.textContent = 'Кількість перенесено в чернетку. Звіт ще не надіслано.';
+      ui.text(counterStatus,'quantityTransferred');
     } catch {
       if (pending === ticket && preview === calculation && sameScope(calculation.scope,readScope())) {
-        counterStatus.textContent = 'Не вдалося перенести кількість у чернетку.';
+        ui.text(counterStatus,'transferFailed');
       }
     } finally {
       if (pending === ticket) {

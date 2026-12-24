@@ -1,8 +1,16 @@
+import { localizedUi } from './app-language.js';
+
 export function mountMaterialEstimateLink(db, row, { project, request, isCurrent }) {
   const doc = row.ownerDocument;
   function make(tag, text = '') {
     const element = doc.createElement(tag);
     element.textContent = text;
+    return element;
+  }
+  const ui = localizedUi(doc, 'materialEstimateBudget');
+  function caption(tag, key, parameters) {
+    const element = make(tag);
+    ui.text(element, key, parameters);
     return element;
   }
   const panel = make('details');
@@ -30,8 +38,8 @@ export function mountMaterialEstimateLink(db, row, { project, request, isCurrent
       if (data) {
         status.textContent = message || 'Заявку прив’язано до кошторису.';
         result.append(make('p', 'Рядок кошторису · ' + data.estimate_item_id));
-        const budget=make('fieldset'), budgetLegend=make('legend','Ліміт закупівлі за рядком, грн');
-        const loadBudget=make('button','Перевірити грошовий ліміт'), budgetResult=make('div');
+        const budget=make('fieldset'), budgetLegend=caption('legend','title');
+        const loadBudget=caption('button','check'), budgetResult=make('div');
         loadBudget.type='button';
         budget.append(budgetLegend,loadBudget,budgetResult);
         result.append(budget);
@@ -46,26 +54,26 @@ export function mountMaterialEstimateLink(db, row, { project, request, isCurrent
             if(answer.error)throw Error();
             if(answer.data!=null){
               const n=BigInt(answer.data);
-              budgetResult.append(make('p','Погоджений ліміт: '+(n/100n).toLocaleString('uk-UA')+','+String(n%100n).padStart(2,'0')+' грн'));
+              budgetResult.append(caption('p','approved',{message:(n/100n).toLocaleString('uk-UA')+','+String(n%100n).padStart(2,'0')}));
               return;
             }
-            const label=make('label','Погоджена сума закупівлі, грн');
+            const label=make('label');label.append(caption('span','amount'));
             const amount=make('input');amount.inputMode='decimal';amount.maxLength=18;label.append(amount);
-            const reasonLabel=make('label','Підстава ліміту');
+            const reasonLabel=make('label');reasonLabel.append(caption('span','reason'));
             const reason=make('input');reason.maxLength=500;reasonLabel.append(reason);
-            const confirmBudget=make('button','Підтвердити грошовий ліміт');
+            const confirmBudget=caption('button','confirm');
             confirmBudget.type='button';
-            const notice=make('p','Якщо ліміт не задано, діє лише наявний контроль обсягу.');
+            const notice=caption('p','notice');
             budgetResult.append(label,reasonLabel,confirmBudget,notice);
             let requestKey;
             confirmBudget.onclick=async()=>{
               if(!current()||confirmBudget.disabled)return;
               const match=/^(\d{1,13})(?:[.,](\d{1,2}))?$/.exec(amount.value.trim()), note=reason.value.trim();
-              if(!match||!note){notice.textContent='Вкажіть точну суму й підставу.';return;}
+              if(!match||!note){ui.text(notice,'invalid');return;}
               const cents=(BigInt(match[1])*100n+BigInt((match[2]||'').padEnd(2,'0'))).toString();
               const key=JSON.stringify([cents,note]);
               if(requestKey?.key!==key){
-                if(!window.confirm('Зафіксувати грошовий ліміт для майбутніх закупівель за цим рядком?'))return;
+                if(!window.confirm(ui.translate('prompt')))return;
                 requestKey={key,id:crypto.randomUUID()};
               }
               confirmBudget.disabled=true;
@@ -75,11 +83,11 @@ export function mountMaterialEstimateLink(db, row, { project, request, isCurrent
                 });
                 if(!current())return;
                 if(saved.error||saved.data!==requestKey.id)throw Error();
-                budgetResult.replaceChildren(make('p','Ліміт закупівлі зафіксовано.'));
-              }catch{if(current())notice.textContent='Не вдалося підтвердити ліміт. Повторіть той самий запит.';}
+                budgetResult.replaceChildren(caption('p','saved'));
+              }catch{if(current())ui.text(notice,'unconfirmed');}
               finally{if(current())confirmBudget.disabled=false;}
             };
-          }catch{if(current())budgetResult.textContent='Грошовий ліміт недоступний у цій версії.';}
+          }catch{if(current())budgetResult.replaceChildren(caption('p','unavailable'));}
           finally{if(current())loadBudget.disabled=false;}
         };
         const history = await db.from('sbuild_material_estimate_movement_history')

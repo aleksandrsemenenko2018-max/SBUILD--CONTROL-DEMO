@@ -16,6 +16,7 @@ export function mountMaterialCalculator() {
   const kind = form.elements.kind;
   const format = new Intl.NumberFormat('uk-UA', { maximumSignificantDigits: 10 });
   const requestFormat = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 3 });
+  const ui = localizedUi(document, 'materialCalc');
   let draftOptions = [];
 
   for (const [value, calculator] of Object.entries(materialCalculators)) {
@@ -23,7 +24,7 @@ export function mountMaterialCalculator() {
   }
 
   function clearResult() {
-    result.textContent = '';
+    ui.clear(result);
     draftOptions = [];
     mode.replaceChildren();
     choices.classList.add('hidden');
@@ -39,7 +40,7 @@ export function mountMaterialCalculator() {
       source.href = calculator.source;
       source.target = '_blank';
       source.rel = 'noopener noreferrer';
-      source.textContent = 'Дані виробника';
+      ui.text(source, 'source');
       guidance.append(' ', source);
     }
     guidance.hidden = !calculator.guidance;
@@ -94,6 +95,16 @@ export function mountMaterialCalculator() {
       result.textContent = items
         ? items.map(item => item.material + ' · ' + format.format(item.quantity) + ' ' + item.unit).join(' / ')
         : 'Потрібно: ' + format.format(quantity) + ' ' + unit + packages + coverage;
+      if (!items && !cutPlan && !layout && !hangerGrid) {
+        ui.text(result, 'required', translate => ({
+          quantity: format.format(quantity), unit,
+          message: (packageCount == null ? '' : translate('materialCalc.packages', {
+            quantity: format.format(packageCount), unit: packageUnit
+          })) + (coveragePerBag === undefined ? '' : translate('materialCalc.coverage', {
+            quantity: format.format(coveragePerBag)
+          }))
+        }));
+      }
       if (cutPlan) {
         result.textContent += '. Основні смуги: ' + format.format(cutPlan.strips) +
           '. Смуги із запасом: ' + format.format(cutPlan.stripsWithReserve) +
@@ -114,12 +125,16 @@ export function mountMaterialCalculator() {
       }
       draftOptions = materialRequestOptions(kind.value, calculation);
       for (const option of draftOptions) {
-        const basis = items ? option.material : option.id === 'packaged' ? 'Цілі пакування' : 'Розрахована потреба';
-        mode.add(new Option(basis + ' · ' + draftQuantity(option), option.id));
+        if (items) mode.add(new Option(option.material + ' · ' + draftQuantity(option), option.id));
+        else {
+          const choice = new Option('', option.id);
+          ui.text(choice, option.id === 'packaged' ? 'basisPackaged' : 'basisRequired', { quantity: draftQuantity(option) });
+          mode.add(choice);
+        }
       }
       choices.classList.remove('hidden');
     } catch (error) {
-      result.textContent = [result.textContent, error.message].filter(Boolean).join(' ');
+      ui.plain(result, [result.textContent, error.message].filter(Boolean).join(' '));
     }
   });
 

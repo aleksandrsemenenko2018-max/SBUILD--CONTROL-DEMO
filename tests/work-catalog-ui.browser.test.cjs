@@ -10,6 +10,9 @@ let scope = { actor:'worker',projectId:'project-a',zoneId:'room-a' };
 window.applied = [];
 window.outerSubmits = 0;
 document.getElementById('outer').onsubmit = event => { event.preventDefault(); window.outerSubmits++; };
+import { mountAppLanguage } from '/modules/app-language.js';
+const language = mountAppLanguage({document,storage:null});
+window.setCatalogLanguage = code => language.setLanguage(code);
 const catalog = mountWorkCatalog({ panel:document.getElementById('catalog'),getScope:()=>scope,
   onApply:data=>window.applied.push(data) });
 window.switchZone = zoneId => { scope={...scope,zoneId}; catalog.sync(); };
@@ -136,6 +139,40 @@ test('catalog amounts follow the report zone and stay available when returning t
       {actor:'worker',projectId:'project-a',zoneId:'room-b',description:'Маркування груп щита',unit:'шт',quantity:2},
       {actor:'worker',projectId:'project-a',zoneId:'room-a',description:'Маркування груп щита',unit:'шт',quantity:4},
     ]);
+    assert.equal(await page.evaluate(()=>window.outerSubmits),0);
+  });
+});
+
+test('catalog UI locale switches in place while preserving work payloads and breaker draft', async()=>{
+  await withCatalog(async page=>{
+    const search=page.locator('[data-work-search]');
+    await search.fill('Маркування груп щита');
+    const article=page.locator('article').filter({hasText:'Маркування груп щита'});
+    const amount=article.locator('input');
+    await amount.fill('0');
+    await article.getByRole('button',{name:'Перенести операцію в чернетку'}).click();
+    await page.evaluate(()=>window.setCatalogLanguage('en'));
+    await article.getByText('Enter a positive integer quantity.').waitFor();
+    assert.equal(await search.inputValue(),'Маркування груп щита');
+    assert.equal(await amount.inputValue(),'0');
+    await amount.fill('4');
+    await article.getByRole('button',{name:'Transfer operation to draft'}).click();
+    assert.equal((await page.evaluate(()=>window.applied.at(-1))).description,'Маркування груп щита');
+    const counter=page.locator('[data-breaker-counter]');
+    await counter.locator('summary').click();
+    await counter.locator('[data-breaker-mode]').selectOption('devices');
+    const qty=counter.getByLabel('Number of breakers');
+    await qty.fill('3');
+    await counter.locator('[data-breaker-calculate]').click();
+    await counter.getByText('3 pcs · breakers: 3',{exact:true}).waitFor();
+    await page.evaluate(()=>window.setCatalogLanguage('ru'));
+    await counter.getByText('3 шт · автоматов: 3',{exact:true}).waitFor();
+    assert.equal(await qty.inputValue(),'3');
+    assert.equal(await counter.locator('[data-breaker-mode]').inputValue(),'devices');
+    await counter.locator('[data-breaker-apply]').click();
+    assert.deepEqual(await page.evaluate(()=>window.applied.at(-1)),{actor:'worker',projectId:'project-a',zoneId:'room-a',description:'Облік автоматів за штуками',quantity:3,unit:'шт'});
+    await page.evaluate(()=>window.setCatalogLanguage('uk'));
+    await counter.getByText('Кількість перенесено в чернетку. Звіт ще не надіслано.').waitFor();
     assert.equal(await page.evaluate(()=>window.outerSubmits),0);
   });
 });

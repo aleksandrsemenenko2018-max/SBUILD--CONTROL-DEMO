@@ -1,3 +1,5 @@
+import { localizedUi, translateAppText } from './app-language.js';
+
 export function customerHiddenPhotoBlob(value) {
   if (typeof value !== 'string' || value.length > 699052 ||
     !/^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(value)) throw new Error('Некоректна копія фото.');
@@ -37,6 +39,7 @@ function encodePng(blob) {
 }
 
 export function mountCustomerHiddenPhotoShare({ db, panel, getScope, download }) {
+  const ui = localizedUi(panel.ownerDocument, 'customerHiddenShare');
   const form = panel.querySelector('form');
   const picker = form.elements.customer;
   const preview = panel.querySelector('img');
@@ -53,7 +56,7 @@ export function mountCustomerHiddenPhotoShare({ db, panel, getScope, download })
     form.hidden = true;
     form.reset();
     picker.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     preview.hidden = true;
     preview.removeAttribute('src');
     if (url) URL.revokeObjectURL(url);
@@ -65,9 +68,13 @@ export function mountCustomerHiddenPhotoShare({ db, panel, getScope, download })
   }
 
   function renderCandidates(rows, selected) {
-    picker.replaceChildren(...rows.map(row => new Option(
-      row.name + (row.share_state === 'shared' ? ' · доступ відкрито'
-        : row.share_state === 'revoked' ? ' · доступ відкликано' : ''), row.customer_id)));
+    picker.replaceChildren(...rows.map(row => {
+      const option = new Option('', row.customer_id);
+      if (row.share_state === 'shared' || row.share_state === 'revoked') {
+        ui.text(option, row.share_state, { name: row.name });
+      } else ui.plain(option, row.name);
+      return option;
+    }));
     if (selected !== undefined) picker.value = selected;
     form.hidden = !picker.length;
   }
@@ -82,9 +89,9 @@ export function mountCustomerHiddenPhotoShare({ db, panel, getScope, download })
       if (!current(scope, request)) return;
       if (error || !Array.isArray(data)) throw new Error();
       renderCandidates(data);
-      if (!picker.length) status.textContent = 'На об’єкті немає активних замовників.';
+      if (!picker.length) ui.text(status, 'noCustomers');
     } catch {
-      if (current(scope, request)) status.textContent = 'Параметри доступу недоступні.';
+      if (current(scope, request)) ui.text(status, 'settingsUnavailable');
     }
   });
 
@@ -102,9 +109,14 @@ export function mountCustomerHiddenPhotoShare({ db, panel, getScope, download })
       url = URL.createObjectURL(copy);
       preview.src = url;
       preview.hidden = false;
-      status.textContent = 'Перевірте копію перед наданням доступу.';
+      ui.text(status, 'reviewCopy');
     } catch (error) {
-      if (current(scope, request)) status.textContent = error.message;
+      if (current(scope, request)) {
+        const known = ['unsupported', 'previewUnavailable', 'tooLarge'].find(key =>
+          error.message === translateAppText('uk', 'customerHiddenShare.' + key));
+        if (known) ui.text(status, known);
+        else ui.plain(status, error.message);
+      }
     } finally { prepare.disabled = false; }
   };
 
@@ -116,7 +128,7 @@ export function mountCustomerHiddenPhotoShare({ db, panel, getScope, download })
     if (!scope || !current(scope, request) || !picker.value || picker.disabled || !button || button.disabled) return;
     const grant = button.value === 'grant';
     if (grant && (!copy || !form.elements.confirm.checked)) {
-      status.textContent = 'Підготуйте й погодьте копію фото.';
+      ui.text(status, 'confirmCopy');
       return;
     }
     const customer = picker.value;
@@ -135,9 +147,9 @@ export function mountCustomerHiddenPhotoShare({ db, panel, getScope, download })
       renderCandidates(verification.data, customer);
       const state = verification.data.find(row => row.customer_id === customer)?.share_state;
       if (state !== (grant ? 'shared' : 'revoked')) throw new Error();
-      status.textContent = grant ? 'Доступ до копії надано.' : 'Доступ відкликано.';
+      ui.text(status, grant ? 'granted' : 'revokedStatus');
     } catch {
-      if (current(scope, request)) status.textContent = 'Зміну доступу не підтверджено.';
+      if (current(scope, request)) ui.text(status, 'unconfirmed');
     } finally { picker.disabled = button.disabled = false; }
   };
 
