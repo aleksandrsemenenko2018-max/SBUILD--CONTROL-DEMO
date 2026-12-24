@@ -1,3 +1,4 @@
+import { sheetGuides } from './material-sheet-guides.js';
 import { localizedUi } from './app-language.js';
 import { renderManufacturerDirectory } from './manufacturer-documentation-directory.js';
 import { renderCableReference } from './cable-reference-table.js';
@@ -159,6 +160,7 @@ export function checkMaterialPair(first, second) {
 }
 
 const materialBrandAliases = Object.freeze({
+  'фарбекс':'farbex', 'капарол':'caparol', 'капароль':'caparol', 'юта':'juta', 'снєжка':'sniezka', 'сніжка':'sniezka',
   'церезіт':'ceresit', 'церезит':'ceresit', 'кнауф':'knauf', 'сіка':'sika', 'сика':'sika', 'мапей':'mapei', 'бауміт':'baumit', 'баумит':'baumit',
 });
 
@@ -167,9 +169,11 @@ function materialSearchTerms(value) {
     .normalize('NFD').replace(/\u0301/gu, '').normalize('NFC');
   // Mix-ups between Cyrillic and Latin letters on known labelled product codes
   // are common. Restrict normalization to known prefixes adjacent to a number.
-  const codes = normalized.replace(/(^|[^\p{L}\p{N}])([cс][trlmnтлмн])[\s\u2010\u2011-]*(\d+)(?![\p{L}\p{N}])/gu,
-    (_, boundary, prefix, number) => boundary + prefix.replace(/[стлмн]/g,
-      letter => ({'с':'c','т':'t','л':'l','м':'m','н':'n'})[letter]) + ' ' + number);
+  const codes = normalized.replace(/ś/g,'s').replace(/ż/g,'z')
+    .replace(/(^|[^\p{L}\p{N}])(mpi|st|ppm|d|lds)[\s\u2010\u2011-]*(\d+)(?![\p{L}\p{N}])/gu, '$1$2 $3')
+    .replace(/(^|[^\p{L}\p{N}])([cс][etrlmnетлмн])[\s\u2010\u2011-]*(\d+)(?![\p{L}\p{N}])/gu,
+    (_, boundary, prefix, number) => boundary + prefix.replace(/[естлмн]/g,
+      letter => ({'е':'e','с':'c','т':'t','л':'l','м':'m','н':'n'})[letter]) + ' ' + number);
   // Drawings may separate the letters and digits of these exact indexed codes.
   // Join them without guessing another system, manufacturer or size.
   const systems = codes.replace(/(^|[^\p{L}\p{N}])(w[\p{Zs}\t\u2010\u2011-]+11[12]|d[\p{Zs}\t\u2010\u2011-]+112)(?![\p{L}\p{N}])/gu,
@@ -177,11 +181,21 @@ function materialSearchTerms(value) {
   return (systems.match(/[\p{L}\p{N}]+/gu) ?? []).map(term => Object.hasOwn(materialBrandAliases, term) ? materialBrandAliases[term] : term);
 }
 
+export function getMaterialSheetGuide(id) {
+  if (!Object.hasOwn(sheetGuides, id)) return null;
+  const guide = sheetGuides[id];
+  const source = productById.get(guide.sourceId ?? id);
+  if (!source) return null;
+  return { ...guide, url: source.technicalSheet ?? source.supplementalTechnicalSheet?.url ?? source.source };
+}
+
 export function searchMaterialDocumentation(query) {
-  const terms = materialSearchTerms(query);
+  const compact = String(query).replace(/\s+/g, '');
+  const terms = materialSearchTerms(/^[a-f0-9]{64}$/i.test(compact) ? compact : query);
   return materialReference.filter(product => {
     const searchable = materialSearchTerms(product.name + ' ' + product.type + ' ' + product.id);
-    return terms.every(term => searchable.includes(term));
+    const guide = sheetGuides[product.id];
+    return terms.every(term => searchable.includes(term) || guide?.sha256 === term || guide?.codes?.includes(term));
   });
 }
 
@@ -371,6 +385,7 @@ export function renderMaterialReference(root) {
     node.href = href;
     node.target = '_blank';
     node.rel = 'noopener noreferrer';
+    return node;
   };
   const list = root.querySelector('[data-reference-products]');
   renderCableReference(root.querySelector('[data-cable-reference]'));
@@ -383,6 +398,19 @@ export function renderMaterialReference(root) {
     cards.set(product.id, section);
     add(section, 'h3', product.name + ' · ' + product.type);
     add(section, 'p', product.note);
+    const guide = getMaterialSheetGuide(product.id);
+    if (guide) {
+      const details = add(section, 'details', '');
+      details.setAttribute('data-sheet-guide', product.id);
+      ui.text(add(details, 'summary', ''), 'guide.title');
+      ui.text(add(details, 'p', ''), 'guide.' + product.id);
+      ui.text(link(details, '', guide.url), 'guide.' + product.id + '.source');
+      ui.text(add(details, 'p', ''), 'guide.hash');
+      add(details, 'code', guide.sha256.match(/.{8}/g).join(' '));
+      if (guide.codes) ui.text(add(details, 'p', ''), 'guide.codes', { codes: guide.codes.join(', ') });
+    } else {
+      ui.text(add(section, 'p', ''), 'guide.unknown');
+    }
     if (product.id === 'cr66') {
       const details = add(section, 'details', '');
       details.setAttribute('data-reference-cr66-sequence', '');

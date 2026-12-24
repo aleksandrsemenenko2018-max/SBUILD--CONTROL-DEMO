@@ -1,19 +1,24 @@
+import { localizedUi } from './app-language.js';
 const roles = new Set(['owner','technical_director','commercial_director','foreman','brigadier','worker','accountant']);
 const coordinate = value => Math.round(value * 10000) / 10000;
 
 export function mountWorkPhotoQuestions({ sb,panel,image,getScope }) {
+  const ui = localizedUi(panel.ownerDocument, 'photoQuestion');
   panel.innerHTML = `
-    <h3>Питання до приватного фото</h3>
-    <label>Позначка<select data-photo-mode><option value="point">Точка</option><option value="rectangle">Прямокутник</option></select></label>
-    <p>Натисніть на фото або введіть координати від 0 до 1. Для прямокутника позначте два протилежні кути.</p>
+    <h3 data-i18n="photoQuestion.title">Питання до приватного фото</h3>
+    <label><span data-i18n="photoQuestion.marker">Позначка</span><select data-photo-mode><option value="point" data-i18n="photoQuestion.point">Точка</option><option value="rectangle" data-i18n="photoQuestion.rectangle">Прямокутник</option></select></label>
+    <p data-i18n="photoQuestion.instructions">Натисніть на фото або введіть координати від 0 до 1. Для прямокутника позначте два протилежні кути.</p>
     <label>X<input data-photo-x type="number" min="0" max="1" step="any"></label>
     <label>Y<input data-photo-y type="number" min="0" max="1" step="any"></label>
-    <label data-photo-rectangle hidden>Ширина<input data-photo-width type="number" min="0" max="1" step="any"></label>
-    <label data-photo-rectangle hidden>Висота<input data-photo-height type="number" min="0" max="1" step="any"></label>
-    <label>Питання<textarea data-photo-note maxlength="2000"></textarea></label>
-    <button type="button" data-photo-save>Додати питання</button>
+    <label data-photo-rectangle hidden><span data-i18n="photoQuestion.width">Ширина</span><input data-photo-width type="number" min="0" max="1" step="any"></label>
+    <label data-photo-rectangle hidden><span data-i18n="photoQuestion.height">Висота</span><input data-photo-height type="number" min="0" max="1" step="any"></label>
+    <label><span data-i18n="photoQuestion.question">Питання</span><textarea data-photo-note maxlength="2000"></textarea></label>
+    <button type="button" data-photo-save data-i18n="photoQuestion.add">Додати питання</button>
     <p role="status"></p><ol data-photo-questions></ol>
   `;
+  for (const node of panel.querySelectorAll('[data-i18n]')) {
+    ui.text(node, node.getAttribute('data-i18n').split('.')[1]);
+  }
   const get = name => panel.querySelector('[data-photo-' + name + ']');
   const mode = get('mode'), x = get('x'), y = get('y'), width = get('width'), height = get('height');
   const note = get('note'), save = get('save'), list = get('questions'), status = panel.querySelector('[role=status]');
@@ -64,7 +69,7 @@ export function mountWorkPhotoQuestions({ sb,panel,image,getScope }) {
     questions = [];
     clear();
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     panel.hidden = true;
     renderMarkers();
   }
@@ -81,7 +86,7 @@ export function mountWorkPhotoQuestions({ sb,panel,image,getScope }) {
     save.disabled = true;
     list.replaceChildren();
     renderMarkers();
-    status.textContent = 'Завантажуємо питання…';
+    ui.text(status, 'loading');
     try {
       const { data,error } = await sb.from('sbuild_work_photo_questions')
         .select('id,photo_id,x,y,width,height,note,created_at').eq('photo_id',context.photoId)
@@ -95,12 +100,13 @@ export function mountWorkPhotoQuestions({ sb,panel,image,getScope }) {
         return item;
       }));
       renderMarkers();
-      status.textContent = questions.length ? '' : 'Питань до цього фото ще немає.';
+      if (questions.length) ui.clear(status);
+      else ui.text(status, 'empty');
       save.disabled = false;
       return true;
     } catch {
       if (!live(context)) return;
-      status.textContent = 'Не вдалося завантажити питання до фото.';
+      ui.text(status, 'error');
       return false;
     }
   }
@@ -119,13 +125,13 @@ export function mountWorkPhotoQuestions({ sb,panel,image,getScope }) {
     if (mode.value === 'point') { [x.value,y.value] = point; return; }
     if (!firstCorner) {
       firstCorner = point;
-      status.textContent = 'Позначте другий кут.';
+      ui.text(status, 'corner');
       return;
     }
     [x.value,y.value] = firstCorner.map((value,index) => Math.min(value,point[index]));
     [width.value,height.value] = firstCorner.map((value,index) => coordinate(Math.abs(value-point[index])));
     firstCorner = null;
-    status.textContent = '';
+    ui.clear(status);
   };
   image.addEventListener('click',selectPoint);
   image.addEventListener('load',renderMarkers);
@@ -142,7 +148,7 @@ export function mountWorkPhotoQuestions({ sb,panel,image,getScope }) {
     if (point.some(value => !Number.isFinite(value) || value < 0 || value > 1)
       || rectangle.some((value,index) => value !== null && (!Number.isFinite(value) || value <= 0 || point[index]+value > 1))
       || !text || text.length > 2000) {
-      status.textContent = 'Вкажіть позначку в межах фото та текст питання.';
+      ui.text(status, 'invalid');
       return;
     }
     const fingerprint = JSON.stringify([scopeKey(context),point,rectangle,text]);
@@ -165,10 +171,10 @@ export function mountWorkPhotoQuestions({ sb,panel,image,getScope }) {
       if (firstCorner === submittedCorner && fields.every((field,index) => field.value === submittedFields[index])) clear();
       const refreshed = await refresh();
       if (refreshed !== undefined && pending === ticket && current && scopeKey(current) === scopeKey(context)) {
-        status.textContent = refreshed ? 'Питання збережено.' : 'Питання збережено, але список не вдалося оновити.';
+        ui.text(status, refreshed ? 'saved' : 'refresh');
       }
     } catch {
-      if (live(context)) status.textContent = 'Не вдалося підтвердити питання. Повторіть ті самі дані.';
+      if (live(context)) ui.text(status, 'retry');
     } finally {
       if (pending === ticket) { pending = null; save.disabled = false; }
     }

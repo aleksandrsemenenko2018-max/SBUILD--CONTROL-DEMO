@@ -1,6 +1,8 @@
+import { localizedUi } from './app-language.js';
 import { listMeasureOperationChoices } from './work-catalog.js';
 import { mountEstimateFixedWorkerRate } from './estimate-fixed-worker-rate.js';
 export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {}) {
+  const ui = localizedUi(panel.ownerDocument, 'reportLink');
   const loadButton = panel.querySelector('[data-load-estimate-items]');
   const field = panel.querySelector('[data-estimate-item-field]');
   const select = panel.querySelector('[data-estimate-item]');
@@ -32,7 +34,7 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
     showOperationControl(operation, false);
     showOperationControl(operationSelect, false);
     showOperationControl(operationSave, false);
-    if (operationStatus) operationStatus.textContent = '';
+    if (operationStatus) ui.clear(operationStatus);
   }
 
   function selectionChanged() {
@@ -47,7 +49,7 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
     if (!item || !matches(loaded)) return;
     const current = () => operationRevision === ticket && select.value === item.id && matches(scope);
     showOperationControl(operation, true);
-    operationStatus.textContent = 'Читаємо операцію…';
+    ui.text(operationStatus, 'reading');
     try {
       const { data, error } = await db.rpc('sbuild_list_estimate_operations', {
         p_project_id: scope.project, p_zone_id: scope.zone,
@@ -55,18 +57,18 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
       if (!current()) return;
       if (error || !Array.isArray(data)) throw Error();
       const mapped = data.find(row => row.estimate_item_id === item.id);
-      if (mapped) { operationStatus.textContent = mapped.operation_label; return; }
-      operationStatus.textContent = 'До позиції ще не прив’язано операцію.';
+      if (mapped) { ui.plain(operationStatus, mapped.operation_label); return; }
+      ui.text(operationStatus, 'unmapped');
       if (scope.role !== 'owner') return;
       const choices = listMeasureOperationChoices(item.unit);
       if (!choices.length) return;
-      operationSelect.replaceChildren(new Option('Оберіть операцію',''),
+      operationSelect.replaceChildren(ui.option('choose'),
         ...choices.map(choice => new Option(choice.label,choice.key)));
       showOperationControl(operationSelect, true);
       showOperationControl(operationSave, true);
       operationRequest = { item, scope, current };
     } catch {
-      if (current()) operationStatus.textContent = 'Не вдалося отримати операцію кошторису.';
+      if (current()) ui.text(operationStatus, 'readError');
     }
   };
 
@@ -80,12 +82,12 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
       });
       if (!sent.current()) return;
       if (error || data !== sent.item.id) throw Error();
-      operationStatus.textContent = 'Прив’язано: ' + listMeasureOperationChoices(sent.item.unit).find(x => x.key === key).label;
+      ui.text(operationStatus, 'linked', { name: listMeasureOperationChoices(sent.item.unit).find(x => x.key === key).label });
       showOperationControl(operationSelect, false);
       showOperationControl(operationSave, false);
       operationRequest = null;
     } catch {
-      if (sent.current()) operationStatus.textContent = 'Не вдалося прив’язати. Перевірте чинний кошторис.';
+      if (sent.current()) ui.text(operationStatus, 'linkError');
     } finally { operationSave.disabled = false; }
   };
 
@@ -100,7 +102,7 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
     loadButton.disabled = false;
     select.disabled = false;
     select.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
   }
 
   function matches(earlier) {
@@ -109,7 +111,7 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
   }
 
   function unavailableChoice(id) {
-    const missing = new Option('Вибрану позицію не підтверджено', id);
+    const missing = ui.option('missing', id);
     missing.disabled = true;
     select.add(missing);
     select.value = id;
@@ -120,7 +122,7 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
     reset();
     const scoped = getScope();
     if (!scoped.actor || !scoped.project) {
-      status.textContent = 'Спочатку оберіть об’єкт.';
+      ui.text(status, 'project');
       return;
     }
     const request = revision;
@@ -128,13 +130,13 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
       // Keep an explicit link fail-closed until a same-zone read verifies it.
       // Erasing it here would permit the report to be submitted unlinked.
       loaded = scoped;
-      select.add(new Option('Без прив’язки', ''));
+      select.add(ui.option('none'));
       unavailableChoice(previous);
       field.hidden = false;
       select.disabled = true;
     }
     loadButton.disabled = true;
-    status.textContent = 'Завантажуємо кошторис…';
+    ui.text(status, 'loading');
     try {
       const { data, error } = await db.rpc('sbuild_list_report_estimate_items', {
         p_project_id: scoped.project, p_zone_id: scoped.zone,
@@ -144,20 +146,20 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
       if (error || !Array.isArray(data)) throw new Error('Estimate lines unavailable');
       loaded = scoped;
       items = new Map(data.map(item => [item.id, item]));
-      select.replaceChildren(new Option('Без прив’язки', ''), ...data.map(item =>
+      select.replaceChildren(ui.option('none'), ...data.map(item =>
         new Option(`${item.description} · ${item.unit} · ${item.id.slice(-8)}`, item.id)));
       if (previous) {
         if (items.has(previous)) select.value = previous;
         else unavailableChoice(previous);
       }
       field.hidden = !data.length && !previous;
-      status.textContent = previous && !items.has(previous)
-        ? 'Вибрана позиція недоступна. Виберіть іншу або явно зніміть прив’язку.'
-        : data.length ? '' : 'Для цієї зони немає доступних позицій.';
+      if (previous && !items.has(previous)) ui.text(status, 'unavailable');
+      else if (!data.length) ui.text(status, 'empty');
+      else ui.clear(status);
       selectionChanged();
       fixedRate.sync();
     } catch {
-      if (request === revision) status.textContent = 'Не вдалося завантажити позиції кошторису.';
+      if (request === revision) ui.text(status, 'error');
     } finally {
       if (request === revision) loadButton.disabled = select.disabled = false;
     }
@@ -166,9 +168,9 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
   function dataFor(units) {
     if (!select.value) return {};
     const chosen = items.get(select.value);
-    if (!chosen || !matches(loaded)) throw new Error('Оновіть позиції кошторису для поточної зони.');
+    if (!chosen || !matches(loaded)) throw new Error(ui.translate('refresh'));
     if (units.length !== 1 || units[0] !== chosen.unit) {
-      throw new Error('Для вибраної позиції подайте один обсяг з її одиницею виміру.');
+      throw new Error(ui.translate('unit'));
     }
     return { estimate_item_id: chosen.id, catalog_id: chosen.catalog_id };
   }
@@ -185,7 +187,7 @@ export function mountReportEstimateLink(db, panel, getScope, applyRate = () => {
     if (!id) return {};
     const item = items.get(id);
     if (!item || !matches(loaded) || item.unit !== unit || loaded.zone !== zoneId) {
-      throw Error('Оновіть позиції кошторису для вибраної зони.');
+      throw Error(ui.translate('zone'));
     }
     return { estimate_item_id: item.id, catalog_id: item.catalog_id };
   }

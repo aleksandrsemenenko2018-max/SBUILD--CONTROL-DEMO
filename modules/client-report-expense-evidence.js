@@ -1,3 +1,5 @@
+import { localizedUi } from './app-language.js';
+
 const id = x => typeof x === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
 const cents = x => typeof x === 'string' && /^[1-9][0-9]{0,15}$/.test(x) && BigInt(x)<=9007199254740991n;
 const currencies = ['UAH','USD','EUR','PLN'];
@@ -18,6 +20,7 @@ export function expenseEvidenceRequest({scope, context, expenseId, chargeId, cur
 }
 
 export function mountClientReportExpenseEvidence({sb, host, getScope, operationId=()=>crypto.randomUUID()}) {
+  const ui=localizedUi(host.ownerDocument,'clientExpenseEvidence');
   const element = (name,text='')=>{
     const el=host.ownerDocument.createElement(name); el.textContent=text; return el;
   };
@@ -39,7 +42,7 @@ export function mountClientReportExpenseEvidence({sb, host, getScope, operationI
   const key=s=>s&&[s.actor,s.projectId,s.start,s.end,s.reportId].join('|');
   const scope=()=>{const fresh=getScope();return fresh&&current&&key({...fresh,reportId:current.reportId})===key(current)?current:null;};
   const live=(s,n)=>n===stamp&&key(scope())===key(s);
-  const reset=()=>{++stamp;current=null;scopeAtLoad=null;context=null;box.hidden=true;form.hidden=true;status.textContent='';attached.replaceChildren();};
+  const reset=()=>{++stamp;current=null;scopeAtLoad=null;context=null;box.hidden=true;form.hidden=true;ui.clear(status);attached.replaceChildren();};
   const show=(next)=>{reset();current=next;box.hidden=false;};
   function options(select,caption,items){
     select.replaceChildren();
@@ -52,7 +55,7 @@ export function mountClientReportExpenseEvidence({sb, host, getScope, operationI
   async function load(message='') {
     const s=scope(), n=++stamp;
     if(!s)return;
-    context=null;scopeAtLoad=null;form.hidden=true;attached.replaceChildren();status.textContent='Завантаження…';
+    context=null;scopeAtLoad=null;form.hidden=true;attached.replaceChildren();ui.plain(status,'Завантаження…');
     try {
       const {data,error}=await sb.rpc('sbuild_client_report_expense_evidence_context',
         {p_project_id:s.projectId,p_report_id:s.reportId},{get:true});
@@ -88,9 +91,9 @@ export function mountClientReportExpenseEvidence({sb, host, getScope, operationI
     if(!s||key(scopeAtLoad)!==k||inFlight.has(k))return;
     const req=pending.get(k)||expenseEvidenceRequest({scope:s,context,expenseId:expense.value,chargeId:charge.value,
       currency:currency.value,noReceiptReason:reason.value,operationId:operationId(),confirmed:confirm.checked});
-    if(!req){status.textContent='Оберіть обидва записи, фактичну валюту й підтвердьте. Для витрати без чека вкажіть причину.';return;}
+    if(!req){ui.text(status,'invalidSelection');return;}
     pending.set(k,req);inFlight.add(k);enable(false);
-    status.textContent='Очікуємо підтвердження…';
+    ui.plain(status,'Очікуємо підтвердження…');
     try {
       const {data,error}=await sb.rpc('sbuild_confirm_client_report_expense_evidence',req);
       if(error)throw error;

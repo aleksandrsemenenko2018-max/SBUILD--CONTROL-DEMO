@@ -794,7 +794,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label><span data-i18n="customer.subject">Тема</span><input name="subject" maxlength="150" required></label>
 <label><span data-i18n="customer.body">Опис</span><textarea name="body" maxlength="2000" required></textarea></label>
 <button type="submit" data-i18n="customer.submit">Подати заявку</button></form><p role="status"></p><ol></ol></details><div data-customer-reports></div><details data-customer-archive hidden><summary data-i18n="customer.archive">Архів прихованих робіт</summary><div data-archive-photos></div></details>
-</section><details id="staffNicknameSelf" class="sbuild-department-fold" hidden><summary>Мій нік у S-BUILD</summary><form><label>Нік<input name="nickname" required maxlength="25" placeholder="@nik"></label><button type="submit">Встановити нік</button></form><p role="status"></p></details><details id="memberTelegramLink" class="sbuild-department-fold" hidden>
+</section><details id="staffNicknameSelf" class="sbuild-department-fold" hidden><summary data-i18n="staffNick.title">Мій нік у S-BUILD</summary><form><label><span data-i18n="staffNick.nickname">Нік</span><input name="nickname" required maxlength="25" placeholder="@nik"></label><button type="submit" data-i18n="staffNick.set">Встановити нік</button></form><p role="status"></p></details><details id="memberTelegramLink" class="sbuild-department-fold" hidden>
 <summary>Особисті сповіщення Telegram</summary>
 <button type="button" data-member-telegram-begin hidden>Підключити Telegram</button>
 <button type="button" data-member-telegram-disconnect hidden>Відкликати прив’язку</button>
@@ -818,25 +818,25 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </div>
 <h3 data-i18n="technicalDashboard.projects">Доступні об’єкти</h3><ul id="commercialDirectorProjects"></ul>
 </div><div id="ownerDashboardContents" class="hidden"><h2 id="dashGreeting" data-i18n="dashboard.title">Панель керування</h2><p class="dashboard-sub"><span data-i18n="dashboard.director">Панель директора</span> · S-BUILD Control</p><div class="dashboard-grid"><button type="button" class="dash-tile" data-open="projects"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15.5a8 8 0 0 1 16 0v1H4z" fill="#e7b85f" stroke="#f7d48d"/><path d="M9 7v5m6-5v5" stroke="#775020"/><path d="M2 17h20v2H2z" fill="#d8a54f" stroke="#f7d48d"/></svg></span><span class="dash-count" id="count-projects"></span></span><span><span class="dash-title" data-i18n="nav.projects">Об'єкти</span><span class="dash-description" data-i18n="dashboard.manageProjects">Керування проєктами</span></span></button><button type="button" class="dash-tile" data-open="reports"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h3m1 3 2 2 4-4"/></svg></span><span class="dash-count" id="count-reports"></span></span><span><span class="dash-title" data-i18n="nav.reports">Звіти</span><span class="dash-description" data-i18n="dashboard.workDone">Виконані роботи</span></span></button><button type="button" class="dash-tile" data-open="invite"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="#d9a95b"/><circle cx="17" cy="9" r="2.5" fill="#eac277"/><path d="M2 20v-2a6 6 0 0 1 12 0v2zM14 20v-2a5 5 0 0 1 8 0v2z" fill="#c99549"/></svg></span><span class="dash-count" id="count-invite"></span></span><span><span class="dash-title" data-i18n="nav.staff">Працівники</span><span class="dash-description" data-i18n="nav.teamAccess">Команда та доступ</span></span></button><button type="button" class="dash-tile" data-open="materials"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 4.5v9L12 20l-8-4.5v-9zM4 6.5l8 5 8-5M12 11.5V20M7 9l8-4M9 18l-5 3M17 18l4 3"/></svg></span><span class="dash-count" id="count-drawings"></span></span><span><span class="dash-title" data-i18n="nav.materials">Матеріали</span><span class="dash-description" data-i18n="dashboard.inventory">Облік і залишки</span></span></button><button type="button" class="dash-tile" data-open="finance"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M3 10h18M16 16h2"/></svg></span><span class="dash-count" id="count-finance"></span></span><span><span class="dash-title" data-i18n="nav.finance">Фінанси</span><span class="dash-description" data-i18n="dashboard.expenses">Витрати та виплати</span></span></button><button type="button" class="dash-tile" data-open="tasks"><span class="dash-top"><span class="dash-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 2v4m8-4v4M4 9h16m-12 5 2 2 5-5"/></svg></span><span class="dash-count" id="count-tasks"></span></span><span><span class="dash-title" data-i18n="nav.tasks">Завдання</span><span class="dash-description" data-i18n="dashboard.requests">Заявки та проблеми</span></span></button></div><div class="dash-wide"><h3><span data-i18n="dashboard.myProjects">Мої об’єкти</span> <button type="button" class="dash-all" data-tab="projects" data-i18n="dashboard.allProjects">Усі об’єкти ›</button></h3><div id="dashProjects" class="dash-empty">Завантаження…</div></div><details id="ownerDailySummary" class="dash-wide sbuild-department-fold" hidden>
-<summary>Щоденне зведення</summary>
-<button type="button" id="ownerDailySummaryRefresh">Оновити зведення</button>
+<summary data-i18n="dailyDigest.title">Щоденне зведення</summary>
+<button type="button" id="ownerDailySummaryRefresh" data-i18n="dailyDigest.refresh">Оновити зведення</button>
 <p id="ownerDailySummaryStatus" role="status"></p>
 <ul id="ownerDailySummaryProjects"></ul>
 <details id="ownerDigestPreferences">
-<summary>Налаштування сповіщень Telegram</summary>
+<summary data-i18n="dailyDigest.settings">Налаштування сповіщень Telegram</summary>
 <form id="ownerDigestForm" hidden>
-<label><input type="checkbox" id="ownerDigestEnabled"> Сповіщення про зведення</label>
-<label>Година за Києвом <input type="number" id="ownerDigestHour" min="0" max="23" step="1" value="9" required></label>
-<label id="ownerDigestIntervalField" hidden>Періодичність <select id="ownerDigestInterval">
-<option value="1">Щодня</option><option value="2">Кожні два дні</option><option value="3">Кожні три дні</option>
+<label><input type="checkbox" id="ownerDigestEnabled"> <span data-i18n="dailyDigest.enable">Сповіщення про зведення</span></label>
+<label><span data-i18n="dailyDigest.hour">Година за Києвом</span> <input type="number" id="ownerDigestHour" min="0" max="23" step="1" value="9" required></label>
+<label id="ownerDigestIntervalField" hidden><span data-i18n="dailyDigest.frequency">Періодичність</span> <select id="ownerDigestInterval">
+<option value="1" data-i18n="dailyDigest.daily">Щодня</option><option value="2" data-i18n="dailyDigest.two">Кожні два дні</option><option value="3" data-i18n="dailyDigest.three">Кожні три дні</option>
 </select></label>
-<button type="submit" id="ownerDigestSave">Зберегти</button>
+<button type="submit" id="ownerDigestSave" data-i18n="dailyDigest.save">Зберегти</button>
 </form>
 <div id="ownerDigestLinkControls" hidden>
-<button type="button" id="ownerDigestBeginLink">Прив’язати особистий чат</button>
-<button type="button" id="ownerDigestDisconnect" hidden>Від’єднати Telegram</button>
-<button type="button" id="ownerDigestLinkRefresh">Перевірити прив’язку</button>
-<p id="ownerDigestLinkInstructions" hidden><a id="ownerDigestBotLink" target="_blank" rel="noopener noreferrer">Відкрити бот у Telegram</a>. Натисніть Start або надішліть команду нижче в особистому чаті протягом 10 хвилин. Потім натисніть «Перевірити прив’язку».<br>
+<button type="button" id="ownerDigestBeginLink" data-i18n="dailyDigest.attach">Прив’язати особистий чат</button>
+<button type="button" id="ownerDigestDisconnect" hidden data-i18n="dailyDigest.disconnect">Від’єднати Telegram</button>
+<button type="button" id="ownerDigestLinkRefresh" data-i18n="dailyDigest.verify">Перевірити прив’язку</button>
+<p id="ownerDigestLinkInstructions" hidden><a id="ownerDigestBotLink" target="_blank" rel="noopener noreferrer" data-i18n="dailyDigest.open">Відкрити бот у Telegram</a>. <span data-i18n="dailyDigest.instructions">Натисніть Start або надішліть команду нижче в особистому чаті протягом 10 хвилин. Потім натисніть «Перевірити прив’язку».</span><br>
 <code id="ownerDigestLinkCode" style="overflow-wrap:anywhere"></code></p>
 </div>
 <p id="ownerDigestStatus" role="status"></p>
@@ -1358,9 +1358,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <button type="button" data-load-estimate-items data-i18n="reportEditor.loadEstimate">Показати позиції кошторису цієї зони</button>
 <label data-estimate-item-field hidden><span data-i18n="reportEditor.estimateItem">Позиція кошторису для одного обсягу</span><select data-estimate-item></select></label>
 <p data-estimate-item-status role="status"></p>
-<button type="button" data-load-estimate-operation hidden>Операція позиції кошторису</button>
-<div data-estimate-operation hidden><select aria-label="Операція кошторису" data-estimate-operation-options hidden></select>
-<button type="button" data-save-estimate-operation hidden>Прив’язати операцію</button><p data-estimate-operation-status role="status"></p></div>
+<button type="button" data-load-estimate-operation hidden data-i18n="reportLink.open">Операція позиції кошторису</button>
+<div data-estimate-operation hidden><select data-i18n-label="reportLink.operation" aria-label="Операція кошторису" data-estimate-operation-options hidden></select>
+<button type="button" data-save-estimate-operation hidden data-i18n="reportLink.save">Прив’язати операцію</button><p data-estimate-operation-status role="status"></p></div>
 </div><label><span data-i18n="reportEditor.workerRate">Розцінка працівнику, грн за одиницю</span><input name="worker_rate" type="number" min="0" step=".01" placeholder="За погодженням" data-i18n-placeholder="reportEditor.pendingRate"></label><label><span data-i18n="reportEditor.customerRate">Розцінка замовнику, грн за одиницю</span><input name="client_rate" type="number" min="0" step=".01" placeholder="За погодженням" data-i18n-placeholder="reportEditor.pendingRate"></label><div class="measure-heading">Позиції виконаних робіт <span>Усі позиції належать до вибраної зони</span></div><div class="report-measures" id="reportMeasures"><div class="measure-row"><label class="measure-work"><span data-i18n="reportEditor.measureWork">Назва окремої роботи</span><input name="measureDescription" maxlength="150" placeholder="За потреби" data-i18n-placeholder="reportEditor.optional"></label><label><span data-i18n="reportEditor.unit">Одиниця</span><select name="unit"><option>м²</option><option>м.п.</option><option>м³</option><option>шт</option><option>комплект</option><option>полюс</option></select></label><label><span data-i18n="reportEditor.quantity">Кількість</span><input name="quantity" type="number" min=".01" step=".01" required placeholder="0,00"></label></div></div><button type="button" id="addMeasure" class="add-measure" data-i18n="reportEditor.add">＋ Додати позицію</button><div><button id="reportDraftSave" type="button" data-i18n="reportEditor.saveDraft">Зберегти чернетку в цій вкладці</button>
 <button id="reportDraftRestore" type="button" hidden data-i18n="reportEditor.restoreDraft">Відновити чернетку</button>
 <button id="reportDraftDelete" type="button" hidden data-i18n="reportEditor.deleteDraft">Видалити чернетку</button>
@@ -1425,7 +1425,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <option value="work-desc" data-i18n="reportList.workDateDescending">Дата робіт від пізньої</option>
 </select></label>
 <p id="reportListEmpty" role="status" data-i18n="reportList.empty" hidden>Завантажених звітів за цими умовами немає.</p>
-</div><div id="reportList"></div></section><section id="invite" class="hidden"><h2>Запросити співробітника</h2><details id="staffNicknameAdd" hidden><summary>Додати наявного працівника за ніком</summary><form><label>Об’єкт<select name="project" required></select></label><label>Нік<input name="nickname" maxlength="25" required placeholder="@nik"></label><button type="submit">Знайти</button></form><p role="status"></p><button type="button" data-confirm-member hidden>Підтвердити й додати</button></details><details id="projectStaffTitles" hidden><summary>Назви посад на об’єкті</summary>
+</div><div id="reportList"></div></section><section id="invite" class="hidden"><h2>Запросити співробітника</h2><details id="staffNicknameAdd" hidden><summary data-i18n="staffNick.add">Додати наявного працівника за ніком</summary><form><label><span data-i18n="staffNick.site">Об’єкт</span><select name="project" required></select></label><label><span data-i18n="staffNick.nickname">Нік</span><input name="nickname" maxlength="25" required placeholder="@nik"></label><button type="submit" data-i18n="staffNick.find">Знайти</button></form><p role="status"></p><button type="button" data-confirm-member hidden data-i18n="staffNick.confirm">Підтвердити й додати</button></details><details id="projectStaffTitles" hidden><summary>Назви посад на об’єкті</summary>
 <label>Об’єкт<select data-title-project></select></label><p role="status"></p><ul></ul>
 <form hidden><label>Працівник<select name="member" required></select></label>
 <label>Назва посади<input name="title" maxlength="120" placeholder="Без власної назви"></label>
@@ -1518,6 +1518,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <div class="grid"><button type="button" id="exportPdfWorkerXlsx">Кошторис виконавця · Excel</button><button type="button" id="exportPdfCustomerXlsx">Кошторис замовника · Excel</button></div>
 <div class="grid"><button type="button" id="printPdfWorkerEstimate">Кошторис виконавця · PDF</button><button type="button" id="printPdfCustomerEstimate">Кошторис замовника · PDF</button></div>
 </details></section></div></main><script type="module">
+import "./modules/desktop-tables.js";
 import {mountWorkerProductionFinance} from "./modules/worker-production-finance.js";
 import {mountQualityDeviations} from "./modules/quality-deviations.js";
 import {mountChecklistPhotoLinks} from "./modules/checklist-photo-links.js";
@@ -1597,16 +1598,19 @@ import {mountMaterialLearning} from "./modules/material-learning.js";
 import {mountProjectFxHistory} from "./modules/project-fx-history.js";
 import {mountProjectCurrency} from "./modules/project-currency.js";
 import {renderMaterialReference} from "./modules/material-reference.js";
+import {mountLayerReview} from "./modules/layer-review-ui.js";
+import {mountRepairReview} from "./modules/repair-review.js";
 import {getSelectedPdf,setStoredPdf,mountPlanClassification,mountProjectEstimateImports,resetPdfEstimate} from "./modules/pdf-estimate-ui.js";
 import {mountMemberTelegramLink} from "./modules/member-telegram-link.js";
 import {mountOwnerDailySummary} from "./modules/owner-daily-summary.js";
 const sbuildStorageOrigin="https://nwwrxisppqarulclufaf.supabase.co";
 renderMaterialReference(document.getElementById("materialReference"));
+mountLayerReview(document.querySelector("#materialReference > div"));
 mountMaterialLearning(document.getElementById("materialLearning"));
 const sb=createClient(sbuildStorageOrigin,"sb_publishable_80fQO1XELeLhANWkblFxtg_cGJ7N0-7");
+const i18n=mountAppLanguage();
 const ownerDailySummary=mountOwnerDailySummary(sb);
 const updatePlanClassification=mountPlanClassification(body=>sb.functions.invoke("sbuild-plan-analysis",{body}));
-const i18n=mountAppLanguage();
 const $=id=>document.getElementById(id),status=s=>i18n.setPlainText($("status"),/^(Підключено до Supabase|Увійдіть для роботи)$/.test(s)?"":s);
 const memberTelegram=mountMemberTelegramLink(sb,$("memberTelegramLink"),()=>profile?.active&&
  ["technical_director","commercial_director","foreman","brigadier","worker","accountant","client"].includes(profile.role)?user?.id:null);
@@ -3204,7 +3208,7 @@ const pendingMaterialRequests=new Set();
 const materialRequestKey=(actor,epoch,project)=>JSON.stringify([actor,epoch,project]);
 const custodySection=document.createElement("details");
 const custodySummary=document.createElement("summary");
-custodySummary.textContent="Матеріали у працівників";
+i18n.setText(custodySummary,"materialCustody.title");
 const custodyRoot=document.createElement("div");
 custodySection.append(custodySummary,custodyRoot);
 e("matMoveForm").after(custodySection);
@@ -4736,6 +4740,7 @@ const internalWork=mountInternalWorkReport(e("internalWorkReport"),()=>{
 const adjustment=mountFinanceAdjustment(e("financeAdjustmentPreview"));
 const adjustmentRules=mountFinanceRules(sb,e("financeAdjustmentRules"));
 const defects=mountQualityDefects(sb,e("qualityDefects"));
+mountRepairReview(document.querySelector("[data-defect-guidance]"));
 const cashProjection=mountCashProjection(e("financeCashProjection"),sb);
 const estimateWorkerCosts=mountEstimateWorkerCosts(sb,e("estimateWorkerCosts"));
 const brigadeFinance=mountBrigadeFinance({

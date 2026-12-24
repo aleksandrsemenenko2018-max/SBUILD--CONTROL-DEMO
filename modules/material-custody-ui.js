@@ -1,3 +1,4 @@
+import { localizedUi, translateAppText } from './app-language.js';
 const supervisorRoles = ['owner', 'foreman', 'technical_director'];
 const issueColumns = 'movement_id,zone_id,worker_id,material_name,unit,quantity,settled_quantity';
 const stale = 'Об’єкт або обліковий запис змінився.';
@@ -128,6 +129,7 @@ export function createMaterialCustody(sb, getContext, createId = () => crypto.ra
 export function mountMaterialCustody(sb, root, getContext, onChanged) {
   const custody = createMaterialCustody(sb, getContext);
   const doc = root.ownerDocument;
+  const ui = localizedUi(doc, 'materialCustody');
   let revision = 0;
   let draftScope;
   const settlements = new Map();
@@ -144,26 +146,38 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
     if (text) node.textContent = text;
     return node;
   };
-  const heading = make('h3', 'Матеріали у працівників');
+  const caption = (tag, key, parameters) => {
+    const node = make(tag);
+    ui.text(node, key, parameters);
+    return node;
+  };
+  const heading = caption('h3', 'title');
   const status = make('p');
   status.setAttribute('role', 'status');
+  function showError(error, fallback) {
+    const key = ['stale', 'invalid', 'unconfirmed', 'selectBoth', 'required', 'mismatch', 'invalidPrice', 'unavailable']
+      .find(name => translateAppText('uk', 'materialCustody.' + name) === error?.message);
+    if (key || !error?.message) ui.text(status, key || fallback);
+    else ui.plain(status, error.message);
+  }
   const actions = make('div');
   const retryList = make('div');
   root.append(heading, status, retryList, actions);
 
   const field = (parent, name, text, control = make('input')) => {
-    const label = make('label', text);
+    const label = make('label');
+    label.append(caption('span', text));
     control.name = name;
     control.required = true;
     label.append(control);
     parent.append(label);
     return control;
   };
-  const quantity = parent => Object.assign(field(parent, 'quantity', 'Кількість'),
+  const quantity = parent => Object.assign(field(parent, 'quantity', 'quantity'),
     { type: 'number', min: '0.001', max: '1000000000', step: '0.001' });
   const select = (parent, name, label, options) => {
     const node = field(parent, name, label, make('select'));
-    const first = make('option', 'Оберіть');
+    const first = caption('option', 'choose');
     first.value = '';
     node.append(first);
     for (const [id, title] of options) {
@@ -178,9 +192,9 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
     retryList.replaceChildren();
     for (const pending of custody.retries(scope)) {
       const { p_material_name, p_kind, p_quantity, p_issue_id } = pending.payload;
-      const label = pending.name === 'sbuild_issue_material_to_worker' ? 'видачу · ' + p_material_name
-        : (p_kind === 'return' ? 'повернення' : 'витрату') + ' · ' + p_issue_id;
-      const button = make('button', 'Повторити ' + label + ' · ' + p_quantity);
+      const issue = pending.name === 'sbuild_issue_material_to_worker';
+      const key = issue ? 'retryIssue' : p_kind === 'return' ? 'retryReturn' : 'retryUse';
+      const button = caption('button', key, { name: issue ? p_material_name : p_issue_id, quantity: p_quantity });
       button.type = 'button';
       button.onclick = () => invoke(() => custody.retry(scope, pending),
         p_issue_id ? clearWhenConfirmed(p_issue_id,p_kind,p_quantity) : undefined);
@@ -201,13 +215,13 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
       busy = true;
       actions.inert = true;
       retryList.inert = true;
-      status.textContent = 'Збереження…';
+      ui.text(status, 'saving');
       try {
         await save();
         onConfirmed?.();
       } catch (error) {
         if (valid()) {
-          status.textContent = error?.message || 'Не вдалося зберегти матеріали.';
+          showError(error, 'saveError');
           showRetries(scope, invoke);
         }
         return;
@@ -216,35 +230,37 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
         if (valid()) actions.inert = retryList.inert = false;
       }
       if (!valid()) return;
-      void refresh('Збережено.');
+      void refresh('saved');
       onChanged?.();
     };
     actions.replaceChildren();
     actions.inert = retryList.inert = false;
     root.hidden = !(scope.actor && scope.project);
     retryList.replaceChildren();
-    status.textContent = root.hidden ? '' : 'Завантаження…';
+    if (root.hidden) ui.clear(status);
+    else ui.text(status, 'loading');
     if (root.hidden) return;
     showRetries(scope, invoke);
     try {
       const view = await custody.read(scope);
       if (!valid()) return;
-      status.textContent = message;
+      if (message === 'saved') ui.text(status, 'saved');
+      else ui.plain(status, message);
       if (scope.manager) {
         const form = make('form');
         const controls = make('fieldset');
-        controls.append(make('legend', 'Видати матеріал працівнику'));
-        select(controls, 'worker', 'Працівник', view.workers.map(worker => [worker.user_id, worker.full_name]));
-        const zone = select(controls, 'zone', 'Зона', view.zones.map(zone => [zone.id, zone.name]));
-        const material = field(controls, 'material', 'Матеріал');
-        const unit = field(controls, 'unit', 'Одиниця виміру');
+        controls.append(caption('legend', 'issue'));
+        select(controls, 'worker', 'worker', view.workers.map(worker => [worker.user_id, worker.full_name]));
+        const zone = select(controls, 'zone', 'zone', view.zones.map(zone => [zone.id, zone.name]));
+        const material = field(controls, 'material', 'material');
+        const unit = field(controls, 'unit', 'unit');
         quantity(controls);
         const requests = scope.requests || [];
         if (requests.length) {
-          const requestSelect = select(controls, 'request', 'Погоджена заявка', requests.map(request =>
+          const requestSelect = select(controls, 'request', 'request', requests.map(request =>
             [request.id, request.material_name + ' · ' + request.work_type]));
           requestSelect.required = false;
-          requestSelect.options[0].textContent = 'Без заявки';
+          ui.text(requestSelect.options[0], 'none');
           requestSelect.onchange = () => {
             const request = requests.find(row => row.id === requestSelect.value);
             if (!request) return;
@@ -253,11 +269,11 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
             unit.value = request.unit;
           };
         }
-        for (const [name, label] of [['purchase', 'Ціна закупівлі'], ['customer', 'Ціна замовнику']]) {
+        for (const [name, label] of [['purchase', 'purchase'], ['customer', 'customer']]) {
           Object.assign(field(controls, name, label), { type: 'number', min: '0', max: '1000000000', step: '0.01', required: false });
         }
         controls.disabled = !view.workers.length || !view.zones.length;
-        controls.append(make('button', 'Видати'));
+        controls.append(caption('button', 'submit'));
         form.append(controls);
         form.onsubmit = event => {
           event.preventDefault();
@@ -269,15 +285,15 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
       const workers = new Map(view.workers.map(worker => [worker.user_id, worker.full_name]));
       const zones = new Map(view.zones.map(zone => [zone.id, zone.name]));
       const open = view.issues.filter(row => Number(row.quantity) > Number(row.settled_quantity));
-      if (!open.length) actions.append(make('p', 'Немає матеріалів із залишком у працівників.'));
+      if (!open.length) actions.append(caption('p', 'empty'));
       for (const row of open) {
         const line = make('div');
         const remainder = Number(row.quantity) - Number(row.settled_quantity);
         line.append(make('p', [row.material_name, format.format(remainder) + ' ' + row.unit,
           workers.get(row.worker_id), zones.get(row.zone_id)].filter(Boolean).join(' · ')));
         const kinds = [];
-        if (row.worker_id === scope.actor) kinds.push(['consume', 'Записати витрату']);
-        if (scope.manager) kinds.push(['return', 'Повернути на склад']);
+        if (row.worker_id === scope.actor) kinds.push(['consume', 'consume']);
+        if (scope.manager) kinds.push(['return', 'return']);
         for (const [kind, label] of kinds) {
           const form = make('form');
           const input = quantity(form);
@@ -289,7 +305,7 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
             if (input.value) settlements.set(key,{value:input.value});
             else settlements.delete(key);
           });
-          form.append(make('button', label));
+          form.append(caption('button', label));
           form.onsubmit = event => {
             event.preventDefault();
             const submitted = input.value;
@@ -301,7 +317,7 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
         actions.append(line);
       }
     } catch (error) {
-      if (valid()) status.textContent = error?.message || 'Не вдалося завантажити склад.';
+      if (valid()) showError(error, 'readError');
     }
   }
 
@@ -312,7 +328,7 @@ export function mountMaterialCustody(sb, root, getContext, onChanged) {
     revision++;
     actions.replaceChildren();
     retryList.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     root.hidden = true;
   }
 

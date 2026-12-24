@@ -1,6 +1,8 @@
-const states = { proposed: 'Подано', accepted: 'Погоджено', returned: 'Повернуто' };
+import { localizedUi } from './app-language.js';
+
 
 export function mountAdditionalWorkProposals(db, panel, getScope) {
+  const ui = localizedUi(panel.ownerDocument, 'extraProposal');
   const chooser = panel.querySelector('[data-additional-project]');
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
@@ -27,17 +29,17 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
       operation = undefined;
     }
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     form.hidden = true;
     panel.hidden = !scope?.projects.length;
     if (!scope?.projects.length || !panel.open) return;
-    chooser.replaceChildren(new Option('Оберіть об’єкт', ''),
+    chooser.replaceChildren(ui.option('project'),
       ...scope.projects.map(project => new Option(project.name, project.id)));
     chooser.value = scope.projects.some(project => project.id === projectId) ? projectId : '';
     if (!chooser.value) return;
     const current = () => revision === token && panel.open && getScope()?.actor === actor &&
       getScope()?.role === role && chooser.value === projectId;
-    status.textContent = 'Завантажуємо пропозиції…';
+    ui.text(status, 'loading');
     try {
       const [history, zones] = await Promise.all([
         db.from('sbuild_additional_work_history').select(
@@ -52,14 +54,15 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
       for (const work of history.data) {
         const item = doc.createElement('li');
         const summary = doc.createElement('p');
-        summary.textContent = [names.get(work.zone_id), work.description, work.quantity + ' ' + work.unit,
-          states[work.status]].filter(Boolean).join(' · ');
+        const details = [names.get(work.zone_id), work.description, work.quantity + ' ' + work.unit].filter(Boolean).join(' · ');
+        if (['proposed', 'accepted', 'returned'].includes(work.status)) ui.text(summary, work.status, { description: details });
+        else ui.plain(summary, details);
         item.append(summary);
         if (work.worker_rate_minor != null) {
           const rate = doc.createElement('p');
-          rate.textContent = 'Запропонована ставка працівника: ' +
+          ui.text(rate, 'rate', { message:
             new Intl.NumberFormat('uk-UA', { style: 'currency', currency: work.currency })
-              .format(Number(work.worker_rate_minor) / 100) + ' / ' + work.unit;
+              .format(Number(work.worker_rate_minor) / 100) + ' / ' + work.unit });
           item.append(rate);
         }
         if (work.reason) {
@@ -70,15 +73,17 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
         if (role === 'owner' && work.status === 'proposed' && work.proposed_by !== actor) {
           const decision = doc.createElement('form');
           const label = doc.createElement('label');
-          label.textContent = 'Причина рішення';
+          const caption = doc.createElement('span');
+          ui.text(caption, 'reason');
+          label.append(caption);
           const reason = doc.createElement('input');
           Object.assign(reason, { required: true, maxLength: 1000 });
           label.append(reason);
           decision.append(label);
-          for (const [value, text] of [['accepted', 'Погодити пропозицію'], ['returned', 'Повернути пропозицію']]) {
+          for (const [value, text] of [['accepted', 'accept'], ['returned', 'return']]) {
             const button = doc.createElement('button');
             button.type = 'button';
-            button.textContent = text;
+            ui.text(button, text);
             button.onclick = () => {
               if (!current() || !reason.value.trim()) return;
               void write('sbuild_review_additional_work', {
@@ -93,16 +98,17 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
         }
         list.append(item);
       }
-      status.textContent = notice || (history.data.length ? '' : 'Пропозицій поки немає.');
+      if (notice || !history.data.length) ui.text(status, notice || 'empty');
+      else ui.clear(status);
       if (['worker', 'brigadier'].includes(role)) {
         const selectedZone = form.elements.zone.value;
-        form.elements.zone.replaceChildren(new Option('Оберіть зону', ''),
+        form.elements.zone.replaceChildren(ui.option('zone'),
           ...zones.data.map(zone => new Option(zone.name, zone.id)));
         if (names.has(selectedZone)) form.elements.zone.value = selectedZone;
         form.hidden = false;
       }
     } catch {
-      if (current()) status.textContent = 'Не вдалося завантажити пропозиції.';
+      if (current()) ui.text(status, 'error');
     }
   }
 
@@ -115,7 +121,7 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
     const project = chooser.value;
     const current = () => revision === token && panel.open && getScope()?.actor === scope.actor &&
       getScope()?.role === scope.role && chooser.value === project;
-    status.textContent = 'Зберігаємо…';
+    ui.text(status, 'saving');
     try {
       const { data, error } = await db.rpc(procedure, values);
       if (!current()) return;
@@ -124,9 +130,9 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
         retry = undefined;
         if (proposalSnapshot() === snapshot) form.reset();
       }
-      await load(project, 'Пропозицію збережено.');
+      await load(project, 'saved');
     } catch {
-      if (current()) status.textContent = 'Не вдалося підтвердити запис. Повторіть спробу.';
+      if (current()) ui.text(status, 'retry');
     } finally {
       if (operation === marker) operation = undefined;
     }
@@ -140,7 +146,7 @@ export function mountAdditionalWorkProposals(db, panel, getScope) {
     const amount = match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null;
     const currency = form.elements.currency.value;
     if ((price && (amount === null || !currency)) || (!price && currency)) {
-      status.textContent = 'Вкажіть ставку та валюту разом або залиште обидва поля порожніми.';
+      ui.text(status, 'pair');
       return;
     }
     const details = {

@@ -1,3 +1,4 @@
+import { localizedUi, financeAdjustmentErrorKey } from './app-language.js';
 import { parseLedgerAmount } from './project-finance-ledger.js';
 import { todayInKyiv } from './timekeeping-payroll.js';
 
@@ -7,27 +8,31 @@ const historyFields = 'ledger_entry_id,from_project_id,to_project_id,charge_proj
 
 function fill(select, options, placeholder) {
   const previous = select.value;
-  select.replaceChildren(new Option(placeholder, ''), ...options.map(project => new Option(project.name, project.id)));
+  select.replaceChildren(placeholder, ...options.map(project => new Option(project.name, project.id)));
   if (options.some(project => project.id === previous)) select.value = previous;
 }
 
 export function mountProjectTransportTrips({ sb, panel, getState, getProjectId }) {
+  const ui = localizedUi(panel.ownerDocument, 'transportTrips');
   panel.innerHTML = `
-    <summary>Переїзди між об’єктами</summary>
+    <summary data-i18n="transportTrips.title">Переїзди між об’єктами</summary>
     <form id="projectTransportTripsForm">
       <fieldset disabled>
-        <label>Звідки<select name="origin" required></select></label>
-        <label>Куди<select name="destination" required></select></label>
-        <label>Віднести витрату на об’єкт<select name="charged" required></select></label>
-        <label>Дата поїздки<input name="occurredOn" type="date" required></label>
-        <label>Сума, грн<input name="amount" inputmode="decimal" required></label>
-        <label>Опис<input name="description" maxlength="240" required></label>
-        <button type="submit">Записати переїзд</button>
+        <label><span data-i18n="transportTrips.from">Звідки</span><select name="origin" required></select></label>
+        <label><span data-i18n="transportTrips.to">Куди</span><select name="destination" required></select></label>
+        <label><span data-i18n="transportTrips.charge">Віднести витрату на об’єкт</span><select name="charged" required></select></label>
+        <label><span data-i18n="transportTrips.date">Дата поїздки</span><input name="occurredOn" type="date" required></label>
+        <label><span data-i18n="transportTrips.amount">Сума, грн</span><input name="amount" inputmode="decimal" required></label>
+        <label><span data-i18n="transportTrips.description">Опис</span><input name="description" maxlength="240" required></label>
+        <button type="submit" data-i18n="transportTrips.submit">Записати переїзд</button>
       </fieldset>
     </form>
     <p id="projectTransportTripsStatus" role="status"></p>
     <ul id="projectTransportTripsHistory"></ul>
   `;
+  for (const node of panel.querySelectorAll('[data-i18n]')) {
+    ui.text(node, node.getAttribute('data-i18n').split('.')[1]);
+  }
   const form = panel.querySelector('form');
   const fieldset = form.querySelector('fieldset');
   const { origin, destination, charged, occurredOn, amount, description } = form.elements;
@@ -51,14 +56,14 @@ export function mountProjectTransportTrips({ sb, panel, getState, getProjectId }
   function updateChargedProjects() {
     const endpoints = new Set([origin.value, destination.value]);
     fill(charged, [...(scope?.projects.values() ?? [])].filter(project => endpoints.has(project.id)),
-      'Оберіть об’єкт для витрати');
+      ui.option('expense'));
   }
 
   function clearView() {
     scope = null;
     fieldset.disabled = true;
     history.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
   }
 
   function reset() {
@@ -89,15 +94,15 @@ export function mountProjectTransportTrips({ sb, panel, getState, getProjectId }
     const changed = previous?.project !== project || previous.actor !== actor;
     if (changed) {
       form.reset();
-      fill(origin, [...projects.values()], 'Оберіть початковий об’єкт');
-      fill(destination, [...projects.values()], 'Оберіть кінцевий об’єкт');
+      fill(origin, [...projects.values()], ui.option('origin'));
+      fill(destination, [...projects.values()], ui.option('destination'));
       origin.value = project;
       destination.value = '';
       charged.value = '';
       occurredOn.value = todayInKyiv();
       updateChargedProjects();
     }
-    status.textContent = 'Завантажуємо переїзди…';
+    ui.text(status, 'loading');
     try {
       const { data, error } = await sb.from(historyTable).select(historyFields)
         .or('from_project_id.eq.' + project + ',to_project_id.eq.' + project)
@@ -108,11 +113,12 @@ export function mountProjectTransportTrips({ sb, panel, getState, getProjectId }
       if (error) throw error;
       const rows = (data || []).filter(row => row.from_project_id === project || row.to_project_id === project);
       history.replaceChildren(...rows.map(row => renderTrip(row, expected)));
-      status.textContent = projects.size < 2 ? 'Для запису потрібні два доступні об’єкти.'
-        : rows.length ? '' : 'Для цього об’єкта ще немає переїздів.';
+      if (projects.size < 2) ui.text(status, 'pair');
+      else if (!rows.length) ui.text(status, 'empty');
+      else ui.clear(status);
       fieldset.disabled = projects.size < 2;
     } catch {
-      if (isCurrent(expected)) status.textContent = 'Журнал переїздів недоступний. Оновіть список.';
+      if (isCurrent(expected)) ui.text(status, 'error');
     }
   }
 
@@ -126,7 +132,7 @@ export function mountProjectTransportTrips({ sb, panel, getState, getProjectId }
     inFlight.add(signature);
     lockedScopes.add(lock);
     fieldset.disabled = true;
-    status.textContent = 'Збереження…';
+    ui.text(status, 'saving');
     try {
       const { data, error } = await sb.rpc(rpc, { p_id: operation, ...fields });
       if (error || data !== operation) throw new Error('Unconfirmed transport entry');
@@ -141,7 +147,7 @@ export function mountProjectTransportTrips({ sb, panel, getState, getProjectId }
       await refresh();
     } catch {
       if (isCurrent(expected)) {
-        status.textContent = 'Не вдалося підтвердити запис. Повторіть ті самі дані або звірте журнал.';
+        ui.text(status, 'retry');
         fieldset.disabled = false;
       }
     } finally {
@@ -152,23 +158,31 @@ export function mountProjectTransportTrips({ sb, panel, getState, getProjectId }
 
   function renderTrip(row, expected) {
     const item = document.createElement('li');
-    const name = id => expected.projects.get(id)?.name || 'Недоступний об’єкт';
-    item.textContent = row.occurred_on + ' · ' + name(row.from_project_id) + ' → ' + name(row.to_project_id) +
-      ' · Витрату віднесено на: ' + name(row.charge_project_id) +
-      ' · ' + currency.format(Number(row.amount_cents) / 100) + ' · ' + row.description;
+    const description = document.createElement('span');
+    ui.text(description, 'trip', translate => {
+      const name = id => expected.projects.get(id)?.name || translate('transportTrips.missing');
+      return {
+        date: row.occurred_on, start: name(row.from_project_id), end: name(row.to_project_id),
+        project: name(row.charge_project_id), message: currency.format(Number(row.amount_cents) / 100),
+        description: row.description,
+      };
+    });
+    item.append(description);
     if (row.reversed) {
-      item.append(' · Сторновано');
+      const state = document.createElement('span');
+      ui.text(state, 'reversed');
+      item.append(state);
       return item;
     }
     const reverse = document.createElement('button');
     reverse.type = 'button';
-    reverse.textContent = 'Сторнувати переїзд';
+    ui.text(reverse, 'reverse');
     reverse.onclick = async () => {
       if (!isCurrent(expected) || fieldset.disabled) return;
-      const reason = window.prompt('Вкажіть причину сторнування переїзду.')?.trim();
+      const reason = window.prompt(ui.translate('prompt'))?.trim();
       if (!reason) return;
       if (reason.length > 240) {
-        status.textContent = 'Причина має містити не більше 240 символів.';
+        ui.text(status, 'length');
         return;
       }
       await save(expected, 'sbuild_record_project_finance_entry', {
@@ -188,16 +202,18 @@ export function mountProjectTransportTrips({ sb, panel, getState, getProjectId }
       const endpoints = [origin.value, destination.value];
       if (endpoints[0] === endpoints[1] || !endpoints.every(id => scope.projects.has(id)) ||
         !endpoints.includes(scope.project) || !endpoints.includes(charged.value)) {
-        throw new Error('Оберіть два різні об’єкти, один із яких відкрито, та явно вкажіть об’єкт витрати.');
+        return ui.text(status, 'invalid');
       }
-      if (!occurredOn.value || !description.value.trim()) throw new Error('Вкажіть дату поїздки та опис.');
+      if (!occurredOn.value || !description.value.trim()) return ui.text(status, 'required');
       void save(scope, 'sbuild_record_inter_project_transport', {
         p_from_project_id: endpoints[0], p_to_project_id: endpoints[1], p_charge_project_id: charged.value,
         p_amount_cents: parseLedgerAmount(amount.value), p_occurred_on: occurredOn.value,
         p_description: description.value.trim(),
       });
     } catch (error) {
-      status.textContent = error.message;
+      const key = financeAdjustmentErrorKey(error);
+      if (key === 'unknown') ui.plain(status, error.message);
+      else localizedUi(panel.ownerDocument, 'financeAdjustment').text(status, key);
     }
   };
 
