@@ -31,7 +31,7 @@ test('keyboard quote acceptance keeps focus during retry and before settled hist
       refresh:async()=>{refreshes++; if (document.activeElement === button) document.activeElement = null;}
     });
     const accept = () => submit(button,'sbuild_accept_service_visit_quote',
-      {p_visit_id:'visit-a',p_quote_id:'quote-a'},null,'accepted','visit-a');
+      {p_visit_id:'visit-a',p_quote_id:'quote-a'},null,'quoteAccepted','visit-a');
     const current = accept();
     assert.equal(document.activeElement,button,outcome);
     assert.equal(attrs.get('aria-disabled'),'true');
@@ -44,6 +44,6 @@ test('keyboard quote acceptance keeps focus during retry and before settled hist
     assert.equal(button.disabled,false);
     assert.equal(refreshes,outcome === 'error' ? 0 : 1);
     assert.equal(document.activeElement,outcome === 'error' ? button : outcome === 'accepted' ? visitSelect : outside);
-    assert.equal(announcements.at(-1),outcome === 'error' ? 'Зміни не підтверджено. Повторіть ті самі дані.' : 'accepted');
+    assert.equal(announcements.at(-1),outcome === 'error' ? 'Зміни не підтверджено. Повторіть ті самі дані.' : 'Кошторис погоджено.');
   }
 });

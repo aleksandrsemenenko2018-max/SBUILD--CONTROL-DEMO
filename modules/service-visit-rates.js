@@ -17,9 +17,9 @@ function amountText(value, currency) {
   return (minor / 100n).toLocaleString('uk-UA') + ',' + String(minor % 100n).padStart(2, '0') + ' ' + currency;
 }
 
-function rateText(row) {
-  return 'Працівник ' + amountText(row.worker_minor, row.currency) +
-    ' · Клієнт ' + amountText(row.client_minor, row.currency);
+function rateText(row, translate) {
+  return translate('serviceVisitRates.rateWorkerAmount', {quantity:amountText(row.worker_minor, row.currency)}) +
+    ' · ' + translate('serviceVisitRates.rateClientAmount', {quantity:amountText(row.client_minor, row.currency)});
 }
 
 export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
@@ -109,20 +109,20 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
           (data.length && data[0]?.quote_id !== acceptedId)) throw Error('Recognition source unavailable');
       const source = data[0];
       if (source) {
-        message.textContent = 'Підготовлено до обліку · ' + rateText(source);
+        ui.text(message, 'recognitionReady', tr => ({description:rateText(source,tr)}));
         recognition.append(message);
         return;
       }
       const prepare = document.createElement('button');
       prepare.type = 'button';
-      prepare.textContent = 'Підготувати суми до обліку';
+      ui.text(prepare, 'prepareRecognition');
       prepare.onclick = () => void submit(prepare, 'sbuild_prepare_service_visit_recognition', {
         p_visit_id: selection.id
-      }, null, 'Суми підготовлено до обліку.', selection.id);
+      }, null, 'recognitionSaved', selection.id);
       recognition.append(prepare);
     } catch {
       if (version !== quoteGeneration) return;
-      message.textContent = 'Підготовка сум для цього виїзду недоступна.';
+      ui.text(message, 'recognitionUnavailable');
       recognition.append(message);
     }
   }
@@ -155,13 +155,13 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       for (const [index, quote] of (quotes.data ?? []).entries()) {
         const row = document.createElement('li');
         const description = document.createElement('span');
-        description.textContent = ['Версія ' + quote.revision, rateText(quote), quote.note,
-          quote.id === acceptedId ? 'Погоджено' : 'Чернетка'].filter(Boolean).join(' · ');
+        ui.text(description, 'quoteDescription', tr => ({description:[tr('serviceVisitRates.rateVersionLabel', {count:quote.revision, description:rateText(quote,tr)}), quote.note,
+          tr(quote.id === acceptedId ? 'serviceVisitRates.approvedState' : 'serviceVisitRates.draftState')].filter(Boolean).join(' · ')}));
         row.append(description);
         if (editable && index === 0) {
           const accept = document.createElement('button');
           accept.type = 'button';
-          accept.textContent = 'Погодити останній кошторис';
+          ui.text(accept, 'acceptLatestQuote');
           const inFlight = accepting.get(acceptanceKey(scope, selection.id, quote.id));
           if (inFlight) {
             accept.disabled = true;
@@ -169,7 +169,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
           }
           accept.onclick = () => void submit(accept, 'sbuild_accept_service_visit_quote', {
             p_visit_id: selection.id, p_quote_id: quote.id
-          }, null, 'Кошторис погоджено.', selection.id);
+          }, null, 'quoteAccepted', selection.id);
           row.append(' ', accept);
         }
         history.append(row);
@@ -210,7 +210,11 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       for (const rate of rateResult.data ?? []) rates.set(rate.id, rate);
       for (const visit of visitResult.data ?? []) visits.set(visit.id, visit);
       quoteForm.elements.rate.replaceChildren(optionLabel('serviceVisitRates.chooseRate', 'Оберіть версію'),
-        ...Array.from(rates.values(), rate => new Option('Версія ' + rate.version + ' · ' + rateText(rate), rate.id)));
+        ...Array.from(rates.values(), rate => {
+          const option = new Option('', rate.id);
+          ui.text(option, 'rateVersionLabel', tr => ({count:rate.version,description:rateText(rate,tr)}));
+          return option;
+        }));
       visitSelect.replaceChildren(optionLabel('serviceVisitRates.chooseVisit', 'Оберіть виїзд'),
         ...Array.from(visits.values(), visit => new Option(visit.scheduled_on + ' · ' + visit.title, visit.id)));
       if (visits.has(previous)) {
@@ -251,7 +255,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       if (sentQuote !== null && sentQuote === quoteDraft()) quoteForm.reset();
       if (keepsFocus && panel.ownerDocument.activeElement === button) visitSelect.focus();
       await refresh();
-      if (sameScope() && !status.textContent) ui.plain(status,success);
+      if (sameScope() && !status.textContent) ui.text(status,success);
     } catch {
       if (sameScope()) ui.text(status,'mutationUnconfirmed');
     } finally {
@@ -274,7 +278,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       const client = minorUnits(values.client.value, currency);
       void submit(rateForm.querySelector('button'), 'sbuild_record_service_rate_version', {
         p_project_id: scope.projectId, p_currency: currency, p_worker_minor: worker, p_client_minor: client
-      }, 'p_rate_version_id', 'Версію тарифу збережено.');
+      }, 'p_rate_version_id', 'rateSaved');
     } catch {
       ui.text(status,'invalidRateAmounts');
     }
@@ -298,7 +302,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       void submit(quoteForm.querySelector('button'), 'sbuild_quote_service_visit', {
         p_visit_id: visit.id, p_rate_version_id: rate.id, p_worker_minor: worker, p_client_minor: client,
         p_note: note || null
-      }, 'p_quote_id', 'Версію кошторису збережено.', visit.id);
+      }, 'p_quote_id', 'quoteSaved', visit.id);
     } catch {
       ui.text(status,'invalidQuoteAmounts');
     }

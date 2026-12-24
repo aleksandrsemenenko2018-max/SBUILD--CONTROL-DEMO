@@ -36,7 +36,7 @@ test('unsaved ambient requirement setup stays with its original checklist step',
         canEdit:true,canManage:true,isCurrent:()=>true,
       });
       const panel=host.children[0]; panel.open=true;
-      const chooser=panel.children[1].children[0];
+      const chooser=panel.children[1].children.find(child=>child.tag==='select');
       const form=()=>panel.children[3].children.find(child=>child.tag==='form');
       return {panel,chooser,form};
     }

@@ -62,7 +62,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
       await load();
       if (rpc === 'sbuild_finalize_work_report') await refreshReports();
     } catch {
-      if (request === revision) i18n.setPlainText(status, 'Не вдалося підтвердити дію. Перевірте повноваження, строк або стан звіту.');
+      if (request === revision) i18n.setText(status, 'delegationUi.changeUnconfirmed');
     } finally {
       if (request === revision) {
         busy = false;
@@ -76,14 +76,16 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
     const row = document.createElement('li');
     const person = roster.find(item => item.user_id === grant.delegate_id);
     const format = value => new Date(value).toLocaleString('uk-UA');
-    row.textContent = (person?.full_name || 'Уповноважена особа') + ' · ' +
-      format(grant.starts_at) + ' — ' + format(grant.ends_at);
+    const name = document.createElement('span');
+    if (person?.full_name) name.textContent = person.full_name;
+    else i18n.setText(name, 'delegationUi.unknownDelegate');
+    row.append(name, ' · ' + format(grant.starts_at) + ' — ' + format(grant.ends_at));
     if (!grant.revoked_at && new Date(grant.ends_at) > new Date()) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = 'Відкликати';
+      i18n.setText(button, 'delegationUi.revoke');
       button.onclick = () => {
-        const reason = prompt('Підстава відкликання')?.trim();
+        const reason = prompt(i18n.translate('delegationUi.revokeReason'))?.trim();
         if (reason) change('sbuild_revoke_final_approval_delegation', { p_delegation_id: grant.id, p_reason: reason });
       };
       row.append(' ', button);
@@ -219,7 +221,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
     const request = busy ? revision : ++revision;
     const pid = project.value;
     const owner = profile.role === 'owner';
-    if (!preserveBulkResults) i18n.setPlainText(status, 'Перевіряємо повноваження…');
+    if (!preserveBulkResults) i18n.setText(status, 'delegationUi.loading');
     routeForm.hidden = true;
     list.replaceChildren();
     reports.replaceChildren();
@@ -248,8 +250,13 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
           routeForm.elements.route.value = route.data;
           routeForm.hidden = false;
         }
-        form.elements.delegate.replaceChildren(new Option('Оберіть учасника', ''),
-          ...roster.data.map(item => new Option(item.full_name || 'Працівник', item.user_id)));
+        const placeholder = new Option('', '');
+        i18n.setText(placeholder, 'delegationUi.chooseParticipant');
+        form.elements.delegate.replaceChildren(placeholder, ...roster.data.map(item => {
+          const option = new Option(item.full_name || '', item.user_id);
+          if (!item.full_name) i18n.setText(option, 'delegationUi.unknownWorker');
+          return option;
+        }));
         form.hidden = false;
         list.replaceChildren(...grants.data.map(grant => grantRow(grant, roster.data)));
       }
@@ -268,7 +275,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
       if (request === revision) {
         form.hidden = true;
         routeForm.hidden = true;
-        if (!preserveBulkResults) i18n.setPlainText(status, 'Делегування недоступне. Перевірте стан сервера.');
+        if (!preserveBulkResults) i18n.setText(status, 'delegationUi.unavailable');
       }
     }
   }
@@ -292,7 +299,7 @@ export function mountReportDelegation(db, panel, getState, refreshReports) {
         form.reset();
       });
     } catch {
-      i18n.setPlainText(status, 'Вкажіть підставу й правильний період.');
+      i18n.setText(status, 'delegationUi.invalidPeriod');
     }
   };
   routeForm.onsubmit = event => {

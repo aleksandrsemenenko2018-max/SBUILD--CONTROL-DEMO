@@ -1,29 +1,33 @@
+import { localizedUi } from './app-language.js';
+
 const temperature = { step: '0.01' };
 const humidity = { step: '0.01', min: '0', max: '100' };
 const bounds = [
-  ['min_c', 'Мінімальна температура, °C', temperature],
-  ['max_c', 'Максимальна температура, °C', temperature],
-  ['min_rh', 'Мінімальна відносна вологість, %', humidity],
-  ['max_rh', 'Максимальна відносна вологість, %', humidity],
+  ['min_c', 'minC', temperature],
+  ['max_c', 'maxC', temperature],
+  ['min_rh', 'minRh', humidity],
+  ['max_rh', 'maxRh', humidity],
 ];
 
 export function mountChecklistAmbient(db, container, { checklist, items, canEdit, canManage, isCurrent }) {
   if (!items.length) return;
+  const ui = localizedUi(container.ownerDocument,'checklistAmbient');
   function element(tag, text = '') {
     const node = container.ownerDocument.createElement(tag);
     node.textContent = text;
     return node;
   }
+  const localized = (tag,key,params) => { const node=element(tag); ui.text(node,key,params); return node; };
 
   const panel = element('details');
   const chooser = element('select');
-  const chooserLabel = element('label', 'Крок контролю температури й вологості');
+  const chooserLabel = element('label'); chooserLabel.append(localized('span','step'));
   chooserLabel.append(chooser);
   for (const [index, item] of items.entries()) chooser.add(new Option(item.text, String(index + 1)));
   const output = element('div');
   const status = element('p');
   status.setAttribute('role', 'status');
-  panel.append(element('summary', 'Температура й вологість'), chooserLabel, status, output);
+  panel.append(localized('summary','title'), chooserLabel, status, output);
   container.append(panel);
   let revision = 0;
   let writing = false;
@@ -33,7 +37,7 @@ export function mountChecklistAmbient(db, container, { checklist, items, canEdit
   const configurationDrafts = new Map();
 
   function addField(form, name, caption, limits) {
-    const label = element('label', caption);
+    const label = element('label'); label.append(localized('span',caption));
     const input = element('input');
     Object.assign(input, limits ? { type: 'number', ...limits } : { type: 'text', maxLength: 500 });
     input.name = name;
@@ -49,7 +53,7 @@ export function mountChecklistAmbient(db, container, { checklist, items, canEdit
     const valid = () => request === revision && panel.open && isCurrent();
     const editable = canEdit && !items[position - 1].done;
     const atStep = query => query.eq('checklist_id', checklist.id).eq('step_number', position);
-    status.textContent = 'Завантажуємо умови…';
+    ui.text(status,'loading');
     output.replaceChildren();
     try {
       const rule = await atStep(db.from('sbuild_quality_ambient_rules')
@@ -71,23 +75,23 @@ export function mountChecklistAmbient(db, container, { checklist, items, canEdit
           const { measured_c, measured_rh } = latest.data;
           const inside = Number(measured_c) >= Number(min_c) && Number(measured_c) <= Number(max_c) &&
             Number(measured_rh) >= Number(min_rh) && Number(measured_rh) <= Number(max_rh);
-          output.append(element('p', `Останній замір: ${measured_c} °C · ${measured_rh}% · ${inside ? 'у межах допуску' : 'поза допуском'}`));
+          output.append(localized('p', inside ? 'latestInside' : 'latestOutside', { quantity:measured_c,count:measured_rh }));
         }
         if (editable) {
           procedure = 'sbuild_record_checklist_ambient';
-          fields = [['measured_c', 'Виміряна температура, °C', temperature],
-            ['measured_rh', 'Виміряна відносна вологість, %', humidity]];
-          label = 'Записати умови';
+          fields = [['measured_c', 'measuredC', temperature],
+            ['measured_rh', 'measuredRh', humidity]];
+          label = 'record';
         }
       } else {
-        output.append(element('p', 'Для цього кроку ще немає вимог проєкту.'));
+        output.append(localized('p','noRule'));
         if (editable && canManage && checklist.status === 'draft') {
           procedure = 'sbuild_configure_checklist_ambient';
-          fields = [...bounds, ['project_reference', 'Джерело вимог']];
-          label = 'Задати умови';
+          fields = [...bounds, ['project_reference', 'reference']];
+          label = 'configure';
         }
       }
-      status.textContent = message;
+      if (message) ui.text(status,message); else ui.clear(status);
       if (!procedure) return;
       for (const [name, caption, limits] of fields) addField(form, name, caption, limits);
       const reading = procedure === 'sbuild_record_checklist_ambient';
@@ -98,7 +102,7 @@ export function mountChecklistAmbient(db, container, { checklist, items, canEdit
         if (!valid()) return;
         drafts.set(position, Object.fromEntries(fields.map(([name]) => [name, form.elements[name].value])));
       });
-      const submit = element('button', label);
+      const submit = localized('button',label);
       form.append(submit);
       output.append(form);
       form.onsubmit = async event => {
@@ -115,16 +119,16 @@ export function mountChecklistAmbient(db, container, { checklist, items, canEdit
           if (result.error || typeof result.data !== 'boolean') throw result.error || new Error();
           if (drafts.get(position) === submittedDraft) drafts.delete(position);
           if (!valid()) return;
-          await load(result.data ? 'Збережено.' : 'Умови поза допуском. Для завершення кроку потрібен новий замір.');
+          await load(result.data ? 'saved' : 'outsideSaved');
         } catch {
-          if (valid()) status.textContent = 'Не вдалося зберегти умови кроку.';
+          if (valid()) ui.text(status,'saveFailed');
         } finally {
           writing = false;
           submit.disabled = false;
         }
       };
     } catch {
-      if (valid()) status.textContent = 'Не вдалося завантажити умови кроку.';
+      if (valid()) ui.text(status,'loadFailed');
     }
   }
 

@@ -67,8 +67,9 @@ function field(type, value, label, update) {
 function updateEstimateChoices() {
   const prior = materialWork.value;
   const priorProcurement = procurement.value;
-  procurement.replaceChildren(new Option('Оберіть погоджений матеріал', ''));
-  materialWork.replaceChildren(new Option('Оберіть погоджену роботу', ''));
+  const ui = localizedUi(document, 'estimateEditor');
+  procurement.replaceChildren(ui.option('chooseApprovedMaterial'));
+  materialWork.replaceChildren(ui.option('chooseApprovedWork'));
   for (const [index, row] of rows.entries()) {
     if (row.approved && row.kind === 'work') {
       materialWork.append(new Option(row.label + ' · ' + row.quantity + ' ' + row.unit, String(index)));
@@ -214,7 +215,7 @@ csvImport.addEventListener('click', async () => {
     } else throw new Error('Підтримуються файли CSV та XLSX.');
     if (current !== csvVersion || priorSelection !== selection) return;
     if (!imported.rows.length) throw readError('importNoUsableRows', imported.issues);
-    if (rows.length && !window.confirm('Замінити відкритий кошторис імпортованими рядками?')) return;
+    if (rows.length && !window.confirm(statusUi().translate('replaceImport'))) return;
 
     resetPdfEstimate();
     rows.push(...imported.rows);
@@ -384,7 +385,9 @@ for (const [id, audience] of [['printPdfWorkerEstimate', 'worker'], ['printPdfCu
       const title = doc.createElement('h1');
       title.textContent = doc.title;
       const print = doc.createElement('button');
-      print.textContent = 'Друкувати / зберегти PDF';
+      const commandLocale = getAppLanguage(output.ownerDocument)?.language ?? 'uk';
+      print.lang = commandLocale;
+      print.textContent = translateAppText(commandLocale, 'estimateEditor.printCommand');
       print.onclick = () => preview.print();
       const table = doc.createElement('table');
       const customerHead = presentation ? table.createTHead() : null;

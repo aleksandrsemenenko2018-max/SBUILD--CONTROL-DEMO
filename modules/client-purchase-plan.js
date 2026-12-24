@@ -1,4 +1,4 @@
-import { getAppLanguage, translateAppText } from './app-language.js';
+import { getAppLanguage, translateAppText, localizedUi } from './app-language.js';
 
 const title = 'Заплановані закупівлі';
 const disclosure = 'До суми звіту не входять.';
@@ -58,6 +58,7 @@ export function appendClientPurchasePlanRows(rows, report, items) {
 }
 
 export function mountClientPurchasePlanEditor(panel, { publish, onSaved }) {
+  const ui = localizedUi(panel.ownerDocument, 'clientPurchasePlanEditor');
   const form = panel.querySelector('form');
   const rows = form.querySelector('[data-plan-rows]');
   const template = form.querySelector('template');
@@ -84,7 +85,7 @@ export function mountClientPurchasePlanEditor(panel, { publish, onSaved }) {
     panel.open = false;
     rows.replaceChildren();
     form.reset();
-    status.textContent = '';
+    ui.clear(status);
   }
   add.onclick = addRow;
   form.onsubmit = async event => {
@@ -102,7 +103,10 @@ export function mountClientPurchasePlanEditor(panel, { publish, onSaved }) {
       await publish(selected, items);
       if (context === selected) await onSaved();
     } catch (error) {
-      if (context === selected) status.textContent = error.message || 'План закупівель не опубліковано.';
+      if (context === selected) {
+        if (error.message) ui.plain(status, error.message);
+        else ui.text(status, 'unpublished');
+      }
     } finally {
       if (context === selected) { pending = false; sync(); }
     }

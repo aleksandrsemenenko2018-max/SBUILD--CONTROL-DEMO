@@ -1,15 +1,19 @@
+import { localizedUi } from './app-language.js';
+
 export function mountEstimateFixedWorkerRate(db, host, getContext, onApply) {
   const doc = host.ownerDocument;
+  const ui=localizedUi(doc,'fixedWorkerRateUi');
   function make(tag, text = '') {
     const node = doc.createElement(tag);
     node.textContent = text;
     return node;
   }
+  function caption(tag,key,parameters){const node=make(tag);ui.text(node,key,parameters);return node;}
   const panel = make('details');
   const status = make('p');
   status.setAttribute('role', 'status');
   const content = make('div');
-  panel.append(make('summary', 'Фіксована розцінка працівнику'), status, content);
+  panel.append(caption('summary','title'), status, content);
   panel.hidden = true;
   host.append(panel);
   let generation = 0;
@@ -39,7 +43,7 @@ export function mountEstimateFixedWorkerRate(db, host, getContext, onApply) {
         now?.project === scope.project && now?.item === scope.item;
     };
     const keys = { p_project_id: scope.project, p_estimate_item_id: scope.item };
-    status.textContent = 'Завантажуємо розцінку…';
+    ui.text(status,'loading');
     content.replaceChildren();
     try {
       const { data, error } = await db.rpc('sbuild_get_estimate_fixed_worker_rate', keys, { get: true });
@@ -49,11 +53,10 @@ export function mountEstimateFixedWorkerRate(db, host, getContext, onApply) {
           !(typeof data === 'string' && /^\d+(?:\.\d+)?$/.test(data))) throw new Error();
       const rate = data === null ? null : Number(data);
       if (rate !== null && (!Number.isFinite(rate) || rate < 0)) throw new Error();
-      status.textContent = message;
-      content.append(make('p', rate === null ? 'Для позиції немає фіксованої розцінки.'
-        : 'Чинна розцінка: ' + new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(rate) + ' грн за одиницю.'));
+      if(message)ui.text(status,message);else ui.clear(status);
+      content.append(rate===null?caption('p','none'):caption('p','current',{quantity:new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 }).format(rate)}));
       if (rate !== null) {
-        const apply = make('button', 'Використати розцінку у звіті');
+        const apply = caption('button','apply');
         apply.type = 'button';
         apply.onclick = () => { if (current()) onApply(rate); };
         content.append(apply);
@@ -63,18 +66,18 @@ export function mountEstimateFixedWorkerRate(db, host, getContext, onApply) {
       Object.assign(amount, { type: 'number', min: '0', step: '0.01', value: rate ?? '' });
       const reason = make('input');
       reason.maxLength = 500;
-      const amountLabel = make('label', 'Розцінка за одиницю, грн');
-      const reasonLabel = make('label', 'Підстава розцінки');
-      amountLabel.append(amount);
-      reasonLabel.append(reason);
-      const save = make('button', 'Зберегти фіксовану розцінку');
+      const amountLabel = make('label');
+      const reasonLabel = make('label');
+      amountLabel.append(caption('span','amount'),amount);
+      reasonLabel.append(caption('span','reason'),reason);
+      const save = caption('button','save');
       save.type = 'button';
       save.onclick = async () => {
         if (!current() || submitting) return;
         const invalid = !Number.isFinite(amount.valueAsNumber) || !amount.checkValidity() ? amount :
           !reason.value.trim() ? reason : null;
         if (invalid) {
-          status.textContent = 'Вкажіть припустиму розцінку та її підставу.';
+          ui.text(status,'invalid');
           invalid.focus();
           return;
         }
@@ -89,9 +92,9 @@ export function mountEstimateFixedWorkerRate(db, host, getContext, onApply) {
           if (!current()) return;
           if (result.error || result.data !== id) throw result.error || new Error();
           retry = undefined;
-          await load('Розцінку збережено.');
+          await load('saved');
         } catch {
-          if (current()) status.textContent = 'Не вдалося зберегти розцінку. Перевірте, чи позицію затверджено.';
+          if (current()) ui.text(status,'saveFailed');
         } finally {
           submitting = false;
           save.disabled = false;
@@ -99,7 +102,7 @@ export function mountEstimateFixedWorkerRate(db, host, getContext, onApply) {
       };
       content.append(amountLabel, reasonLabel, save);
     } catch {
-      if (current()) status.textContent = 'Не вдалося завантажити розцінку для цієї позиції.';
+      if (current()) ui.text(status,'loadFailed');
     }
   }
 

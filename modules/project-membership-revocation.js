@@ -25,11 +25,11 @@ export function mountProjectMembershipRevocation(sb, panel, getScope) {
       loadedActor = scope?.actor;
     }
     panel.hidden = !scope?.projects.length;
-    member.replaceChildren(new Option('Оберіть учасника', ''));
+    member.replaceChildren(ui.option('chooseParticipant'));
     submit.disabled = true;
     ui.clear(status);
     if (!scope?.projects.length || !panel.open) return;
-    project.replaceChildren(new Option('Оберіть об’єкт', ''),
+    project.replaceChildren(ui.option('chooseProject'),
       ...scope.projects.map(entry => new Option(entry.name, entry.id)));
     project.value = scope.projects.some(entry => entry.id === preferred) ? preferred : '';
     if (!project.value) return;
@@ -41,11 +41,10 @@ export function mountProjectMembershipRevocation(sb, panel, getScope) {
       if (result.error || !Array.isArray(result.data)) throw result.error || new Error();
       for (const row of result.data) member.add(new Option(row.full_name, row.member_id));
       submit.disabled = !result.data.length;
-      ui.plain(status, revokedMember
-        ? (result.data.some(row => row.member_id === revokedMember)
-          ? 'Операцію підтверджено, але учасник ще є у списку цього об’єкта. Оновіть список.'
-          : 'Доступ до об’єкта відкликано.')
-        : (result.data.length ? '' : 'Учасників для відкликання немає.'));
+      if (revokedMember) ui.text(status, result.data.some(row => row.member_id === revokedMember)
+        ? 'stillListed' : 'revoked');
+      else if (!result.data.length) ui.text(status, 'none');
+      else ui.clear(status);
     } catch {
       if (guard()) ui.text(status, 'unavailable');
     }
@@ -67,7 +66,7 @@ export function mountProjectMembershipRevocation(sb, panel, getScope) {
       !params.p_member_id || !params.p_reason) return;
     const key = JSON.stringify(params);
     if (retry?.key !== key) {
-      const confirmed = window.confirm('Відкликати доступ учасника до вибраного об’єкта?');
+      const confirmed = window.confirm(ui.translate('confirmRevoke'));
       if (!confirmed) return;
       retry = { key, id: crypto.randomUUID() };
     }
@@ -84,7 +83,7 @@ export function mountProjectMembershipRevocation(sb, panel, getScope) {
       retry = undefined;
       await load(params.p_project_id, selectedMember);
     } catch {
-      if (valid()) ui.plain(status, 'Не вдалося підтвердити відкликання. Повторіть спробу.');
+      if (valid()) ui.text(status, 'revokeUnconfirmed');
     } finally {
       busy = false;
       if (valid() && member.value === selectedMember) submit.disabled = false;

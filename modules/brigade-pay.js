@@ -1,3 +1,4 @@
+import { getAppLanguage, localizedUi, translateAppText } from './app-language.js';
 import { todayInKyiv } from './timekeeping-payroll.js';
 
 function mondayBeforeToday() {
@@ -27,6 +28,7 @@ function productionText(rows) {
 }
 
 export function mountBrigadePay({ sb, panel, getState }) {
+  const ui=localizedUi(panel.ownerDocument || document,'brigadePayUi');
   const project = panel.querySelector('#brigadeProject');
   const week = panel.querySelector('#brigadeWeek');
   const form = panel.querySelector('#brigadeTeamForm');
@@ -47,7 +49,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
     roster = [];
     form.reset();
     form.classList.add('hidden');
-    message.textContent = '';
+    ui.clear(message);
     week.value = mondayBeforeToday();
   }
 
@@ -70,17 +72,18 @@ export function mountBrigadePay({ sb, panel, getState }) {
     const title = document.createElement('strong');
     title.textContent = team.name;
     const info = document.createElement('p');
-    info.textContent = 'Пул бригади: ' + money.format(team.pool_amount) + ' · ' +
-      (team.approved ? 'Погоджено' : Object.keys(team.allocations).length ? 'На погодженні' : 'Чернетка');
+    ui.text(info,team.approved ? 'poolApproved' : Object.keys(team.allocations).length ? 'poolPending' : 'poolDraft',{quantity:money.format(team.pool_amount)});
     card.append(title, info);
     const allocation = document.createElement('form');
-    allocation.setAttribute('aria-label', 'Розподіл · ' + team.name);
+    const locale=getAppLanguage(panel.ownerDocument || document);
+    if(locale)locale.setLabel(allocation,'brigadePayUi.allocationLabel',{name:team.name});
+    else allocation.setAttribute('aria-label',translateAppText('uk','brigadePayUi.allocationLabel',{name:team.name}));
     const percentageMode = Object.hasOwn(team, 'percentage_basis_points') &&
       (!team.approved || team.percentage_basis_points);
     const totalProduction = productionText(team.production_totals);
     if (totalProduction) {
       const production = document.createElement('p');
-      production.textContent = 'Обсяг бригади · ' + totalProduction;
+      ui.text(production,'production',{quantity:totalProduction});
       card.append(production);
     }
     for (const member of team.members || []) {
@@ -109,18 +112,18 @@ export function mountBrigadePay({ sb, panel, getState }) {
       const proposal = document.createElement('button');
       proposal.type = 'submit';
       proposal.value = 'propose';
-      proposal.textContent = 'Подати розподіл';
+      ui.text(proposal,'propose');
       allocation.append(proposal);
       if (role === 'owner') {
         const approve = document.createElement('button');
         approve.type = 'submit';
         approve.value = 'approve';
-        approve.textContent = 'Погодити розподіл';
+        ui.text(approve,'approve');
         allocation.append(approve);
       }
     } else if (Number(team.missing_rate_count) > 0) {
       const warning = document.createElement('p');
-      warning.textContent = 'Не всі затверджені роботи мають погоджені розцінки.';
+      ui.text(warning,'missingRates');
       allocation.append(warning);
     }
     allocation.addEventListener('submit', async event => {
@@ -131,8 +134,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
       try {
         for (const [id, amount] of new FormData(allocation)) parts[id] = percentageMode ? percentageBasisPoints(amount) : allocationKopecks(amount);
         if (Object.values(parts).reduce((total, value) => total + value, 0) !== (percentageMode ? 10000 : Math.round(Number(team.pool_amount) * 100))) {
-          message.textContent = percentageMode ? 'Сума часток має дорівнювати 100%.' :
-            'Сума часток має дорівнювати пулу бригади.';
+          ui.text(message,percentageMode ? 'percentMismatch' : 'poolMismatch');
           return;
         }
         submitter.disabled = true;
@@ -141,10 +143,10 @@ export function mountBrigadePay({ sb, panel, getState }) {
           p_approve: submitter.value === 'approve',
         });
         if (!selected()) return;
-        if (error) message.textContent = error.message;
+        if (error) ui.plain(message,error.message);
         else await load();
       } catch (error) {
-        if (selected()) message.textContent = error.message;
+        if (selected()) ui.plain(message,error.message);
       } finally {
         if (submitter) submitter.disabled = false;
       }
@@ -158,9 +160,9 @@ export function mountBrigadePay({ sb, panel, getState }) {
     const { user, profile, projects } = getState();
     form.classList.add('hidden');
     list.replaceChildren();
-    message.textContent = '';
+    ui.clear(message);
     if (!user || !profile?.active || !['owner', 'brigadier', 'worker'].includes(profile.role) || !projects.length) {
-      message.textContent = 'Розподіл доступний директору та бригадиру.';
+      ui.text(message,'restricted');
       return;
     }
     const previous = project.value;
@@ -169,7 +171,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
     const projectId = project.value;
     const start = week.value;
     if (new Date(start + 'T12:00:00Z').getUTCDay() !== 1) {
-      message.textContent = 'Оберіть понеділок як початок тижня.';
+      ui.text(message,'monday');
       return;
     }
     const selected = () => {
@@ -177,7 +179,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
       return request === version && user.id === state.user?.id && state.profile?.active &&
         state.profile.role === profile.role && state.projects.some(item => item.id === projectId) && project.value === projectId && week.value === start;
     };
-    message.textContent = 'Завантаження…';
+    ui.text(message,'loading');
     try {
       if (profile.role === 'worker') {
         const { data, error } = await sb.rpc('sbuild_my_brigade_percentage',
@@ -190,7 +192,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
             productionText(share.volumes)].filter(Boolean).join(' · ');
           list.append(item);
         }
-        message.textContent = data?.length ? '' : 'За цей тиждень немає погодженої частки.';
+        if(data?.length)ui.clear(message);else ui.text(message,'noShare');
         return;
       }
       const [context, rosterResult] = await Promise.all([
@@ -199,7 +201,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
       ]);
       if (!selected()) return;
       if (context.error || rosterResult.error) {
-        message.textContent = context.error?.message || rosterResult.error.message;
+        ui.plain(message,context.error?.message || rosterResult.error.message);
         return;
       }
       if (profile.role === 'owner') {
@@ -208,19 +210,20 @@ export function mountBrigadePay({ sb, panel, getState }) {
           .in('user_id', roster.map(person => person.user_id)) : { data: [] };
         if (!selected()) return;
         if (roles.error) {
-          message.textContent = roles.error.message;
+          ui.plain(message,roles.error.message);
           return;
         }
         const leads = new Set((roles.data || []).filter(person => person.role === 'brigadier').map(person => person.user_id));
-        lead.replaceChildren(new Option('Оберіть бригадира', ''),
+        const prompt=document.createElement('option');prompt.value='';ui.text(prompt,'chooseLead');
+        lead.replaceChildren(prompt,
           ...roster.filter(person => leads.has(person.user_id)).map(person => new Option(person.full_name, person.user_id)));
         renderMembers();
         form.classList.remove('hidden');
       }
       list.append(...(context.data || []).map(team => renderTeam(team, profile.role, selected, start)));
-      message.textContent = context.data?.length ? '' : 'На об’єкті немає ваших бригад.';
+      if(context.data?.length)ui.clear(message);else ui.text(message,'noTeams');
     } catch {
-      if (selected()) message.textContent = 'Не вдалося завантажити розподіл.';
+      if (selected()) ui.text(message,'loadFailed');
     }
   }
 
@@ -231,7 +234,7 @@ export function mountBrigadePay({ sb, panel, getState }) {
     const projectId = project.value;
     const memberIds = data.getAll('member_id');
     if (!memberIds.length) {
-      message.textContent = 'Оберіть хоча б одного члена бригади.';
+      ui.text(message,'membersRequired');
       return;
     }
     const button = event.submitter;
@@ -242,13 +245,13 @@ export function mountBrigadePay({ sb, panel, getState }) {
         p_member_ids: memberIds,
       });
       if (getState().user?.id !== actor || project.value !== projectId) return;
-      if (error) message.textContent = error.message;
+      if (error) ui.plain(message,error.message);
       else {
         form.reset();
         await load();
       }
     } catch {
-      if (getState().user?.id === actor) message.textContent = 'Не вдалося зберегти бригаду.';
+      if (getState().user?.id === actor) ui.text(message,'saveFailed');
     } finally {
       button.disabled = false;
     }
