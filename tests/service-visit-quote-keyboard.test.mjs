@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { translateAppText } from '../modules/app-language.js';
 
 const file = readFileSync(new URL('../modules/service-visit-rates.js', import.meta.url), 'utf8');
 const source = file.slice(file.indexOf('  async function submit('), file.indexOf('\n  rateForm.', file.indexOf('  async function submit(')));
@@ -24,7 +25,8 @@ test('keyboard quote acceptance keeps focus during retry and before settled hist
     const submit = runInNewContext(source + '\nsubmit', {
       scope:{actor:'owner',projectId:'project-a'}, panel:{ownerDocument:document,open:true},
       visitSelect, accepting:new Map(), pending:new Map(), acceptanceKey:()=>'scoped acceptance',
-      status:{textContent:''}, ui:{plain:(_,message)=>announcements.push(message)},
+      status:{textContent:''}, ui:{plain:(_,message)=>announcements.push(message),
+        text:(_,key)=>announcements.push(translateAppText('uk','serviceVisitRates.'+key))},
       sb:{rpc:()=>{writes++; return new Promise(resolve=>{finish=resolve;});}},
       refresh:async()=>{refreshes++; if (document.activeElement === button) document.activeElement = null;}
     });
