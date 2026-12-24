@@ -5,7 +5,7 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
   const ui = localizedUi(doc, 'checklistPhotoLinks');
   const details = doc.createElement('details');
   const summary = doc.createElement('summary');
-  summary.textContent = 'Фото за пунктами чекліста';
+  ui.text(summary, 'title');
   const list = doc.createElement('ol');
   const status = doc.createElement('p');
   status.setAttribute('role', 'status');
@@ -16,14 +16,14 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
     const select = doc.createElement('select');
     select.name = name;
     select.required = true;
-    wrapper.append(label, select);
+    const caption = doc.createElement('span'); ui.text(caption, label); wrapper.append(caption, select);
     form.append(wrapper);
     return select;
   };
-  const step = field('step', 'Пункт чекліста');
-  const photo = field('photo', 'Фото цього звіту');
+  const step = field('step', 'stepLabel');
+  const photo = field('photo', 'photoLabel');
   const save = doc.createElement('button');
-  save.textContent = 'Прив’язати фото';
+  ui.text(save, 'link');
   form.append(save);
   details.append(summary, list, form, status);
   host.append(details);
@@ -63,8 +63,8 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
         const line = doc.createElement('li');
         // A visible link is evidence of linkage, not proof that the photo
         // metadata or bytes are available. Never expose an unresolved ID.
-        line.textContent = link.item_number + '. ' + item.text + ' · ' +
-          (name || 'Фото прив’язано; відомості про нього недоступні.');
+        if (name) ui.plain(line, link.item_number + '. ' + item.text + ' · ' + name);
+        else ui.text(line, 'linkedUnavailable', { count:link.item_number, description:item.text });
         list.append(line);
       }
       step.replaceChildren(...items.slice(0, 200).map((item, index) => new Option((index + 1) + '. ' + item.text, index + 1)));
@@ -101,7 +101,7 @@ export function mountChecklistPhotoLinks({ sb, host, checklist, items, editable,
       // same-section reopen may have completed before the write.
       if (current(generation)) await load();
     } catch {
-      if (current(request)) ui.plain(status, 'Прив’язку не підтверджено. Спробуйте ще раз.');
+      if (current(request)) ui.text(status, 'linkUnconfirmed');
     } finally {
       pending = false;
       save.disabled = false;

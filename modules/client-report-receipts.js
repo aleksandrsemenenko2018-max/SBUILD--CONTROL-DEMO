@@ -1,3 +1,4 @@
+import { localizedUi, getAppLanguage } from './app-language.js';
 import { privateReceiptMime } from './private-receipts.js';
 
 export const documentLabels = Object.freeze({
@@ -26,6 +27,7 @@ export function receiptMask(corner, end, width, height) {
 }
 
 export function mountClientReportReceipts(root, { list, download, isOwner, onChange }) {
+  const ui = localizedUi(root.ownerDocument, 'clientReceiptReview');
   const status = root.querySelector('[data-receipt-status]');
   const rows = root.querySelector('[data-receipt-rows]');
   const selected = new Map();
@@ -49,7 +51,7 @@ export function mountClientReportReceipts(root, { list, download, isOwner, onCha
     context = next;
     root.hidden = !next;
     root.open = false;
-    status.textContent = '';
+    ui.clear(status);
     rows.replaceChildren();
     loaded = false;
     loading = false;
@@ -65,7 +67,7 @@ export function mountClientReportReceipts(root, { list, download, isOwner, onCha
     const row = document.createElement('article');
     const preview = document.createElement('button');
     preview.type = 'button';
-    preview.textContent = `Переглянути ${type.preview} ${index + 1} · ${record.receipt_date}`;
+    ui.text(preview, record.document_type ?? 'receipt', { count: index + 1, date: record.receipt_date });
     const message = document.createElement('p');
     message.setAttribute('role', 'status');
     row.append(preview, message);
@@ -75,7 +77,7 @@ export function mountClientReportReceipts(root, { list, download, isOwner, onCha
     preview.onclick = async () => {
       if (!eligible() || preview.disabled) return;
       preview.disabled = true;
-      message.textContent = 'Завантаження…';
+      ui.text(message, 'loading');
       try {
         const mime = clientReceiptImageMime(record.storage_path, projectId);
         const blob = await download(record.storage_path);
@@ -97,19 +99,23 @@ export function mountClientReportReceipts(root, { list, download, isOwner, onCha
           drawing.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
         } finally { bitmap.close(); }
         canvas.style.cssText = 'display:block;max-width:min(100%,420px);height:auto;touch-action:none;cursor:crosshair';
-        canvas.setAttribute('aria-label', label);
+        const labelKey = 'clientReceiptReview.' + (record.document_type ?? 'receipt') + 'Label';
+        const labelParams = { count: index + 1, date: record.receipt_date };
+        if (!getAppLanguage(root.ownerDocument)?.setLabel(canvas, labelKey, labelParams)) canvas.setAttribute('aria-label', label);
         let corner = null;
         let maskRevision = 0;
         const approval = document.createElement('label');
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
-        approval.append(checkbox, ' Погоджую це зображення для звіту замовнику');
+        const approvalLabel = document.createElement('span');
+        ui.text(approvalLabel, 'approve');
+        approval.append(checkbox, approvalLabel);
         const instructions = document.createElement('p');
-        instructions.textContent = 'Перевірте приватні дані в документі. Проведіть по зображенню, щоб закрити їх чорним прямокутником.';
+        ui.text(instructions, 'privacy');
         row.insertBefore(instructions, message);
         row.insertBefore(canvas, message);
         row.insertBefore(approval, message);
-        message.textContent = '';
+        ui.clear(message);
         preview.hidden = true;
 
         const point = event => {
@@ -135,7 +141,7 @@ export function mountClientReportReceipts(root, { list, download, isOwner, onCha
           remove(record.receipt_id);
           drawing.fillStyle = '#000';
           drawing.fillRect(...mask);
-          message.textContent = 'Ділянку приховано. Погодьте оновлене зображення.';
+          ui.text(message, 'masked');
         };
         checkbox.onchange = async () => {
           const generation = ++maskRevision;
@@ -150,15 +156,15 @@ export function mountClientReportReceipts(root, { list, download, isOwner, onCha
           }
           if (!cleaned) {
             checkbox.checked = false;
-            message.textContent = 'Не вдалося підготувати зображення для звіту.';
+            ui.text(message, 'cannotPrepare');
             return;
           }
           selected.set(record.receipt_id, { id: record.receipt_id, blob: cleaned, src: URL.createObjectURL(cleaned), caption: label });
           publish();
-          message.textContent = 'Зображення додано до PDF.';
+          ui.text(message, 'added');
         };
       } catch {
-        if (eligible()) message.textContent = 'Не вдалося завантажити або прочитати зображення документа.';
+        if (eligible()) ui.text(message, 'cannotLoad');
       } finally { preview.disabled = false; }
     };
   }
@@ -168,16 +174,16 @@ export function mountClientReportReceipts(root, { list, download, isOwner, onCha
     const current = revision;
     const { projectId, start } = context;
     loading = true;
-    status.textContent = 'Завантаження чеків…';
+    ui.text(status, 'loadingList');
     try {
       const records = await list(projectId, start);
       if (current !== revision || !isOwner()) return;
       const available = records.filter(item => clientReceiptImageMime(item.storage_path, projectId));
       available.forEach((item, index) => show(item, index, current, projectId));
       loaded = true;
-      status.textContent = available.length ? '' : 'За цей тиждень немає фотографій чеків.';
+      if (available.length) ui.clear(status); else ui.text(status, 'empty');
     } catch {
-      if (current === revision && isOwner()) status.textContent = 'Список чеків недоступний. Закрийте й відкрийте розділ, щоб повторити.';
+      if (current === revision && isOwner()) ui.text(status, 'unavailable');
     } finally { if (current === revision) loading = false; }
   });
 

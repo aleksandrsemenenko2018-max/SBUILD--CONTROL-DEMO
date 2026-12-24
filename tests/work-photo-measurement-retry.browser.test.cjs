@@ -58,3 +58,36 @@ test('a numerically identical photo measurement retry does not create another me
   flow.assertClean();
  }finally{await flow.context.close();await browser.close();}
 });
+
+test('photo measurement UI localizes validation and refusal without changing raw input or RPC values',async()=>{
+ const browser=await launchBrowser();const flow=await openPage(browser,()=>{throw Error('No live backend expected');});
+ try{
+  const {page}=flow,url=siteOrigin+'/qa-measurement-language.html';
+  await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><section hidden><form><label>Що виміряли <input name="label"></label><label>Значення <input name="value"></label><label>Одиниця <select name="unit"><option value="m">м</option></select></label><button>Записати розмір</button></form><ul></ul><p role="status"></p></section>`}));
+  await page.goto(url);
+  await page.evaluate(async()=>{
+   const {mountAppLanguage}=await import('/modules/app-language.js');
+   const {mountWorkPhotoMeasurements}=await import('/modules/work-photo-measurements.js');
+   const i18n=mountAppLanguage({document,storage:null});window.setLocale=code=>i18n.setLanguage(code);
+   window.writes=[];
+   const sb={from(){return {select(){return this;},eq(){return this;},async order(){return {data:[{photo_id:'photo',label:'Старий вимір',value:1.5,unit:'m'}]};}};},async rpc(name,args){window.writes.push([name,args]);return {data:null};}};
+   await mountWorkPhotoMeasurements({sb,panel:document.querySelector('section'),getScope:()=>({actor:'worker',photoId:'photo',canMeasure:true})}).refresh();
+  });
+  const label=page.locator('input[name=label]'),value=page.locator('input[name=value]'),button=page.locator('form button');
+  await label.fill('Ширина стіни');await value.fill('0');await button.click();
+  await page.evaluate(()=>window.setLocale('en'));
+  await page.getByText('Enter a measurement and its unit.').waitFor();
+  assert.equal(await value.inputValue(),'0');
+  assert.equal(await label.inputValue(),'Ширина стіни');
+  await value.fill('2,125');await button.click();
+  await page.getByText('Saving was not confirmed. Retry with the same data.').waitFor();
+  await page.evaluate(()=>window.setLocale('ru'));
+  await page.getByText('Сохранение не подтверждено. Повторите те же данные.').waitFor();
+  assert.equal(await value.inputValue(),'2,125');
+  assert.deepEqual(await page.locator('ul li').allTextContents(),['Старий вимір · 1.5 м']);
+  const [name,args]=await page.evaluate(()=>window.writes[0]);
+  assert.equal(name,'sbuild_record_work_photo_measurement');
+  assert.equal(args.p_label,'Ширина стіни');assert.equal(args.p_value,2.125);assert.equal(args.p_unit,'m');
+  assert.equal(await page.evaluate(()=>window.writes.length),1);flow.assertClean();
+ }finally{await flow.context.close();await browser.close();}
+});

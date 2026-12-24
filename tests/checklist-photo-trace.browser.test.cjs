@@ -137,3 +137,35 @@ test('a disappeared checklist photo is not replaced until the worker chooses aga
   ]);
  } finally {await browser.close();}
 });
+
+test('photo linkage UI changes language without changing selected photo or raw captions',async()=>{
+ const url=await checklistPhotoModuleUrl();
+ const languageUrl=moduleUrl(await readFile(join(__dirname,'../modules/app-language.js'),'utf8'));
+ const browser=await launchBrowser();
+ try {
+  const page=await browser.newPage();
+  await page.setContent('<!doctype html><main></main>');
+  await page.evaluate(async ({url,languageUrl})=>{
+   const {mountAppLanguage}=await import(languageUrl);
+   const {mountChecklistPhotoLinks}=await import(url);
+   const i18n=mountAppLanguage({document,storage:null});
+   window.setLocale=code=>i18n.setLanguage(code);
+   window.calls=[];
+   const sb={from(name){return {select(){return this;},eq(){return this;},order(){return this;},then(resolve){resolve({data:name==='sbuild_checklist_item_photos'?[{item_number:1,photo_id:'omitted-photo'}]:[{id:'chosen-photo',stage:'after',note:'Тестовий підпис'}]});}};},rpc(name,args){window.calls.push([name,args]);return Promise.resolve({data:false});}};
+   mountChecklistPhotoLinks({sb,host:document.querySelector('main'),checklist:{id:'check',report_id:'report'},items:[{text:'Тестовий пункт'}],editable:true,isCurrent:()=>true});
+   document.querySelector('details').open=true;
+  },{url,languageUrl});
+  const photo=page.locator('select[name=photo]');
+  await photo.selectOption('chosen-photo');
+  await page.evaluate(()=>window.setLocale('en'));
+  await page.getByRole('button',{name:'Link photo'}).click();
+  await page.getByText('Photo linkage was not confirmed. Try again.').waitFor();
+  assert.equal(await photo.inputValue(),'chosen-photo');
+  assert.deepEqual(await page.locator('ol li').allTextContents(),['1. Тестовий пункт · Photo linked; details unavailable.']);
+  assert.deepEqual(await photo.locator('option').allTextContents(),['after · Тестовий підпис']);
+  await page.evaluate(()=>window.setLocale('ru'));
+  await page.getByText('Привязка не подтверждена. Попробуйте ещё раз.').waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.calls),[['sbuild_link_checklist_item_photo',{p_checklist_id:'check',p_item_number:1,p_photo_id:'chosen-photo'}]]);
+  assert.doesNotMatch(await page.locator('main').innerText(),/omitted-photo/);
+ } finally {await browser.close();}
+});

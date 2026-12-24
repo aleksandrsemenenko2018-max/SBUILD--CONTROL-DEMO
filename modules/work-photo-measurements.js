@@ -1,6 +1,9 @@
+import { localizedUi } from './app-language.js';
+
 const units = new Map([['mm', 'мм'], ['cm', 'см'], ['m', 'м']]);
 
 export function mountWorkPhotoMeasurements({ sb, panel, getScope }) {
+  const ui = localizedUi(panel.ownerDocument, 'workPhotoMeasurements');
   const form = panel.querySelector('form');
   const list = panel.querySelector('ul');
   const status = panel.querySelector('[role=status]');
@@ -16,7 +19,7 @@ export function mountWorkPhotoMeasurements({ sb, panel, getScope }) {
     button.disabled = false;
     form.reset();
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     panel.hidden = true;
     if (clearAttempts) { attempts.clear(); actor = undefined; }
   }
@@ -46,7 +49,7 @@ export function mountWorkPhotoMeasurements({ sb, panel, getScope }) {
       if (current() && scope.canMeasure) {
         panel.hidden = false;
         form.hidden = true;
-        status.textContent = 'Розміри цього фото недоступні.';
+        ui.text(status, 'unavailable');
       }
     }
   }
@@ -61,7 +64,7 @@ export function mountWorkPhotoMeasurements({ sb, panel, getScope }) {
     const unit = form.elements.namedItem("unit").value;
     if (!label || !/^\d{1,9}(?:\.\d{1,3})?$/.test(value) || !(quantity > 0 && quantity <= 100000000) ||
         !units.has(unit)) {
-      status.textContent = 'Вкажіть розмір і одиницю вимірювання.';
+      ui.text(status, 'invalid');
       return;
     }
     const key = JSON.stringify([scope.actor, scope.photoId, label, quantity, unit]);
@@ -82,7 +85,7 @@ export function mountWorkPhotoMeasurements({ sb, panel, getScope }) {
       attempts.delete(key);
       if (current()) await refresh();
     } catch {
-      if (current()) status.textContent = 'Збереження не підтверджено. Повторіть ті самі дані.';
+      if (current()) ui.text(status, 'unconfirmed');
     } finally {
       if (current()) { pending = false; button.disabled = false; }
     }

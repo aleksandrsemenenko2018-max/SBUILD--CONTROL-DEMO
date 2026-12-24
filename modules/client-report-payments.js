@@ -1,6 +1,9 @@
+import { localizedUi } from './app-language.js';
+
 const money = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
 
 export function mountClientReportPayments({ sb, panel, getScope }) {
+  const ui=localizedUi(panel.ownerDocument,'clientReportPaymentUi');
   const form = panel.querySelector('form');
   const picker = form.elements.payment;
   const confirmation = form.elements.confirm;
@@ -16,7 +19,7 @@ export function mountClientReportPayments({ sb, panel, getScope }) {
     form.hidden = true;
     picker.replaceChildren();
     list.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
   }
   const current = (scope, request) => generation === request && panel.open && key(scope) === key(getScope());
 
@@ -24,7 +27,7 @@ export function mountClientReportPayments({ sb, panel, getScope }) {
     clear();
     const scope = getScope();
     if (!scope || !panel.open) return;
-    if (afterReversal) status.textContent = 'Оновлюємо оплати після сторно…';
+    if (afterReversal) ui.text(status,'reversalLoading');
     const request = generation;
     const { actor, ...filters } = scope;
     try {
@@ -51,9 +54,9 @@ export function mountClientReportPayments({ sb, panel, getScope }) {
         ].filter(Boolean).join(' · '), payment.id));
       }
       form.hidden = !picker.length;
-      status.textContent = linked.size ? '' : 'До звіту ще не прив’язано оплат.';
+      if(linked.size)ui.clear(status);else ui.text(status,'empty');
     } catch {
-      if (current(scope, request)) status.textContent = 'Оплати виданого звіту недоступні.';
+      if (current(scope, request)) ui.text(status,'unavailable');
     }
   }
   panel.addEventListener('toggle', load);
@@ -82,7 +85,7 @@ export function mountClientReportPayments({ sb, panel, getScope }) {
       if (error || data !== paymentId) throw error || new Error('Payment attribution was not confirmed');
       await load();
     } catch {
-      if (current(scope, request)) status.textContent = 'Прив’язку не підтверджено. Перевірте період і платіж.';
+      if (current(scope, request)) ui.text(status,'notConfirmed');
     } finally {
       button.disabled = false;
     }

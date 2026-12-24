@@ -1,3 +1,4 @@
+import { localizedUi, translateAppText } from './app-language.js';
 import { mountClientReportReceipts, documentLabel } from './client-report-receipts.js';
 
 export function publishedReceiptImages(rows) {
@@ -25,6 +26,7 @@ function asBase64(blob) {
 }
 
 export function mountOperationPublication({ root, db, getContext, readCharges, download, refreshReport }) {
+  const ui = localizedUi(root.ownerDocument, 'clientOperationPublish');
   const load = root.querySelector('[data-publication-load]');
   const submit = root.querySelector('[data-publication-submit]');
   const operations = root.querySelector('select');
@@ -54,11 +56,11 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
     revision++;
     loaded = null;
     workType.value = '';
-    operations.replaceChildren(new Option('Оберіть операцію', ''));
+    operations.replaceChildren(ui.option('choose'));
     operations.disabled = false;
     charges.replaceChildren();
     receiptSelector.setContext(null);
-    status.textContent = '';
+    ui.clear(status);
     submit.disabled = true;
     load.disabled = false;
   }
@@ -77,7 +79,8 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
       context = getContext();
       if (!context) throw new Error('Оберіть об’єкт і період у режимі власника.');
     } catch (error) {
-      status.textContent = error.message;
+      if (error.message === translateAppText('uk', 'clientOperationPublish.ownerContext')) ui.text(status, 'ownerContext');
+      else ui.plain(status, error.message);
       return;
     }
     const request = revision;
@@ -104,9 +107,9 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
       loaded = context;
       receiptSelector.setContext({ projectId: project, start: context.start });
       submit.disabled = operations.options.length < 2;
-      status.textContent = submit.disabled ? 'Немає погоджених операцій для публікації.' : '';
+      if (submit.disabled) ui.text(status, 'empty'); else ui.clear(status);
     } catch (error) {
-      if (stillCurrent(request, context)) status.textContent = error.message;
+      if (stillCurrent(request, context)) ui.plain(status,error.message);
     } finally {
       if (request === revision) load.disabled = false;
     }
@@ -120,7 +123,7 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
     for (const box of charges.querySelectorAll('input:checked')) box.checked = false;
     // An approval of a document copy belongs to the operation it was reviewed for.
     receiptSelector.setContext({ projectId: loaded.project, start: loaded.start });
-    if (hasExtras) status.textContent = 'Операцію змінено. За потреби виберіть вид роботи, доплати й документи знову.';
+    if (hasExtras) ui.text(status, 'changedOperation');
   });
 
   submit.onclick = async () => {
@@ -131,7 +134,7 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
     const receiptSelection = selectedReceipts;
     const label = workType.value.trim();
     if (receiptSelection.length > 4 || receiptSelection.some(item => item.blob.size > 512 * 1024)) {
-      status.textContent = 'Дозволено до чотирьох документів розміром до 512 КіБ кожен.';
+      ui.text(status, 'documentLimit');
       return;
     }
     const chargeIds = [...charges.querySelectorAll('input:checked')].map(input => input.value);
@@ -143,7 +146,7 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
       if (!stillCurrent(request, context)) return;
       if (receiptSelection !== selectedReceipts || operation !== operations.value || label !== workType.value.trim() ||
           JSON.stringify(chargeIds) !== JSON.stringify([...charges.querySelectorAll('input:checked')].map(input => input.value))) {
-        status.textContent = 'Вибір змінився. Перевірте й повторіть.';
+        ui.text(status, 'selectionChanged');
         return;
       }
       const { data, error } = await db.rpc(label ? 'sbuild_publish_client_operation_v2' : 'sbuild_publish_client_operation', {
@@ -154,15 +157,15 @@ export function mountOperationPublication({ root, db, getContext, readCharges, d
       if (!stillCurrent(request, context)) return;
       if (data === true) {
         reset();
-        status.textContent = 'Операцію опубліковано.';
+        ui.text(status, 'published');
         await refreshReport();
       } else if (data === false) {
-        status.textContent = 'Операцію вже опубліковано. Повторний запис не створено.';
+        ui.text(status, 'alreadyPublished');
       } else {
-        status.textContent = 'Сервер не підтвердив публікацію. Перевірте стан або повторіть спробу.';
+        ui.text(status, 'notConfirmed');
       }
     } catch (error) {
-      if (stillCurrent(request, context)) status.textContent = error.message;
+      if (stillCurrent(request, context)) ui.plain(status,error.message);
     } finally {
       if (request === revision) submit.disabled = load.disabled = operations.disabled = false;
     }

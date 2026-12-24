@@ -24,18 +24,19 @@ export function mountClientReportExpenseEvidence({sb, host, getScope, operationI
   const element = (name,text='')=>{
     const el=host.ownerDocument.createElement(name); el.textContent=text; return el;
   };
-  const box=element('section'), title=element('h4','Підтвердження витрати: один чек — один рядок');
+  const caption=(tag,key)=>{const node=element(tag);ui.text(node,key);return node;};
+  const box=element('section'), title=caption('h4','title');
   const status=element('p'), attached=element('ul'), form=element('form');
   status.setAttribute('role','status');
-  const reload=element('button','Відкрити прив’язки'); reload.type='button';
+  const reload=caption('button','open'); reload.type='button';
   const expense=element('select'), charge=element('select'), currency=element('select'), reason=element('textarea');
   const confirm=element('input'); confirm.type='checkbox';
-  const send=element('button','Підтвердити витрату й прив’язку'); send.type='submit';
-  const label=(txt,child)=>{const el=element('label',txt);el.append(child);return el;};
+  const send=caption('button','submit'); send.type='submit';
+  const label=(key,child)=>{const el=element('label');el.append(caption('span',key),child);return el;};
   reason.maxLength=500;
-  form.append(label('Витрата: фактична сума',expense),label('Виданий рядок: сума для клієнта',charge),
-    label('Фактична валюта витрати (підтверджує власник)',currency),label('Причина відсутності чека (якщо його немає)',reason),
-    label('Підтверджую витрату й один виданий рядок. Оплата не створюється.',confirm),send);
+  form.append(label('actualAmount',expense),label('chargeAmount',charge),
+    label('actualCurrency',currency),label('reason',reason),
+    label('confirm',confirm),send);
   box.append(title,status,reload,attached,form);host.append(box);
   let stamp=0, current=null, context=null, scopeAtLoad=null;
   const pending=new Map(), inFlight=new Set();
@@ -44,9 +45,10 @@ export function mountClientReportExpenseEvidence({sb, host, getScope, operationI
   const live=(s,n)=>n===stamp&&key(scope())===key(s);
   const reset=()=>{++stamp;current=null;scopeAtLoad=null;context=null;box.hidden=true;form.hidden=true;ui.clear(status);attached.replaceChildren();};
   const show=(next)=>{reset();current=next;box.hidden=false;};
-  function options(select,caption,items){
+  function options(select,captionKey,items){
     select.replaceChildren();
-    for(const [v,s] of [['',caption],...items]){const o=element('option',s);o.value=v;select.append(o);}
+    const prompt=caption('option',captionKey);prompt.value='';select.append(prompt);
+    for(const [v,s] of items){const o=element('option',s);o.value=v;select.append(o);}
     select.value='';
   }
   function enable(on) {
@@ -71,18 +73,17 @@ export function mountClientReportExpenseEvidence({sb, host, getScope, operationI
       }
       const expenses=data.expenses.filter(x=>id(x?.expenseId)&&cents(x.actualCents));
       const charges=data.charges.filter(x=>id(x?.chargeId)&&cents(x.chargeCents));
-      options(expense,'Виберіть витрату',expenses.map(x=>[x.expenseId,x.incurredOn+' · '+x.description+' · '+display(x.actualCents)]));
-      options(charge,'Виберіть один виданий рядок',charges.map(x=>[x.chargeId,x.description+' · '+display(x.chargeCents)]));
-      options(currency,'Виберіть підтверджену валюту',currencies.map(x=>[x,x]));
+      options(expense,'chooseExpense',expenses.map(x=>[x.expenseId,x.incurredOn+' · '+x.description+' · '+display(x.actualCents)]));
+      options(charge,'chooseCharge',charges.map(x=>[x.chargeId,x.description+' · '+display(x.chargeCents)]));
+      options(currency,'chooseCurrency',currencies.map(x=>[x,x]));
       reason.value='';confirm.checked=false;
       const retry=pending.get(key(s));
       form.hidden=!retry&&(!expenses.length||!charges.length);
       enable(!retry);
-      if(retry){send.disabled=inFlight.has(key(s));send.textContent='Повторити точне підтвердження';}
-      else send.textContent='Підтвердити витрату й прив’язку';
-      status.textContent=message||(retry?'Попередню відповідь не отримано. Повториться той самий запит.':
-        form.hidden?'Немає доступної пари витрати й виданого рядка.':'Суми й платежі не змінюються.');
-    } catch { if(live(s,n))status.textContent='Підтверджені дані про витрати недоступні.'; }
+      if(retry){send.disabled=inFlight.has(key(s));ui.text(send,'retry');}
+      else ui.text(send,'submit');
+      ui.text(status,message||(retry?'retryPending':form.hidden?'empty':'unchanged'));
+    } catch { if(live(s,n))ui.text(status,'unavailable'); }
   }
   reload.addEventListener('click',()=>load());
   form.addEventListener('submit',async event=>{
@@ -99,14 +100,14 @@ export function mountClientReportExpenseEvidence({sb, host, getScope, operationI
       if(error)throw error;
       if(data!==req.p_operation_id)throw Error();
       pending.delete(k);
-      if(live(s,n))await load('Прив’язку підтверджено. Оплату не створено.');
+      if(live(s,n))await load('saved');
     } catch(error) {
       if(['23514','23505','42501'].includes(error?.code)) {
         pending.delete(k);
-        if(live(s,n))await load('Запис не прийнято. Перевірте актуальні дані.');
+        if(live(s,n))await load('rejected');
       } else if(live(s,n)) {
-        status.textContent='Відповідь не підтверджено. Можна повторити той самий запит.';
-        send.disabled=false;send.textContent='Повторити точне підтвердження';
+        ui.text(status,'notConfirmed');
+        send.disabled=false;ui.text(send,'retry');
       }
     } finally { inFlight.delete(k); }
   });

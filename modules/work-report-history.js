@@ -1,21 +1,24 @@
+import { localizedUi } from './app-language.js';
+
 const labels = {
-  status: 'Стан', description: 'Опис', quantity: 'Обсяг', unit: 'Одиниця',
-  return_reason: 'Причина повернення', work_date: 'Дата робіт',
-  worker_rate: 'Розцінка виконавця', client_rate: 'Розцінка замовника',
-  foreman_approved_by: 'Перевірив виконроб', owner_approved_by: 'Остаточно погодив'
+  status: 'fieldStatus', description: 'fieldDescription', quantity: 'fieldQuantity', unit: 'fieldUnit',
+  return_reason: 'fieldReturnReason', work_date: 'fieldWorkDate',
+  worker_rate: 'fieldWorkerRate', client_rate: 'fieldClientRate',
+  foreman_approved_by: 'fieldForeman', owner_approved_by: 'fieldOwner'
 };
 
 export function mountWorkReportHistory(row, report, { sb, canRead }) {
   const doc = row.ownerDocument;
+  const ui = localizedUi(doc, 'workReportJournal');
   const details = doc.createElement('details');
   const summary = doc.createElement('summary');
-  summary.textContent = 'Журнал звіту';
+  ui.text(summary, 'title');
   const status = doc.createElement('p');
   status.setAttribute('role', 'status');
   const list = doc.createElement('ol');
   const more = doc.createElement('button');
   more.type = 'button';
-  more.textContent = 'Показати попередні записи';
+  ui.text(more, 'more');
   more.hidden = true;
   details.append(summary, status, list, more);
   row.append(details);
@@ -30,7 +33,7 @@ export function mountWorkReportHistory(row, report, { sb, canRead }) {
     inFlight = request;
     if (doc.activeElement === more) more.setAttribute('aria-disabled', 'true');
     else more.disabled = true;
-    status.textContent = 'Завантажуємо журнал…';
+    ui.text(status, 'loading');
     try {
       let query = sb.from('sbuild_work_report_history').select('id,actor_id,action,recorded_at,changes')
         .eq('report_id', report.id).order('id', { ascending: false }).limit(pageSize);
@@ -44,12 +47,24 @@ export function mountWorkReportHistory(row, report, { sb, canRead }) {
         const terms = doc.createElement('dl');
         const date = new Date(event.recorded_at);
         const when = Number.isNaN(date.valueOf()) ? '' : date.toLocaleString('uk-UA', { timeZone: 'Europe/Kyiv' });
-        const action = { insert: 'Створено', update: 'Змінено', delete: 'Видалено' }[event.action];
-        item.append([when, action, event.actor_id || 'Система'].filter(Boolean).join(' · '));
+        const action = { insert: 'created', update: 'updated', delete: 'deleted' }[event.action];
+        if (when) item.append(when, ' · ');
+        if (action) {
+          const caption = doc.createElement('span');
+          ui.text(caption, action);
+          item.append(caption, ' · ');
+        }
+        if (event.actor_id) item.append(event.actor_id);
+        else {
+          const system = doc.createElement('span');
+          ui.text(system, 'system');
+          item.append(system);
+        }
         for (const [key, change] of Object.entries(event.changes ?? {})) {
           const term = doc.createElement('dt');
           const description = doc.createElement('dd');
-          term.textContent = Object.hasOwn(labels, key) ? labels[key] : key;
+          if (Object.hasOwn(labels, key)) ui.text(term, labels[key]);
+          else term.textContent = key;
           description.textContent = value(change.before) + ' → ' + value(change.after);
           terms.append(term, description);
         }
@@ -67,10 +82,11 @@ export function mountWorkReportHistory(row, report, { sb, canRead }) {
         } else summary.focus();
       }
       more.hidden = exhausted;
-      status.textContent = list.childElementCount ? '' : 'Зафіксованих змін ще немає.';
+      if (list.childElementCount) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
       if (request === generation && canRead() && details.isConnected && details.open) {
-        status.textContent = 'Не вдалося завантажити журнал. Закрийте й відкрийте його повторно.';
+        ui.text(status, 'unavailable');
       }
     } finally {
       if (request === generation) {
