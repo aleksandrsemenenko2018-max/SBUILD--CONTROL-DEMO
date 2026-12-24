@@ -1,6 +1,9 @@
+import { localizedUi } from './app-language.js';
+
 export function mountStaffGlobalAccess(db, panel, getScope) {
   const form = panel.querySelector('form');
   const status = panel.querySelector('[role=status]');
+  const ui = localizedUi(panel.ownerDocument, 'roleControls');
   const project = form.elements.project;
   const member = form.elements.member;
   const reason = form.elements.reason;
@@ -13,7 +16,7 @@ export function mountStaffGlobalAccess(db, panel, getScope) {
   function action() {
     const account = roles.get(member.value);
     submit.disabled = !account;
-    submit.textContent = account?.active === false ? 'Відновити доступ' : 'Вимкнути доступ';
+    ui.text(submit, account?.active === false ? 'restoreAccess' : 'disableAccess');
   }
 
   async function load(projectId, memberId, message = '') {
@@ -28,29 +31,32 @@ export function mountStaffGlobalAccess(db, panel, getScope) {
     }
     panel.hidden = !scope?.projects.length;
     roles = new Map();
-    member.replaceChildren(new Option('Оберіть працівника', ''));
+    member.replaceChildren(ui.option('chooseWorker'));
     action();
-    status.textContent = '';
+    ui.clear(status);
     if (!scope?.projects.length || !panel.open) return;
-    project.replaceChildren(new Option('Оберіть об’єкт', ''),
+    project.replaceChildren(ui.option('chooseProject'),
       ...scope.projects.map(item => new Option(item.name, item.id)));
     project.value = scope.projects.some(item => item.id === projectId) ? projectId : '';
     if (!project.value) return;
     const current = () => revision === version && panel.open && getScope()?.actor === scope.actor;
-    status.textContent = 'Завантажуємо працівників…';
+    ui.text(status, 'loadingWorkers');
     try {
       const { data, error } = await db.rpc('sbuild_staff_access_roster', { p_project_id: projectId }, { get: true });
       if (!current()) return;
       if (error || !Array.isArray(data)) throw new Error();
       roles = new Map(data.map(account => [account.member_id, account]));
       for (const account of roles.values()) {
-        member.add(new Option(account.full_name + (account.active ? '' : ' · доступ вимкнено'), account.member_id));
+        const option = new Option(account.full_name, account.member_id);
+        if (!account.active) ui.text(option, 'disabledWorker', { name: account.full_name });
+        member.add(option);
       }
       if (roles.has(memberId)) member.value = memberId;
-      status.textContent = message || (roles.size ? '' : 'Немає працівників із доступом до керування.');
+      if (message || !roles.size) ui.text(status, message || 'noManagedWorkers');
+      else ui.clear(status);
       action();
     } catch {
-      if (current()) status.textContent = 'Не вдалося завантажити працівників.';
+      if (current()) ui.text(status, 'workersUnavailable');
     }
   }
 
@@ -65,8 +71,7 @@ export function mountStaffGlobalAccess(db, panel, getScope) {
     const payload = { p_member_id: account.member_id, p_active: !account.active, p_reason: reason.value.trim() };
     const key = JSON.stringify(payload);
     if (retry?.key !== key) {
-      if (!window.confirm(payload.p_active ? 'Відновити доступ працівника на всіх його об’єктах?'
-        : 'Вимкнути доступ працівника на всіх його об’єктах?')) return;
+      if (!window.confirm(ui.translate(payload.p_active ? 'confirmRestore' : 'confirmDisable'))) return;
       retry = { key, id: crypto.randomUUID() };
     }
     const chosenProject = project.value;
@@ -79,10 +84,10 @@ export function mountStaffGlobalAccess(db, panel, getScope) {
       if (error || data !== retry.id) throw new Error();
       reason.value = '';
       retry = undefined;
-      await load(chosenProject, payload.p_member_id, payload.p_active ? 'Доступ відновлено.' : 'Доступ вимкнено.');
+      await load(chosenProject, payload.p_member_id, payload.p_active ? 'accessRestored' : 'accessDisabled');
     } catch {
       if (current()) {
-        status.textContent = 'Не вдалося підтвердити зміну. Повторіть спробу.';
+        ui.text(status, 'changeUnconfirmed');
         action();
       }
     }

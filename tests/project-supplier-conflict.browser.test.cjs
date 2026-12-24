@@ -57,3 +57,34 @@ test('a supplier revision conflict keeps the local draft without allowing a stal
     flow.assertClean();
   } finally {await flow.context.close();await browser.close();}
 });
+
+test('supplier locale preserves archived raw name and the conflict warning even when refresh fails',async()=>{
+ const browser=await launchBrowser(); const flow=await openPage(browser,()=>{throw Error('No real backend request expected');});
+ try {
+  const {page}=flow,url=siteOrigin+'/qa-supplier-language.html';
+  await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><details><summary>Довідник</summary><form hidden><label>Назва<input name="name"></label><label>Архів<input type="checkbox" name="archived"></label><button type="submit">Зберегти</button><button type="button" data-supplier-new>Новий</button></form><p role="status"></p><ul></ul></details>`}));
+  await page.goto(url);
+  await page.evaluate(async()=>{
+   const {mountAppLanguage}=await import('/modules/app-language.js');
+   const {mountProjectSupplierDirectory}=await import('/modules/project-supplier-directory.js');
+   const language=mountAppLanguage({document,storage:null}); window.setLocale=code=>language.setLanguage(code);
+   window.writes=[]; let fail=false;
+   const row={supplier_id:'synthetic-supplier',name:'Назва ТОВ 123',archived:true,revision:7};
+   const db={async rpc(name,args){if(name==='sbuild_project_supplier_directory')return fail?{error:Error('synthetic unavailable')}:{data:[row]};if(name!=='sbuild_save_project_supplier')throw Error('Unexpected call');window.writes.push(args);fail=true;return {error:{code:'40001'}};}};
+   const panel=document.querySelector('details');mountProjectSupplierDirectory(db,panel,()=>({actor:'synthetic-owner',project:'synthetic-project'})).sync();panel.open=true;
+  });
+  await page.getByRole('button',{name:'Редагувати постачальника'}).waitFor();
+  await page.evaluate(()=>window.setLocale('en'));
+  await page.getByText('Назва ТОВ 123 · Archived',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Edit supplier'}).click();
+  const field=page.locator('input[name=name]'),save=page.locator('button[type=submit]');
+  await field.fill('Моя назва без змін');await save.click();
+  await page.getByText(/The record changed.*Could not load the directory/).waitFor();
+  await page.waitForFunction(()=>document.querySelector('button[type=submit]').disabled);
+  await page.evaluate(()=>window.setLocale('ru'));
+  await page.getByText(/Запись изменилась.*Не удалось загрузить справочник/).waitFor();
+  assert.equal(await field.inputValue(),'Моя назва без змін');assert.equal(await page.locator('input[name=archived]').isChecked(),true);
+  const writes=await page.evaluate(()=>window.writes);assert.equal(writes.length,1);assert.equal(writes[0].p_supplier_id,'synthetic-supplier');assert.equal(writes[0].p_expected_revision,7);assert.equal(writes[0].p_name,'Моя назва без змін');
+  flow.assertClean();
+ } finally {await flow.context.close();await browser.close();}
+});

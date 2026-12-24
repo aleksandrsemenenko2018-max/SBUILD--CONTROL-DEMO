@@ -1,6 +1,9 @@
+import { localizedUi } from './app-language.js';
+
 export function mountProjectStaffTitles(db, panel, getScope) {
   const project = panel.querySelector('[data-title-project]');
   const status = panel.querySelector('[role=status]');
+  const ui = localizedUi(panel.ownerDocument, 'roleControls');
   const results = panel.querySelector('ul');
   const form = panel.querySelector('form');
   const member = form.elements.member;
@@ -33,15 +36,15 @@ export function mountProjectStaffTitles(db, panel, getScope) {
     form.hidden = true;
     rows = new Map();
     results.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     if (!scope?.projects.length || !panel.open) return;
-    project.replaceChildren(new Option('Оберіть об’єкт', ''),
+    project.replaceChildren(ui.option('chooseProject'),
       ...scope.projects.map(entry => new Option(entry.name, entry.id)));
     project.value = scope.projects.some(entry => entry.id === selectedProject) ? selectedProject : '';
     if (!project.value) return;
     const id = project.value;
     const current = () => revision === ticket && panel.open && getScope()?.actor === scope.actor;
-    status.textContent = 'Завантажуємо посади…';
+    ui.text(status, 'loadingTitles');
     try {
       const { data, error } = await db.rpc('sbuild_project_staff_titles', { p_project_id: id }, { get: true });
       if (!current()) return;
@@ -52,15 +55,16 @@ export function mountProjectStaffTitles(db, panel, getScope) {
         item.textContent = row.display_title ? row.full_name + ' · ' + row.display_title : row.full_name;
         results.append(item);
       }
-      status.textContent = message || (rows.size ? '' : 'Немає доступних посад.');
+      if (message || !rows.size) ui.text(status, message || 'noTitles');
+      else ui.clear(status);
       if (!scope.owner) return;
       form.hidden = false;
-      member.replaceChildren(new Option('Оберіть працівника', ''),
+      member.replaceChildren(ui.option('chooseWorker'),
         ...Array.from(rows.values(), row => new Option(row.full_name, row.member_id)));
       if (rows.has(selectedMember)) member.value = selectedMember;
       selectMember();
     } catch {
-      if (current()) status.textContent = 'Не вдалося завантажити посади.';
+      if (current()) ui.text(status, 'titlesUnavailable');
     }
   }
 
@@ -84,11 +88,11 @@ export function mountProjectStaffTitles(db, panel, getScope) {
       if (!current()) return;
       if (error || data !== id) throw error || new Error();
       retry = undefined;
-      await load(values.p_project_id, values.p_member_id, 'Назву посади оновлено.');
+      await load(values.p_project_id, values.p_member_id, 'titleUpdated');
     } catch {
       if (current()) {
         save.disabled = false;
-        status.textContent = 'Не вдалося підтвердити зміну. Повторіть спробу.';
+        ui.text(status, 'changeUnconfirmed');
       }
     }
   };

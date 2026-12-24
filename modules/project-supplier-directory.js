@@ -1,4 +1,7 @@
+import { localizedUi } from './app-language.js';
+
 export function mountProjectSupplierDirectory(db, panel, getScope) {
+  const ui = localizedUi(panel.ownerDocument, 'projectSupplierDirectory');
   const form = panel.querySelector('form');
   const save = form.querySelector('button[type=submit]');
   const result = panel.querySelector('ul');
@@ -10,7 +13,6 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
   let retry;
   let write;
   let needsFreshVersion = false;
-  const conflictNotice = 'Запис змінився. Введені значення збережено у формі. Перед записом відкрийте актуальну картку.';
 
   function resetForm() {
     form.reset();
@@ -25,7 +27,7 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
     write = undefined;
     resetForm();
     result.replaceChildren();
-    status.textContent = '';
+    ui.clear(status);
     form.hidden = true;
     panel.open = false;
     panel.hidden = true;
@@ -50,7 +52,7 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
     const ticket = ++request;
     result.replaceChildren();
     form.hidden = true;
-    status.textContent = 'Завантажуємо постачальників…';
+    ui.text(status, 'loading');
     try {
       const { data, error } = await db.rpc('sbuild_project_supplier_directory', { p_project_id: scope.project }, { get: true });
       if (!live(ticket)) return;
@@ -58,15 +60,16 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
       for (const item of data) {
         const row = result.ownerDocument.createElement('li');
         const name = result.ownerDocument.createElement('span');
-        name.textContent = item.name + (item.archived ? ' · В архіві' : '');
+        if (item.archived) ui.text(name, 'archivedName', { name:item.name });
+        else ui.plain(name, item.name);
         const button = result.ownerDocument.createElement('button');
         button.type = 'button';
-        button.textContent = 'Редагувати постачальника';
+        ui.text(button, 'edit');
         button.onclick = () => {
           if (!live(ticket) || write) return;
           currentSupplier = item;
           retry = undefined;
-          if (needsFreshVersion) status.textContent = '';
+          if (needsFreshVersion) ui.clear(status);
           needsFreshVersion = false;
           save.disabled = false;
           form.elements.name.value = item.name;
@@ -77,12 +80,14 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
         result.append(row);
       }
       form.hidden = false;
-      status.textContent = notice || (needsFreshVersion ? conflictNotice : data.length ? '' : 'Постачальників для цього об’єкта ще немає.');
+      if (notice) ui.text(status, notice);
+      else if (needsFreshVersion) ui.text(status, 'conflict');
+      else if (data.length) ui.clear(status);
+      else ui.text(status, 'empty');
     } catch {
       if (live(ticket)) {
         if (needsFreshVersion) form.hidden = false;
-        status.textContent = (needsFreshVersion ? conflictNotice + ' ' : '') +
-          'Не вдалося завантажити довідник. Закрийте й відкрийте його для повтору.';
+        ui.text(status, needsFreshVersion ? 'conflictLoadFailed' : 'loadFailed');
       }
     }
   }
@@ -98,7 +103,7 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
     const operation = {};
     write = operation;
     save.disabled = true;
-    status.textContent = 'Зберігаємо постачальника…';
+    ui.text(status, 'saving');
     try {
       const { data, error } = await db.rpc('sbuild_save_project_supplier', {
         ...fields, p_supplier_id: retry.supplier, p_operation_id: retry.id,
@@ -107,14 +112,14 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
       if (error?.code === '40001') {
         retry = undefined;
         needsFreshVersion = true;
-        await load(conflictNotice);
+        await load('conflict');
         return;
       }
       if (error || !Number.isSafeInteger(data) || data < 1) throw error || new Error();
       resetForm();
-      await load('Запис постачальника збережено.');
+      await load('saved');
     } catch {
-      if (live(ticket)) status.textContent = 'Не вдалося підтвердити запис. Повторіть із тими самими значеннями.';
+      if (live(ticket)) ui.text(status, 'unconfirmed');
     } finally {
       if (write === operation) {
         write = undefined;
@@ -124,7 +129,7 @@ export function mountProjectSupplierDirectory(db, panel, getScope) {
   };
   resetButton.onclick = () => {
     if (write) return;
-    if (needsFreshVersion) status.textContent = '';
+    if (needsFreshVersion) ui.clear(status);
     resetForm();
     save.disabled = false;
   };

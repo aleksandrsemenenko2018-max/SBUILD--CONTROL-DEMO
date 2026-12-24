@@ -77,14 +77,30 @@ export async function updateRecoveredPassword(auth, password, repeated, verified
   }
 }
 
-export async function mountPasswordRecovery(doc, win, auth) {
+export async function mountPasswordRecovery(doc, win, auth, initializeUi) {
   const request = doc.getElementById('requestRecovery');
   const reset = doc.getElementById('resetPassword');
   const feedback = doc.getElementById('recoveryStatus');
+  const fallback = {
+    "ack": "Якщо для цієї адреси доступне відновлення, ви отримаєте лист. Зачекайте кілька хвилин і перевірте спам.",
+    "unavailable": "Не вдалося надіслати запит. Спробуйте пізніше.",
+    "checking": "Перевіряємо посилання…",
+    "invalidLink": "Це посилання недійсне або вже використане. Запросіть нове.",
+    "enter": "Введіть і повторіть новий пароль.",
+    "updated": "Пароль оновлено. Поверніться до входу й введіть новий пароль.",
+    "signoutUnknown": "Пароль оновлено, але завершення інших сеансів не підтверджено. Увійдіть із новим паролем.",
+    "updateFail": "Не вдалося оновити пароль. Спробуйте знову або запросіть нове посилання.",
+    "mismatch": "Паролі не збігаються.",
+    "short": "Новий пароль має містити щонайменше 12 символів.",
+    "large": "Пароль завеликий. Скоротіть його та спробуйте ще раз."
+  };
+  let ui;
+  const show = key => ui ? ui.text(feedback, key) : feedback.textContent = fallback[key];
   const tokenHash = readRecoveryToken(win.location.hash);
   const session = tokenHash ? null : readRecoverySession(win.location.hash);
   const isCallback = Boolean(win.location.hash || win.location.search);
   if (isCallback) win.history.replaceState(null, '', win.location.pathname);
+  try { ui = await initializeUi?.(); } catch { /* Keep Ukrainian fallback. */ }
 
   request.addEventListener('submit', async event => {
     event.preventDefault();
@@ -92,11 +108,9 @@ export async function mountPasswordRecovery(doc, win, auth) {
     submit.disabled = true;
     try {
       const result = await sendRecoveryRequest(auth, request.elements.email.value, win.location.href);
-      feedback.textContent = result.status === 'acknowledged'
-        ? 'Якщо для цієї адреси доступне відновлення, ви отримаєте лист. Зачекайте кілька хвилин і перевірте спам.'
-        : 'Не вдалося надіслати запит. Спробуйте пізніше.';
+      show(result.status === 'acknowledged' ? 'ack' : 'unavailable');
     } catch {
-      feedback.textContent = 'Не вдалося надіслати запит. Спробуйте пізніше.';
+      show('unavailable');
     } finally {
       submit.disabled = false;
     }
@@ -104,18 +118,18 @@ export async function mountPasswordRecovery(doc, win, auth) {
 
   if (!isCallback) return;
   request.hidden = true;
-  feedback.textContent = 'Перевіряємо посилання…';
+  show('checking');
   let verified = false;
   try {
     verified = tokenHash ? await verifyRecoveryToken(auth, tokenHash) : await verifyRecoverySession(auth, session);
   } catch {}
   if (!verified) {
-    feedback.textContent = 'Це посилання недійсне або вже використане. Запросіть нове.';
+    show('invalidLink');
     request.hidden = false;
     return;
   }
   reset.hidden = false;
-  feedback.textContent = 'Введіть і повторіть новий пароль.';
+  show('enter');
   reset.addEventListener('submit', async event => {
     event.preventDefault();
     const submit = reset.querySelector('button');
@@ -127,14 +141,14 @@ export async function mountPasswordRecovery(doc, win, auth) {
         verified = false;
         reset.reset();
         reset.hidden = true;
-        feedback.textContent = result.signoutConfirmed
-          ? 'Пароль оновлено. Поверніться до входу й введіть новий пароль.'
-          : 'Пароль оновлено, але завершення інших сеансів не підтверджено. Увійдіть із новим паролем.';
+        show(result.signoutConfirmed ? 'updated' : 'signoutUnknown');
       } else {
-        feedback.textContent = result.message || 'Не вдалося оновити пароль. Спробуйте знову або запросіть нове посилання.';
+        const validationKey = ['mismatch', 'short', 'large'].find(key =>
+          result.status === 'invalid' && result.message === fallback[key]);
+        show(validationKey ?? 'updateFail');
       }
     } catch {
-      feedback.textContent = 'Не вдалося оновити пароль. Спробуйте знову або запросіть нове посилання.';
+      show('updateFail');
     } finally {
       submit.disabled = false;
     }

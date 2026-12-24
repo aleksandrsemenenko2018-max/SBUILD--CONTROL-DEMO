@@ -16,7 +16,7 @@ test('private artifact ships the proven password reset callback and pins its exa
   try {
     await buildStagingPreview(output, backend, key);
     const manifest = JSON.parse(await readFile(join(output, 'sbuild-build-manifest.json'), 'utf8'));
-    for (const path of ['password-reset.html', 'modules/password-recovery.js', 'modules/vendor-supabase.js']) {
+    for (const path of ['password-reset.html', 'modules/password-recovery.js', 'modules/vendor-supabase.js', 'modules/app-language.js']) {
       const bytes = await readFile(join(output, path));
       assert.deepEqual(manifest.files.find(row => row.path === path), { path, bytes: bytes.length, sha256: sha256(bytes) });
     }
@@ -24,6 +24,7 @@ test('private artifact ships the proven password reset callback and pins its exa
     assert.ok(page.includes("createClient('" + backend + "', '" + key + "'"));
     assert.ok(page.includes("from './modules/vendor-supabase.js'"));
     assert.ok(page.includes("from './modules/password-recovery.js?v=2'"));
+    assert.ok(page.includes("import('./modules/app-language.js')"));
     assert.match(page, /persistSession: false, autoRefreshToken: false, detectSessionInUrl: false/);
     assert.match(page, /<meta name="referrer" content="no-referrer">/);
     assert.match(page, /<form id="resetPassword" hidden>/);
@@ -32,7 +33,7 @@ test('private artifact ships the proven password reset callback and pins its exa
     assert.ok(page.includes("'sha256-" + scriptHash + "'"));
     assert.doesNotMatch(page, /__SBUILD_STAGING_/);
     assert.equal(sha256(await readFile(join(output, 'modules/password-recovery.js'))),
-      '66d6195200624dddfeed9673f003d08ea62bb7395c662f84b61f32369bf562c7');
+      'db496b2da4fda215ad3dad10d919d097bbcdc2986621e9c7cd014e16841c7df0');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

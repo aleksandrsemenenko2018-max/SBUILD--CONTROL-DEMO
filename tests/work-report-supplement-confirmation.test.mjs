@@ -27,8 +27,8 @@ test('a missing supplemental report UUID is not success, and a failed refresh do
     async refresh() {refreshes++; throw Error('Read unavailable');}
   });
   const form = row.children[0].children[1];
-  form.children[0].children[0].value = 'Пропущені роботи';
-  form.children[1].children[0].valueAsNumber = 3;
+  form.children[0].children.at(-1).value = 'Пропущені роботи';
+  form.children[1].children.at(-1).valueAsNumber = 3;
   const feedback = form.children.at(-1);
   const event = {preventDefault(){}};
   await form.onsubmit(event);
@@ -64,9 +64,9 @@ test('a newly edited supplement cannot replay the earlier operation key', async 
     canSubmit: () => true, units: ['м²'], async refresh() {}
   });
   const form = row.children[0].children[1];
-  const input = form.children[0].children[0];
+  const input = form.children[0].children.at(-1);
   input.value = 'До уточнення';
-  form.children[1].children[0].valueAsNumber = 3;
+  form.children[1].children.at(-1).valueAsNumber = 3;
   const event = { preventDefault() {} };
   await form.onsubmit(event);
   input.value = 'Після уточнення';
@@ -99,7 +99,7 @@ test('a confirmed supplement does not reuse its operation key for a new identica
   canSubmit:()=>true,units:['м²'],async refresh(){throw Error('Read unavailable');}
  });
  const form=row.children[0].children[1],event={preventDefault(){}};
- function fill(){form.children[0].children[0].value='Пропущені роботи';form.children[1].children[0].valueAsNumber=3;}
+ function fill(){form.children[0].children.at(-1).value='Пропущені роботи';form.children[1].children.at(-1).valueAsNumber=3;}
  fill();
  await form.onsubmit(event);
  assert.match(form.children.at(-1).textContent,/Окремий звіт подано на погодження/u);

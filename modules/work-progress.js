@@ -1,3 +1,5 @@
+import { localizedUi } from './app-language.js';
+
 const percent = new Intl.NumberFormat('uk-UA', { style: 'percent', maximumFractionDigits: 1 });
 const quantity = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 6 });
 const complete = percent.format(1);
@@ -30,9 +32,11 @@ function readQuantity(value) {
 }
 
 export function renderWorkProgress(output, rows) {
+  const ui=localizedUi(output.ownerDocument || document,'workProgressUi');
+  ui.clear(output);
   output.replaceChildren();
   if (!rows.length) {
-    output.textContent = 'Кошторисні позиції відсутні. Зіставлення відбувається за зоною, точною назвою та одиницею виміру.';
+    ui.text(output,'empty');
     return;
   }
 
@@ -47,13 +51,13 @@ export function renderWorkProgress(output, rows) {
     const unit = String(row.unit ?? '').trim();
     const name = String(row.description ?? '');
     if (planned === null || approved === null || !unit) {
-      line.textContent = name + ' · Обсяг недоступний';
+      ui.text(line,'unknownAmount',{name});
       if (planned !== 0) {
         if (unit) incomplete.add(unit);
         else unknownUnit = true;
       }
     } else if (planned === 0) {
-      line.textContent = name + ' · Факт ' + quantity.format(approved) + ' ' + unit + ' · Без планового обсягу';
+      ui.text(line,'noPlan',{name,quantity:quantity.format(approved),unit});
     } else {
       const delta = addDecimal(decimal(approved),decimal(planned),true);
       const total = totals.get(unit) ?? { approved: 0, planned: 0, delta: decimal(0) };
@@ -63,7 +67,7 @@ export function renderWorkProgress(output, rows) {
       totals.set(unit, total);
       line.textContent = name + ' · ' + approved + '/' + planned + ' ' + unit + ' · ' + completion(approved,planned,delta.units);
       if (delta.units > 0n) {
-        line.textContent += ' · ПЕРЕВИЩЕННЯ +' + quantity.format(approved - planned);
+        ui.text(line,'exceeded',{description:line.textContent,quantity:quantity.format(approved - planned)});
         line.style.color = '#ff9d8c';
       }
     }
@@ -72,15 +76,14 @@ export function renderWorkProgress(output, rows) {
 
   if (unknownUnit) {
     const warning = document.createElement('p');
-    warning.textContent = 'Підсумки недоступні: не підтверджено одиницю виміру однієї з позицій.';
+    ui.text(warning,'unknownUnit');
     output.append(warning);
   }
   for (const unit of new Set([...totals.keys(), ...incomplete])) {
     const summary = document.createElement('p');
     const total = totals.get(unit);
-    const value = unknownUnit || incomplete.has(unit) ? 'Підсумок недоступний: не всі обсяги підтверджено.'
-      : quantity.format(total.approved) + '/' + quantity.format(total.planned) + ' · ' + completion(total.approved,total.planned,total.delta.units);
-    summary.textContent = 'Разом (' + unit + ') · ' + value;
+    if(unknownUnit || incomplete.has(unit))ui.text(summary,'summaryUnknown',{unit});
+    else ui.text(summary,'summary',{unit,quantity:quantity.format(total.approved) + '/' + quantity.format(total.planned) + ' · ' + completion(total.approved,total.planned,total.delta.units)});
     output.append(summary);
   }
   output.append(lines);
