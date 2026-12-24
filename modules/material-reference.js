@@ -407,7 +407,7 @@ export function renderMaterialReference(root) {
       ui.text(link(details, '', guide.url), 'guide.' + product.id + '.source');
       ui.text(add(details, 'p', ''), 'guide.hash');
       add(details, 'code', guide.sha256.match(/.{8}/g).join(' '));
-      if (guide.codes) ui.text(add(details, 'p', ''), 'guide.codes', { codes: guide.codes.join(', ') });
+      if (guide.codes) ui.text(add(details, 'p', ''), 'guide.codes', { message: guide.codes.join(', ') });
     } else {
       ui.text(add(section, 'p', ''), 'guide.unknown');
     }

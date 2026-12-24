@@ -8,6 +8,7 @@ test('reloading the same zone cannot silently turn a linked measurement into one
  const pack=source=>'data:text/javascript;base64,'+Buffer.from(source).toString('base64');
  const catalog=pack((await file('work-catalog')).replace('./quality-templates.js',pack(await file('quality-templates'))));
  const url=pack((await file('report-estimate-link')).replace('./work-catalog.js',catalog)
+   .replace('./app-language.js',pack(await file('app-language')))
    .replace('./estimate-fixed-worker-rate.js',pack(await file('estimate-fixed-worker-rate'))));
  const browser=await launchBrowser();
  try {

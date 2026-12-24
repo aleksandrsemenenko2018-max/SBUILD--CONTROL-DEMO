@@ -58,7 +58,7 @@ test('manager registers, assigns and reviews a defect within the selected projec
     await page.locator('#login button').first().click();
     await page.locator('[data-open="finance"]').click();
     const panel = page.locator('#qualityDefects');
-    await panel.locator('summary').click();
+    await panel.locator(':scope > summary').click();
     await panel.locator('[name=zone]').selectOption(zone.id);
     await panel.locator('[name=report]').selectOption(report.id);
     await panel.locator('[name=title]').fill('Нерівна основа');
@@ -256,7 +256,7 @@ test('refresh preserves an unsaved defect link and never silently removes an una
     await page.locator('#login button').first().click();
     await page.locator('[data-open=finance]').click();
     const panel = page.locator('#qualityDefects');
-    await panel.locator('summary').click();
+    await panel.locator(':scope > summary').click();
     await panel.locator('[name=zone]').selectOption(zone.id);
     const picker = panel.locator('[name=report]');
     await picker.selectOption(report.id);
