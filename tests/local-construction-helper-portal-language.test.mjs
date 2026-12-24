@@ -24,5 +24,5 @@ test('unverified official catalogue notice and link relocalize without sending t
  assert.match(notice.textContent,/не перевірений технічний лист/);assert.equal(link.href,'https://www.ceresit.ua/documents.html');assert.equal(link.textContent,'Офіційний каталог виробника');
  lang.setLanguage('en');assert.match(notice.textContent,/not a verified technical data sheet/);assert.equal(link.textContent,"Manufacturer's official catalogue");assert.equal(question.value,q);
  lang.setLanguage('ru');assert.match(notice.textContent,/не проверенный технический лист/);assert.equal(link.textContent,'Официальный каталог производителя');assert.equal(link.href,'https://www.ceresit.ua/documents.html');
- question.value='Як застосувати CT17?';question.handlers.input();assert.equal(answer.textContent,'');form.onsubmit({preventDefault(){}});assert.match(answer.textContent,/Ceresit CT 17/u);assert.equal(answer.children.at(-1).textContent,'Джерело');assert.notEqual(answer.children.at(-1).href,link.href);assert.deepEqual(calls,[]);
+ question.value='Як застосувати CT17?';question.handlers.input();assert.equal(answer.textContent,'');form.onsubmit({preventDefault(){}});assert.match(answer.textContent,/Ceresit CT 17/u);assert.equal(answer.children.at(-1).textContent,'Источник');assert.notEqual(answer.children.at(-1).href,link.href);assert.deepEqual(calls,[]);
 });

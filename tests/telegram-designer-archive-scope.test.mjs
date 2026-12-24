@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { translateAppText } from '../modules/app-language.js';
 
 async function verifyPendingArchiveScope(app,assert){
   const declaration='let sbuildRenderedQuestionsProject=null;';
@@ -19,7 +20,7 @@ async function verifyPendingArchiveScope(app,assert){
     return ids[0]==='b' ? pendingB : Promise.resolve({data:[{question_id:'a',author_contact_id:'designer'}]});
   }};}};}};
   const root=node();
-  const harness=new Function('$','sb','document','disposeTechnicalDecisions',`
+  const harness=new Function('$','sb','document','disposeTechnicalDecisions','i18n',`
     let sbuildSelectedProject='A',sbuildQuestionRevision=0,sbuildDecisionPanels=[];
     const sbuildPendingDecisions=new Map(),user={},profile={};
     const projects=[{id:'A',name:'Project A'},{id:'B',name:'Project B'}];
@@ -29,7 +30,7 @@ async function verifyPendingArchiveScope(app,assert){
     const sbuildQuestionMessage=async()=>document.createElement('p');
     ${body}
     return {show(project){sbuildSelectedProject=project;return sbuildRenderQuestions();}};
-  `)(()=>root,db,document,()=>{});
+  `)(()=>root,db,document,()=>{}, {setText(node,key,params){node.textContent=translateAppText('uk',key,params);}});
   const contains=(n,content)=>n.textContent===content||n.children.some(child=>contains(child,content));
   await harness.show('A');
   assert.equal(contains(root,'A designer reply'),true);

@@ -2869,11 +2869,11 @@ async function sbuildQuestionMessage(message,prefix){
       link.href=safeUrl;
       link.target="_blank";
       link.rel="noopener noreferrer";
-      link.textContent=" 📎 Відкрити файл";
+      i18n.setText(link,"questionArchive.openAttachment");
       row.append(link);
     }else{
       const note=document.createElement("span");
-      note.textContent=" · Вкладення недоступне";
+      i18n.setText(note,"questionArchive.attachmentUnavailable");
       row.append(note);
     }
   }
@@ -2905,10 +2905,10 @@ async function sbuildRenderQuestions(){
   if(unavailable){
     const warning=document.createElement("p");
     warning.setAttribute("role","status");
-    warning.textContent="Не вдалося завантажити відповіді.";
+    i18n.setText(warning,"questionArchive.repliesUnavailable");
     const retry=document.createElement("button");
     retry.type="button";
-    retry.textContent="Повторити завантаження відповідей";
+    i18n.setText(retry,"questionArchive.retryReplies");
     retry.onclick=async()=>{
       retry.disabled=true;
       await sbuildRenderQuestions();
@@ -2941,11 +2941,11 @@ async function sbuildRenderQuestions(){
   }
   const heading=document.createElement("div");
   heading.className="sbuild-questions-heading";
-  heading.textContent="Звернення в роботі · "+active.length;
+  i18n.setText(heading,"questionArchive.activeCount",{count:active.length});
   view.append(heading);
   if(!active.length){
     const empty=document.createElement("p");
-    empty.textContent="Немає відкритих звернень";
+    i18n.setText(empty,"questionArchive.noActive");
     view.append(empty);
   }
   for(const {question,thread} of active){
@@ -2957,7 +2957,7 @@ async function sbuildRenderQuestions(){
     const title=document.createElement("strong");
     title.textContent=projectName+" · "+(contact?.name||question.recipient_role);
     const state=document.createElement("small");
-    state.textContent=question.status==="sent"?"Очікує відповіді":"Чернетка";
+    i18n.setText(state,question.status==="sent"?"questionArchive.awaitingReply":"questionArchive.draft");
     top.append(title,state);
 
     const description=document.createElement("p");
@@ -2966,7 +2966,7 @@ async function sbuildRenderQuestions(){
     const detail=document.createElement("details");
     detail.className="sbuild-question-details";
     const summary=document.createElement("summary");
-    summary.textContent="Деталі та вкладення";
+    i18n.setText(summary,"questionArchive.details");
     detail.append(summary);
     for(const message of thread){
       detail.append(await sbuildQuestionMessage(message,message.author_contact_id?"Telegram · ":"Працівник · "));
@@ -2980,7 +2980,7 @@ async function sbuildRenderQuestions(){
   const archive=document.createElement("details");
   archive.className="sbuild-answered-archive";
   const archiveSummary=document.createElement("summary");
-  archiveSummary.textContent="✓ Відповіді на питання · "+archived.length;
+  i18n.setText(archiveSummary,"questionArchive.archivedCount",{count:archived.length});
   archive.append(archiveSummary);
   if(archived.length){
     const group=document.createElement("details");
@@ -3267,8 +3267,9 @@ const projectGuidance=mountProjectKnowledgeGuidance(sb,knowledgeGuidancePanel,()
 const helperPanel=document.createElement("details");
 helperPanel.id="localConstructionHelper";
 helperPanel.hidden=true;
-helperPanel.innerHTML='<summary>Технічний помічник · локальний довідник</summary><p data-helper-role-cue hidden></p><form><label>Запитання про відомий матеріал<input name="question" maxlength="300" autocomplete="off" required></label><button type="submit">Знайти в довіднику</button></form><p data-helper-answer role="status"></p><details data-helper-owner-log hidden><summary>Заблоковані фінансові запитання</summary><p role="status"></p><ol></ol></details>';
+helperPanel.innerHTML='<summary data-i18n="constructionHelper.heading">Технічний помічник · локальний довідник</summary><p data-helper-role-cue hidden></p><form><label><span data-i18n="constructionHelper.question">Запитання про відомий матеріал</span><input name="question" maxlength="300" autocomplete="off" required></label><button type="submit" data-i18n="constructionHelper.submit">Знайти в довіднику</button></form><p data-helper-answer role="status"></p><details data-helper-owner-log hidden><summary data-i18n="constructionHelper.ownerLog">Заблоковані фінансові запитання</summary><p role="status"></p><ol></ol></details>';
 knowledgeGuidancePanel.after(helperPanel);
+i18n.render();
 const constructionHelper=mountLocalConstructionHelper(sb,helperPanel,()=>{
  return user?.id&&profile?.active&&profile.role!=="client"&&displayedProject&&projects.some(project=>project.id===displayedProject)
    ?{actor:user.id,project:displayedProject,owner:profile.role==="owner",role:profile.role}:null;
@@ -3314,7 +3315,7 @@ resetPrivateReceiptRows=()=>{
  interruptedMaterialSelection=null;
  clearMaterialProject();
  for(const id of ["matExpenses","matBudgetStatus"]){
-  e(id).replaceChildren();
+  i18n.setPlainText(e(id),"");
   e(id).classList.add("hidden");
  }
  for(const id of ["matExpenseForm","matBudgetForm"])e(id).classList.add("hidden");
@@ -3322,12 +3323,12 @@ resetPrivateReceiptRows=()=>{
 function renderMaterialExpenseRows(expenses,pid,actor){
  if(actor!==user?.id||pid!==e("matProject").value||!hasPrivateExpenseAccess())return;
  e("matExpenses").classList.remove("hidden");
- e("matExpenses").replaceChildren();
+ i18n.setPlainText(e("matExpenses"),"");
  if(expenses.error){
-  e("matExpenses").textContent="Витрати недоступні: "+expenses.error.message;
+  i18n.setText(e("matExpenses"),"materialFinance.expensesUnavailable",{message:expenses.error.message});
   return;
  }
- const summary=document.createElement("p");summary.textContent="Разом: "+Number(expenses.data?.total_amount||0).toFixed(2)+" грн";e("matExpenses").append(summary);
+ const summary=document.createElement("p");i18n.setText(summary,"materialFinance.expensesTotal",{total:Number(expenses.data?.total_amount||0).toFixed(2)});e("matExpenses").append(summary);
  for(const row of (expenses.data?.items||[])){const item=document.createElement("div");item.className="item";const t=document.createElement("span");t.textContent=row.incurred_on+" · "+row.description+" · "+row.amount+" грн";item.append(t);
  if(row.receipt_path){
   appendReceiptActions(item,{supabase:sb,path:row.receipt_path,projectId:pid,
@@ -3366,7 +3367,7 @@ async function load(refreshCustodyPanel=true){
    zone:e("matZone").value,destination:e("matDest").value,request:e("matMoveRequest").value};
   clearMaterialProject();
   for(const id of ["matExpenseForm","matBudgetForm","matBudgetStatus"])e(id).classList.add("hidden");
-  e("matExpenses").replaceChildren();
+  i18n.setPlainText(e("matExpenses"),"");
   e("matExpenses").classList.add("hidden");
   if(canReadExpenses)renderMaterialExpenseRows(expenses,pid,actor);
   writeMaterialStatus(bad.error.message,bad===r&&profile?.role==='worker');
@@ -3473,15 +3474,15 @@ async function load(refreshCustodyPanel=true){
  if(!canReadExpenses)return;
  const budgetStatus=e("matBudgetStatus");
  budgetStatus.style.color="";
- if(budget.error)budgetStatus.textContent="Бюджет недоступний";
- else if(expenses.error)budgetStatus.textContent="Фактичні витрати недоступні";
+ if(budget.error)i18n.setText(budgetStatus,"materialFinance.budgetUnavailable");
+ else if(expenses.error)i18n.setText(budgetStatus,"materialFinance.actualUnavailable");
  else{
   try{
    const notice=materialBudgetStatus(expenses.data?.total_amount,budget.data?.budget_amount);
-   budgetStatus.textContent=notice.text;
+   i18n.setPlainText(budgetStatus,notice.text);
    if(notice.level==="over")budgetStatus.style.color="#ff9d8c";
    if(notice.level==="near")budgetStatus.style.color="#ffd789";
-  }catch{budgetStatus.textContent="Не вдалося звірити суми бюджету";}
+  }catch{i18n.setText(budgetStatus,"materialFinance.compareFailed");}
  }
  renderMaterialExpenseRows(expenses,pid,actor);
 }
@@ -3875,7 +3876,7 @@ async function openPhotoQuestions(photo){
   customerHiddenPhotoShare.sync();
   await Promise.all([photoQuestions.refresh(),photoMeasurements.refresh(),loadPrivatePhotoContext(photo,selected)]);
  }catch(error){
-  if(selected())msg.textContent=error.message||"Не вдалося відкрити фото.";
+  if(selected())i18n.setPlainText(msg,error.message||"Не вдалося відкрити фото.");
  }
 }
 const ruleForm=e("photoRulesForm");
@@ -3957,7 +3958,7 @@ async function load(){
  const res=await sb.from("sbuild_work_reports").select("id,zone_id,description,work_date,status,quantity,unit,project_id,worker_id").eq("project_id",pid).order("work_date",{ascending:false}).limit(200);
  if(actor!==user?.id||request!==reportRequest||pid!==e("photoProject").value)return;
  e("photoReport").disabled=false;
- if(res.error){reports=[];fillPhotoReport([]);msg.textContent=res.error.message;return}
+ if(res.error){reports=[];fillPhotoReport([]);i18n.setPlainText(msg,res.error.message);return}
  reports=res.data||[];
  fillPhotoReport(reports.map(r=>({id:r.id,name:r.work_date+" · "+r.description+" · "+r.status})));
  await loadPhotos();
@@ -3973,7 +3974,7 @@ async function loadPhotos(){
  if(!rid||!actor)return;
  const [p,req]=await Promise.all([readReportPhotos(rid),sb.from("sbuild_work_photo_requirements").select("*").eq("report_id",rid).maybeSingle()]);
  if(request!==photoRequest||actor!==user?.id||pid!==e("photoProject").value||rid!==e("photoReport").value)return;
- if(p.error||req.error){msg.textContent=p.error?.message||req.error?.message;return}
+ if(p.error||req.error){i18n.setPlainText(msg,p.error?.message||req.error?.message);return}
  const selected=reports.find(report=>report.id===rid);
  ruleForm.classList.toggle("hidden",!selected||selected.status==="owner_approved"||!["owner","foreman"].includes(profile?.role));
  ruleForm.elements.before.checked=req.data?.required_before??true;
@@ -3984,27 +3985,34 @@ async function loadPhotos(){
  ruleForm.elements.recheck.checked=req.data?.requires_recheck??false;
  updateRecheck();
  photoRows=p.data||[];
- const stages=new Set(photoRows.map(x=>x.stage));
- msg.textContent="Фото: "+photoRows.length+" · До: "+(stages.has("before")?"так":"ні")+" · У процесі: "+
-  (stages.has("during")?"так":req.data?.required_during?"обов’язкове, ще немає":"ні")+
-  " · Після: "+(stages.has("after")?"так":"ні")+" · Приховані: "+(stages.has("hidden_before_close")?"так":"ні");
- for(const photo of photoRows){const div=document.createElement("div");div.className="item";const label=document.createElement("span");label.textContent=[photo.stage==="hidden_recheck"?"Повторне фото":photo.stage,photoSubjects.get(photo.evidence_subject),photo.note].filter(Boolean).join(" · ");div.append(label);
- const b=document.createElement("button");b.type="button";b.textContent="Переглянути";b.onclick=async()=>{const x=await sb.storage.from("sbuild-work-photos").createSignedUrl(photo.storage_path,120);const url=signedStorageUrl(x.data?.signedUrl,sbuildStorageOrigin,"sbuild-work-photos");if(url)window.open(url,"_blank","noopener,noreferrer");else msg.textContent=x.error?.message||"Посилання на фото недоступне"};div.append(b);
+ const stages=new Set(photoRows.map(x=>x.stage)),photoCount=photoRows.length;
+ const summary=t=>{
+  const present=stage=>t("workPhotoFeedback."+(stages.has(stage)?"yes":"no"));
+  return {message:[t("workPhotoFeedback.count",{count:String(photoCount)}),
+   t("workPhotoFeedback.before",{state:present("before")}),
+   t("workPhotoFeedback.during",{state:stages.has("during")?present("during"):req.data?.required_during?t("workPhotoFeedback.requiredMissing"):present("during")}),
+   t("workPhotoFeedback.after",{state:present("after")}),
+   t("workPhotoFeedback.hidden",{state:present("hidden_before_close")})].join(" · ")};
+ };
+ i18n.setText(msg,"workPhotoFeedback.message",summary);
+ for(const photo of photoRows){const div=document.createElement("div");div.className="item";const label=document.createElement("span");i18n.setText(label,"workPhotoFeedback.message",t=>({message:[t(({before:"workPhotos.before",during:"workPhotos.during",after:"workPhotos.after",hidden_before_close:"workPhotos.beforeClose",hidden_recheck:"workPhotoFeedback.recheck"})[photo.stage])??photo.stage,t(({electrical_wiring:"workPhotos.wiring",plumbing_communications:"workPhotos.plumbing",waterproofing:"workPhotos.waterproofing",corner:"workPhotoFeedback.corner",joint:"workPhotoFeedback.joint",abutment:"workPhotoFeedback.abutment"})[photo.evidence_subject])??photoSubjects.get(photo.evidence_subject),photo.note].filter(Boolean).join(" · ")}));div.append(label);
+ const b=document.createElement("button");b.type="button";i18n.setText(b,"workPhotoFeedback.view");b.onclick=async()=>{const x=await sb.storage.from("sbuild-work-photos").createSignedUrl(photo.storage_path,120);const url=signedStorageUrl(x.data?.signedUrl,sbuildStorageOrigin,"sbuild-work-photos");if(url)window.open(url,"_blank","noopener,noreferrer");else if(x.error?.message)i18n.setPlainText(msg,x.error.message);else i18n.setText(msg,"workPhotoFeedback.linkUnavailable")};div.append(b);
  if(["owner","technical_director","commercial_director","foreman","brigadier","worker","accountant"].includes(profile?.role)){
   const annotate=document.createElement("button");
   annotate.type="button";
-  annotate.textContent="Питання на фото";
+  i18n.setText(annotate,"workPhotoFeedback.question");
   annotate.onclick=()=>openPhotoQuestions(photo);
   div.append(annotate);
  }
  gal.append(div)}
  await Promise.all([rechecks.loadManager(selected,req.data?.requires_recheck===true),setSubjectRules(rid,actor,request,selected)]);
+ return summary;
 }
-e("photoProject").onchange=()=>load().catch(x=>msg.textContent=x.message);
-e("photoReport").onchange=()=>loadPhotos().catch(x=>msg.textContent=x.message);
+e("photoProject").onchange=()=>load().catch(x=>i18n.setPlainText(msg,x.message));
+e("photoReport").onchange=()=>loadPhotos().catch(x=>i18n.setPlainText(msg,x.message));
 function refreshOpenPhotoPanel(){
  if(!e("sbuildPhotos").open){closePhotoQuestions();return;}
- void load().catch(x=>msg.textContent=x.message);
+ void load().catch(x=>i18n.setPlainText(msg,x.message));
  if(profile?.active&&profile.role!=="owner")void rechecks.loadQueue();
 }
 e("sbuildPhotos").addEventListener("toggle",refreshOpenPhotoPanel);
@@ -4013,14 +4021,14 @@ e("photoUploadForm").onsubmit=async ev=>{
  ev.preventDefault();
  const actor=user?.id,epoch=authEpoch,pid=e("photoProject").value,rid=e("photoReport").value;
  const report=reports.find(row=>row.id===rid);
- if(!actor||!report){msg.textContent="Оберіть роботу";return}
- if(report.status==="owner_approved"){msg.textContent="Затверджений звіт заблокований для нових фото";return}
+ if(!actor||!report){i18n.setText(msg,"workPhotos.chooseReport");return}
+ if(report.status==="owner_approved"){i18n.setText(msg,"workPhotoFeedback.locked");return}
  const form=ev.currentTarget,data=new FormData(form),file=form.elements.photo.files[0];
  const types={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
  const extension=Object.hasOwn(types,file?.type)?types[file.type]:null;
- if(!file||!extension||file.size<1||file.size>15728640){msg.textContent="Фото JPG, PNG або WebP до 15 МБ";return}
+ if(!file||!extension||file.size<1||file.size>15728640){i18n.setText(msg,"workPhotoFeedback.fileInvalid");return}
  const stage=data.get("stage"),subject=data.get("subject"),note=String(data.get("note")||"").trim();
- if(subject&&!photoSubjects.has(subject)){msg.textContent="Оберіть вид фотодоказу.";return}
+ if(subject&&!photoSubjects.has(subject)){i18n.setText(msg,"workPhotoFeedback.subjectInvalid");return}
  const button=form.querySelector("button");
  button.disabled=true;
  const selected=()=>actor===user?.id&&epoch===authEpoch&&pid===e("photoProject").value&&rid===e("photoReport").value;
@@ -4035,7 +4043,7 @@ e("photoUploadForm").onsubmit=async ev=>{
    const {error}=await sb.storage.from("sbuild-work-photos").upload(path,file,{contentType:file.type,upsert:false});
    if(!error&&actor===user?.id&&epoch===authEpoch)pendingPhoto={actor,pid,rid,file,stage,subject,note,path};
    if(!selected())return;
-   if(error){if(matchesDraft(submitted))msg.textContent=error.message;return}
+   if(error){if(matchesDraft(submitted))i18n.setPlainText(msg,error.message);return}
   }
   const {data,error}=await sb.rpc(subject?"sbuild_register_work_photo_v2":"sbuild_register_work_photo",{
    p_report_id:rid,p_storage_path:path,p_stage:stage,p_note:note,...(subject?{p_subject:subject}:{})
@@ -4044,17 +4052,18 @@ e("photoUploadForm").onsubmit=async ev=>{
   if(confirmed&&pendingPhoto?.path===path)pendingPhoto=null;
   if(!matchesDraft(submitted))return;
   if(!confirmed){
-   msg.textContent="Фото завантажено. Спробуйте ще раз зберегти запис: "+(error?.message||"Сервер не підтвердив запис фото.");
+   i18n.setText(msg,"workPhotoFeedback.retrySave",t=>({message:error?.message||t("workPhotoFeedback.unconfirmed")}));
    return;
   }
   form.reset();
   const cleared=draftFields();
-  await loadPhotos();
+  const summary=await loadPhotos();
   if(matchesDraft(cleared)){
-   msg.textContent="Фото збережено · "+msg.textContent;
+   const fallback=msg.textContent;
+   i18n.setText(msg,"workPhotoFeedback.saved",t=>summary?summary(t):{message:fallback});
    if(profile?.active&&["worker","brigadier"].includes(profile.role))void loadHiddenPhotoReminders(pid,actor,reportRequest);
   }
- }catch{if(matchesDraft(submitted))msg.textContent="Не вдалося зберегти фото. Спробуйте ще раз."}
+ }catch{if(matchesDraft(submitted))i18n.setText(msg,"workPhotoFeedback.failed")}
  finally{button.disabled=false}
 };
 ruleForm.onsubmit=async ev=>{
@@ -4072,12 +4081,12 @@ ruleForm.onsubmit=async ev=>{
   if(!ruleForm.elements.during.disabled)flags.p_required_during=data.has("during");
   const {error}=await sb.rpc("sbuild_set_work_photo_requirements",flags);
   if(actor!==user?.id||pid!==e("photoProject").value||rid!==e("photoReport").value)return;
-  if(error){msg.textContent=error.message;return}
+  if(error){i18n.setPlainText(msg,error.message);return}
   await loadPhotos();
   if(actor===user?.id&&pid===e("photoProject").value&&rid===e("photoReport").value){
-   msg.textContent="Вимоги збережено · "+msg.textContent;
+   i18n.setPlainText(msg,"Вимоги збережено · "+msg.textContent);
   }
- }catch{if(actor===user?.id&&rid===e("photoReport").value)msg.textContent="Не вдалося зберегти вимоги до фото"}
+ }catch{if(actor===user?.id&&rid===e("photoReport").value)i18n.setPlainText(msg,"Не вдалося зберегти вимоги до фото")}
  finally{button.disabled=false}
 };
 const clientResult=e("clientReportResult"),clientStatus=e("clientReportStatus");
@@ -4090,13 +4099,13 @@ function resetCustomerSharing(){
  customerShareRequest++;
  customerShare.open=false;
  customerShareList.replaceChildren();
- customerShareStatus.textContent="";
+ i18n.setPlainText(customerShareStatus,"");
 }
 customerShare.addEventListener("toggle",async()=>{
  const version=++customerShareRequest;
  const actor=user?.id,project=e("photoProject").value,week=e("clientWeek").value;
  customerShareList.replaceChildren();
- customerShareStatus.textContent="";
+ i18n.setPlainText(customerShareStatus,"");
  if(!customerShare.open||!clientIsOwner()||!project||!week)return;
  const current=()=>version===customerShareRequest&&actor===user?.id&&clientIsOwner()&&
   project===e("photoProject").value&&week===e("clientWeek").value&&customerShare.open;
@@ -4124,11 +4133,11 @@ customerShare.addEventListener("toggle",async()=>{
      });
      if(!current())return;
      if(error||typeof data!=="string"||!data)throw new Error();
-     customerShareStatus.textContent="Сповіщення додано до черги.";
+     i18n.setText(customerShareStatus,"customerSnapshotShare.notificationQueued");
     }catch{
      if(current()){
       notify.disabled=false;
-      customerShareStatus.textContent="Не вдалося додати сповіщення. Перевірте доступ до звіту та прив’язку Telegram.";
+      i18n.setText(customerShareStatus,"customerSnapshotShare.notificationUnconfirmed");
      }
     }
    };
@@ -4142,13 +4151,13 @@ customerShare.addEventListener("toggle",async()=>{
      if(!current())return;
      if(error)throw new Error();
      entry.allowed=!entry.allowed;if(entry.allowed)notify.disabled=false;label();
-    }catch{if(current())customerShareStatus.textContent="Не вдалося підтвердити зміну доступу."}
+    }catch{if(current())i18n.setText(customerShareStatus,"customerSnapshotShare.accessUnconfirmed")}
     finally{button.disabled=false}
    };
    item.append(button," ",notify);customerShareList.append(item);
   }
-  if(!data.length)customerShareStatus.textContent="На об’єкті немає активних замовників.";
- }catch{if(current())customerShareStatus.textContent="Немає доступного знімка за цей тиждень або не вдалося завантажити доступ."}
+  if(!data.length)i18n.setText(customerShareStatus,"customerHiddenShare.noCustomers");
+ }catch{if(current())i18n.setText(customerShareStatus,"customerSnapshotShare.snapshotUnavailable")}
 });
 const clientCsv=e("clientReportCsv"),locationCsv=e("clientLocationCsv"),clientXlsx=e("clientReportXlsx"),clientSnapshot=e("clientReportSnapshot");
 const clientChargeForm=e("clientReportChargeForm"),clientChargeStatus=e("clientReportChargeStatus"),clientChargeList=e("clientReportChargeList");

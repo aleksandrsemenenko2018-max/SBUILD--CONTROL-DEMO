@@ -89,9 +89,9 @@ export function mountLocalConstructionHelper(db, panel, getScope, setRoleCue = (
     panel.open = false;
     ownerLog.open = false;
     question.value = '';
-    answer.replaceChildren();
+    answer.replaceChildren(); ui.clear(answer);
     recent.replaceChildren();
-    logStatus.textContent = '';
+    ui.clear(logStatus);
   }
 
   function sync() {
@@ -118,7 +118,7 @@ export function mountLocalConstructionHelper(db, panel, getScope, setRoleCue = (
     const valid = () => current(ticket) && ownerLog.open && attempt === auditRequest;
     if (!scope?.owner || !valid()) return;
     const project = scope.project;
-    logStatus.textContent = 'Завантажуємо записи…';
+    ui.text(logStatus, 'logLoading');
     recent.replaceChildren();
     try {
       const { data, error } = await db.rpc('sbuild_owner_financial_question_blocks', { p_project_id: project }, { get: true });
@@ -128,16 +128,16 @@ export function mountLocalConstructionHelper(db, panel, getScope, setRoleCue = (
         const entry = recent.ownerDocument.createElement('li');
         const time = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Kyiv' })
           .format(new Date(row.event_minute));
-        entry.textContent = time + ' · Фінансове запитання заблоковано';
+        ui.text(entry, 'logRow', {time});
         recent.append(entry);
       }
-      logStatus.textContent = data.length ? '' : 'Записів немає.';
+      if(data.length)ui.clear(logStatus);else ui.text(logStatus, 'logEmpty');
     } catch {
-      if (valid()) logStatus.textContent = 'Не вдалося завантажити записи.';
+      if (valid()) ui.text(logStatus, 'logFailed');
     }
   }
 
-  question.addEventListener('input', () => { answer.replaceChildren(); });
+  question.addEventListener('input', () => { answer.replaceChildren(); ui.clear(answer); });
 
   form.onsubmit = event => {
     event.preventDefault();
@@ -146,9 +146,9 @@ export function mountLocalConstructionHelper(db, panel, getScope, setRoleCue = (
     const text = question.value.trim();
     if (!text || text.length > 300) return;
     const result = localConstructionAnswer(text);
-    answer.replaceChildren();
+    answer.replaceChildren(); ui.clear(answer);
     if (result.kind === 'blocked') {
-      answer.textContent = 'Фінансові дані доступні у фінансовому кабінеті відповідно до повноважень.';
+      ui.text(answer, 'blocked');
       question.value = '';
       const project = scope.project;
       void (async () => {
@@ -162,7 +162,7 @@ export function mountLocalConstructionHelper(db, panel, getScope, setRoleCue = (
       return;
     }
     if (result.kind === 'unknown') {
-      answer.textContent = 'У довіднику немає перевіреної відповіді для цього запиту.';
+      ui.text(answer, 'unknown');
       return;
     }
     if (result.kind === 'portal') {
@@ -175,7 +175,7 @@ export function mountLocalConstructionHelper(db, panel, getScope, setRoleCue = (
       const link = answer.ownerDocument.createElement('a');
       link.href = href;
       if (result.kind === 'portal') ui.text(link, 'portalLink');
-      else link.textContent = 'Джерело';
+      else ui.text(link, 'sourceLink');
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       answer.append(' ', link);
@@ -185,7 +185,7 @@ export function mountLocalConstructionHelper(db, panel, getScope, setRoleCue = (
     if (!panel.open) {
       revision++;
       question.value = '';
-      answer.replaceChildren();
+      answer.replaceChildren(); ui.clear(answer);
       ownerLog.open = false;
     }
   };

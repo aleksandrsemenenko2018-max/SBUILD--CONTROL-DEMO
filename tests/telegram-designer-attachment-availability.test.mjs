@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { translateAppText } from '../modules/app-language.js';
 
 async function verifyDesignerAttachmentFallback(app, assert) {
   const start=app.indexOf('async function sbuildQuestionMessage(');
@@ -19,10 +20,11 @@ async function verifyDesignerAttachmentFallback(app, assert) {
       return reopened ? {data:{signedUrl:signed},error:Error('asset unavailable')} : {data:{signedUrl:signed}};
     }};
   }}};
-  const render=new Function('document','sb','isStorageObjectPath','signedStorageUrl','sbuildStorageOrigin',`
+  const render=new Function('document','sb','isStorageObjectPath','signedStorageUrl','sbuildStorageOrigin','i18n',`
     ${app.slice(start,end)}
 return sbuildQuestionMessage;
-  `)(document,db,p=>typeof p==='string',href=>href===signed?href:null,'https://files.example.invalid');
+  `)(document,db,p=>typeof p==='string',href=>href===signed?href:null,'https://files.example.invalid',
+    {setText(node,key,params){node.textContent=translateAppText('uk',key,params);}});
   const renderAll=async()=>{
     const rows=[];
     for(const path of [failed,approved])rows.push(await render({media_path:path,body:path},'Telegram · '));

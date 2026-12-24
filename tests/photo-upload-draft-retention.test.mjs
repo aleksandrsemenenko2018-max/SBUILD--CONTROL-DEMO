@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { translateAppText } from '../modules/app-language.js';
+const i18n={
+  setText(node,key,params){const t=(key,p)=>translateAppText('uk',key,p);node.textContent=t(key,typeof params==='function'?params(t):params);},
+  setPlainText(node,value){node.textContent=value;}
+};
 
 const app=readFileSync(new URL('../app.html',import.meta.url),'utf8');
 const start=app.indexOf('e("photoUploadForm").onsubmit=async ev=>{');
@@ -16,11 +21,11 @@ test('a delayed photo acknowledgement cannot clear a replacement draft after cha
   let resolve, serial=0;
   const sb={storage:{from:()=>({upload:async()=>({error:null})})},
     rpc(_name,args){writes.push(args);return new Promise(r=>{resolve=r;});}};
-  new Function('e','FormData','crypto','sb','msg','loadPhotos',`
+  new Function('e','FormData','crypto','sb','msg','loadPhotos','i18n',`
     const user={id:'actor'},authEpoch=1,reports=[{id:'report-A'}],photoSubjects=new Set();
     let pendingPhoto=null;
     ${source}
-  `)(get,formData,{randomUUID:()=>String(++serial)},sb,msg,async()=>{msg.textContent='список';});
+  `)(get,formData,{randomUUID:()=>String(++serial)},sb,msg,async()=>{msg.textContent='список';},i18n);
   const first={type:'image/png',size:8}, replacement={type:'image/png',size:9};
   form.elements.photo.files=[first];form.fields={stage:'after',note:'старе фото'};
   const submit=()=>form.onsubmit({preventDefault(){},currentTarget:form});
@@ -60,11 +65,11 @@ test('ordinary photo registration waits for a confirmed ID and explicit retry re
       registered.add(args.p_storage_path);
       return {data:writes.length===1?null:'00000000-0000-4000-8000-000000000091',error:null};
     }};
-  new Function('e','FormData','crypto','sb','msg','loadPhotos',`
+  new Function('e','FormData','crypto','sb','msg','loadPhotos','i18n',`
     const user={id:'actor'},authEpoch=1,reports=[{id:'report-A'}],photoSubjects=new Set();
     let pendingPhoto=null;
     ${source}
-  `)(e,formData,{randomUUID:()=>String(++serial)},sb,msg,async()=>{reads++;msg.textContent='список';});
+  `)(e,formData,{randomUUID:()=>String(++serial)},sb,msg,async()=>{reads++;msg.textContent='список';},i18n);
   const submit=()=>form.onsubmit({preventDefault(){},currentTarget:form});
   await submit();
   assert.match(msg.textContent,/Сервер не підтвердив запис фото/);

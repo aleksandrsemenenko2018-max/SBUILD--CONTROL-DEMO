@@ -638,7 +638,7 @@ test('worker uploads an allowed photo once and retries its report registration',
     await save.click();
     await panel.getByText(/Фото збережено/).waitFor();
     await alerts.waitFor({ state: 'hidden' });
-    await panel.locator('#photoGallery').getByText(/hidden_before_close.*Електропроводка/).waitFor();
+    await panel.locator('#photoGallery').getByText(/Прихована робота перед закриттям.*Електропроводка/).waitFor();
     assert.equal(uploads, 1);
     assert.equal(registrations.length, 2);
     assert.deepEqual(registrations[0], registrations[1]);
