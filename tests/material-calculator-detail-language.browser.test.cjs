@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');const {test}=require('node:test');
+const {launchBrowser,openPage,siteOrigin}=require('./browser-fixture.cjs');
+const fixture=`<!doctype html><meta charset="utf-8"><form id="materialCalculatorForm"><select name="kind"></select><div id="materialCalculatorFields"></div><input name="reserve" type="number" value="0"><button type="submit">Calculate</button></form><p id="materialCalculatorResult"></p><p id="materialCalculatorGuidance"></p><div id="materialCalculatorRequestChoices" class="hidden"><select id="materialCalculatorRequestMode"></select><button id="materialCalculatorTransfer" type="button">Transfer</button></div><form id="matRequestForm"><select id="matZone"></select></form><p id="matRequestDraftStatus"></p><script type="module">import {mountAppLanguage} from '/modules/app-language.js';import {mountMaterialCalculator} from '/modules/material-calculator-ui.js';const locale=mountAppLanguage();mountMaterialCalculator();window.locale=locale;</script>`;
+test('detailed calculator results relocalize without changing computed numbers or draft choice identity',async()=>{
+ const browser=await launchBrowser(),flow=await openPage(browser,()=>undefined);
+ try{const {page}=flow,url=siteOrigin+'/material-detail-language-fixture.html';await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));await page.goto(url);await page.waitForFunction(()=>!!window.locale);
+ const form=page.locator('#materialCalculatorForm'),result=page.locator('#materialCalculatorResult'),mode=page.locator('#materialCalculatorRequestMode');
+ const cases=[
+ ['roofMembrane',{spanWidth:3800,stripLength:6000,rollWidth:1500,rollLength:10000,sideOverlap:150,reserve:0},'Основні смуги:','Main strips:','Основные полосы:'],
+ ['drywallVertical',{wallWidth:3600,wallHeight:2500,sheetWidth:1200,sheetLength:2500,layers:2,rowStagger:600,layerStagger:1200,crossStagger:600,reserve:10},'Перші смуги та стики','First strips and joints','Первые полосы и стыки'],
+ ['hangerAnchors',{width:2400,length:3600,leftOffset:300,rightOffset:300,startOffset:200,endOffset:400,maxRowGap:600,maxHangerGap:900,anchorsPerHanger:2,reserve:11},'Рядів:','Rows:','Рядов:']
+ ];const nums=s=>s.match(/\d+(?:[,.]\d+)?/g);
+ for(const [kind,values,uk,en,ru] of cases){await page.evaluate(()=>window.locale.setLanguage('uk'));await form.locator('[name=kind]').selectOption(kind);for(const [name,value] of Object.entries(values))await form.locator('[name='+name+']').fill(String(value));await form.getByRole('button',{name:'Calculate'}).click();await page.waitForFunction(({uk})=>document.querySelector('#materialCalculatorResult').textContent.includes(uk),{uk});const before=await result.textContent(),ids=await mode.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value)),selected=await mode.inputValue();
+ for(const [lang,caption] of [['en',en],['ru',ru]]){await page.evaluate(lang=>window.locale.setLanguage(lang),lang);assert.ok((await result.textContent()).includes(caption));assert.deepEqual(nums(await result.textContent()),nums(before));assert.deepEqual(await mode.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value)),ids);assert.equal(await mode.inputValue(),selected);for(const [name,value] of Object.entries(values))assert.equal(await form.locator('[name='+name+']').inputValue(),String(value));}
+ await page.evaluate(()=>window.locale.setLanguage('uk'));assert.equal(await result.textContent(),before);}
+ flow.assertClean();}finally{await flow.context.close();await browser.close();}
+});

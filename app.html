@@ -2658,7 +2658,7 @@ panel.addEventListener("toggle",event=>{
  if(!(opened instanceof HTMLDetailsElement)||!opened.open||!opened.classList.contains("sbuild-nav-sub"))return;
  for(const sibling of opened.parentElement.children)if(sibling!==opened&&sibling instanceof HTMLDetailsElement&&sibling.classList.contains("sbuild-nav-sub"))sibling.open=false;
 },true);for(const el of [contacts,questions,contactForm,questionForm])el.addEventListener("toggle",()=>{if(!el.open){for(const child of el.querySelectorAll("details"))child.open=false}});document.addEventListener("visibilitychange",()=>{if(document.hidden){for(const d of panel.querySelectorAll("details"))d.open=false;panel.hidden=true;sbuildSelectedProject=null;sbuildRenderProjectNav()}})}
-function sbuildRenderProjectNav(){const nav=$("sbuildObjectNav"),panel=$("sbuildObjectPanel");if(!nav||!panel)return;nav.replaceChildren();for(const p of projects){const btn=document.createElement("button");btn.type="button";btn.className="sbuild-object-tile"+(sbuildSelectedProject===p.id?" selected":"");const pending=sbuildQuestions.filter(q=>q.project_id===p.id&&q.status!=="answered").length;btn.textContent=(sbuildSelectedProject===p.id?"▾ ":"▸ ")+p.name+(pending?" · "+pending+" активних":"");btn.onclick=async()=>{if(sbuildSelectedProject===p.id){sbuildSelectedProject=null;panel.hidden=true;for(const d of panel.querySelectorAll("details"))d.open=false}else{sbuildSelectedProject=p.id;panel.hidden=false;for(const d of panel.querySelectorAll("details"))d.open=false;for(const id of ["sbuildContactProject","sbuildQuestionProject"])$(id).value=p.id;sbuildUpdateRecipients();sbuildRenderContacts();await sbuildRenderQuestions()}sbuildRenderProjectNav()};nav.append(btn)}panel.hidden=!sbuildSelectedProject}
+function sbuildRenderProjectNav(){const nav=$("sbuildObjectNav"),panel=$("sbuildObjectPanel");if(!nav||!panel)return;nav.replaceChildren();for(const p of projects){const btn=document.createElement("button");btn.type="button";btn.className="sbuild-object-tile"+(sbuildSelectedProject===p.id?" selected":"");const pending=sbuildQuestions.filter(q=>q.project_id===p.id&&q.status!=="answered").length;const name=(sbuildSelectedProject===p.id?"▾ ":"▸ ")+p.name;if(pending)i18n.setText(btn,"compactObjectNav.activeCount",{name,count:pending});else i18n.setPlainText(btn,name);btn.onclick=async()=>{if(sbuildSelectedProject===p.id){sbuildSelectedProject=null;panel.hidden=true;for(const d of panel.querySelectorAll("details"))d.open=false}else{sbuildSelectedProject=p.id;panel.hidden=false;for(const d of panel.querySelectorAll("details"))d.open=false;for(const id of ["sbuildContactProject","sbuildQuestionProject"])$(id).value=p.id;sbuildUpdateRecipients();sbuildRenderContacts();await sbuildRenderQuestions()}sbuildRenderProjectNav()};nav.append(btn)}panel.hidden=!sbuildSelectedProject}
 
 let sbuildSeenReplies=new Set(),sbuildRepliesInitialized=false;
 async function sbuildCheckTelegramReplies(){
@@ -2734,10 +2734,10 @@ async function sbuildLoadComms(){
   sbuildRenderProjectNav();
   $("sbuildBotSetup").classList.toggle("hidden",profile?.role!=="owner");
   $("sbuildContactForm").classList.toggle("hidden",profile?.role!=="owner");
-  sbuildCommsFeedback(contacts.error||questions.error?"Не вдалося оновити контакти або звернення.":"");
+  sbuildCommsFeedback(contacts.error||questions.error?"commsStatus.refreshFailed":"");
   return !contacts.error&&!questions.error;
 }
-function sbuildCommsFeedback(message){
+function sbuildCommsFeedback(messageKey){
   let feedback=$("sbuildCommsFeedback");
   if(!feedback){
     feedback=document.createElement("div");
@@ -2745,13 +2745,13 @@ function sbuildCommsFeedback(message){
     $("sbuildObjectNav").after(feedback);
   }
   feedback.replaceChildren();
-  if(!message)return;
+  if(!messageKey)return;
   const text=document.createElement("p");
   text.setAttribute("role","status");
-  text.textContent=message;
+  i18n.setText(text,messageKey);
   const retry=document.createElement("button");
   retry.type="button";
-  retry.textContent="Оновити контакти та звернення";
+  i18n.setText(retry,"commsStatus.refreshRetry");
   retry.onclick=async()=>{
     retry.disabled=true;
     await sbuildLoadComms();
@@ -3587,7 +3587,7 @@ e("matMoveForm").onsubmit=async ev=>{
  }catch(error){if(current())writeMaterialStatus(error.message)}
  finally{if(current())button.disabled=false}
 };
-e("matBudgetForm").onsubmit=async ev=>{ev.preventDefault();if(profile?.role!=="owner")return;const value=Number(new FormData(ev.currentTarget).get("budget"));const {error}=await sb.from("sbuild_material_budgets").upsert({project_id:e("matProject").value,budget_amount:value,updated_by:user.id},{onConflict:"project_id"});writeMaterialStatus(error?.message||"Ліміт збережено");if(!error)load()};
+e("matBudgetForm").onsubmit=async ev=>{ev.preventDefault();if(profile?.role!=="owner")return;const value=Number(new FormData(ev.currentTarget).get("budget"));const {error}=await sb.from("sbuild_material_budgets").upsert({project_id:e("matProject").value,budget_amount:value,updated_by:user.id},{onConflict:"project_id"});if(error?.message)writeMaterialStatus(error.message);else translateMaterialStatus("budgetSaved");if(!error)load()};
 e("matExpenseForm").onsubmit=async ev=>{
  ev.preventDefault();
  const form=ev.currentTarget, data=new FormData(form), actor=user?.id, project=e("matProject").value;
@@ -3598,7 +3598,7 @@ e("matExpenseForm").onsubmit=async ev=>{
  if(!actor||!project||!current()||button.disabled)return;
  const file=data.get("receiptFile"), type=data.get("document_type");
  const submitted=JSON.stringify([...data]),selectedFile=form.elements.receiptFile.files[0];
- if(!file?.size&&type!=="receipt"){writeMaterialStatus("Додайте файл рахунка або накладної.");return}
+ if(!file?.size&&type!=="receipt"){translateMaterialStatus("expenseDocumentRequired");return}
  button.disabled=true;
  try{
   const path=file?.size?await uploadReceipt(file,project):data.get("receipt")||null;
@@ -3613,10 +3613,10 @@ e("matExpenseForm").onsubmit=async ev=>{
   try{result=await request}catch{if(current())unconfirmed();return}
   if(!current())return;
   if(result.status===0){unconfirmed();return}
-  if(result.error){writeMaterialStatus(result.error.message||"Не вдалося підтвердити витрату.");return}
+  if(result.error){if(result.error.message)writeMaterialStatus(result.error.message);else translateMaterialStatus("expenseSaveUnconfirmed");return}
   const sameDraft=JSON.stringify([...new FormData(form)])===submitted&&form.elements.receiptFile.files[0]===selectedFile;
   if(sameDraft)form.reset();
-  if(sameDraft)writeMaterialStatus("Витрату збережено");
+  if(sameDraft)translateMaterialStatus("expenseSaved");
   else translateMaterialStatus("expenseSavedDraftKept");
   await load();
  }catch(error){if(current())writeMaterialStatus(error.message)}

@@ -89,40 +89,36 @@ export function mountMaterialCalculator() {
         return;
       }
       const { quantity, unit, packageCount, packageUnit, cutPlan, coveragePerBag, items, layout, hangerGrid } = calculation;
-      const packages = packageCount == null ? '' : '. До закупівлі: ' + format.format(packageCount) + ' ' + packageUnit;
-      const coverage = coveragePerBag === undefined ? ''
-        : '. Покриття одним мішком без запасу: ' + format.format(coveragePerBag) + ' м²';
-      result.textContent = items
-        ? items.map(item => item.material + ' · ' + format.format(item.quantity) + ' ' + item.unit).join(' / ')
-        : 'Потрібно: ' + format.format(quantity) + ' ' + unit + packages + coverage;
-      if (!items && !cutPlan && !layout && !hangerGrid) {
-        ui.text(result, 'required', translate => ({
-          quantity: format.format(quantity), unit,
-          message: (packageCount == null ? '' : translate('materialCalc.packages', {
-            quantity: format.format(packageCount), unit: packageUnit
-          })) + (coveragePerBag === undefined ? '' : translate('materialCalc.coverage', {
-            quantity: format.format(coveragePerBag)
-          }))
-        }));
-      }
-      if (cutPlan) {
-        result.textContent += '. Основні смуги: ' + format.format(cutPlan.strips) +
-          '. Смуги із запасом: ' + format.format(cutPlan.stripsWithReserve) +
-          '. Цілі смуги з рулону: ' + format.format(cutPlan.cutsPerRoll) + '.';
-      }
-      if (layout) {
-        result.append('. Без запасу: ' + format.format(layout.sheets) + ' шт.');
-        const preview = layout.layers.slice(0, 2).map((strips, index) => 'Шар ' + (index + 1) + ': ' +
-          strips.slice(0, 3).map(strip => 'смуга +' + format.format(strip.start) + ' мм, стики ' +
-            (strip.joints.slice(0, 4).map(joint => format.format(joint) + ' мм').join(', ') || 'відсутні')).join(' / '));
-        result.append(' Перші смуги та стики від краю: ' + preview.join(' · '));
-      }
-      if (hangerGrid) {
-        const { rows, perRow } = hangerGrid;
-        result.append(' Рядів: ' + format.format(rows.positions) + '. Підвісів у ряду: ' +
-          format.format(perRow.positions) + '. Розрахункові кроки між точками (мм): ' +
-          format.format(rows.gap) + ' поперек, ' + format.format(perRow.gap) + ' уздовж.');
-      }
+      const details = translate => {
+        let tail = '';
+        if (cutPlan) tail += translate('materialCalc.cutPlan', {
+          quantity: format.format(cutPlan.strips), count: format.format(cutPlan.stripsWithReserve), total: format.format(cutPlan.cutsPerRoll)
+        });
+        if (layout) {
+          tail += translate('materialCalc.layoutBase', {quantity: format.format(layout.sheets)});
+          const preview = layout.layers.slice(0, 2).map((strips, index) => translate('materialCalc.layoutLayer', {
+            count: index + 1,
+            message: strips.slice(0, 3).map(strip => translate('materialCalc.layoutStrip', {
+              quantity: format.format(strip.start),
+              message: strip.joints.slice(0, 4).map(joint => format.format(joint) + ' мм').join(', ') || translate('materialCalc.layoutNoJoints')
+            })).join(' / ')
+          }));
+          tail += translate('materialCalc.layoutPreview', {message: preview.join(' · ')});
+        }
+        if (hangerGrid) {
+          const {rows, perRow} = hangerGrid;
+          tail += translate('materialCalc.hangerGrid', {count: format.format(rows.positions), quantity: format.format(perRow.positions), start: format.format(rows.gap), end: format.format(perRow.gap)});
+        }
+        return tail;
+      };
+      if (items) {
+        const rawItems = items.map(item => item.material + ' · ' + format.format(item.quantity) + ' ' + item.unit).join(' / ');
+        if (cutPlan || layout || hangerGrid) ui.text(result, 'itemsResult', translate => ({message: rawItems + details(translate)}));
+        else ui.plain(result, rawItems);
+      } else ui.text(result, 'required', translate => ({
+        quantity: format.format(quantity), unit,
+        message: (packageCount == null ? '' : translate('materialCalc.packages', {quantity: format.format(packageCount), unit: packageUnit})) + (coveragePerBag === undefined ? '' : translate('materialCalc.coverage', {quantity: format.format(coveragePerBag)})) + details(translate)
+      }));
       draftOptions = materialRequestOptions(kind.value, calculation);
       for (const option of draftOptions) {
         if (items) mode.add(new Option(option.material + ' · ' + draftQuantity(option), option.id));
