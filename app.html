@@ -1604,11 +1604,11 @@ import {getSelectedPdf,setStoredPdf,mountPlanClassification,mountProjectEstimate
 import {mountMemberTelegramLink} from "./modules/member-telegram-link.js";
 import {mountOwnerDailySummary} from "./modules/owner-daily-summary.js";
 const sbuildStorageOrigin="https://nwwrxisppqarulclufaf.supabase.co";
+const i18n=mountAppLanguage();
 renderMaterialReference(document.getElementById("materialReference"));
 mountLayerReview(document.querySelector("#materialReference > div"));
 mountMaterialLearning(document.getElementById("materialLearning"));
 const sb=createClient(sbuildStorageOrigin,"sb_publishable_80fQO1XELeLhANWkblFxtg_cGJ7N0-7");
-const i18n=mountAppLanguage();
 const ownerDailySummary=mountOwnerDailySummary(sb);
 const updatePlanClassification=mountPlanClassification(body=>sb.functions.invoke("sbuild-plan-analysis",{body}));
 const $=id=>document.getElementById(id),status=s=>i18n.setPlainText($("status"),/^(Підключено до Supabase|Увійдіть для роботи)$/.test(s)?"":s);
