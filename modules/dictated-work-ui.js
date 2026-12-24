@@ -71,7 +71,7 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
     const previous = audio;
     audio = null;
     start.disabled = false;
-    parse.disabled = Boolean(application);
+    parse.disabled = confirm.disabled = Boolean(application);
     stop.hidden = true;
     stop.disabled = false;
     try { previous?.recognizer?.abort(); } catch {}
@@ -188,10 +188,10 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
     }
   };
 
-  confirm.onchange = () => { apply.disabled = !confirm.checked || Boolean(application); };
+  confirm.onchange = () => { apply.disabled = !confirm.checked || Boolean(audio || application); };
   apply.onclick = async () => {
     const expected = context;
-    if (!current(expected) || !confirm.checked || application) return;
+    if (!current(expected) || !confirm.checked || audio || application) return;
     const scope = getScope();
     const allowedZones = new Set(zones(scope).map(zone => zone.id));
     const zoneId = rows[0]?.zone.value;
@@ -237,9 +237,10 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
     if (audio !== ticket) return;
     audio = null;
     start.disabled = false;
-    parse.disabled = Boolean(application);
+    parse.disabled = confirm.disabled = Boolean(application);
     stop.hidden = true;
     stop.disabled = false;
+    invalidateConfirmation();
     if (current(ticket.scope) && message) text(status,message);
   }
 
@@ -254,7 +255,7 @@ export function mountDictatedWorkPreview({ panel, getScope, onApply, maxLines = 
     const ticket = { scope: context, recognizer: null };
     audio = ticket;
     start.disabled = true;
-    parse.disabled = true;
+    parse.disabled = confirm.disabled = apply.disabled = true;
     text(stop,'cancelProbe');
     stop.hidden = false;
     text(status,'checking');

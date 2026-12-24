@@ -28,8 +28,12 @@ export function readDrawingScheduleHeader(columns) {
   const label = find(labelTitle);
   const measure = find(measureTitle);
   const countTitle = /^(?:кількість|кільк[.]?|к-сть[.]?|к-ть[.]?|count|qty[.]?|quantity)(?:\s*(?:,\s*(?:шт\.?|pcs\.?)|\((?:шт\.?|pcs\.?)\)))?$/u;
-  const countColumns = normalized.filter(cell => countTitle.test(cell));
-  if (label < 0 || measure < 0 || countColumns.length > 1) return { ambiguous: true };
+  // An explicitly qualified count is not an absent count column. Reject
+  // unsupported units rather than silently applying the default multiplier of one.
+  const countLikeTitle = /^(?:кількість|кільк[.]?|к-сть[.]?|к-ть[.]?|count|qty[.]?|quantity)(?=$|[\s,\(])/u;
+  const countColumns = normalized.filter(cell => countLikeTitle.test(cell));
+  if (label < 0 || measure < 0 || countColumns.length > 1 ||
+      countColumns.some(cell => !countTitle.test(cell))) return { ambiguous: true };
   const count = find(countTitle);
   const sizes = dimensions.map(pattern => {
     const column = find(pattern);

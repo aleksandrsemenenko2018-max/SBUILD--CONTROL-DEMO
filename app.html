@@ -3267,11 +3267,16 @@ const projectGuidance=mountProjectKnowledgeGuidance(sb,knowledgeGuidancePanel,()
 const helperPanel=document.createElement("details");
 helperPanel.id="localConstructionHelper";
 helperPanel.hidden=true;
-helperPanel.innerHTML='<summary>Технічний помічник · локальний довідник</summary><form><label>Запитання про відомий матеріал<input name="question" maxlength="300" autocomplete="off" required></label><button type="submit">Знайти в довіднику</button></form><p data-helper-answer role="status"></p><details data-helper-owner-log hidden><summary>Заблоковані фінансові запитання</summary><p role="status"></p><ol></ol></details>';
+helperPanel.innerHTML='<summary>Технічний помічник · локальний довідник</summary><p data-helper-role-cue hidden></p><form><label>Запитання про відомий матеріал<input name="question" maxlength="300" autocomplete="off" required></label><button type="submit">Знайти в довіднику</button></form><p data-helper-answer role="status"></p><details data-helper-owner-log hidden><summary>Заблоковані фінансові запитання</summary><p role="status"></p><ol></ol></details>';
 knowledgeGuidancePanel.after(helperPanel);
 const constructionHelper=mountLocalConstructionHelper(sb,helperPanel,()=>{
  return user?.id&&profile?.active&&profile.role!=="client"&&displayedProject&&projects.some(project=>project.id===displayedProject)
-   ?{actor:user.id,project:displayedProject,owner:profile.role==="owner"}:null;
+   ?{actor:user.id,project:displayedProject,owner:profile.role==="owner",role:profile.role}:null;
+},cue=>{
+ const hint=helperPanel.querySelector("[data-helper-role-cue]");
+ hint.hidden=!cue;
+ if(cue)i18n.setText(hint,"constructionHelper.cue."+cue);
+ else i18n.setPlainText(hint,"");
 });
 const inventoryHistory=mountInventoryMovementHistory(sb,inventoryHistoryPanel,()=>{
  return user?.id&&profile?.active&&displayedProject&&projects.some(project=>project.id===displayedProject)

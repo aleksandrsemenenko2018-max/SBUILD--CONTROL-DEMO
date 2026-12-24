@@ -1,5 +1,7 @@
 import { checkMaterialPair, materialReference } from './material-reference.js';
 import { httpsUrl } from './upload-safety.js';
+import { manufacturerDocumentationForQuery } from './manufacturer-documentation-directory.js';
+import { localizedUi } from './app-language.js';
 
 const finance = /(?:^|[^\p{L}\p{N}])(?:ціна|ціни|ціну|цен\p{L}*|вартіст\p{L}*|стоимост\p{L}*|зарплат\p{L}*|заробітк\p{L}*|оплат\p{L}*|виплат\p{L}*|выплат\p{L}*|борг\p{L}*|долг\p{L}*|прибут\p{L}*|прибыл\p{L}*|марж\p{L}*|бюджет\p{L}*|кошторис\p{L}*|смет(?:а|ы|е|у|ой|ный|ная|ные|ных)|розцін\p{L}*|расцен\p{L}*|скільки\s+коштує|сколько\s+стоит|аванс\p{L}*|ставк\p{L}*|рахунк\p{L}*|грош\p{L}*|грн|uah|usd|eur|pln|price\p{L}*|cost\p{L}*|profit\p{L}*|salary|wages?|payment\p{L}*|payout\p{L}*|payroll|down\s+payment|budget\p{L}*|invoice\p{L}*|estimate\s+total)(?=[^\p{L}\p{N}]|$)|[€$₴]/iu;
 const compatibility = /сумісн|совместим|compatib/iu;
@@ -47,17 +49,30 @@ export function localConstructionAnswer(query) {
       const suffix = ' ' + alias + ' ';
       return key.endsWith(suffix) && sourceQuestion.test(key.slice(0, -suffix.length).trim());
     }));
-    if (exact.length !== 1) return { kind: 'unknown' };
+    if (exact.length !== 1) {
+      if (products.length === 0) {
+        const request = words(text).match(/^(?:технічний лист|технический лист|technical data sheet|technical sheet)(?: для| for)?\s+(\S+)\s+(\S(?:.*\S)?)$/u);
+        if (request) {
+          const first = manufacturerDocumentationForQuery(request[1]);
+          const portal = manufacturerDocumentationForQuery(text);
+          if (first && portal && first.url === portal.url && !manufacturerDocumentationForQuery(request[2])) {
+            return { kind: 'portal', text: 'Точний продукт не підтверджено в локальному довіднику. Офіційний каталог виробника; це не перевірений технічний лист.', href: portal.url };
+          }
+        }
+      }
+      return { kind: 'unknown' };
+    }
     const [{ product }] = exact;
     return { kind: 'source', text: product.name + ' · ' + product.note, href: product.technicalSheet ?? product.source };
   }
   return { kind: 'unknown' };
 }
 
-export function mountLocalConstructionHelper(db, panel, getScope) {
+export function mountLocalConstructionHelper(db, panel, getScope, setRoleCue = () => {}) {
   const form = panel.querySelector('form');
   const question = form.elements.question;
   const answer = panel.querySelector('[data-helper-answer]');
+  const ui = localizedUi(answer.ownerDocument, 'constructionHelper');
   const ownerLog = panel.querySelector('[data-helper-owner-log]');
   const recent = ownerLog.querySelector('ol');
   const logStatus = ownerLog.querySelector('[role=status]');
@@ -70,6 +85,7 @@ export function mountLocalConstructionHelper(db, panel, getScope) {
     auditRequest++;
     scope = undefined;
     panel.hidden = true;
+    setRoleCue(null);
     panel.open = false;
     ownerLog.open = false;
     question.value = '';
@@ -84,6 +100,10 @@ export function mountLocalConstructionHelper(db, panel, getScope) {
     scope = next;
     panel.hidden = !scope;
     ownerLog.hidden = !scope?.owner;
+    const role = scope?.role;
+    setRoleCue(role === 'worker' ? 'worker' :
+      ['foreman', 'brigadier'].includes(role) ? 'foreman' :
+      ['owner', 'technical_director', 'commercial_director'].includes(role) ? 'director' : null);
   }
 
   function current(ticket) {
@@ -145,12 +165,17 @@ export function mountLocalConstructionHelper(db, panel, getScope) {
       answer.textContent = 'У довіднику немає перевіреної відповіді для цього запиту.';
       return;
     }
-    answer.textContent = result.text;
+    if (result.kind === 'portal') {
+      const notice = answer.ownerDocument.createElement('span');
+      ui.text(notice, 'portalNotice');
+      answer.append(notice);
+    } else answer.textContent = result.text;
     const href = httpsUrl(result.href);
     if (href) {
       const link = answer.ownerDocument.createElement('a');
       link.href = href;
-      link.textContent = 'Джерело';
+      if (result.kind === 'portal') ui.text(link, 'portalLink');
+      else link.textContent = 'Джерело';
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       answer.append(' ', link);

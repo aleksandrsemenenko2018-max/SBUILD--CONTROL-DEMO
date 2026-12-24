@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {mountLocalConstructionHelper} from '../modules/local-construction-helper.js';
+import {mountAppLanguage} from '../modules/app-language.js';
+test('local construction reference shows role-appropriate cues without changing access or question',async()=>{
+ const app=await readFile(new URL('../app.html',import.meta.url),'utf8');
+ assert.match(app,/<p data-helper-role-cue hidden><\/p>/);
+ const start=app.indexOf('const constructionHelper=mountLocalConstructionHelper(sb,helperPanel,()=>{');
+ const end=app.indexOf('\nconst inventoryHistory=',start);assert.ok(start>=0&&end>start);
+ const hint={hidden:true,textContent:'',attributes:{},childElementCount:0,setAttribute(k,v){this.attributes[k]=v},getAttribute(k){return this.attributes[k]},removeAttribute(k){delete this.attributes[k]}};
+ const doc={documentElement:{},querySelectorAll(s){return s==='[data-i18n]'&&hint.attributes['data-i18n']?[hint]:[]},addEventListener(){},removeEventListener(){}};
+ const i18n=mountAppLanguage({document:doc,storage:null});
+ const question={value:'',addEventListener(){}},answer={replaceChildren(){}},recent={replaceChildren(){}},status={textContent:''},ownerLog={querySelector:s=>s==='ol'?recent:status};
+ const helperPanel={querySelector:s=>({form:{elements:{question}},'[data-helper-answer]':answer,'[data-helper-owner-log]':ownerLog,'[data-helper-role-cue]':hint})[s]};
+ const db={rpc(){throw Error('unexpected RPC')}},profile={active:true,role:'worker'},user={id:'synthetic'},displayedProject='p',projects=[{id:'p'}];
+ const helper=Function('mountLocalConstructionHelper','sb','helperPanel','i18n','profile','user','displayedProject','projects',app.slice(start,end)+'\nreturn constructionHelper;')(mountLocalConstructionHelper,db,helperPanel,i18n,profile,user,displayedProject,projects);
+ helper.sync();assert.equal(hint.hidden,false);assert.match(hint.textContent,/^Перед роботою/);assert.equal(ownerLog.hidden,true);
+ question.value='CT17';i18n.setLanguage('en');assert.match(hint.textContent,/^Before work/);assert.equal(question.value,'CT17');
+ profile.role='foreman';helper.sync();assert.match(hint.textContent,/^Compare/);assert.equal(ownerLog.hidden,true);i18n.setLanguage('ru');assert.match(hint.textContent,/^Сопоставьте/);
+ profile.role='owner';helper.sync();assert.match(hint.textContent,/^Проверьте/);assert.equal(ownerLog.hidden,false);
+ profile.role='accountant';helper.sync();assert.equal(hint.hidden,true);assert.equal(hint.textContent,'');assert.equal(ownerLog.hidden,true);i18n.setLanguage('uk');assert.equal(hint.textContent,'');
+ profile.role='client';helper.sync();assert.equal(helperPanel.hidden,true);assert.equal(hint.hidden,true);assert.equal(ownerLog.hidden,true);
+});

@@ -100,3 +100,14 @@ test('exact source query resolves a longer SKU without substituting the shorter 
   assert.equal(localConstructionAnswer('Технічний лист для Knauf Rotband Finish Pro').kind, 'unknown');
   assert.equal(localConstructionAnswer('Ціна Knauf Rotband Finish').kind, 'blocked');
 });
+
+test('an explicit unknown SKU documentation request can point to an official catalog, never a confirmed sheet', () => {
+  const portalNote = 'Точний продукт не підтверджено в локальному довіднику. Офіційний каталог виробника; це не перевірений технічний лист.';
+  for (const [query, url] of [
+    ['Технічний лист для Ceresit QA Mix 99','https://www.ceresit.ua/documents.html'],
+    ['Technical data sheet for Mapei QA Mix 99','https://www.mapei.com/ua/uk/materialy-i-tekhnichni-rishennia/spysok-materialiv'],
+    ['Технический лист для Капарол QA Mix 99','https://www.caparol.ua/produkti'],
+  ]) assert.deepEqual(localConstructionAnswer(query), {kind:'portal',text:portalNote,href:url});
+  for (const query of ['Технічний лист для Ceresit','Технічний лист для Ceresit Sika QA Mix 99','Технічний лист для Ceresit QA Mix 99 @external','Технічний лист для Ceresit Ceresit QA Mix 99','Як застосувати Ceresit QA Mix 99?','Чи сумісні Ceresit QA Mix 99 та Sika QA 10'])
+    assert.deepEqual(localConstructionAnswer(query), {kind:'unknown'});
+});
