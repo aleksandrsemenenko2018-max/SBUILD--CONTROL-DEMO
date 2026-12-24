@@ -16,7 +16,10 @@ export function mountReportCreationPermission(db, panel, getScope, behavior = {}
   function updateAction() {
     const row = candidates.get(person.value);
     submit.disabled = !row;
-    ui.text(submit, row?.blocked ? 'unblockReports' : 'blockReports');
+    const capability = behavior.args?.p_capability;
+    ui.text(submit, capability === 'material_request' ? (row?.blocked ? 'unblockMaterials' : 'blockMaterials') :
+      capability === 'project_issue' ? (row?.blocked ? 'unblockIssues' : 'blockIssues') :
+      (row?.blocked ? 'unblockReports' : 'blockReports'));
   }
 
   async function reload(selectedProject, selectedEmployee, message = '') {

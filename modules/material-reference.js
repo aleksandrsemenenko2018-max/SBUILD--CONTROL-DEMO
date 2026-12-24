@@ -414,24 +414,24 @@ export function renderMaterialReference(root) {
     if (product.id === 'cr66') {
       const details = add(section, 'details', '');
       details.setAttribute('data-reference-cr66-sequence', '');
-      add(details, 'summary', 'Перевірка шарів CR 66');
+      ui.text(add(details, 'summary', ''), 'cr66.heading');
       const form = add(details, 'fieldset', '');
-      add(form, 'legend', 'Умови нанесення за технічним листом');
-      const checkbox = text => {
+      ui.text(add(form, 'legend', ''), 'cr66.conditions');
+      const checkbox = key => {
         const label = add(form, 'label', '');
         const input = add(label, 'input', '');
         input.type = 'checkbox';
-        label.append(text);
+        ui.text(add(label, 'span', ''), key);
         return input;
       };
-      const prepared = checkbox('Підготовлена мінеральна основа була вологою, але не мокрою');
-      const component = checkbox('Суміш приготовано з компонентом B за технічним листом');
-      const multilayer = checkbox('За проєктом і технічним листом потрібні кілька шарів CR 66');
-      for (const [value, text] of [
-        ['unknown', 'Стан попереднього шару не перевірено'],
-        ['not-started', 'Перший шар ще не розпочато'],
-        ['wet', 'Попередній шар ще свіжий'],
-        ['dried', 'Попередній шар висох'],
+      const prepared = checkbox('cr66.prepared');
+      const component = checkbox('cr66.component');
+      const multilayer = checkbox('cr66.multilayer');
+      for (const [value, key] of [
+        ['unknown', 'cr66.previousUnknown'],
+        ['not-started', 'cr66.notStarted'],
+        ['wet', 'cr66.wet'],
+        ['dried', 'cr66.dried'],
       ]) {
         const label = add(form, 'label', '');
         const input = add(label, 'input', '');
@@ -439,7 +439,7 @@ export function renderMaterialReference(root) {
         input.name = 'reference-cr66-layer';
         input.value = value;
         input.checked = value === 'unknown';
-        label.append(text);
+        ui.text(add(label, 'span', ''), key);
       }
       const advice = add(details, 'p', '');
       advice.setAttribute('role', 'status');
@@ -450,7 +450,7 @@ export function renderMaterialReference(root) {
         });
       };
       form.addEventListener('input', update);
-      link(details, 'Український технічний лист CR 66', product.technicalSheet);
+      ui.text(link(details, '', product.technicalSheet), 'cr66.sheet');
       update();
     }
     if (product.id === 'cn69') {

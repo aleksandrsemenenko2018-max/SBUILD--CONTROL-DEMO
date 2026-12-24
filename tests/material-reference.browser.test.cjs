@@ -220,3 +220,17 @@ test('barcode status locale changes preserve exact package identity and clear st
  await code.fill('');await locale('uk');assert.equal(await status.textContent(),'');assert.ok(!flow.seen.some(request=>request.pathname.startsWith('/functions/')));flow.assertClean();
  }finally{await flow.context.close();await browser.close();}
 });
+
+test('CR 66 control labels change language without changing confirmed inputs or raw technical result',async()=>{
+ const app=require('node:fs').readFileSync(require('node:path').join(__dirname,'../app.html'),'utf8');
+ const start=app.indexOf('<details id="materialReference"'),end=app.indexOf('<details id="sbuildBrigadePay"',start);assert.ok(start>=0&&end>start);
+ const fixture='<!doctype html><meta charset="utf-8">'+app.slice(start,end)+'<script type="module">import {mountAppLanguage} from "/modules/app-language.js";import {renderMaterialReference} from "/modules/material-reference.js";const locale=mountAppLanguage();renderMaterialReference(document.querySelector("#materialReference"));window.locale=locale;</script>';
+ const browser=await launchBrowser(),flow=await openPage(browser,()=>undefined);
+ try{const {page}=flow,url=siteOrigin+'/cr66-language-fixture.html';await page.route(url,route=>route.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));await page.goto(url);await page.waitForFunction(()=>!!window.locale);
+ const catalog=page.locator('#materialReference');await catalog.locator(':scope > summary').click();await catalog.locator('[data-reference-search]').fill('CR-66');const details=catalog.locator('[data-reference-cr66-sequence]');await details.locator(':scope > summary').click();
+ const checks=details.locator('input[type=checkbox]');for(let i=0;i<3;i++)await checks.nth(i).check();await details.locator('input[value=wet]').check();const advice=await details.getByRole('status').textContent();assert.ok(advice);const href=await details.locator('a').getAttribute('href');
+ await page.evaluate(()=>window.locale.setLanguage('en'));assert.equal(await details.locator('summary').textContent(),'CR 66 coat check');assert.equal(await details.getByRole('radio',{name:'Previous coat is still fresh'}).isChecked(),true);assert.equal(await details.getByRole('link',{name:'Ukrainian CR 66 technical data sheet'}).getAttribute('href'),href);
+ await page.evaluate(()=>window.locale.setLanguage('ru'));assert.equal(await details.locator('summary').textContent(),'Проверка слоёв CR 66');assert.equal(await details.getByRole('radio',{name:'Предыдущий слой ещё свежий'}).isChecked(),true);for(let i=0;i<3;i++)assert.equal(await checks.nth(i).isChecked(),true);
+ assert.deepEqual(await details.locator('input[type=radio]').evaluateAll(nodes=>nodes.map(n=>n.value)),['unknown','not-started','wet','dried']);assert.equal(await details.getByRole('status').textContent(),advice);assert.equal(await details.locator('a').getAttribute('href'),href);flow.assertClean();
+ }finally{await flow.context.close();await browser.close();}
+});

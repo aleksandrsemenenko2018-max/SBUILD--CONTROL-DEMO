@@ -36,7 +36,7 @@ test('material finance messages switch language, preserve values and clear stale
  render(known,'P','owner');status({data:{budget_amount:'12.00'}},known);
  i18n.setLanguage('ru');
  assert.equal(map.matExpenses.textContent,'Итого: 12.50 грн2026-12-01 · raw test · 12.50 грн');
- assert.equal(map.matBudgetStatus.textContent,materialBudgetStatus('12.50','12.00').text);
+ assert.equal(map.matBudgetStatus.textContent,'Лимит: 12.00 грн · Факт: 12.50 грн · Перерасход 0.50 грн');
  assert.equal(map.matBudgetStatus.style.color,'#ff9d8c');
  allowed=false;render(failed,'P','owner');assert.equal(map.matExpenses.textContent,'Итого: 12.50 грн2026-12-01 · raw test · 12.50 грн');
 });
