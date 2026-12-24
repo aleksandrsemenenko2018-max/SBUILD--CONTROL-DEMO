@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { translateAppText } from '../modules/app-language.js';
 
 async function verifyCopyFollowsActiveInvite(app,assert){
   const start=app.indexOf('$("copyInvite").onclick=');
@@ -9,16 +10,17 @@ async function verifyCopyFollowsActiveInvite(app,assert){
   let resolve,writeCount=0;
   const pending=new Promise(done=>{resolve=done;});
   const notices=[], copied=[];
-  const nodes={copyInvite:{},inviteLink:{value:'confirmed-fixture-A'}};
+  const nodes={copyInvite:{},inviteLink:{value:'confirmed-fixture-A'},status:{}};
+  const i18n={setText(node,key,params){node.textContent=translateAppText('uk',key,params);notices.push(node.textContent);}};
   const navigator={clipboard:{writeText(value){
     copied.push(value);
     return ++writeCount===1?pending:Promise.resolve();
   }}};
-  const change=new Function('$','navigator','status',`
+  const change=new Function('$','navigator','status','i18n',`
     let inviteCreateSequence=0;
     ${app.slice(start,end)}
     return value=>{inviteCreateSequence++;$('inviteLink').value=value;};
-  `)(id=>nodes[id],navigator,message=>notices.push(message));
+  `)(id=>nodes[id],navigator,message=>notices.push(message),i18n);
   const first=nodes.copyInvite.onclick();
   change('confirmed-fixture-B');
   resolve();

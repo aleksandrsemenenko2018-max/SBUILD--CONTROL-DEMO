@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { translateAppText } from '../modules/app-language.js';
+
+function inviteLanguage(nodes, notice=()=>{}, error=message=>assert.fail(String(message))) {
+  nodes.status={};
+  const translate=(key,params)=>translateAppText('uk',key,params);
+  return {translate,setPlainText(node,text){node.textContent=text;},setText(node,key,params){
+    node.textContent=translate(key,typeof params==='function'?params(translate):params);
+    if(node===nodes.status)(key==='status.error'?error:notice)(node.textContent);
+  }};
+}
 
 async function verifyInviteFlow(app, assert) {
   const marker = '$("inviteForm").onsubmit=';
@@ -26,9 +36,9 @@ async function verifyInviteFlow(app, assert) {
   const location = { origin: 'https://example.invalid', pathname: '/app.html' };
   const inputs = { preventDefault() {}, target: { role: 'worker' } };
   const FormData = class { constructor(target) { this.target = target; } get(key) { return this.target[key]; } };
-  new Function('$', 'sb', 'status', 'err', 'location', 'FormData', 'navigator', 'window', handlers)(
+  new Function('$', 'sb', 'status', 'err', 'location', 'FormData', 'navigator', 'window', 'i18n', handlers)(
     id => nodes[id], sb, x => notices.push(x), x => errors.push(x), location, FormData,
-    { clipboard: { writeText: x => clipboard.push(x) } }, { open: (...args) => opened.push(args) },
+    { clipboard: { writeText: x => clipboard.push(x) } }, { open: (...args) => opened.push(args) }, inviteLanguage(nodes,x=>notices.push(x),x=>errors.push(x)),
   );
   await nodes.inviteForm.onsubmit(inputs);
   assert.equal(nodes.inviteLink.value, 'https://example.invalid/app.html#invite=mock-only');
@@ -77,10 +87,10 @@ async function verifyRoleChangeInvalidatesInvite(app, assert) {
   } } };
   const fields = { role: 'worker' };
   const FormData = class { constructor(target) { this.target = target; } get(key) { return this.target[key]; } };
-  new Function('$','sb','status','err','location','FormData','navigator','window',handlers)(
+  new Function('$','sb','status','err','location','FormData','navigator','window','i18n',handlers)(
     id => nodes[id], sb, x => notices.push(x), x => assert.fail(String(x)),
     { origin: 'https://example.invalid', pathname: '/app.html' }, FormData,
-    {}, { open: (...args) => opened.push(args) },
+    {}, { open: (...args) => opened.push(args) }, inviteLanguage(nodes,x=>notices.push(x)),
   );
   const submit = () => nodes.inviteForm.onsubmit({ preventDefault() {}, target: fields });
   const first = submit();
@@ -154,14 +164,14 @@ async function verifyInviteScopeOnProjectRefresh(app, assert) {
     requests.push(args.body);
     return {data:{code:'SYNTHETIC',token:'mock-project-a'}};
   }}};
-  const harness = new Function('$','sb','status','err','location','FormData','Option','Event',`
+  const harness = new Function('$','sb','status','err','location','FormData','Option','Event','i18n',`
     ${invite}
     return {refresh:projects=>{${scopeRefresh}}};
   `)(
     id=>nodes[id],sb,()=>{},e=>assert.fail(String(e)),
     {origin:'https://example.invalid',pathname:'/app.html'},
     class {get(key){return key==='role'?'worker':null;}},
-    class {dataset={};},class {constructor(type, options){this.type=type;this.bubbles=options?.bubbles;}},
+    class {dataset={};},class {constructor(type, options){this.type=type;this.bubbles=options?.bubbles;}},inviteLanguage(nodes),
   );
   await inviteForm.onsubmit({preventDefault(){},target:inviteForm});
   assert.equal(nodes.inviteLink.value,'https://example.invalid/app.html#invite=mock-project-a');

@@ -1956,7 +1956,7 @@ async function transitionReportApproval(button, report, actor, next, approvedBy,
   }catch(error){if(current())i18n.setText($("status"),"reportReview.failure")}
   finally{if(current()){button.disabled=false;button.removeAttribute("aria-disabled")}}
 }
-async function loadReports(beforeRedraw){const actor=user?.id;reportDelegation.sync();const reportColumns="id,project_id,zone_id,worker_id,description,quantity,unit,status,work_date,worker_rate";const fetchReports=columns=>sb.from("sbuild_work_reports").select(columns).order("created_at",{ascending:false}).limit(50);let {data,error}=await fetchReports(reportColumns+",approval_route,return_reason");if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns+",approval_route"));if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns));if(!actor||actor!==user?.id)return;if(error){err(error);return false}const ownerAccess=()=>actor===user?.id&&hasPrivateExpenseAccess();let clientRates=new Map();if(ownerAccess()&&data?.length){try{const rows=await readOwnerWorkReportRates(sb,ownerAccess,{reportIds:data.map(report=>report.id),finalOnly:false});clientRates=new Map(rows.map(row=>[row.id,row.client_rate]))}catch(error){console.warn("Owner report rates",error)}if(actor!==user?.id)return}window.sbuildReportCount=(data||[]).length;window.sbuildPendingCount=(data||[]).filter(r=>r.status==="submitted"||r.status==="foreman_approved").length;updateDashboard();if(typeof beforeRedraw==="function")beforeRedraw();$("reportList").replaceChildren(...(data||[]).map((r,order)=>{const d=document.createElement("div");d.className="item";d.dataset.reportOrder=String(order);d.dataset.reportState=r.status||"";d.dataset.reportDate=r.work_date||"";d.dataset.reportSearch=normalizedSearchText((r.description||"")+" "+(r.work_date||""));const t=document.createElement("span");t.textContent=r.work_date+" · "+r.description+" · "+r.quantity+" "+r.unit+(r.worker_rate!=null?" · Робітнику "+reportRateAmount(r.quantity,r.worker_rate):"")+(ownerAccess()&&clientRates.get(r.id)!=null?" · Замовнику "+reportRateAmount(r.quantity,clientRates.get(r.id)):"")+" · ";const lifecycle=document.createElement("span");if(["submitted","foreman_approved","owner_approved","returned"].includes(r.status))i18n.setText(lifecycle,"workerReports.status."+r.status);else lifecycle.textContent=r.status??"";t.append(lifecycle);d.append(t);const owner=profile?.role==="owner",manager=["owner","foreman","technical_director"].includes(profile?.role);appendWorkReportReturnControls(d,r,manager);
+async function loadReports(beforeRedraw){const actor=user?.id;reportDelegation.sync();const reportColumns="id,project_id,zone_id,worker_id,description,quantity,unit,status,work_date,worker_rate";const fetchReports=columns=>sb.from("sbuild_work_reports").select(columns).order("created_at",{ascending:false}).limit(50);let {data,error}=await fetchReports(reportColumns+",approval_route,return_reason");if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns+",approval_route"));if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns));if(!actor||actor!==user?.id)return;if(error){err(error);return false}const ownerAccess=()=>actor===user?.id&&hasPrivateExpenseAccess();let clientRates=new Map();if(ownerAccess()&&data?.length){try{const rows=await readOwnerWorkReportRates(sb,ownerAccess,{reportIds:data.map(report=>report.id),finalOnly:false});clientRates=new Map(rows.map(row=>[row.id,row.client_rate]))}catch(error){console.warn("Owner report rates",error)}if(actor!==user?.id)return}window.sbuildReportCount=(data||[]).length;window.sbuildPendingCount=(data||[]).filter(r=>r.status==="submitted"||r.status==="foreman_approved").length;updateDashboard();if(typeof beforeRedraw==="function")beforeRedraw();$("reportList").replaceChildren(...(data||[]).map((r,order)=>{const d=document.createElement("div");d.className="item";d.dataset.reportOrder=String(order);d.dataset.reportState=r.status||"";d.dataset.reportDate=r.work_date||"";d.dataset.reportSearch=normalizedSearchText((r.description||"")+" "+(r.work_date||""));const t=document.createElement("span");t.textContent=r.work_date+" · "+r.description+" · "+r.quantity+" "+r.unit;if(r.worker_rate!=null){const workerAmount=document.createElement("span");i18n.setText(workerAmount,"reportList.workerAmount",{message:reportRateAmount(r.quantity,r.worker_rate)});t.append(workerAmount)}if(ownerAccess()&&clientRates.get(r.id)!=null){const clientAmount=document.createElement("span");i18n.setText(clientAmount,"reportList.clientAmount",{message:reportRateAmount(r.quantity,clientRates.get(r.id))});t.append(clientAmount)}const separator=document.createElement("span");separator.textContent=" · ";t.append(separator);const lifecycle=document.createElement("span");if(["submitted","foreman_approved","owner_approved","returned"].includes(r.status))i18n.setText(lifecycle,"workerReports.status."+r.status);else lifecycle.textContent=r.status??"";t.append(lifecycle);d.append(t);const owner=profile?.role==="owner",manager=["owner","foreman","technical_director"].includes(profile?.role);appendWorkReportReturnControls(d,r,manager);
 const canSubmitSupplement=()=>actor===user?.id&&profile?.active&&r.worker_id===actor&&projects.some(project=>project.id===r.project_id);
 const canReadEvidence=()=>d.isConnected&&actor===user?.id&&profile?.active&&
  projects.some(project=>project.id===r.project_id)&&(r.worker_id===actor||["owner","foreman","technical_director"].includes(profile.role));
@@ -2017,7 +2017,7 @@ function openDashboardTab(tab){if(tab==="quality"){
 }if(tab==="materials"){document.querySelector('[data-tab="reports"]')?.click();const panel=document.getElementById("sbuildMaterials");panel.open=true;panel.scrollIntoView();return}if(tab==="tasks"){document.querySelector('[data-tab="reports"]')?.click();const panel=document.getElementById("sbuildAssignments");panel.open=true;panel.scrollIntoView();return}if(tab==="finance"){if(profile?.role!=="owner"||!profile.active)return;document.querySelector('[data-tab="reports"]')?.click();const panel=$("sbuildControlAnalytics");panel.open=true;const finance=$("controlFinanceSection");finance.hidden=false;finance.scrollIntoView();return}if(tab==="invite")tab="invite";const b=document.querySelector('[data-tab="'+tab+'"]');if(b)b.click();window.scrollTo({top:0,behavior:"smooth"})}
 document.querySelectorAll(".dash-tile").forEach(b=>b.onclick=()=>openDashboardTab(b.dataset.open||b.dataset.techOpen||b.dataset.commercialOpen));document.querySelectorAll(".dash-all").forEach(b=>b.onclick=()=>openDashboardTab("projects"));
 $("headerNotifications").onclick=()=>{const p=$("headerPopover");p.classList.toggle("hidden");i18n.setText(p,"dashboard.pendingReports",{count:String(window.sbuildPendingCount??0)})};$("headerProfile").onclick=()=>{const p=$("headerPopover");p.classList.toggle("hidden");i18n.setText(p,"account.identity",t=>({name:profile?.full_name||user?.email||t("account.user"),role:t("account.role."+profile?.role)||""}))};
-$("navMenu").onclick=()=>{$("navMore").classList.toggle("hidden")};$("closeNavMore").onclick=()=>{$("navMore").classList.add("hidden")};$("navExit").onclick=()=>{$("logout").click()};$("navAdd").onclick=()=>{document.querySelector('[data-tab="projects"]').click();const form=$("projectForm");if(profile?.role==="owner"){form.classList.remove("hidden");form.scrollIntoView({behavior:"smooth",block:"start"});form.querySelector('input[name="name"]')?.focus()}else status("Створення об'єкта доступне директору.")};
+$("navMenu").onclick=()=>{$("navMore").classList.toggle("hidden")};$("closeNavMore").onclick=()=>{$("navMore").classList.add("hidden")};$("navExit").onclick=()=>{$("logout").click()};$("navAdd").onclick=()=>{document.querySelector('[data-tab="projects"]').click();const form=$("projectForm");if(profile?.role==="owner"){form.classList.remove("hidden");form.scrollIntoView({behavior:"smooth",block:"start"});form.querySelector('input[name="name"]')?.focus()}else i18n.setText($("status"),"projectCreate.ownerOnly")};
 $("login").onsubmit=async e=>{
  e.preventDefault();
  let error;
@@ -2136,10 +2136,10 @@ $("sectionBack").onclick=()=>{
  }
  window.scrollTo({top:previous.scroll,behavior:"instant"});
 };
-$("projectForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {error}=await sb.from("sbuild_projects").insert({name:String(f.get("name")),address:String(f.get("address")),created_by:user.id});if(error)return err(error);e.target.reset();await loadProjects();status("Об'єкт створено")};
+$("projectForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const {error}=await sb.from("sbuild_projects").insert({name:String(f.get("name")),address:String(f.get("address")),created_by:user.id});if(error)return err(error);e.target.reset();await loadProjects();i18n.setText($("status"),"projectCreate.created")};
 $("addMeasure").onclick=()=>{
   const measureBox=$("reportMeasures");
-  if(measureBox.children.length>=maxReportMeasures)return status("У звіті до "+maxReportMeasures+" позицій");
+  if(measureBox.children.length>=maxReportMeasures)return i18n.setText($("status"),"reportCompose.measureLimit",{count:String(maxReportMeasures)});
   const row=measureBox.firstElementChild.cloneNode(true);
   for(const input of row.querySelectorAll("input"))input.value="";
   row.querySelector("select").selectedIndex=0;
@@ -2375,7 +2375,7 @@ async function copyExistingWorkReport(report){
   fillNewReportFields({
     description:report.description,zoneId:report.zone_id,rows:[{quantity:report.quantity,unit:report.unit}]
   });
-  status("Скопійовано в новий звіт. Перевірте дані перед поданням.");
+  i18n.setText($("status"),"reportCompose.copied");
 }
 const reportSubmissionError=message=>displayReportSubmissionError(i18n,$("status"),message,err);
 const retryReportSubmission=()=>reportSubmission.retry().catch(e=>reportSubmissionError(e.message));
@@ -2477,38 +2477,38 @@ $("reportForm").onsubmit=async e=>{
 };
 let inviteCreateSequence=0;
 function clearInviteShare(){
-  $("inviteResult").textContent="";
+  i18n.setPlainText($("inviteResult"),"");
   $("inviteLink").value="";
   $("inviteShare").classList.add("hidden");
 }
 $("inviteForm").onchange=()=>{
   inviteCreateSequence++;
   clearInviteShare();
-  status("Роль або об’єкт змінено. Згенеруйте нове запрошення.");
+  i18n.setText($("status"),"commsStatus.inviteChanged");
 };
 $("inviteForm").onsubmit=async e=>{
   e.preventDefault();
   const generation=++inviteCreateSequence;
   clearInviteShare();
-  status("Створюємо запрошення…");
+  i18n.setText($("status"),"commsStatus.inviteCreating");
   const f=new FormData(e.target);
   try{
     const {data,error}=await sb.functions.invoke("sbuild-invitations",{body:{action:"create",role:f.get("role"),project_id:$("inviteProject").value||null}});
     if(generation!==inviteCreateSequence)return;
     if(error||data?.error){
-      let detail=data?.error||error?.message||"Невідома помилка";
+      let detail=data?.error||error?.message||i18n.translate("commsStatus.unknownError");
       if(error?.context?.json){try{const body=await error.context.json();detail=body?.error||JSON.stringify(body)}catch{}}
       if(generation===inviteCreateSequence)err(detail);
       return;
     }
     if(!((typeof data?.code==="string"&&data.code.trim())||Number.isFinite(data?.code))||typeof data?.token!=="string"||!data.token.trim()){
-      err("Не вдалося підтвердити створення запрошення: сервер повернув неповні дані.");
+      i18n.setText($("status"),"status.error",t=>({message:t("commsStatus.inviteIncomplete")}));
       return;
     }
-    $("inviteResult").textContent="Код: "+data.code+" · діє 48 годин";
+    i18n.setText($("inviteResult"),"commsStatus.inviteCode",{name:data.code});
     $("inviteLink").value=location.origin+location.pathname+"#invite="+encodeURIComponent(data.token);
     $("inviteShare").classList.remove("hidden");
-    status("Запрошення створено. Надішліть посилання працівникові");
+    i18n.setText($("status"),"commsStatus.inviteCreated");
   }catch(error){if(generation===inviteCreateSequence)err(error)}
 };
 $("copyInvite").onclick=async()=>{
@@ -2517,11 +2517,11 @@ $("copyInvite").onclick=async()=>{
  const current=()=>generation===inviteCreateSequence&&$("inviteLink").value===url;
  try{
   await navigator.clipboard.writeText(url);
-  if(current())status("Посилання скопійовано");
+  if(current())i18n.setText($("status"),"commsStatus.inviteCopied");
  }catch{
   if(!current())return;
   $("inviteLink").select();
-  status("Скопіюйте виділене посилання");
+  i18n.setText($("status"),"commsStatus.inviteCopySelect");
  }
 };
 $("sendTelegram").onclick=()=>{const url=$("inviteLink").value;if(!url)return;window.open("https://t.me/share/url?url="+encodeURIComponent(url)+"&text="+encodeURIComponent("Запрошення до S-BUILD Control. Відкрийте посилання, зареєструйтеся та подайте заявку."),"_blank","noopener")};
@@ -2535,7 +2535,7 @@ $("redeemForm").onsubmit=async e=>{
   const {data,error}=await sb.functions.invoke("sbuild-invitations",{body:{action:"redeem",...(inviteToken?{token:inviteToken}:{code:f.get("code")}),name:f.get("name")}});
   if(!current())return;
   if(error||data?.error)return err(error||data.error);
-  status("Заявку подано: "+data.status);
+  i18n.setText($("status"),"commsStatus.admissionSubmitted",{state:data.status});
  }catch(error){if(current())err(error);}
 };
 const privateDrawingProject=$("privateDrawingProject");
@@ -2631,7 +2631,7 @@ privateDrawingArchive.addEventListener("toggle",schedulePrivateDrawings);
 document.addEventListener("sbuild:projects-loaded",schedulePrivateDrawings);
 $("openPdfNative").onclick=async()=>{
   const file=getSelectedPdf();
-  if(!file)return status("Оберіть PDF");
+  if(!file)return i18n.setText($("status"),"pdfPreview.chooseFile");
   const epoch=authEpoch, selection=nativePdfSelection;
   const current=()=>epoch===authEpoch&&selection===nativePdfSelection&&getSelectedPdf()===file;
   try{await openPdfPreview(file,$("page").value,current)}catch(error){if(current())status(error.message)}
@@ -2767,21 +2767,21 @@ function sbuildRenderTelegramSend(row,question,contact){
   const feedback=document.createElement("p");
   feedback.className="sbuild-send-feedback";
   feedback.setAttribute("role","status");
-  feedback.textContent=sendState?.message||"";
+  if(sendState?.messageKey)i18n.setText(feedback,sendState.messageKey);
   row.append(feedback);
   if(sendState?.phase==="delivered")return;
   const button=document.createElement("button");
   button.type="button";
   button.disabled=sendState?.phase==="sending"||sendState?.phase==="checking";
   const uncertain=sendState?.phase==="unknown"||sendState?.phase==="checking";
-  button.textContent=uncertain?"Перевірити стан відправлення":sendState?.phase==="failed"?"Повторити відправлення":"Надіслати в Telegram";
+  i18n.setText(button,uncertain?"telegramQuestion.checkAction":sendState?.phase==="failed"?"telegramQuestion.retryAction":"telegramQuestion.sendAction");
   button.onclick=async()=>{
     if(uncertain){
       await sbuildCheckTelegramDelivery(question);
       return;
     }
     if(contact?.telegram_connected!==true){
-      feedback.textContent="Telegram цього адресата ще не прив’язаний. Спочатку відкрийте персональне запрошення контакту.";
+      i18n.setText(feedback,"telegramQuestion.unlinked");
       return;
     }
     await sbuildSendTelegramQuestion(question);
@@ -2791,27 +2791,27 @@ function sbuildRenderTelegramSend(row,question,contact){
 async function sbuildCheckTelegramDelivery(question){
   if(sbuildTelegramSends.get(question.id)?.phase!=="unknown")return;
   const currentUser=user?.id;
-  const checking={phase:"checking",message:"Уточнюємо стан відправлення…"};
+  const checking={phase:"checking",messageKey:"telegramQuestion.checking"};
   sbuildTelegramSends.set(question.id,checking);
   void sbuildRenderQuestions();
   const {data,error}=await sb.from("sbuild_questions").select("id,status").eq("id",question.id).maybeSingle();
   if(user?.id!==currentUser||sbuildTelegramSends.get(question.id)!==checking)return;
   if(!error&&(data?.status==="sent"||data?.status==="answered")){
-    sbuildTelegramSends.set(question.id,{phase:"delivered",message:"Питання вже відправлено."});
+    sbuildTelegramSends.set(question.id,{phase:"delivered",messageKey:"telegramQuestion.alreadySent"});
     sbuildQuestions=sbuildQuestions.map(item=>item.id===question.id?{...item,status:data.status}:item);
   }else{
-    const message=error?"Не вдалося перевірити стан. Спробуйте оновити його ще раз.":"Доставку поки не підтверджено. Перед повторною відправкою зверніться до адміністратора.";
-    sbuildTelegramSends.set(question.id,{phase:"unknown",message});
+    const messageKey=error?"telegramQuestion.checkFailed":"telegramQuestion.deliveryUnconfirmed";
+    sbuildTelegramSends.set(question.id,{phase:"unknown",messageKey});
   }
   await sbuildRenderQuestions();
 }
 async function sbuildSendTelegramQuestion(question){
   const current=sbuildTelegramSends.get(question.id);
   if(current&&current.phase!=="failed")return;
-  const unknown={phase:"unknown",message:"Результат відправлення невідомий. Перевірте стан, щоб уникнути повторного повідомлення."};
+  const unknown={phase:"unknown",messageKey:"telegramQuestion.sendUnknown"};
   const currentUser=user?.id;
   if(!currentUser)return;
-  const sending={phase:"sending",message:"Надсилаємо питання…"};
+  const sending={phase:"sending",messageKey:"telegramQuestion.sending"};
   sbuildTelegramSends.set(question.id,sending);
   void sbuildRenderQuestions();
   const controller=new AbortController();
@@ -2821,7 +2821,7 @@ async function sbuildSendTelegramQuestion(question){
     const {data:{session}}=await sb.auth.getSession();
     if(user?.id!==currentUser||sbuildTelegramSends.get(question.id)!==sending)return;
     if(!session?.access_token){
-      next={phase:"failed",message:"Увійдіть повторно, щоб надіслати питання."};
+      next={phase:"failed",messageKey:"telegramQuestion.reauth"};
     }else{
       const response=await fetch("https://nwwrxisppqarulclufaf.supabase.co/functions/v1/sbuild-telegram?action=send",{
         method:"POST",
@@ -2831,9 +2831,9 @@ async function sbuildSendTelegramQuestion(question){
       });
       const result=await response.json().catch(()=>null);
       if(response.ok&&result?.ok){
-        next={phase:"delivered",message:"Питання відправлено в Telegram."};
+        next={phase:"delivered",messageKey:"telegramQuestion.delivered"};
       }else if([400,401,403,429].includes(response.status)){
-        next={phase:"failed",message:"Не вдалося надіслати. Перевірте доступ, налаштування адресата та повторіть спробу."};
+        next={phase:"failed",messageKey:"telegramQuestion.sendFailed"};
       }else{
         next=unknown;
       }
@@ -2848,7 +2848,7 @@ async function sbuildSendTelegramQuestion(question){
   if(next.phase==="delivered"){
     const alreadyAnswered=sbuildQuestions.some(item=>item.id===question.id&&item.status==="answered");
     sbuildQuestions=sbuildQuestions.map(item=>item.id===question.id&&item.status==="draft"?{...item,status:"sent"}:item);
-    if(!alreadyAnswered)status("Питання відправлено");
+    if(!alreadyAnswered)i18n.setText($("status"),"telegramQuestion.sent");
   }
   await sbuildRenderQuestions();
 }
@@ -3013,7 +3013,7 @@ async function sbuildRenderQuestions(){
   }
 }
 $("sbuildQuestionProject").onchange=sbuildUpdateRecipients;
-$("sbuildContactForm").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;let feedback=$("sbuildContactFeedback");if(!feedback){feedback=document.createElement("p");feedback.id="sbuildContactFeedback";feedback.setAttribute("role","status");form.append(feedback)}feedback.textContent="Зберігаємо контакт…";const f=new FormData(form);if(!$("sbuildContactProject").value){feedback.textContent="Виберіть об’єкт";return}if(!String(f.get("name")||"").trim()){feedback.textContent="Вкажіть ім’я контакту";return}const {error}=await sb.from("sbuild_project_contacts").insert({project_id:$("sbuildContactProject").value,name:String(f.get("name")).trim(),role:f.get("role"),phone:String(f.get("phone")||"").trim()});if(error){feedback.textContent="Не вдалося зберегти: "+(error.message||"помилка Supabase");return err(error)}feedback.textContent="✓ Контакт успішно додано";form.reset();status("Контакт додано");await sbuildLoadComms();sbuildProjectPicker();sbuildUpdateRecipients();sbuildCheckTelegramReplies().catch(console.warn)};
+$("sbuildContactForm").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;let feedback=$("sbuildContactFeedback");if(!feedback){feedback=document.createElement("p");feedback.id="sbuildContactFeedback";feedback.setAttribute("role","status");form.append(feedback)}i18n.setText(feedback,"commsStatus.contactSaving");const f=new FormData(form);if(!$("sbuildContactProject").value){i18n.setText(feedback,"commsStatus.contactProject");return}if(!String(f.get("name")||"").trim()){i18n.setText(feedback,"commsStatus.contactName");return}const {error}=await sb.from("sbuild_project_contacts").insert({project_id:$("sbuildContactProject").value,name:String(f.get("name")).trim(),role:f.get("role"),phone:String(f.get("phone")||"").trim()});if(error){i18n.setText(feedback,"commsStatus.contactFailure",t=>({message:error.message||t("commsStatus.supabaseError")}));return err(error)}i18n.setText(feedback,"commsStatus.contactSuccess");form.reset();i18n.setText($("status"),"commsStatus.contactAdded");await sbuildLoadComms();sbuildProjectPicker();sbuildUpdateRecipients();sbuildCheckTelegramReplies().catch(console.warn)};
 const sbuildQuestionMediaTypes=new Set(["image/jpeg","image/png","image/webp","video/mp4","video/quicktime","application/pdf"]);
 let sbuildPendingQuestion=null;
 $("sbuildQuestionForm").onsubmit=async event=>{
@@ -3038,7 +3038,7 @@ $("sbuildQuestionForm").onsubmit=async event=>{
   }
   const pending=sbuildPendingQuestion;
   button.disabled=true;
-  status("Зберігаємо звернення…");
+  i18n.setText($("status"),"commsStatus.questionSaving");
   try{
     if(!pending.draftReady){
       const {error}=await sb.from("sbuild_questions").upsert(pending.row,{onConflict:"id",ignoreDuplicates:true});
@@ -3068,18 +3068,18 @@ $("sbuildQuestionForm").onsubmit=async event=>{
     if(sbuildPendingQuestion!==pending||user?.id!==pending.row.created_by)return;
     sbuildPendingQuestion=null;
     form.reset();
-    button.textContent="Зберегти звернення";
-    status("Звернення створено. Директор може відправити його в Telegram.");
+    i18n.setText(button,"commsStatus.questionSave");
+    i18n.setText($("status"),"commsStatus.questionCreated");
     await sbuildLoadComms();
   }catch{
     if(sbuildPendingQuestion!==pending||user?.id!==pending.row.created_by)return;
-    button.textContent="Повторити збереження звернення";
-    status(pending.draftReady?"Чернетку збережено. Не всі вкладення додано. Повторіть збереження, щоб продовжити.":"Не вдалося підтвердити збереження звернення. Повторіть спробу.");
+    i18n.setText(button,"commsStatus.questionRetry");
+    i18n.setText($("status"),pending.draftReady?"commsStatus.questionPartial":"commsStatus.questionUnconfirmed");
   }finally{
     button.disabled=false;
   }
 };
-$("sbuildConnectBot").onclick=async()=>{const btn=$("sbuildConnectBot");let info=$("sbuildBotFeedback");if(!info){info=document.createElement("p");info.id="sbuildBotFeedback";info.setAttribute("role","status");btn.after(info)}btn.disabled=true;info.textContent="Підключаємо Telegram…";try{const {data:{session},error:sessionError}=await sb.auth.getSession();if(sessionError||!session?.access_token)throw Error("Потрібно повторно увійти в застосунок");const response=await fetch("https://nwwrxisppqarulclufaf.supabase.co/functions/v1/sbuild-telegram?action=setup",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":"sb_publishable_80fQO1XELeLhANWkblFxtg_cGJ7N0-7","Content-Type":"application/json"},body:"{}"});const result=await response.json().catch(()=>({}));if(!response.ok||!result.ok)throw Error(result.error||result.description||"HTTP "+response.status);info.textContent="✓ Telegram webhook підключено. Тепер відкрийте персональне запрошення в боті.";status("Telegram підключено")}catch(e){info.textContent="Помилка підключення: "+(e.message||String(e));console.error("Telegram setup failed",e)}finally{btn.disabled=false}};
+$("sbuildConnectBot").onclick=async()=>{const btn=$("sbuildConnectBot");let info=$("sbuildBotFeedback");if(!info){info=document.createElement("p");info.id="sbuildBotFeedback";info.setAttribute("role","status");btn.after(info)}btn.disabled=true;i18n.setText(info,"commsStatus.botConnecting");try{const {data:{session},error:sessionError}=await sb.auth.getSession();if(sessionError||!session?.access_token)throw Error(i18n.translate("commsStatus.botSignIn"));const response=await fetch("https://nwwrxisppqarulclufaf.supabase.co/functions/v1/sbuild-telegram?action=setup",{method:"POST",headers:{"Authorization":"Bearer "+session.access_token,"apikey":"sb_publishable_80fQO1XELeLhANWkblFxtg_cGJ7N0-7","Content-Type":"application/json"},body:"{}"});const result=await response.json().catch(()=>({}));if(!response.ok||!result.ok)throw Error(result.error||result.description||"HTTP "+response.status);i18n.setText(info,"commsStatus.botConnectedDetail");i18n.setText($("status"),"commsStatus.botConnected")}catch(e){i18n.setText(info,"commsStatus.botFailure",{message:e.message||String(e)});console.error("Telegram setup failed",e)}finally{btn.disabled=false}};
 
 // v28 visible project picker buttons, bypasses broken mobile native select
 function sbuildProjectPicker(){for(const [selectId,formId] of [["sbuildContactProject","sbuildContactForm"],["sbuildQuestionProject","sbuildQuestionForm"]]){const sel=$(selectId);if(!sel)continue;let box=document.getElementById(selectId+"Buttons");if(!box){box=document.createElement("div");box.id=selectId+"Buttons";box.className="sbuild-project-picker";sel.parentElement.append(box)}const current=sel.value||projects[0]?.id||"";sel.replaceChildren(...projects.map(p=>{const o=document.createElement("option");o.value=p.id;o.textContent=p.name;return o}));if(projects.some(p=>p.id===current))sel.value=current;box.replaceChildren();for(const p of projects){const btn=document.createElement("button");btn.type="button";btn.className="sbuild-project-choice"+(sel.value===p.id?" selected":"");btn.textContent=(sel.value===p.id?"✓ ":"○ ")+p.name;btn.onclick=()=>{sel.value=p.id;sbuildProjectPicker();if(selectId==="sbuildQuestionProject")sbuildUpdateRecipients()};box.append(btn)}if(!projects.length){const msg=document.createElement("p");msg.textContent="Об’єктів поки немає. Створіть об’єкт у розділі «Мої об’єкти».";box.append(msg)}sel.required=false;sel.style.display="none";}}
@@ -4478,8 +4478,8 @@ clientBuild.onclick=async()=>{
  clearClientReport();
  const version=clientVersion;
  const project=projects.find(item=>item.id===e("photoProject").value);
- if(profile?.role!=="owner"||!profile.active){i18n.setPlainText(clientStatus,"Звіт замовнику може формувати директор.");return}
- if(!project){i18n.setPlainText(clientStatus,"Оберіть об’єкт.");return}
+ if(profile?.role!=="owner"||!profile.active){i18n.setText(clientStatus,"clientPreview.ownerOnly");return}
+ if(!project){i18n.setText(clientStatus,"clientPreview.chooseProject");return}
  const endField=e("clientEnd"),start=e("clientWeek").value,end=endField.value;
  const reversed=Boolean(start&&end&&end<start);
  if(!reversed)clientBuild.disabled=true;
@@ -4561,7 +4561,7 @@ clientBuild.onclick=async()=>{
   }else{
    clientReport=buildClientReport(project.name,period,work,zones,chargeRows);
    if(charges)showClientCharges(charges,pid,version);
-   else i18n.setPlainText(clientStatus,"Сховище додаткових позицій недоступне.");
+   else i18n.setText(clientStatus,"clientCharge.missingStore");
   }
   if(end)clientReport.customPeriod=true;
   renderClientPreview();
@@ -4678,7 +4678,7 @@ clientPrint.onclick=async()=>{
   attempt.photoVersion===photoVersion&&attempt.receiptSelection===receiptSelection&&
   attempt.languageAtOpen===languageAtOpen&&attempt.paymentsAtOpen===paymentsAtOpen))return;
  const preview=window.open("","_blank");
- if(!preview){i18n.setPlainText(clientStatus,"Дозвольте відкрити вікно попереднього перегляду.");return}
+ if(!preview){i18n.setText(clientStatus,"clientPreview.allowPopup");return}
  const attempt={preview,version,photoVersion,receiptSelection,languageAtOpen,paymentsAtOpen};
  pendingClientPrints.add(attempt);
  try{
