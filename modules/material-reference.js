@@ -456,48 +456,48 @@ export function renderMaterialReference(root) {
     if (product.id === 'cn69') {
       const details = add(section, 'details', '');
       details.setAttribute('data-reference-cn69-handoff', '');
-      add(details, 'summary', 'CN 69: коли переходити до наступного етапу');
+      ui.text(add(details, 'summary', ''),'cn69.heading');
       const fields = add(details, 'fieldset', '');
-      add(fields, 'legend', 'Стан шару CN 69 Nivel Super');
+      ui.text(add(fields, 'legend', ''),'cn69.legend');
       const conditionsLabel = add(fields, 'label', '');
       const conditions = add(conditionsLabel, 'input', '');
       conditions.type = 'checkbox';
-      conditionsLabel.append('Умови відповідали технічному листу: 20 ± 2 °C та 55 ± 5%');
-      const numberInput = (labelText,step) => {
-        const label = add(fields, 'label', labelText + ' ');
+      ui.text(add(conditionsLabel,'span',''),'cn69.conditions');
+      const numberInput = (key,step) => {
+        const label = add(fields, 'label','');ui.text(add(label,'span',''),key);label.append(' ');
         const input = add(label, 'input', '');
         input.type = 'number';
         input.min = '0';
         input.step = step;
         return input;
       };
-      const thickness = numberInput('Фактична товщина шару, мм','any');
-      const hours = numberInput('Повні години після укладання','1');
-      const moisture = numberInput('Виміряна вологість, % CM','any');
+      const thickness = numberInput('cn69.thickness','any');
+      const hours = numberInput('cn69.hours','1');
+      const moisture = numberInput('cn69.moisture','any');
       const nextStep = add(fields, 'fieldset', '');
-      add(nextStep, 'legend', 'Наступний етап');
-      for (const [value,text] of [
-        ['walking','Технологічне пересування'],
-        ['ceramic','Керамічна плитка'],
-        ['dispersion','Покриття на водно-дисперсійному клеї'],
-        ['solvent','Покриття на клеї з органічним розчинником'],
+      ui.text(add(nextStep, 'legend', ''),'cn69.next');
+      for (const [value,key] of [
+        ['walking','cn69.walking'],
+        ['ceramic','cn69.ceramic'],
+        ['dispersion','cn69.dispersion'],
+        ['solvent','cn69.solvent'],
       ]) {
         const label = add(nextStep,'label','');
         const radio = add(label,'input','');
         radio.type = 'radio';
         radio.name = 'reference-cn69-next';
         radio.value = value;
-        label.append(text);
+        ui.text(add(label,'span',''),key);
       }
-      const roomLabel = add(fields,'label','Приміщення для облицювання плиткою ');
+      const roomLabel = add(fields,'label','');ui.text(add(roomLabel,'span',''),'cn69.room');roomLabel.append(' ');
       const ceramicRoom = add(roomLabel,'select','');
-      for (const [value,text] of [
-        ['', 'Оберіть умови приміщення'],
-        ['normal', 'Приміщення без високого зволоження'],
-        ['wet-unconfirmed', 'Вологе приміщення: додаткову гідроізоляцію не підтверджено'],
-        ['wet-confirmed', 'Вологе приміщення: додаткову гідроізоляцію підтверджено'],
+      for (const [value,key] of [
+        ['', 'cn69.roomPick'],
+        ['normal', 'cn69.normal'],
+        ['wet-unconfirmed', 'cn69.wetUnconfirmed'],
+        ['wet-confirmed', 'cn69.wetConfirmed'],
       ]) {
-        const option = add(ceramicRoom,'option',text);
+        const option = add(ceramicRoom,'option','');ui.text(option,key);
         option.value = value;
       }
       const advice=add(details,'p','');
@@ -511,38 +511,38 @@ export function renderMaterialReference(root) {
         });
       };
       fields.addEventListener('input',update);
-      link(details, 'Український технічний лист CN 69',cn69.technicalSheet);
+      ui.text(link(details,'',cn69.technicalSheet),'cn69.sheet');
       update();
     }
     const sequence = getDryliningWorkflow(product.id);
     if (sequence) {
       const details = add(section, 'details', '');
-      add(details, 'summary', 'Послідовність перевірок перед монтажем');
+      ui.text(add(details, 'summary', ''),'drylining.heading');
       const steps = add(details, 'ol', '');
       for (const step of sequence.steps) add(steps, 'li', step);
-      link(details, 'Системні вузли та таблиці виробника', sequence.source);
+      ui.text(link(details,'',sequence.source),'drylining.source');
     }
     const screed=getScreedWorkflow(product.id);
     if (screed) {
       const details=add(section,'details','');
-      add(details,'summary','Перевірки схеми стяжки та армування');
+      ui.text(add(details,'summary',''),'screed.heading');
       const steps=add(details,'ul','');
       for(const [key,note] of Object.entries(screed)) if(key!=='source') add(steps,'li',note);
-      link(details,'Технічна карта матеріалу',screed.source);
+      ui.text(link(details,'',screed.source),'screed.source');
       if(product.id==='mapei-topcem-pronto') {
         const check=add(details,'details','');
-        add(check,'summary','Незчеплена стяжка Topcem Pronto над трубами');
-        const makeCheck=(text) => {
+        ui.text(add(check,'summary',''),'topcem.heading');
+        const makeCheck=(key) => {
           const label=add(check,'label','');
           const input=add(label,'input','');
           input.type='checkbox';
-          label.append(text);
+          ui.text(add(label,'span',''),key);
           return input;
         };
-        const sheet=makeCheck('Звірено редакцію технічного листа з матеріалом.');
-        const layout=makeCheck('За проєктом це незчеплена стяжка над трубами.');
-        const mesh=makeCheck('За проєктом підтверджено сталеву арматуру над трубами.');
-        const label=add(check,'label','Фактичне покриття над трубою, мм ');
+        const sheet=makeCheck('topcem.sheetConfirmed');
+        const layout=makeCheck('topcem.layoutConfirmed');
+        const mesh=makeCheck('topcem.meshConfirmed');
+        const label=add(check,'label','');ui.text(add(label,'span',''),'topcem.cover');label.append(' ');
         const cover=add(label,'input','');
         cover.type='number';
         cover.min='0';
@@ -555,7 +555,7 @@ export function renderMaterialReference(root) {
           response.textContent=outcome.text;
         };
         for(const input of [sheet,layout,mesh,cover]) input.addEventListener('input',update);
-        link(check,'Лист Mapei, розділ про незчеплені стяжки',topcemPipeSheet);
+        ui.text(link(check,'',topcemPipeSheet),'topcem.source');
         update();
       }
     }
