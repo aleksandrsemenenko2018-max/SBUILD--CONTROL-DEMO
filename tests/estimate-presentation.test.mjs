@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { buildReviewedEstimate, estimateRows } from '../modules/pdf-estimate.js';
+import { translateAppText } from '../modules/app-language.js';
 import { buildEstimatePresentation, renderEstimatePresentation } from '../modules/estimate-presentation.js';
 
 test('customer PDF estimate begins with known totals then separates approved work and material by confirmed room', () => {
@@ -71,7 +72,7 @@ test('customer estimate evidence has one real header and each section ends with 
   const rows=[{approved:true,kind:'work',label:'Synthetic first',unit:'m²',quantity:1,customerRate:4,page:2},
     {approved:true,kind:'work',label:'Synthetic last',unit:'m²',quantity:3,customerRate:'',page:3}];
   const deps={document:{getElementById:id=>({addEventListener:(_,cb)=>callbacks.set(id,cb)})},
-    window:{open:()=>({document:doc})},buildReviewedEstimate,buildEstimatePresentation,renderEstimatePresentation,estimateRows,
+    window:{open:()=>({document:doc})},buildReviewedEstimate,buildEstimatePresentation,renderEstimatePresentation,estimateRows,translateAppText,
     getAppLanguage:()=>({language:'en'}),output:{ownerDocument:{}},rows,status:{},statusUi:()=>({plain:(_,msg)=>errors.push(msg)})};
   new Function(...Object.keys(deps),ui.slice(start,end))(...Object.values(deps));
   callbacks.get('printPdfCustomerEstimate')();

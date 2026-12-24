@@ -39,11 +39,15 @@ async function verifyCurrentMembershipReadBack(mount,assert) {
  assert.equal(member.options.some(o=>o.value==='worker'),false);
 }
 
-test('membership acknowledgement is not reported as current revocation while the member remains on the read-back roster',async()=>{
+test('membership acknowledgement is not reported as current revocation while the member remains on the read-back roster',async t=>{
  const source=readFileSync(new URL('../modules/project-membership-revocation.js',import.meta.url),'utf8');
  let sequence=0;
+ const priorOption=globalThis.Option;
+ const FixtureOption=class {constructor(text,value){this.text=text;this.textContent=text;this.value=value;}};
+ globalThis.Option=FixtureOption;
+ t.after(()=>{if(priorOption===undefined)delete globalThis.Option;else globalThis.Option=priorOption;});
  const mount=new Function('Option','window','crypto','localizedUi',source.replace("import { localizedUi } from './app-language.js';\n",'').replace('export ','')+'\nreturn mountProjectMembershipRevocation;')(
-   class {constructor(text,value){this.text=text;this.value=value;}},{confirm:()=>true},{randomUUID:()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')},localizedUi,
+   FixtureOption,{confirm:()=>true},{randomUUID:()=> '00000000-0000-4000-8000-'+String(++sequence).padStart(12,'0')},localizedUi,
  );
  await verifyCurrentMembershipReadBack(mount,assert);
 });

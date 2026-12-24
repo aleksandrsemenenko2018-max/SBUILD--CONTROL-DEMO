@@ -274,7 +274,7 @@ test('pending and unavailable participant list follows the language without losi
   const { document } = documentFixture([status], () => null);
   const i18n = mountAppLanguage({ document, storage: null });
   const option = globalThis.Option;
-  globalThis.Option = class { constructor(text, value) { this.text = text; this.value = value; } };
+  globalThis.Option = class { constructor(text, value) { Object.assign(this, element({}, { text, textContent: text, value })); } };
   try {
     const project = { value: '', replaceChildren() {} };
     const member = { replaceChildren() {}, add() {} };

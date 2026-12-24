@@ -20,7 +20,7 @@ test('owner fixed-rate validation focuses the field to correct without submittin
   await new Promise(resolve=>setImmediate(resolve));
   const [,status,content]=panel.children;
   const [,amountLabel,reasonLabel,save]=content.children;
-  const amount=amountLabel.children[0],reason=reasonLabel.children[0];
+  const amount=amountLabel.children.find(node=>node.tag==='input'),reason=reasonLabel.children.find(node=>node.tag==='input');
   amount.value='-1';amount.valueAsNumber=-1;reason.value='Підстава QA';
   save.focus();await save.onclick();
   assert.equal(focused,amount);
