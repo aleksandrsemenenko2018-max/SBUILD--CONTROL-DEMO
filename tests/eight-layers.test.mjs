@@ -8,13 +8,13 @@ const examples={
  'jutadach-135':[true,true,-40],'homeseal-lds-100':[true,true],
  ct48:[true,true,72,true],ct54:[true,true,24,true],ct19:[true,true,4,true],ct16:[true,true,true],
  ct17:[true,true],rotband:[true,true,15],'rotband-finish':[true,true,3],
- 'acryl-putz-st10':[true,1],'farbex-acrylic-filler':[2,true,true,true],
+ 'acryl-putz-st10':[true,1],'farbex-acrylic-filler':[2,true,true,24,true,true,10,35,80],
  uniflott:[true,true],'knauf-w111':[true,400],'knauf-d112':[true,true,400],
  ce40:[true,24,true,true],'unifit-035':[true,true]
 };
 for(const [id,ok] of Object.entries(examples))test(id+' documented handoff, defect, missing evidence and changed reference',()=>{
  const rule=reviews.find(r=>r.id===id);
- if (['rotband','rotband-finish','uniflott','farbex-acrylic-filler'].includes(id)) {
+ if (['rotband','rotband-finish','uniflott'].includes(id)) {
    assert.equal(rule.source,null);
    assert.equal(reviewLayer(id,rule.sha256,ok).status,'unknown');
    assert.equal(reviewLayer(id,'a'.repeat(64),ok).status,'unknown');

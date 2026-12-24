@@ -1,5 +1,17 @@
-// Reconstructed: 14 historical metadata records; 10 newly reviewed official PDF digests. Not the original commit.
+// Reconstructed: 14 historical metadata records; 12 newly reviewed official PDF digests. Not the original commit.
 export const sheetGuides = Object.freeze({
+  "farbex-acrylic-filler": {
+    "edition": "16.02.2024",
+    "section": "Шпаклювання, с. 1–2; Сумісність, с. 3",
+    "instruction": "Під час шпаклювання температура повітря та робочої поверхні має бути від +10 до +35 °C, відносна вологість повітря — не більше 80%. Наносьте кожний шар завтовшки до 2 мм; наступний шар лише після висихання попереднього. Наступні роботи виконуйте щонайменше через 24 години після останнього шару. Орієнтир 3 години стосується лише шару до 1 мм при 23 °C і 50% відносної вологості. Перед акриловим водно-дисперсійним покриттям відшліфуйте й заґрунтуйте поверхню та перевірте сумісність на малій ділянці.",
+    "sha256": "8daea7dcb2fefac7f36ae3d4ff96d700b47070e107d570320c622e469686b44d"
+  },
+  "sikafiber-ppm12": {
+    "edition": "03/2026 · 02.02",
+    "section": "Дозування, с. 2",
+    "instruction": "Додавайте фібру у змішувач, а не безпосередньо у воду затворення. Перемішуйте щонайменше 5 хвилин. Не підміняйте сталеве армування мікрофіброю.",
+    "sha256": "6df42ecb826c292ca59d587acb7087dab728b8d229a9275afaf157dac059a8e3"
+  },
   "mapei-topcem-pronto": {
     "edition": "209-6-2026-I en",
     "section": "Recommendations",

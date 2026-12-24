@@ -191,7 +191,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
     if (!scope || !panel.open) return;
     const version = generation;
     const { projectId } = scope;
-    ui.plain(status,'Завантаження тарифів і виїздів…');
+    ui.text(status,'scopeLoading');
     try {
       const [rateResult, visitResult, preferredCurrency] = await Promise.all([
         sb.from('sbuild_service_rate_versions')
@@ -220,7 +220,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       rateForm.querySelector('fieldset').disabled = false;
       await loadQuotes();
     } catch {
-      if (version === generation) ui.plain(status,'Тарифи й виїзди недоступні.');
+      if (version === generation) ui.text(status,'scopeUnavailable');
     }
   }
 
@@ -253,7 +253,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       await refresh();
       if (sameScope() && !status.textContent) ui.plain(status,success);
     } catch {
-      if (sameScope()) ui.plain(status,'Зміни не підтверджено. Повторіть ті самі дані.');
+      if (sameScope()) ui.text(status,'mutationUnconfirmed');
     } finally {
       if (acceptance) {
         accepting.delete(acceptTicket);
@@ -276,7 +276,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
         p_project_id: scope.projectId, p_currency: currency, p_worker_minor: worker, p_client_minor: client
       }, 'p_rate_version_id', 'Версію тарифу збережено.');
     } catch {
-      ui.plain(status,'Вкажіть валюту та суми без від’ємних значень, до двох знаків після коми.');
+      ui.text(status,'invalidRateAmounts');
     }
   };
 
@@ -292,7 +292,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
       const client = minorUnits(values.client.value, rate.currency, true);
       const note = values.note.value.trim();
       if ((worker !== null || client !== null) && !note) {
-        ui.plain(status,'Вкажіть причину коригування.');
+        ui.text(status,'overrideReasonRequired');
         return;
       }
       void submit(quoteForm.querySelector('button'), 'sbuild_quote_service_visit', {
@@ -300,7 +300,7 @@ export function mountServiceVisitRates({ sb, panel, getDefaultCurrency }) {
         p_note: note || null
       }, 'p_quote_id', 'Версію кошторису збережено.', visit.id);
     } catch {
-      ui.plain(status,'Вкажіть суми без від’ємних значень, до двох знаків після коми.');
+      ui.text(status,'invalidQuoteAmounts');
     }
   };
 

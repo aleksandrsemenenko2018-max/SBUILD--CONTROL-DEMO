@@ -4,7 +4,7 @@ import { reviews,reviewLayer,isReviewedLayerSource } from '../modules/layer-revi
 import { getMaterialSheetGuide } from '../modules/material-reference.js';
 
 test('scoped layer pins preserve all 20 rules; unavailable or changed source cannot authorize a transition',()=>{
-  const held = ['rotband','rotband-finish','uniflott','farbex-acrylic-filler'];
+  const held = ['rotband','rotband-finish','uniflott'];
   assert.equal(reviews.length,20);
   assert.equal(new Set(reviews.map(r=>r.id)).size,20);
   assert.deepEqual(reviews.filter(r=>!r.source).map(r=>r.id).sort(),held.sort());
@@ -33,4 +33,23 @@ test('scoped layer pins preserve all 20 rules; unavailable or changed source can
   assert.match(ct17.title,/not wet-on-wet/);
   assert.equal(reviewLayer('ct17',ct17.sha256,[false,true]).status,'stop');
   assert.equal(reviewLayer('ct17',ct17.sha256,[true,true]).status,'review');
+});
+
+test('Farbex handoff waits 24 hours from the last coat, independently of conditional drying time',()=>{
+ const id='farbex-acrylic-filler', r=reviews.find(x=>x.id===id);
+ assert.match(r.source,/#page=2$/);
+ const values=[2,true,true,24,true,true,10,35,80];
+ assert.equal(reviewLayer(id,r.sha256,values.with(3,23.9)).status,'stop');
+ assert.equal(reviewLayer(id,r.sha256,values.with(3,3)).status,'stop');
+ assert.deepEqual(reviewLayer(id,r.sha256,values.with(3,undefined)),{status:'unknown',index:3});
+ assert.equal(reviewLayer(id,r.sha256,values.with(2,false)).status,'stop');
+ assert.equal(reviewLayer(id,r.sha256,values.with(0,2.01)).status,'stop');
+ // Manufacturer application conditions, not drying-time conditions.
+ for(const [index,bad] of [[6,9.9],[6,35.1],[7,9.9],[7,35.1],[8,80.1]]){
+   assert.equal(reviewLayer(id,r.sha256,values.with(index,bad)).status,'stop');
+ }
+ for(const index of [6,7,8]) assert.deepEqual(reviewLayer(id,r.sha256,values.with(index,undefined)),{status:'unknown',index});
+ assert.equal(reviewLayer(id,r.sha256,values.with(6,35).with(7,10)).status,'review');
+ assert.equal(reviewLayer(id,r.sha256,values).status,'review');
+ assert.equal(reviewLayer(id,'06bc73edf12829c10b8a9b662227b982ac90da5e18bf907fd9a6c00e6bb7125d',values).status,'unknown');
 });

@@ -11,9 +11,9 @@ export const repairs=[
  ['ce40','Сухий наліт на плитці після затирання|Сухой налёт на плитке после затирки|Dry grout haze on tiles',
   'Наліт сухий і лише на плитці|Налёт сухой и только на плитке|Haze is dry and confined to tile faces',
   'Зніміть наліт сухою ганчіркою. Не зволожуйте шви в перші 24 години.|Удалите налёт сухой тряпкой. Не увлажняйте швы в первые 24 часа.|Remove haze with a dry cloth. Keep joints dry for the first 24 hours.'],
- ['farbex-acrylic-filler','Надлишок після розпилення|Излишек после распыления|Excess after spraying',
+ ['farbex-acrylic-filler','Свіжий надлишок одразу після розпилення|Свежий излишек сразу после распыления|Fresh excess immediately after spraying',
   'Щойно нанесено розпилювачем, шар не висох|Только что нанесено распылителем, слой не высох|Fresh spray application, still wet',
-  'Зніміть надлишок і вирівняйте широким шпателем. Перевірте межу 2 мм за шар.|Снимите излишек и выровняйте широким шпателем. Проверьте предел 2 мм на слой.|Remove excess and level with a wide blade. Check the 2 mm per-coat limit.'],
+  'Лише поки матеріал свіжий, зніміть надлишок і вирівняйте широким шпателем. Перевірте межу 2 мм за шар. Якщо матеріал затвердів або є відшарування, не застосовуйте цей спосіб: потрібен огляд.|Только пока материал свежий, снимите излишек и выровняйте широким шпателем. Проверьте предел 2 мм на слой. Если материал затвердел или есть отслоение, не применяйте этот способ: нужен осмотр.|Only while the material is fresh, remove excess and level with a wide blade. Check the 2 mm per-coat limit. If hardened or delaminated, do not use this method: inspection is required.'],
  ['ct48','Неміцна ділянка перед фарбуванням|Непрочный участок перед окраской|Weak patch before painting',
   'Підготовка основи до нанесення CT 48|Подготовка основания до нанесения CT 48|Substrate preparation before CT 48',
   'Видаліть неміцний матеріал. За потреби погодьте ремонт відповідним матеріалом Ceresit. Перевірте міцність перед фарбуванням.|Удалите слабый материал. При необходимости согласуйте ремонт подходящим материалом Ceresit. Проверьте прочность перед окраской.|Remove unsound material. If needed, agree a suitable Ceresit repair product. Verify strength before painting.']

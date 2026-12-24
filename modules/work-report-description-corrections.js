@@ -33,6 +33,7 @@ function mountCorrections(db, row, report, permissions, quantity = false) {
   const status = element('p');
   status.setAttribute('role', 'status');
   const summary = element('summary', quantity ? 'Виправлення обсягу' : 'Виправлення опису');
+  if (!quantity) ui.text(summary, 'descriptionTitle');
   panel.append(summary);
   if (quantity) panel.append(element('p', 'Окремий запис не змінює погоджений звіт, виставлений рахунок чи виплату.'));
   panel.append(status, list);
@@ -59,6 +60,7 @@ function mountCorrections(db, row, report, permissions, quantity = false) {
         const card = element('article');
         const badge = element('strong', statuses[correction.status]);
         if (correction.status === 'returned') ui.text(badge, 'returned');
+        else if (!quantity && (correction.status === 'proposed' || correction.status === 'accepted')) ui.text(badge, correction.status);
         card.append(badge,
           element('p', quantity ? 'Початковий обсяг: ' + correction.original_quantity + ' ' + correction.source_unit : 'Початковий опис: ' + correction.original_description),
           element('p', quantity ? 'Запропонований обсяг: ' + correction.replacement_quantity + ' ' + correction.source_unit : 'Запропонований опис: ' + correction.replacement_description),
@@ -88,6 +90,7 @@ function mountCorrections(db, row, report, permissions, quantity = false) {
           const reason = field(form, 'Підстава рішення', 1000);
           for (const [value, label] of [['accepted', quantity ? 'Погодити запис обсягу' : 'Погодити опис'], ['returned', 'Повернути виправлення']]) {
             const button = element('button', label);
+            if (!quantity) ui.text(button, value === 'accepted' ? 'acceptDescription' : 'returnCorrection');
             button.value = value;
             form.append(button);
           }
@@ -106,7 +109,9 @@ function mountCorrections(db, row, report, permissions, quantity = false) {
         const form = element('form');
         const replacement = field(form, quantity ? 'Виправлений обсяг роботи' : 'Виправлений опис роботи', quantity ? 15 : 150);
         const reason = field(form, 'Причина виправлення', 1000);
-        form.append(element('button', quantity ? 'Подати виправлення обсягу' : 'Подати виправлення опису'));
+        const submit = element('button', quantity ? 'Подати виправлення обсягу' : 'Подати виправлення опису');
+        if (!quantity) ui.text(submit, 'submitDescription');
+        form.append(submit);
         form.onsubmit = event => {
           event.preventDefault();
           let next = replacement.value.trim();

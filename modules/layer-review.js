@@ -44,8 +44,8 @@ const rules=[
   [dry,clean,amount(3)],filler],
  ['acryl-putz-st10',1,'Звичайне суцільне шпаклювання без локальних виїмок|Сплошное шпаклевание без локальных выемок|Standard full-surface filling without isolated cavities',
   [clean,[thickness,1,3]],filler],
- ['farbex-acrylic-filler',3,'Фінішна шпаклівка → акрилове водно-дисперсійне покриття|Финишная шпаклёвка → акриловое водно-дисперсионное покрытие|Finish filler → acrylic waterborne coating',
-  [amount(2),dry,'Поверхню зашліфовано та заґрунтовано|Поверхность отшлифована и загрунтована|Surface sanded and primed','Сумісність перевірено на малій ділянці|Совместимость проверена на малом участке|Compatibility tested on a small patch'],coat],
+ ['farbex-acrylic-filler',2,'Фінішна шпаклівка всередині → акрилове водно-дисперсійне покриття|Финишная шпаклёвка внутри → акриловое водно-дисперсионное покрытие|Interior finish filler → acrylic waterborne coating',
+  [['Найбільша товщина окремого шару, мм|Наибольшая толщина отдельного слоя, мм|Maximum thickness of any individual coat, mm',0,2,true],'Кожний попередній шар висох перед наступним|Каждый предыдущий слой высох перед следующим|Each previous coat dried before the next','Останній шар повністю висох|Последний слой полностью высох|Final coat fully dry',['Годин після нанесення останнього шару|Часов после нанесения последнего слоя|Hours since application of the final coat',24],'Поверхню зашліфовано та заґрунтовано|Поверхность отшлифована и загрунтована|Surface sanded and primed','Сумісність перевірено на малій ділянці|Совместимость проверена на малом участке|Compatibility tested on a small patch',['Температура повітря під час шпаклювання, °C|Температура воздуха при шпаклевании, °C|Air temperature during filling, °C',10,35],['Температура робочої поверхні під час шпаклювання, °C|Температура рабочей поверхности при шпаклевании, °C|Working surface temperature during filling, °C',10,35],['Відносна вологість повітря під час шпаклювання, %|Относительная влажность воздуха при шпаклевании, %|Relative air humidity during filling, %',0,80]],coat],
  ['uniflott',2,'Заповнені шви → шліфування|Заполненные швы → шлифование|Filled joints → sanding',
   ['Шви заповнені|Швы заполнены|Joints filled','Шви повністю висохли|Швы полностью высохли|Joints fully dry'],
   'Припиніть шліфування. Дочекайтеся повного висихання, перевірте цілісність шва.|Остановите шлифование. Дождитесь полного высыхания, проверьте целостность шва.|Stop sanding. Wait for full drying and inspect joint integrity.'],
@@ -60,7 +60,7 @@ const rules=[
   ['Вузол відповідає проєкту|Узел соответствует проекту|Detail matches design','Немає прямого навантаження на вату|Нет прямой нагрузки на вату|No direct load on insulation'],
   'Не закривайте вату. Перевірте зминання та передачу навантаження з проєктувальником.|Не закрывайте вату. Проверьте смятие и передачу нагрузки с проектировщиком.|Keep insulation visible. Review compression and load paths with the designer.']
 ];
-// Exact captured review pins for eleven recovered records plus five independently
+// Exact captured review pins for eleven recovered records plus six independently
 // re-reviewed current official UA byte digests. Held rules have no pin.
 const reviewedPins = {
   "baumit-mpi25": {
@@ -137,6 +137,11 @@ const reviewedPins = {
     "sha256": "5dfd3ed56e9cd5e84012e0e789830aa79600c50f2482c7ed859a7f2e3426b2e7",
     "edition": "CT 17",
     "url": "https://datasheets.tdx.henkel.com/CERESIT-CT-17-uk_UA.pdf"
+  },
+  "farbex-acrylic-filler": {
+    "sha256": "8daea7dcb2fefac7f36ae3d4ff96d700b47070e107d570320c622e469686b44d",
+    "edition": "16.02.2024",
+    "url": "https://my.farbex.ua/ru/portal/pdfgen/31?download=true&lang=ua"
   },
   "ce40": {
     "sha256": "e0c4c72810377e2ce2f05c5678d0745ea2184c21e56553a5d47dd675c470e87e",

@@ -9,7 +9,7 @@ for (const [id,phrase] of Object.entries({'ce40':'dry cloth','acryl-putz-st10':'
    assert.ok(repairs.some(([key])=>key===id));
    for(const value of [null,0,'true',false,undefined])assert.equal(repairAdvice(id,rule.sha256,value),null);
    assert.equal(repairAdvice(id,'another edition',true),null);
-   if (['rotband-finish','farbex-acrylic-filler'].includes(id)) {
+   if (['rotband-finish'].includes(id)) {
      assert.equal(rule.source,null);
      assert.equal(repairAdvice(id,rule.sha256,true),null);
      assert.equal(repairAdvice(id,'a'.repeat(64),true),null);
@@ -18,5 +18,9 @@ for (const [id,phrase] of Object.entries({'ce40':'dry cloth','acryl-putz-st10':'
    const action=repairAdvice(id,rule.sha256,true);
    assert.equal(action.source,rule.source);
    assert.ok(action.action.split('|')[2].includes(phrase));
+   if (id==='farbex-acrylic-filler') {
+     assert.match(action.action.split('|')[2],/Only while the material is fresh/);
+     assert.match(action.action.split('|')[2],/If hardened or delaminated, do not use this method/);
+   }
  });
 }
