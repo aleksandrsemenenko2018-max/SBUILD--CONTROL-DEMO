@@ -167,7 +167,7 @@ test('catalog UI locale switches in place while preserving work payloads and bre
     await counter.getByText('3 pcs · breakers: 3',{exact:true}).waitFor();
     await page.evaluate(()=>window.setCatalogLanguage('ru'));
     await counter.getByText('3 шт · автоматов: 3',{exact:true}).waitFor();
-    assert.equal(await qty.inputValue(),'3');
+    assert.equal(await counter.getByLabel('Количество автоматов').inputValue(),'3');
     assert.equal(await counter.locator('[data-breaker-mode]').inputValue(),'devices');
     await counter.locator('[data-breaker-apply]').click();
     assert.deepEqual(await page.evaluate(()=>window.applied.at(-1)),{actor:'worker',projectId:'project-a',zoneId:'room-a',description:'Облік автоматів за штуками',quantity:3,unit:'шт'});
