@@ -76,6 +76,10 @@ export function mountClientPurchasePlanEditor(panel, { publish, onSaved }) {
     const row = template.content.firstElementChild.cloneNode(true);
     row.querySelector('[data-plan-remove]').onclick = () => { row.remove(); sync(); };
     rows.append(row);
+    const language = getAppLanguage(panel.ownerDocument);
+    if (language) for (const leaf of row.querySelectorAll('[data-i18n]')) {
+      language.setText(leaf, leaf.getAttribute('data-i18n'));
+    }
     sync();
   }
   function reset() {

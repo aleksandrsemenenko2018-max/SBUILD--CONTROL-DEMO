@@ -795,11 +795,11 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label><span data-i18n="customer.body">Опис</span><textarea name="body" maxlength="2000" required></textarea></label>
 <button type="submit" data-i18n="customer.submit">Подати заявку</button></form><p role="status"></p><ol></ol></details><div data-customer-reports></div><details data-customer-archive hidden><summary data-i18n="customer.archive">Архів прихованих робіт</summary><div data-archive-photos></div></details>
 </section><details id="staffNicknameSelf" class="sbuild-department-fold" hidden><summary data-i18n="staffNick.title">Мій нік у S-BUILD</summary><form><label><span data-i18n="staffNick.nickname">Нік</span><input name="nickname" required maxlength="25" placeholder="@nik"></label><button type="submit" data-i18n="staffNick.set">Встановити нік</button></form><p role="status"></p></details><details id="memberTelegramLink" class="sbuild-department-fold" hidden>
-<summary>Особисті сповіщення Telegram</summary>
-<button type="button" data-member-telegram-begin hidden>Підключити Telegram</button>
-<button type="button" data-member-telegram-disconnect hidden>Відкликати прив’язку</button>
-<button type="button" data-member-telegram-refresh>Перевірити прив’язку</button>
-<div data-member-telegram-instructions hidden><a target="_blank" rel="noopener noreferrer">Відкрити бот Telegram</a><code></code></div>
+<summary data-i18n="staticRoleInvite.personalTelegram">Особисті сповіщення Telegram</summary>
+<button type="button" data-member-telegram-begin hidden data-i18n="staticRoleInvite.telegramConnect">Підключити Telegram</button>
+<button type="button" data-member-telegram-disconnect hidden data-i18n="staticRoleInvite.telegramDisconnect">Відкликати прив’язку</button>
+<button type="button" data-member-telegram-refresh data-i18n="dailyDigest.verify">Перевірити прив’язку</button>
+<div data-member-telegram-instructions hidden><a target="_blank" rel="noopener noreferrer" data-i18n="staticRoleInvite.telegramBot">Відкрити бот Telegram</a><code></code></div>
 <p role="status"></p>
 </details><div id="workspace" class="hidden"><div id="identity"></div><button type="button" id="sectionBack" data-i18n="nav.back" class="hidden">Назад</button><section id="dashboard"><div id="technicalDirectorHome" class="hidden">
 <h2 data-i18n="technicalDashboard.title">Кабінет технічного директора</h2>
@@ -841,7 +841,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </div>
 <p id="ownerDigestStatus" role="status"></p>
 </details>
-</details></div></section><nav><button data-tab="dashboard" class="on"><svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/></svg><span data-i18n="nav.home">Головна</span></button><button data-tab="projects"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h2m3 0h2M9 14h2m3 0h2"/></svg><span data-i18n="nav.projects">Об'єкти</span></button><button id="navAdd" type="button"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg><span data-i18n="nav.add">Додати</span></button><button data-tab="reports"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16V9m5 7V4m5 12v-5"/></svg><span data-i18n="nav.reports">Звіти</span></button><button id="navMenu" type="button"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="nav.menu">Меню</span></button><button id="logout" data-i18n="nav.logout" class="hidden">Вийти</button></nav><div id="navMore" class="hidden"><div class="menu-heading"><span data-i18n="nav.more">Додаткові розділи</span> <button type="button" id="closeNavMore" data-i18n-label="nav.closeMenu" aria-label="Закрити меню">×</button></div><button data-tab="invite"><span class="menu-symbol">♙</span><span><span data-i18n="nav.staff">Працівники</span><small data-i18n="nav.teamAccess">Команда та доступ</small></span><span class="menu-chevron">›</span></button><button data-tab="drawings"><span class="menu-symbol">▤</span><span><span data-i18n="nav.drawings">Креслення</span><small data-i18n="nav.projectDocuments">Документація об’єктів</small></span><span class="menu-chevron">›</span></button><button id="navExit" type="button"><span class="menu-symbol">↪</span><span><span data-i18n="nav.logout">Вийти</span><small data-i18n="nav.endSession">Завершити сеанс</small></span><span class="menu-chevron">›</span></button></div><section id="projects" class="hidden"><div class="section-heading"><h2 data-i18n="dashboard.myProjects">Мої об’єкти</h2><span class="section-hint">Управління будівництвом</span></div><form id="projectForm" class="hidden"><h3>Новий об’єкт</h3><div class="grid"><label>Назва об’єкта<input name="name" required maxlength="120" placeholder="Наприклад, Стоматологія"></label><label>Адреса<input name="address" maxlength="180" placeholder="Вулиця, номер будинку"></label></div><button>＋ Створити об’єкт</button></form><label><span data-i18n="projectList.search">Пошук об’єктів</span><input id="projectSearch" type="search" maxlength="180" data-i18n-placeholder="projectList.searchPlaceholder" placeholder="Назва або адреса"></label>
+</details></div></section><nav><button data-tab="dashboard" class="on"><svg viewBox="0 0 24 24"><path d="m3 11 9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/></svg><span data-i18n="nav.home">Головна</span></button><button data-tab="projects"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h2m3 0h2M9 14h2m3 0h2"/></svg><span data-i18n="nav.projects">Об'єкти</span></button><button id="navAdd" type="button"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/></svg><span data-i18n="nav.add">Додати</span></button><button data-tab="reports"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16V9m5 7V4m5 12v-5"/></svg><span data-i18n="nav.reports">Звіти</span></button><button id="navMenu" type="button"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="nav.menu">Меню</span></button><button id="logout" data-i18n="nav.logout" class="hidden">Вийти</button></nav><div id="navMore" class="hidden"><div class="menu-heading"><span data-i18n="nav.more">Додаткові розділи</span> <button type="button" id="closeNavMore" data-i18n-label="nav.closeMenu" aria-label="Закрити меню">×</button></div><button data-tab="invite"><span class="menu-symbol">♙</span><span><span data-i18n="nav.staff">Працівники</span><small data-i18n="nav.teamAccess">Команда та доступ</small></span><span class="menu-chevron">›</span></button><button data-tab="drawings"><span class="menu-symbol">▤</span><span><span data-i18n="nav.drawings">Креслення</span><small data-i18n="nav.projectDocuments">Документація об’єктів</small></span><span class="menu-chevron">›</span></button><button id="navExit" type="button"><span class="menu-symbol">↪</span><span><span data-i18n="nav.logout">Вийти</span><small data-i18n="nav.endSession">Завершити сеанс</small></span><span class="menu-chevron">›</span></button></div><section id="projects" class="hidden"><div class="section-heading"><h2 data-i18n="dashboard.myProjects">Мої об’єкти</h2><span class="section-hint" data-i18n="app.tagline">Управління будівництвом</span></div><form id="projectForm" class="hidden"><h3 data-i18n="projectCreateForm.title">Новий об’єкт</h3><div class="grid"><label><span data-i18n="projectList.editName">Назва об’єкта</span><input name="name" required maxlength="120" placeholder="Наприклад, Стоматологія" data-i18n-placeholder="projectCreateForm.namePlaceholder"></label><label><span data-i18n="projectCreateForm.address">Адреса</span><input name="address" maxlength="180" placeholder="Вулиця, номер будинку" data-i18n-placeholder="projectCreateForm.addressPlaceholder"></label></div><button data-i18n="projectCreateForm.submit">＋ Створити об’єкт</button></form><label><span data-i18n="projectList.search">Пошук об’єктів</span><input id="projectSearch" type="search" maxlength="180" data-i18n-placeholder="projectList.searchPlaceholder" placeholder="Назва або адреса"></label>
 <label><span data-i18n="projectList.sort">Сортування об’єктів</span><select id="projectSort"><option value="" data-i18n="projectList.latest">Спочатку нові</option><option value="az" data-i18n="projectList.nameAscending">Назва А–Я</option><option value="za" data-i18n="projectList.nameDescending">Назва Я–А</option></select></label>
 <label><span data-i18n="projectList.filter">Стан об’єктів</span><select id="projectStatusFilter">
 <option value="" data-i18n="projectList.all">Усі</option><option value="active" data-i18n="projectList.activePlural">Активні</option><option value="completed" data-i18n="projectList.completedPlural">Завершені</option>
@@ -982,7 +982,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <details id="projectLedger" class="sbuild-department-fold">
 <summary data-i18n="ledgerEntry.section">Розрахунки із замовником і транспорт</summary>
 <div>
-<p>Заносьте погоджені нарахування та фактичні платежі. Нарахування не додаються автоматично із звітів про роботи. Транспорт у цьому журналі не змінює маржу вище.</p>
+<p data-i18n="financeStatic.journalNote">Заносьте погоджені нарахування та фактичні платежі. Нарахування не додаються автоматично із звітів про роботи. Транспорт у цьому журналі не змінює маржу вище.</p>
 <ul id="projectLedgerSummary"></ul>
 <details id="projectLedgerChart" class="sbuild-department-fold">
 <summary data-i18n="financeChart.section">Графіки за період</summary>
@@ -1068,15 +1068,15 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <option value="plumbing_communications" data-i18n="workPhotos.plumbing">Сантехнічні комунікації</option>
 <option value="waterproofing" data-i18n="workPhotos.waterproofing">Гідроізоляція</option>
 </select></label><input name="note" aria-label="Коментар до фото" data-i18n-label="workPhotos.note" placeholder="Коментар до фото" data-i18n-placeholder="workPhotos.note"><button data-i18n="workPhotos.upload">Додати фото</button></form><h3 data-i18n="workPhotos.rules">Вимоги до фотозвіту</h3><form id="photoRulesForm" class="hidden"><label><input name="before" type="checkbox" checked> <span data-i18n="workPhotos.needBefore">Фото «до» обов'язкове</span></label><label><input name="during" type="checkbox" disabled> <span data-i18n="workPhotos.needDuring">Фото «у процесі» обов'язкове</span></label><label><input name="after" type="checkbox" checked> <span data-i18n="workPhotos.needAfter">Фото «після» обов'язкове</span></label><label><input name="hidden" type="checkbox"> <span data-i18n="workPhotos.needHidden">Приховані роботи — фото перед закриттям</span></label><label><input name="recheck" type="checkbox"> <span data-i18n="workPhotos.needRecheck">Повторне фото наступного спеціаліста</span></label><button data-i18n="workPhotos.saveRules">Зберегти вимоги</button></form><section id="photoSubjectRules" hidden>
-<h3>Види обов’язкових фото перед закриттям</h3>
+<h3 data-i18n="photoPanel.subjectRules">Види обов’язкових фото перед закриттям</h3>
 <p id="photoSubjectRulesStatus" role="status"></p>
 <form id="photoSubjectRulesForm" hidden>
-<label><input type="checkbox" name="subject" value="electrical_wiring"> Електропроводка</label>
-<label><input type="checkbox" name="subject" value="plumbing_communications"> Сантехнічні комунікації</label>
-<label><input type="checkbox" name="subject" value="waterproofing"> Гідроізоляція</label>
-<button type="submit">Зберегти види обов’язкових фото</button>
+<label><input type="checkbox" name="subject" value="electrical_wiring"> <span data-i18n="workPhotos.wiring">Електропроводка</span></label>
+<label><input type="checkbox" name="subject" value="plumbing_communications"> <span data-i18n="workPhotos.plumbing">Сантехнічні комунікації</span></label>
+<label><input type="checkbox" name="subject" value="waterproofing"> <span data-i18n="workPhotos.waterproofing">Гідроізоляція</span></label>
+<button type="submit" data-i18n="photoPanel.saveSubjects">Зберегти види обов’язкових фото</button>
 </form>
-</section><p id="photoStatus" role="status"></p><h3>Фотографії звіту</h3><details id="projectPhotoArchive" hidden>
+</section><p id="photoStatus" role="status"></p><h3 data-i18n="photoPanel.reportPhotos">Фотографії звіту</h3><details id="projectPhotoArchive" hidden>
 <summary data-i18n="photoArchive.title">Приватний фотоархів об’єкта</summary>
 <form>
 <label><span data-i18n="photoArchive.start">Початок періоду</span><input type="date" name="start" required></label>
@@ -1085,31 +1085,31 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </form>
 <ol></ol><p role="status"></p>
 <button type="button" data-archive-next hidden data-i18n="photoArchive.next">Наступні фото</button>
-</details><section id="hiddenPhotoReminders" hidden><h3>Нагадування про приховані роботи</h3><ul></ul></section><div id="photoGallery"></div>
+</details><section id="hiddenPhotoReminders" hidden><h3 data-i18n="photoPanel.hiddenReminders">Нагадування про приховані роботи</h3><ul></ul></section><div id="photoGallery"></div>
 <section id="workPhotoQuestionViewer" hidden>
-<button type="button" id="workPhotoQuestionClose">Закрити фото</button>
-<div style="position:relative"><img id="workPhotoQuestionImage" alt="Приватне фото роботи" style="display:block;max-width:100%;max-height:65vh" referrerpolicy="no-referrer"></div>
+<button type="button" id="workPhotoQuestionClose" data-i18n="photoPanel.closePhoto">Закрити фото</button>
+<div style="position:relative"><img id="workPhotoQuestionImage" alt="Приватне фото роботи" data-i18n-alt="photoPanel.privatePhoto" style="display:block;max-width:100%;max-height:65vh" referrerpolicy="no-referrer"></div>
 <p id="privatePhotoContext" hidden></p><section id="workPhotoQuestionEditor"></section>
 <details id="customerHiddenPhotoShare" hidden>
-<summary>Доступ замовника до копії прихованої роботи</summary>
+<summary data-i18n="photoPanel.copyAccess">Доступ замовника до копії прихованої роботи</summary>
 <form hidden>
-<label>Замовник<select name="customer" required></select></label>
-<button type="button" data-preview-copy>Підготувати копію</button>
-<img hidden alt="Копія прихованої роботи для погодження" style="max-width:100%">
-<label><input type="checkbox" name="confirm"> Погоджую цю копію для вибраного замовника</label>
-<button type="submit" value="grant">Надати доступ до копії</button>
-<button type="submit" value="revoke">Відкликати доступ</button>
+<label><span data-i18n="estimateReview.columns.customer">Замовник</span><select name="customer" required></select></label>
+<button type="button" data-preview-copy data-i18n="privateReceipt.prepare">Підготувати копію</button>
+<img hidden alt="Копія прихованої роботи для погодження" data-i18n-alt="photoPanel.copyPreview" style="max-width:100%">
+<label><input type="checkbox" name="confirm"> <span data-i18n="photoPanel.confirmCopy">Погоджую цю копію для вибраного замовника</span></label>
+<button type="submit" value="grant" data-i18n="photoPanel.grantCopy">Надати доступ до копії</button>
+<button type="submit" value="revoke" data-i18n="photoPanel.revokeCopy">Відкликати доступ</button>
 </form>
 <p role="status"></p>
 </details>
 <section id="workPhotoMeasurements" hidden>
-<h3>Розміри на цьому фото</h3>
+<h3 data-i18n="photoPanel.measurements">Розміри на цьому фото</h3>
 <ul></ul>
 <form hidden>
-<label>Що виміряли<input name="label" maxlength="120" required></label>
-<label>Значення<input name="value" maxlength="13" inputmode="decimal" required></label>
-<label>Одиниця<select name="unit"><option value="mm">мм</option><option value="cm">см</option><option value="m">м</option></select></label>
-<button type="submit">Записати розмір</button>
+<label><span data-i18n="photoPanel.measuredItem">Що виміряли</span><input name="label" maxlength="120" required></label>
+<label><span data-i18n="photoPanel.measurementValue">Значення</span><input name="value" maxlength="13" inputmode="decimal" required></label>
+<label><span data-i18n="reportEditor.unit">Одиниця</span><select name="unit"><option value="mm" data-i18n="photoPanel.mm">мм</option><option value="cm" data-i18n="photoPanel.cm">см</option><option value="m" data-i18n="photoPanel.m">м</option></select></label>
+<button type="submit" data-i18n="photoPanel.recordMeasurement">Записати розмір</button>
 </form>
 <p role="status"></p>
 </section>
@@ -1118,62 +1118,62 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <summary>Мої повторні перевірки</summary>
 <div><button type="button" data-recheck-refresh>Оновити повторні перевірки</button><div data-recheck-rows></div></div>
 </details><section aria-labelledby="clientReportHeading">
-<p><a href="./portfolio.html">Підготувати портфоліо з вибраних фото</a></p><h3 id="clientReportHeading">Тижневий звіт замовнику</h3>
-<label>Початок періоду<input id="clientWeek" type="date"></label>
-<label>Кінець періоду (необов’язково)<input id="clientEnd" type="date"></label>
-<button id="clientReportBuild" type="button">Сформувати звіт</button>
+<p><a href="./portfolio.html" data-i18n="clientReportControls.portfolio">Підготувати портфоліо з вибраних фото</a></p><h3 id="clientReportHeading" data-i18n="clientPrint.week">Тижневий звіт замовнику</h3>
+<label><span data-i18n="productionLabour.start">Початок періоду</span><input id="clientWeek" type="date"></label>
+<label><span data-i18n="clientReportControls.end">Кінець періоду (необов’язково)</span><input id="clientEnd" type="date"></label>
+<button id="clientReportBuild" type="button" data-i18n="clientReportControls.build">Сформувати звіт</button>
 <button id="clientReportSnapshot" type="button" data-i18n="clientCharge.archive">Відкрити збережений тиждень</button>
-<button id="clientReportPrint" type="button" disabled>Друкувати / PDF</button>
-<button id="clientReportCsv" type="button" disabled>Завантажити CSV</button>
-<button id="clientLocationCsv" class="hidden" type="button" hidden>Деталізація робіт CSV</button>
-<button id="clientReportXlsx" type="button" disabled>Завантажити Excel</button>
+<button id="clientReportPrint" type="button" disabled data-i18n="clientReportControls.print">Друкувати / PDF</button>
+<button id="clientReportCsv" type="button" disabled data-i18n="clientReportControls.csv">Завантажити CSV</button>
+<button id="clientLocationCsv" class="hidden" type="button" hidden data-i18n="clientReportControls.detailCsv">Деталізація робіт CSV</button>
+<button id="clientReportXlsx" type="button" disabled data-i18n="clientReportControls.xlsx">Завантажити Excel</button>
 <p id="clientReportStatus" role="status"></p>
 <details id="clientOperationPublication" class="sbuild-department-fold">
-<summary>Публікація операції з доплатами й документами</summary>
-<button type="button" data-publication-load>Завантажити погоджені операції</button>
-<label>Операція<select></select></label>
-<label>Вид роботи для клієнта<input data-publication-work-type maxlength="120" placeholder="Необов’язково"></label>
+<summary data-i18n="clientOperationControls.title">Публікація операції з доплатами й документами</summary>
+<button type="button" data-publication-load data-i18n="clientOperationControls.load">Завантажити погоджені операції</button>
+<label><span data-i18n="clientOperationControls.operation">Операція</span><select></select></label>
+<label><span data-i18n="clientOperationControls.workType">Вид роботи для клієнта</span><input data-publication-work-type maxlength="120" placeholder="Необов’язково" data-i18n-placeholder="clientOperationControls.optional"></label>
 <div data-publication-charges></div>
-<details data-publication-receipts hidden><summary>Вибрати й погодити документи</summary>
+<details data-publication-receipts hidden><summary data-i18n="clientOperationControls.documents">Вибрати й погодити документи</summary>
 <p data-receipt-status role="status"></p><div data-receipt-rows></div></details>
-<button type="button" data-publication-submit disabled>Опублікувати операцію</button>
+<button type="button" data-publication-submit disabled data-i18n="clientOperationControls.submit">Опублікувати операцію</button>
 <p role="status" data-publication-status></p>
 </details>
 <details id="clientPurchasePlanEditor" class="sbuild-department-fold" hidden>
-<summary>Заплановані закупівлі для замовника</summary>
+<summary data-i18n="purchasePlanControls.title">Заплановані закупівлі для замовника</summary>
 <form id="clientPurchasePlanForm">
 <div data-plan-rows></div>
 <template data-plan-template><fieldset>
-<label>Назва<input name="description" required maxlength="160"></label>
-<label>Кількість<input name="quantity" required maxlength="16" inputmode="decimal"></label>
-<label>Одиниця<input name="unit" required maxlength="24"></label>
-<label>Планова дата<input name="planned_on" type="date"></label>
-<button type="button" data-plan-remove>Вилучити рядок</button>
+<label><span data-i18n="zoneHierarchy.name">Назва</span><input name="description" required maxlength="160"></label>
+<label><span data-i18n="materialForms.quantity">Кількість</span><input name="quantity" required maxlength="16" inputmode="decimal"></label>
+<label><span data-i18n="materialForms.unit">Одиниця</span><input name="unit" required maxlength="24"></label>
+<label><span data-i18n="purchasePlanControls.date">Планова дата</span><input name="planned_on" type="date"></label>
+<button type="button" data-plan-remove data-i18n="purchasePlanControls.remove">Вилучити рядок</button>
 </fieldset></template>
-<button type="button" data-plan-add>Додати рядок</button>
-<label><input name="approved" type="checkbox" required> Підтверджую публікацію плану для вибраного періоду</label>
-<button type="submit">Опублікувати план</button>
+<button type="button" data-plan-add data-i18n="purchasePlanControls.add">Додати рядок</button>
+<label><input name="approved" type="checkbox" required> <span data-i18n="purchasePlanControls.confirm">Підтверджую публікацію плану для вибраного періоду</span></label>
+<button type="submit" data-i18n="purchasePlanControls.submit">Опублікувати план</button>
 <p role="status" data-plan-status></p>
 </form>
 </details>
 <details id="customerSnapshotShare" hidden>
-<summary>Доступ замовників до збереженого тижневого звіту</summary>
-<p role="status"></p><ul></ul></details><details id="customerRequestInbox" hidden><summary data-i18n="customerRequestUi.inbox">Заявки замовників</summary><p role="status"></p><ol></ol></details><details id="customerRecheckInbox" hidden><summary>Запити на перевірку обсягів</summary><p role="status"></p><ul></ul></details><details id="clientReportPayments" hidden>
-<summary>Оплати виданого звіту</summary>
+<summary data-i18n="clientReportControls.share">Доступ замовників до збереженого тижневого звіту</summary>
+<p role="status"></p><ul></ul></details><details id="customerRequestInbox" hidden><summary data-i18n="customerRequestUi.inbox">Заявки замовників</summary><p role="status"></p><ol></ol></details><details id="customerRecheckInbox" hidden><summary data-i18n="clientReportControls.rechecks">Запити на перевірку обсягів</summary><p role="status"></p><ul></ul></details><details id="clientReportPayments" hidden>
+<summary data-i18n="clientReportControls.payments">Оплати виданого звіту</summary>
 <ul></ul>
-<button type="button" id="clientShowForeignPayments">Додати оригінальну валюту підтверджених оплат до звіту</button>
+<button type="button" id="clientShowForeignPayments" data-i18n="clientReportControls.foreignPayments">Додати оригінальну валюту підтверджених оплат до звіту</button>
 <p id="clientForeignPaymentStatus" aria-live="polite"></p>
 <form hidden>
-<label>Записаний платіж<select name="payment" required></select></label>
-<label><input type="checkbox" name="confirm" required> Підтверджую прив’язку всього платежу до вибраного виданого звіту</label>
-<button type="submit">Підтвердити прив’язку</button>
+<label><span data-i18n="clientReportControls.recordedPayment">Записаний платіж</span><select name="payment" required></select></label>
+<label><input type="checkbox" name="confirm" required> <span data-i18n="clientReportControls.confirmLink">Підтверджую прив’язку всього платежу до вибраного виданого звіту</span></label>
+<button type="submit" data-i18n="clientReportControls.linkPayment">Підтвердити прив’язку</button>
 </form>
 <p role="status"></p>
 </details><div id="clientReportResult"></div>
 <div id="clientReportPhotos"></div>
 <details id="clientReportReceipts" class="sbuild-department-fold" hidden>
-<summary>Документи для PDF</summary>
-<div><p>Перегляньте фотографії чеків і погодьте лише ті, які можна показати замовнику.</p>
+<summary data-i18n="clientReportControls.receipts">Документи для PDF</summary>
+<div><p data-i18n="clientReportControls.receiptHelp">Перегляньте фотографії чеків і погодьте лише ті, які можна показати замовнику.</p>
 <p data-receipt-status role="status"></p><div data-receipt-rows></div></div>
 </details>
 <details id="clientReportCharges" class="sbuild-department-fold hidden">
@@ -1197,16 +1197,16 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p id="clientReportChargeStatus" role="status"></p>
 <ul id="clientReportChargeList"></ul>
 <details id="consumptionClientCharge">
-<summary>Нарахування за використаними матеріалами</summary>
-<button type="button" data-consumption-candidates>Завантажити використані матеріали</button>
+<summary data-i18n="financeStatic.consumptionHeading">Нарахування за використаними матеріалами</summary>
+<button type="button" data-consumption-candidates data-i18n="financeStatic.consumptionLoad">Завантажити використані матеріали</button>
 <form>
-<label>Запис фактичного використання<select name="source" required><option value="">Оберіть запис використання</option></select></label>
-<label>Ціна замовника за одиницю, грн<input name="price" inputmode="decimal" maxlength="17" required></label>
-<label><input name="confirmed" type="checkbox" required> Погоджено нарахування за цим записом</label>
-<button type="submit" disabled>Погодити використаний матеріал</button>
+<label><span data-i18n="financeStatic.consumptionSource">Запис фактичного використання</span><select name="source" required><option value="">Оберіть запис використання</option></select></label>
+<label><span data-i18n="financeStatic.consumptionPrice">Ціна замовника за одиницю, грн</span><input name="price" inputmode="decimal" maxlength="17" required></label>
+<label><input name="confirmed" type="checkbox" required> <span data-i18n="financeStatic.consumptionConfirm">Погоджено нарахування за цим записом</span></label>
+<button type="submit" disabled data-i18n="financeStatic.consumptionApprove">Погодити використаний матеріал</button>
 </form>
 <p data-consumption-charge-status role="status"></p>
-<button type="button" data-consumption-margin-load>Звірити маржу виданих матеріалів</button>
+<button type="button" data-consumption-margin-load data-i18n="financeStatic.consumptionMargin">Звірити маржу виданих матеріалів</button>
 <p data-consumption-margin role="status"></p>
 </details>
 </div>
@@ -1256,7 +1256,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <details data-service-night-intervals class="sbuild-department-fold" hidden></details>
 </div>
 </details>
-<details id="sbuildOperations"><summary data-i18n="operations.section">Завдання, проблеми та відвідуваність</summary><div style="padding:12px"><label><span data-i18n="operations.project">Об'єкт</span><select id="opsProject"></select></label><h3 data-i18n="operations.createHeading">Повідомити про проблему / питання</h3><form id="opsIssueForm"><label><span data-i18n="operations.title">Коротка назва проблеми</span><input name="title" minlength="3" required></label><label><span data-i18n="operations.description">Опис, що потрібно вирішити</span><textarea name="description"></textarea></label><label><span data-i18n="operations.category">Категорія</span><select name="category"><option value="problem" data-i18n="operations.category.problem">Проблема</option><option value="design" data-i18n="operations.category.design">Питання до проєктувальника</option><option value="quality" data-i18n="operations.category.quality">Якість</option><option value="safety" data-i18n="operations.category.safety">Безпека</option><option value="other" data-i18n="operations.category.other">Інше</option></select></label><label><span data-i18n="operations.priority">Пріоритет</span><select name="priority"><option value="normal" data-i18n="operations.priority.normal">Звичайний</option><option value="high" data-i18n="operations.priority.high">Високий</option><option value="urgent" data-i18n="operations.priority.urgent">Терміновий</option><option value="low" data-i18n="operations.priority.low">Низький</option></select></label><button data-i18n="operations.submit">Створити питання</button></form><h3 data-i18n="operations.listHeading">Відкриті та виконані питання</h3><div id="opsIssues"></div><button type="button" id="opsOpenAttendance" data-i18n="operations.attendance">Відкрити табель відвідуваності</button><p id="opsStatus" role="status"></p><button type="button" id="opsReload" data-i18n="operations.reload">Оновити</button></div></details><details id="sbuildMaterials"><summary data-i18n="materialForms.section">Матеріали, закупівлі, склад, витрати</summary><div style="padding:12px"><label><span data-i18n="materialForms.project">Об'єкт</span><select id="matProject"></select></label><label><span data-i18n="materialForms.zone">Зона</span><select id="matZone"></select></label><h3 data-i18n="materialForms.requestHeading">Заявка на матеріал</h3><form id="matRequestForm"><label><span data-i18n="materialForms.material">Матеріал</span><input name="material" placeholder="Матеріал" data-i18n-placeholder="materialForms.material" required></label><label><span data-i18n="materialForms.work">Вид робіт</span><input name="work" placeholder="Вид робіт" data-i18n-placeholder="materialForms.work" required></label><label><span data-i18n="materialForms.unit">Одиниця</span><input name="unit" placeholder="Одиниця" data-i18n-placeholder="materialForms.unit" required></label><label><span data-i18n="materialForms.quantity">Кількість</span><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" data-i18n-placeholder="materialForms.quantity" required></label><button data-i18n="materialForms.send">Надіслати заявку</button></form><p id="matRequestDraftStatus" role="status"></p><div id="matRequests"></div><h3 data-i18n="materialForms.moveHeading">Рух матеріалів</h3><form id="matMoveForm"><label><span data-i18n="materialForms.kind">Тип руху</span><select name="kind"><option value="receipt" data-i18n="materialForms.receive">Прихід / закупівля</option><option value="issue" data-i18n="materialForms.issue">Видача</option><option value="writeoff" data-i18n="materialForms.writeoff">Списання</option><option value="transfer" data-i18n="materialForms.transfer">Переміщення</option></select></label><label><span data-i18n="materialForms.material">Матеріал</span><input name="material" placeholder="Матеріал" data-i18n-placeholder="materialForms.material" required></label><label><span data-i18n="materialForms.unit">Одиниця</span><input name="unit" placeholder="Одиниця" data-i18n-placeholder="materialForms.unit" required></label><label><span data-i18n="materialForms.quantity">Кількість</span><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" data-i18n-placeholder="materialForms.quantity" required></label><label><span data-i18n="materialForms.cost">Ціна закупівлі за одиницю</span><input name="cost" type="number" min="0" step=".01" placeholder="Ціна закупівлі за одиницю" data-i18n-placeholder="materialForms.cost"></label><label><span data-i18n="materialForms.retail">Ціна замовнику за одиницю</span><input name="retail" type="number" min="0" step=".01" placeholder="Ціна замовнику за одиницю" data-i18n-placeholder="materialForms.retail"></label><label><span data-i18n="materialForms.destination">Куди перемістити</span><select id="matDest"></select></label><label><span data-i18n="materialForms.request">Заявка</span><select id="matMoveRequest"><option value="" data-i18n="materialForms.noRequest">Без заявки</option></select></label><label><span data-i18n="materialForms.receipt">Номер чека або посилання</span><input name="receipt" placeholder="Номер чека або посилання" data-i18n-placeholder="materialForms.receipt"></label><label><span data-i18n="materialForms.receiptFile">Фото чека / PDF</span><input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button data-i18n="materialForms.save">Записати рух</button></form><h3>Інші витрати</h3><form id="matExpenseForm"><label>Тип документа<select name="document_type"><option value="receipt">Чек</option><option value="invoice">Рахунок</option><option value="delivery_note">Накладна</option></select></label><input name="description" placeholder="Опис" required><input name="amount" type="number" min="0" step=".01" placeholder="Сума" required><input name="receipt" placeholder="Чек або посилання"><label>Фото чека / PDF<input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button>Зберегти витрату</button></form><p id="matStatus" role="status"></p><button type="button" id="matReload">Оновити</button><h3 id="matStockHeading" data-i18n="materialForms.stockHeading">Залишки</h3><div id="matStock" role="region" aria-labelledby="matStockHeading" tabindex="0"></div><h3>Бюджет матеріалів і витрат</h3><form id="matBudgetForm"><label>Ліміт витрат на об’єкт, грн<input name="budget" type="number" min="0" step=".01" required></label><button>Зберегти ліміт</button></form><p id="matBudgetStatus"></p><h3>Витрати</h3><div id="matExpenses" style="white-space:pre-line"></div><h3>Рух матеріалів</h3><div id="matHistory" style="white-space:pre-line"></div></div></details><details id="sbuildMaterialCalculator" class="sbuild-department-fold" style="margin:14px 0">
+<details id="sbuildOperations"><summary data-i18n="operations.section">Завдання, проблеми та відвідуваність</summary><div style="padding:12px"><label><span data-i18n="operations.project">Об'єкт</span><select id="opsProject"></select></label><h3 data-i18n="operations.createHeading">Повідомити про проблему / питання</h3><form id="opsIssueForm"><label><span data-i18n="operations.title">Коротка назва проблеми</span><input name="title" minlength="3" required></label><label><span data-i18n="operations.description">Опис, що потрібно вирішити</span><textarea name="description"></textarea></label><label><span data-i18n="operations.category">Категорія</span><select name="category"><option value="problem" data-i18n="operations.category.problem">Проблема</option><option value="design" data-i18n="operations.category.design">Питання до проєктувальника</option><option value="quality" data-i18n="operations.category.quality">Якість</option><option value="safety" data-i18n="operations.category.safety">Безпека</option><option value="other" data-i18n="operations.category.other">Інше</option></select></label><label><span data-i18n="operations.priority">Пріоритет</span><select name="priority"><option value="normal" data-i18n="operations.priority.normal">Звичайний</option><option value="high" data-i18n="operations.priority.high">Високий</option><option value="urgent" data-i18n="operations.priority.urgent">Терміновий</option><option value="low" data-i18n="operations.priority.low">Низький</option></select></label><button data-i18n="operations.submit">Створити питання</button></form><h3 data-i18n="operations.listHeading">Відкриті та виконані питання</h3><div id="opsIssues"></div><button type="button" id="opsOpenAttendance" data-i18n="operations.attendance">Відкрити табель відвідуваності</button><p id="opsStatus" role="status"></p><button type="button" id="opsReload" data-i18n="operations.reload">Оновити</button></div></details><details id="sbuildMaterials"><summary data-i18n="materialForms.section">Матеріали, закупівлі, склад, витрати</summary><div style="padding:12px"><label><span data-i18n="materialForms.project">Об'єкт</span><select id="matProject"></select></label><label><span data-i18n="materialForms.zone">Зона</span><select id="matZone"></select></label><h3 data-i18n="materialForms.requestHeading">Заявка на матеріал</h3><form id="matRequestForm"><label><span data-i18n="materialForms.material">Матеріал</span><input name="material" placeholder="Матеріал" data-i18n-placeholder="materialForms.material" required></label><label><span data-i18n="materialForms.work">Вид робіт</span><input name="work" placeholder="Вид робіт" data-i18n-placeholder="materialForms.work" required></label><label><span data-i18n="materialForms.unit">Одиниця</span><input name="unit" placeholder="Одиниця" data-i18n-placeholder="materialForms.unit" required></label><label><span data-i18n="materialForms.quantity">Кількість</span><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" data-i18n-placeholder="materialForms.quantity" required></label><button data-i18n="materialForms.send">Надіслати заявку</button></form><p id="matRequestDraftStatus" role="status"></p><div id="matRequests"></div><h3 data-i18n="materialForms.moveHeading">Рух матеріалів</h3><form id="matMoveForm"><label><span data-i18n="materialForms.kind">Тип руху</span><select name="kind"><option value="receipt" data-i18n="materialForms.receive">Прихід / закупівля</option><option value="issue" data-i18n="materialForms.issue">Видача</option><option value="writeoff" data-i18n="materialForms.writeoff">Списання</option><option value="transfer" data-i18n="materialForms.transfer">Переміщення</option></select></label><label><span data-i18n="materialForms.material">Матеріал</span><input name="material" placeholder="Матеріал" data-i18n-placeholder="materialForms.material" required></label><label><span data-i18n="materialForms.unit">Одиниця</span><input name="unit" placeholder="Одиниця" data-i18n-placeholder="materialForms.unit" required></label><label><span data-i18n="materialForms.quantity">Кількість</span><input name="qty" type="number" min=".001" step=".001" placeholder="Кількість" data-i18n-placeholder="materialForms.quantity" required></label><label><span data-i18n="materialForms.cost">Ціна закупівлі за одиницю</span><input name="cost" type="number" min="0" step=".01" placeholder="Ціна закупівлі за одиницю" data-i18n-placeholder="materialForms.cost"></label><label><span data-i18n="materialForms.retail">Ціна замовнику за одиницю</span><input name="retail" type="number" min="0" step=".01" placeholder="Ціна замовнику за одиницю" data-i18n-placeholder="materialForms.retail"></label><label><span data-i18n="materialForms.destination">Куди перемістити</span><select id="matDest"></select></label><label><span data-i18n="materialForms.request">Заявка</span><select id="matMoveRequest"><option value="" data-i18n="materialForms.noRequest">Без заявки</option></select></label><label><span data-i18n="materialForms.receipt">Номер чека або посилання</span><input name="receipt" placeholder="Номер чека або посилання" data-i18n-placeholder="materialForms.receipt"></label><label><span data-i18n="materialForms.receiptFile">Фото чека / PDF</span><input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button data-i18n="materialForms.save">Записати рух</button></form><h3 data-i18n="financeStatic.otherExpenses">Інші витрати</h3><form id="matExpenseForm"><label><span data-i18n="financeStatic.documentType">Тип документа</span><select name="document_type"><option value="receipt" data-i18n="financeStatic.receipt">Чек</option><option value="invoice" data-i18n="financeStatic.invoice">Рахунок</option><option value="delivery_note" data-i18n="financeStatic.deliveryNote">Накладна</option></select></label><input name="description" placeholder="Опис" data-i18n-placeholder="ledgerEntry.description" required><input name="amount" type="number" min="0" step=".01" placeholder="Сума" data-i18n-placeholder="financeStatic.amount" required><input name="receipt" placeholder="Чек або посилання" data-i18n-placeholder="financeStatic.receiptLink"><label><span data-i18n="materialForms.receiptFile">Фото чека / PDF</span><input name="receiptFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment"></label><button data-i18n="financeStatic.saveExpense">Зберегти витрату</button></form><p id="matStatus" role="status"></p><button type="button" id="matReload" data-i18n="operations.reload">Оновити</button><h3 id="matStockHeading" data-i18n="materialForms.stockHeading">Залишки</h3><div id="matStock" role="region" aria-labelledby="matStockHeading" tabindex="0"></div><h3 data-i18n="financeStatic.budgetHeading">Бюджет матеріалів і витрат</h3><form id="matBudgetForm"><label><span data-i18n="financeStatic.budgetLimit">Ліміт витрат на об’єкт, грн</span><input name="budget" type="number" min="0" step=".01" required></label><button data-i18n="financeStatic.saveLimit">Зберегти ліміт</button></form><p id="matBudgetStatus"></p><h3 data-i18n="financeStatic.expenses">Витрати</h3><div id="matExpenses" style="white-space:pre-line"></div><h3 data-i18n="materialForms.moveHeading">Рух матеріалів</h3><div id="matHistory" style="white-space:pre-line"></div></div></details><details id="sbuildMaterialCalculator" class="sbuild-department-fold" style="margin:14px 0">
 <summary>Калькулятор матеріалів</summary>
 <form id="materialCalculatorForm" style="padding:12px">
 <label>Матеріал<select name="kind"></select></label>
@@ -1272,44 +1272,44 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </form>
 </details>
 <details id="materialReference" class="sbuild-department-fold">
-<summary>Технічні листи та сумісність матеріалів</summary>
+<summary data-i18n="materialForm.section">Технічні листи та сумісність матеріалів</summary>
 <div>
-<p id="materialPairOrderHint">Порядок вибору матеріалів не визначає порядок нанесення. Послідовність шарів звіряйте з описом системи та джерелом виробника.</p>
-<div class="grid" data-reference-pair><label>Матеріал 1<select aria-describedby="materialPairOrderHint"><option value="">Оберіть матеріал</option></select></label><label>Матеріал 2<select aria-describedby="materialPairOrderHint"><option value="">Оберіть матеріал</option></select></label></div>
+<p id="materialPairOrderHint" data-i18n="materialForm.pairHint">Порядок вибору матеріалів не визначає порядок нанесення. Послідовність шарів звіряйте з описом системи та джерелом виробника.</p>
+<div class="grid" data-reference-pair><label><span data-i18n="materialForm.first">Матеріал 1</span><select aria-describedby="materialPairOrderHint"><option value="" data-i18n="materialForm.chooseMaterial">Оберіть матеріал</option></select></label><label><span data-i18n="materialForm.second">Матеріал 2</span><select aria-describedby="materialPairOrderHint"><option value="" data-i18n="materialForm.chooseMaterial">Оберіть матеріал</option></select></label></div>
 <p role="status" data-reference-result></p>
 <details data-reference-primer>
-<summary>Основа та ґрунтівка</summary>
-<form><label>Ґрунтівка<select name="primerProduct"><option value="ct17">CT 17 · просочувальна</option><option value="ct19">CT 19 · контактна</option><option value="ct16">CT 16 · під декоративну штукатурку</option></select></label>
-<label>Наступне покриття<select name="finish"><option value="">Не вказано</option><option value="plaster">Штукатурка</option><option value="decorative">Декоративна штукатурка</option><option value="other">Інше</option></select></label>
-<label>Тип основи<select name="substrate" required><option value="">Оберіть тип</option><option value="mineral">Мінеральна</option><option value="concrete">Щільний бетон</option><option value="other">Інша або невідома</option></select></label>
-<label>Вбирання основи<select name="absorption" required><option value="">Вкажіть вбирання</option><option value="absorbent">Вбирає</option><option value="dense">Щільна, слабо вбирає</option><option value="unknown">Не встановлено</option></select></label>
-<label>Стан основи<select name="condition" required><option value="">Оберіть стан</option><option value="prepared">Підготовлена за технічним листом</option><option value="unchecked">Не перевірено</option></select></label>
-<button type="submit">Звірити умови застосування</button>
+<summary data-i18n="materialForm.primerHeading">Основа та ґрунтівка</summary>
+<form><label><span data-i18n="materialForm.primer">Ґрунтівка</span><select name="primerProduct"><option value="ct17" data-i18n="materialForm.ct17">CT 17 · просочувальна</option><option value="ct19" data-i18n="materialForm.ct19">CT 19 · контактна</option><option value="ct16" data-i18n="materialForm.ct16">CT 16 · під декоративну штукатурку</option></select></label>
+<label><span data-i18n="materialForm.finish">Наступне покриття</span><select name="finish"><option value="" data-i18n="materialForm.notSpecified">Не вказано</option><option value="plaster" data-i18n="materialForm.plaster">Штукатурка</option><option value="decorative" data-i18n="materialForm.decorative">Декоративна штукатурка</option><option value="other" data-i18n="operations.category.other">Інше</option></select></label>
+<label><span data-i18n="materialForm.substrateType">Тип основи</span><select name="substrate" required><option value="" data-i18n="estimateEditor.chooseKind">Оберіть тип</option><option value="mineral" data-i18n="materialForm.mineral">Мінеральна</option><option value="concrete" data-i18n="materialForm.denseConcrete">Щільний бетон</option><option value="other" data-i18n="materialForm.otherSubstrate">Інша або невідома</option></select></label>
+<label><span data-i18n="materialForm.absorption">Вбирання основи</span><select name="absorption" required><option value="" data-i18n="materialForm.chooseAbsorption">Вкажіть вбирання</option><option value="absorbent" data-i18n="materialForm.absorbent">Вбирає</option><option value="dense" data-i18n="materialForm.dense">Щільна, слабо вбирає</option><option value="unknown" data-i18n="materialForm.notEstablished">Не встановлено</option></select></label>
+<label><span data-i18n="materialForm.substrateCondition">Стан основи</span><select name="condition" required><option value="" data-i18n="materialForm.chooseCondition">Оберіть стан</option><option value="prepared" data-i18n="materialForm.prepared">Підготовлена за технічним листом</option><option value="unchecked" data-i18n="materialForm.notChecked">Не перевірено</option></select></label>
+<button type="submit" data-i18n="materialForm.checkPrimer">Звірити умови застосування</button>
 </form>
 <p role="status"></p>
 </details>
-<details data-reference-cl51-sequence><summary>Послідовність гідроізоляції CL 51</summary><form>
-<label>Умови<select name="scope"><option value="">Не перевірено</option><option value="interior-tiled-wet-room">Вологе приміщення під плитку, без занурення</option><option value="other">Інші умови</option></select></label>
-<label>Основа<select name="substrate"><option value="">Не перевірено</option><option value="prepared-mineral">Суха, міцна, очищена мінеральна основа</option><option value="other">Інша або непідготовлена</option></select></label>
-<label><input type="checkbox" name="primed">Основа проґрунтована CT 17</label>
-<label>Кути та проходи<select name="junctions"><option value="unverified">Ще не оглянуто</option><option value="required-pending">Стрічка потрібна, ще не вкладена</option><option value="taped">Потрібні примикання армовано стрічкою</option><option value="not-required">Оглянуто, не потрібна для цієї ділянки</option></select></label>
-<label><input type="checkbox" name="firstCured">Перший шар затвердів</label>
-<label><input type="checkbox" name="secondStarted">Другий шар уже розпочато</label>
-<button type="submit">Перевірити наступний крок</button></form><p role="status"></p></details>
+<details data-reference-cl51-sequence><summary data-i18n="materialForm.cl51Sequence">Послідовність гідроізоляції CL 51</summary><form>
+<label><span data-i18n="materialForm.conditions">Умови</span><select name="scope"><option value="" data-i18n="materialForm.notChecked">Не перевірено</option><option value="interior-tiled-wet-room" data-i18n="materialForm.wetRoom">Вологе приміщення під плитку, без занурення</option><option value="other" data-i18n="materialForm.otherConditions">Інші умови</option></select></label>
+<label><span data-i18n="materialForm.substrate">Основа</span><select name="substrate"><option value="" data-i18n="materialForm.notChecked">Не перевірено</option><option value="prepared-mineral" data-i18n="materialForm.mineralPrepared">Суха, міцна, очищена мінеральна основа</option><option value="other" data-i18n="materialForm.otherUnprepared">Інша або непідготовлена</option></select></label>
+<label><input type="checkbox" name="primed"><span data-i18n="materialForm.primed">Основа проґрунтована CT 17</span></label>
+<label><span data-i18n="materialForm.junctions">Кути та проходи</span><select name="junctions"><option value="unverified" data-i18n="materialForm.notInspected">Ще не оглянуто</option><option value="required-pending" data-i18n="materialForm.tapePending">Стрічка потрібна, ще не вкладена</option><option value="taped" data-i18n="materialForm.taped">Потрібні примикання армовано стрічкою</option><option value="not-required" data-i18n="materialForm.tapeUnneeded">Оглянуто, не потрібна для цієї ділянки</option></select></label>
+<label><input type="checkbox" name="firstCured"><span data-i18n="materialForm.firstCured">Перший шар затвердів</span></label>
+<label><input type="checkbox" name="secondStarted"><span data-i18n="materialForm.secondStarted">Другий шар уже розпочато</span></label>
+<button type="submit" data-i18n="materialForm.checkStep">Перевірити наступний крок</button></form><p role="status"></p></details>
 <details data-reference-cl51-tiling>
-<summary>CL 51 Express: готовність до облицювання за українським технічним листом</summary>
+<summary data-i18n="materialForm.cl51Tiling">CL 51 Express: готовність до облицювання за українським технічним листом</summary>
 <form>
-<label><input name="exact" type="checkbox"> Підтверджено саме CL 51 Express і українську редакцію технічного листа</label>
-<label><input name="inspected" type="checkbox"> Другий шар завершено та оглянуто покриття і примикання</label>
-<label><input name="conditions" type="checkbox"> Умови висихання звірено з листом виробника</label>
-<label>Скільки повних годин минуло після другого шару<input name="elapsed" type="number" min="0" max="9999" step="1" required></label>
-<button type="submit">Звірити готовність до плитки</button>
+<label><input name="exact" type="checkbox"> <span data-i18n="materialForm.cl51Exact">Підтверджено саме CL 51 Express і українську редакцію технічного листа</span></label>
+<label><input name="inspected" type="checkbox"> <span data-i18n="materialForm.cl51Inspected">Другий шар завершено та оглянуто покриття і примикання</span></label>
+<label><input name="conditions" type="checkbox"> <span data-i18n="materialForm.cl51Drying">Умови висихання звірено з листом виробника</span></label>
+<label><span data-i18n="materialForm.cl51Elapsed">Скільки повних годин минуло після другого шару</span><input name="elapsed" type="number" min="0" max="9999" step="1" required></label>
+<button type="submit" data-i18n="materialForm.checkTiling">Звірити готовність до плитки</button>
 </form><p role="status"></p>
 </details>
 <details data-reference-scan>
-<summary>Знайти матеріал за штрихкодом</summary>
-<label>Фото штрихкоду<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
-<form><label>13 цифр зі штрихкоду<input name="code" inputmode="numeric" pattern="[0-9]{13}" maxlength="13" required></label><button type="submit">Знайти упаковку</button></form>
+<summary data-i18n="materialForm.barcodeHeading">Знайти матеріал за штрихкодом</summary>
+<label><span data-i18n="materialForm.barcodePhoto">Фото штрихкоду</span><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>
+<form><label><span data-i18n="materialForm.barcodeDigits">13 цифр зі штрихкоду</span><input name="code" inputmode="numeric" pattern="[0-9]{13}" maxlength="13" required></label><button type="submit" data-i18n="materialForm.barcodeFind">Знайти упаковку</button></form>
 <p role="status"></p>
 </details>
 <div id="materialLearning"></div>
@@ -1322,16 +1322,16 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 </details>
 
 <details id="sbuildBrigadePay" class="sbuild-department-fold">
-<summary>Розподіл заробітку бригади</summary>
+<summary data-i18n="financeStatic.brigadeHeading">Розподіл заробітку бригади</summary>
 <div>
-<label>Об’єкт<select id="brigadeProject"></select></label>
-<label>Початок тижня<input id="brigadeWeek" type="date"></label>
-<button id="brigadePayReload" type="button">Оновити</button>
+<label><span data-i18n="attendanceUi.project">Об’єкт</span><select id="brigadeProject"></select></label>
+<label><span data-i18n="financeStatic.brigadeWeek">Початок тижня</span><input id="brigadeWeek" type="date"></label>
+<button id="brigadePayReload" type="button" data-i18n="operations.reload">Оновити</button>
 <form id="brigadeTeamForm" class="hidden">
-<label>Назва бригади<input name="name" maxlength="120" required></label>
-<label>Бригадир<select name="lead_id" required></select></label>
-<fieldset><legend>Члени бригади</legend><div id="brigadeMembers"></div></fieldset>
-<button type="submit">Створити бригаду</button>
+<label><span data-i18n="financeStatic.brigadeName">Назва бригади</span><input name="name" maxlength="120" required></label>
+<label><span data-i18n="financeStatic.brigadeLead">Бригадир</span><select name="lead_id" required></select></label>
+<fieldset><legend data-i18n="financeStatic.brigadeMembers">Члени бригади</legend><div id="brigadeMembers"></div></fieldset>
+<button type="submit" data-i18n="financeStatic.brigadeCreate">Створити бригаду</button>
 </form>
 <p id="brigadePayMessage" role="status"></p>
 <div id="brigadePayList"></div>
@@ -1354,7 +1354,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p role="status"></p>
 <div data-payroll-correction-rows></div>
 </section>
-</details><p style="font-size:12px">Нарахування враховують остаточно затверджені роботи. Директор фіксує здійснену виплату після закриття тижня.</p></div></details><details id="sbuildAttendance" class="sbuild-department-fold" style="margin:14px 0"><summary data-i18n="attendanceUi.section">Відвідуваність · людино-дні</summary><div style="padding:12px"><label><span data-i18n="attendanceUi.project">Об’єкт</span><select id="attendanceProject" required></select></label><form id="sbuildAttendanceForm" class="hidden"><div class="grid"><label><span data-i18n="attendanceUi.date">Дата</span><input id="attendanceDate" type="date" required></label><label><span data-i18n="attendanceUi.worker">Працівник</span><select id="attendanceWorker" required></select></label><label><span data-i18n="attendanceUi.state">Статус</span><select id="attendancePresent"><option value="true" data-i18n="attendanceUi.presentOption">Був на об'єкті</option><option value="false" data-i18n="attendanceUi.absent">Відсутній</option></select></label></div><label><span data-i18n="attendanceUi.note">Примітка</span><input id="attendanceNotes" maxlength="1000" placeholder="За потреби" data-i18n-placeholder="attendanceUi.optional"></label><button type="submit" data-i18n="attendanceUi.save">Зберегти день</button></form><p id="attendanceFeedback" role="status"></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label><span data-i18n="attendanceUi.week">Тиждень від</span> <input id="attendanceWeek" type="date"></label><button type="button" id="attendanceReload" data-i18n="attendanceUi.refresh">Оновити</button></div><div id="attendanceSummary" role="region" tabindex="-1" aria-label="Таблиці відвідуваності" data-i18n-label="attendanceUi.region"></div></div></details><form id="reportForm"><label><span data-i18n="reportEditor.project">Об'єкт</span><select id="reportProject" required></select></label><label><span data-i18n="reportEditor.work">Вид роботи</span><input name="description" required maxlength="150"></label><label><span data-i18n="reportEditor.zone">Зона / приміщення</span><select id="reportZone"><option value="" data-i18n="reportEditor.noZone">Без зони</option></select></label><div id="reportEstimateLink">
+</details><p style="font-size:12px" data-i18n="financeStatic.payrollNote">Нарахування враховують остаточно затверджені роботи. Директор фіксує здійснену виплату після закриття тижня.</p></div></details><details id="sbuildAttendance" class="sbuild-department-fold" style="margin:14px 0"><summary data-i18n="attendanceUi.section">Відвідуваність · людино-дні</summary><div style="padding:12px"><label><span data-i18n="attendanceUi.project">Об’єкт</span><select id="attendanceProject" required></select></label><form id="sbuildAttendanceForm" class="hidden"><div class="grid"><label><span data-i18n="attendanceUi.date">Дата</span><input id="attendanceDate" type="date" required></label><label><span data-i18n="attendanceUi.worker">Працівник</span><select id="attendanceWorker" required></select></label><label><span data-i18n="attendanceUi.state">Статус</span><select id="attendancePresent"><option value="true" data-i18n="attendanceUi.presentOption">Був на об'єкті</option><option value="false" data-i18n="attendanceUi.absent">Відсутній</option></select></label></div><label><span data-i18n="attendanceUi.note">Примітка</span><input id="attendanceNotes" maxlength="1000" placeholder="За потреби" data-i18n-placeholder="attendanceUi.optional"></label><button type="submit" data-i18n="attendanceUi.save">Зберегти день</button></form><p id="attendanceFeedback" role="status"></p><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label><span data-i18n="attendanceUi.week">Тиждень від</span> <input id="attendanceWeek" type="date"></label><button type="button" id="attendanceReload" data-i18n="attendanceUi.refresh">Оновити</button></div><div id="attendanceSummary" role="region" tabindex="-1" aria-label="Таблиці відвідуваності" data-i18n-label="attendanceUi.region"></div></div></details><form id="reportForm"><label><span data-i18n="reportEditor.project">Об'єкт</span><select id="reportProject" required></select></label><label><span data-i18n="reportEditor.work">Вид роботи</span><input name="description" required maxlength="150"></label><label><span data-i18n="reportEditor.zone">Зона / приміщення</span><select id="reportZone"><option value="" data-i18n="reportEditor.noZone">Без зони</option></select></label><div id="reportEstimateLink">
 <button type="button" data-load-estimate-items data-i18n="reportEditor.loadEstimate">Показати позиції кошторису цієї зони</button>
 <label data-estimate-item-field hidden><span data-i18n="reportEditor.estimateItem">Позиція кошторису для одного обсягу</span><select data-estimate-item></select></label>
 <p data-estimate-item-status role="status"></p>
@@ -1425,38 +1425,38 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <option value="work-desc" data-i18n="reportList.workDateDescending">Дата робіт від пізньої</option>
 </select></label>
 <p id="reportListEmpty" role="status" data-i18n="reportList.empty" hidden>Завантажених звітів за цими умовами немає.</p>
-</div><div id="reportList"></div></section><section id="invite" class="hidden"><h2>Запросити співробітника</h2><details id="staffNicknameAdd" hidden><summary data-i18n="staffNick.add">Додати наявного працівника за ніком</summary><form><label><span data-i18n="staffNick.site">Об’єкт</span><select name="project" required></select></label><label><span data-i18n="staffNick.nickname">Нік</span><input name="nickname" maxlength="25" required placeholder="@nik"></label><button type="submit" data-i18n="staffNick.find">Знайти</button></form><p role="status"></p><button type="button" data-confirm-member hidden data-i18n="staffNick.confirm">Підтвердити й додати</button></details><details id="projectStaffTitles" hidden><summary>Назви посад на об’єкті</summary>
-<label>Об’єкт<select data-title-project></select></label><p role="status"></p><ul></ul>
-<form hidden><label>Працівник<select name="member" required></select></label>
-<label>Назва посади<input name="title" maxlength="120" placeholder="Без власної назви"></label>
-<label>Причина зміни<input name="reason" maxlength="500" required></label>
-<button type="submit" disabled>Зберегти назву</button></form></details><details id="projectReportCreationPermission" hidden><summary>Подання звітів працівником</summary><form>
-<label>Об’єкт<select name="project" required></select></label>
-<label>Працівник<select name="person" required></select></label>
-<label>Підстава зміни<input name="reason" maxlength="500" required></label>
+</div><div id="reportList"></div></section><section id="invite" class="hidden"><h2 data-i18n="staticRoleInvite.inviteHeading">Запросити співробітника</h2><details id="staffNicknameAdd" hidden><summary data-i18n="staffNick.add">Додати наявного працівника за ніком</summary><form><label><span data-i18n="staffNick.site">Об’єкт</span><select name="project" required></select></label><label><span data-i18n="staffNick.nickname">Нік</span><input name="nickname" maxlength="25" required placeholder="@nik"></label><button type="submit" data-i18n="staffNick.find">Знайти</button></form><p role="status"></p><button type="button" data-confirm-member hidden data-i18n="staffNick.confirm">Підтвердити й додати</button></details><details id="projectStaffTitles" hidden><summary data-i18n="staticRoleInvite.titlesHeading">Назви посад на об’єкті</summary>
+<label><span data-i18n="staffNick.site">Об’єкт</span><select data-title-project></select></label><p role="status"></p><ul></ul>
+<form hidden><label><span data-i18n="materialCustody.worker">Працівник</span><select name="member" required></select></label>
+<label><span data-i18n="staticRoleInvite.title">Назва посади</span><input name="title" maxlength="120" placeholder="Без власної назви" data-i18n-placeholder="staticRoleInvite.titlePlaceholder"></label>
+<label><span data-i18n="staticRoleInvite.changeReason">Причина зміни</span><input name="reason" maxlength="500" required></label>
+<button type="submit" disabled data-i18n="zoneHierarchy.saveName">Зберегти назву</button></form></details><details id="projectReportCreationPermission" hidden><summary data-i18n="staticRoleInvite.reportSubmission">Подання звітів працівником</summary><form>
+<label><span data-i18n="staffNick.site">Об’єкт</span><select name="project" required></select></label>
+<label><span data-i18n="materialCustody.worker">Працівник</span><select name="person" required></select></label>
+<label><span data-i18n="staticRoleInvite.changeBasis">Підстава зміни</span><input name="reason" maxlength="500" required></label>
 <button type="submit" disabled>Обмежити подання</button>
-</form><p role="status"></p></details><details id="projectMaterialRequestPermission" hidden><summary>Подання заявок на матеріали працівником</summary><form>
-<label>Об’єкт<select name="project" required></select></label>
-<label>Працівник<select name="person" required></select></label>
-<label>Підстава зміни<input name="reason" maxlength="500" required></label>
+</form><p role="status"></p></details><details id="projectMaterialRequestPermission" hidden><summary data-i18n="staticRoleInvite.materialSubmission">Подання заявок на матеріали працівником</summary><form>
+<label><span data-i18n="staffNick.site">Об’єкт</span><select name="project" required></select></label>
+<label><span data-i18n="materialCustody.worker">Працівник</span><select name="person" required></select></label>
+<label><span data-i18n="staticRoleInvite.changeBasis">Підстава зміни</span><input name="reason" maxlength="500" required></label>
 <button type="submit" disabled>Обмежити подання</button>
-</form><p role="status"></p></details><details id="projectIssuePermission" hidden><summary>Подання проблем працівником</summary><form>
-<label>Об’єкт<select name="project" required></select></label>
-<label>Працівник<select name="person" required></select></label>
-<label>Підстава зміни<input name="reason" maxlength="500" required></label>
+</form><p role="status"></p></details><details id="projectIssuePermission" hidden><summary data-i18n="staticRoleInvite.issueSubmission">Подання проблем працівником</summary><form>
+<label><span data-i18n="staffNick.site">Об’єкт</span><select name="project" required></select></label>
+<label><span data-i18n="materialCustody.worker">Працівник</span><select name="person" required></select></label>
+<label><span data-i18n="staticRoleInvite.changeBasis">Підстава зміни</span><input name="reason" maxlength="500" required></label>
 <button type="submit" disabled>Обмежити подання</button>
-</form><p role="status"></p></details><details id="staffGlobalAccess" hidden><summary>Доступ працівника на всіх об’єктах</summary><form>
-<label>Об’єкт для пошуку працівника<select name="project" required></select></label>
-<label>Працівник<select name="member" required></select></label>
-<label>Причина зміни доступу<input name="reason" maxlength="500" required></label>
-<button type="submit" disabled>Вимкнути доступ</button></form><p role="status"></p></details><details id="projectMembershipRevocation" hidden><summary>Відкликати доступ до об’єкта</summary><form>
-<label>Об’єкт<select name="project" required></select></label>
-<label>Учасник<select name="member" required></select></label>
-<label>Причина відкликання<input name="reason" maxlength="500" required></label>
-<button type="submit" disabled>Відкликати доступ</button>
-</form><p role="status"></p></details><form id="inviteForm"><label>Роль<select name="role"><option value="worker">Працівник</option><option value="brigadier">Бригадир</option><option value="foreman">Виконроб</option><option value="accountant">Бухгалтер</option><option value="technical_director">Технічний директор</option><option value="commercial_director">Комерційний директор</option></select></label><label>Об'єкт<select id="inviteProject"><option value="">Без об'єкта</option></select></label><button>Згенерувати запрошення</button></form><div id="inviteResult"></div><div id="inviteShare" class="hidden"><label>Посилання для працівника<input id="inviteLink" readonly></label><button type="button" id="copyInvite">Скопіювати посилання</button> <button type="button" id="sendTelegram">Надіслати в Telegram</button></div><h3>Заявки на підключення</h3><button type="button" id="loadApprovals">Оновити заявки</button><div id="approvalList"></div><h3>Приєднатися за кодом</h3><form id="redeemForm"><label>Код<input name="code" required></label><label>Ім'я<input name="name" required></label><button>Надіслати заявку</button></form></section><section id="drawings" class="hidden"><h2>Креслення PDF</h2><details id="privateDrawingArchive" class="sbuild-department-fold">
-<summary>Приватний архів креслень</summary>
-<label>Об’єкт архіву<select id="privateDrawingProject"></select></label>
+</form><p role="status"></p></details><details id="staffGlobalAccess" hidden><summary data-i18n="staticRoleInvite.globalAccess">Доступ працівника на всіх об’єктах</summary><form>
+<label><span data-i18n="staticRoleInvite.lookupProject">Об’єкт для пошуку працівника</span><select name="project" required></select></label>
+<label><span data-i18n="materialCustody.worker">Працівник</span><select name="member" required></select></label>
+<label><span data-i18n="staticRoleInvite.accessReason">Причина зміни доступу</span><input name="reason" maxlength="500" required></label>
+<button type="submit" disabled>Вимкнути доступ</button></form><p role="status"></p></details><details id="projectMembershipRevocation" hidden><summary data-i18n="staticRoleInvite.revokeHeading">Відкликати доступ до об’єкта</summary><form>
+<label><span data-i18n="staffNick.site">Об’єкт</span><select name="project" required></select></label>
+<label><span data-i18n="staticRoleInvite.member">Учасник</span><select name="member" required></select></label>
+<label><span data-i18n="staticRoleInvite.revokeReason">Причина відкликання</span><input name="reason" maxlength="500" required></label>
+<button type="submit" disabled data-i18n="staticRoleInvite.revokeAccess">Відкликати доступ</button>
+</form><p role="status"></p></details><form id="inviteForm"><label><span data-i18n="staticRoleInvite.role">Роль</span><select name="role"><option value="worker" data-i18n="account.role.worker">Працівник</option><option value="brigadier" data-i18n="account.role.brigadier">Бригадир</option><option value="foreman" data-i18n="account.role.foreman">Виконроб</option><option value="accountant" data-i18n="account.role.accountant">Бухгалтер</option><option value="technical_director" data-i18n="account.role.technical_director">Технічний директор</option><option value="commercial_director" data-i18n="account.role.commercial_director">Комерційний директор</option></select></label><label><span data-i18n="staffNick.site">Об'єкт</span><select id="inviteProject"><option value="" data-i18n="staticRoleInvite.noProject">Без об'єкта</option></select></label><button data-i18n="staticRoleInvite.generate">Згенерувати запрошення</button></form><div id="inviteResult"></div><div id="inviteShare" class="hidden"><label><span data-i18n="staticRoleInvite.workerLink">Посилання для працівника</span><input id="inviteLink" readonly></label><button type="button" id="copyInvite" data-i18n="staticRoleInvite.copyLink">Скопіювати посилання</button> <button type="button" id="sendTelegram" data-i18n="telegramQuestion.sendAction">Надіслати в Telegram</button></div><h3 data-i18n="staticRoleInvite.admissionHeading">Заявки на підключення</h3><button type="button" id="loadApprovals" data-i18n="staticRoleInvite.reloadAdmissions">Оновити заявки</button><div id="approvalList"></div><h3 data-i18n="staticRoleInvite.codeHeading">Приєднатися за кодом</h3><form id="redeemForm"><label><span data-i18n="staticRoleInvite.code">Код</span><input name="code" required></label><label><span data-i18n="staticRoleInvite.name">Ім'я</span><input name="name" required></label><button data-i18n="materialForms.send">Надіслати заявку</button></form></section><section id="drawings" class="hidden"><h2 data-i18n="estimateControls.drawings">Креслення PDF</h2><details id="privateDrawingArchive" class="sbuild-department-fold">
+<summary data-i18n="estimateControls.privateArchive">Приватний архів креслень</summary>
+<label><span data-i18n="estimateControls.archiveProject">Об’єкт архіву</span><select id="privateDrawingProject"></select></label>
 <section id="sbuildPrivateProjectPdfs"></section>
 </details><details id="planAnalysisCaps" hidden><summary data-i18n="analysisCaps.title">Ліміти серверного аналізу</summary>
 <p data-plan-analysis-counts></p><form hidden>
@@ -1468,41 +1468,41 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p class="muted" data-i18n="estimateEditor.help">Текст і таблиці обробляються в браузері. Перевірте обсяги за кресленням, введіть розцінки та погодьте потрібні рядки.</p>
 <div class="grid"><button type="button" id="analysePdf" data-i18n="estimateEditor.read">Прочитати PDF</button><button type="button" id="addPdfEstimateRow" data-i18n="estimateEditor.add">Додати позицію</button></div>
 <details id="estimateCsvImport">
-<summary>Імпортувати кошторис CSV або XLSX</summary>
-<label>CSV у UTF-8 або XLSX<input id="estimateCsvFile" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
-<button id="readEstimateCsv" type="button">Прочитати файл</button>
-<p>Потрібні стовпці назви, одиниці та обсягу. Для XLSX використайте книгу з одним аркушем. Виберіть тип і погодьте потрібні позиції.</p>
+<summary data-i18n="estimateControls.import">Імпортувати кошторис CSV або XLSX</summary>
+<label><span data-i18n="estimateControls.importFile">CSV у UTF-8 або XLSX</span><input id="estimateCsvFile" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label>
+<button id="readEstimateCsv" type="button" data-i18n="estimateControls.readFile">Прочитати файл</button>
+<p data-i18n="estimateControls.importHelp">Потрібні стовпці назви, одиниці та обсягу. Для XLSX використайте книгу з одним аркушем. Виберіть тип і погодьте потрібні позиції.</p>
 </details>
 <div id="estimateImportPanel" hidden>
-<label>Об’єкт чернетки<select data-estimate-project></select></label>
-<label>Чернетка<select data-estimate-import></select></label>
-<label>Версія<select data-estimate-version></select></label>
-<label>Назва чернетки<input data-estimate-title maxlength="240"></label>
-<button type="button" data-estimate-new>Нова чернетка</button>
-<button type="button" data-estimate-open>Відкрити версію</button>
-<button type="button" data-estimate-save>Зберегти чернетку</button>
+<label><span data-i18n="estimateControls.draftProject">Об’єкт чернетки</span><select data-estimate-project></select></label>
+<label><span data-i18n="estimateControls.draft">Чернетка</span><select data-estimate-import></select></label>
+<label><span data-i18n="estimateControls.version">Версія</span><select data-estimate-version></select></label>
+<label><span data-i18n="estimateControls.draftTitle">Назва чернетки</span><input data-estimate-title maxlength="240"></label>
+<button type="button" data-estimate-new data-i18n="estimateControls.newDraft">Нова чернетка</button>
+<button type="button" data-estimate-open data-i18n="estimateControls.openVersion">Відкрити версію</button>
+<button type="button" data-estimate-save data-i18n="estimateControls.saveDraft">Зберегти чернетку</button>
 <button type="button" data-estimate-check-approval data-i18n="estimateVersion.approvalCheck">Перевірити погодження</button>
 <button type="button" data-estimate-approve data-i18n="estimateVersion.approvalAction">Погодити збережену версію</button>
 <p data-estimate-approval-status aria-live="polite"></p>
-<button type="button" data-estimate-review-work-link disabled>Зіставити роботи з чинним кошторисом</button>
+<button type="button" data-estimate-review-work-link disabled data-i18n="estimateControls.matchWorks">Зіставити роботи з чинним кошторисом</button>
 <div data-estimate-work-link-rows></div><p data-estimate-work-link-status aria-live="polite"></p>
 <p role="status"></p>
 </div>
 <p id="pdfEstimateStatus" role="status"></p>
 <div id="pdfEstimateTableRegion" role="region" tabindex="0" aria-label="Таблиця перевірки кошторису" data-i18n-label="estimateReview.tableRegion"><table><thead><tr><th scope="col" data-i18n="estimateReview.columns.approve">Погоджено</th><th scope="col" data-i18n="estimateReview.columns.item">Позиція</th><th scope="col" data-i18n="estimateReview.columns.quantity">Обсяг</th><th scope="col" data-i18n="estimateReview.columns.unit">Одиниця</th><th scope="col" data-i18n="estimateReview.columns.worker">Виконавець</th><th scope="col" data-i18n="estimateReview.columns.customer">Замовник</th><th scope="col" data-i18n="estimateReview.columns.type">Тип</th><th scope="col" data-i18n="estimateReview.columns.source">Джерело</th><th scope="col" data-i18n="estimateReview.columns.room">Приміщення з PDF</th></tr></thead><tbody id="pdfEstimateRows"></tbody></table></div>
 <details>
-<summary>Розрахувати потребу в матеріалі</summary>
+<summary data-i18n="estimateControls.materialCalculation">Розрахувати потребу в матеріалі</summary>
 <form id="pdfEstimateMaterialForm">
-<label>Погоджена робота<select name="work" required><option value="">Оберіть погоджену роботу</option></select></label>
-<div class="grid"><label>Матеріал<input name="name" maxlength="120" required></label><label>Одиниця матеріалу<input name="unit" maxlength="24" required></label><label>Норма на одиницю роботи<input name="rate" type="number" step="any" min="0" required></label><label>Запас, %<input name="reserve" type="number" step="any" min="0" max="1000"></label></div>
-<button type="submit">Додати розрахунок до кошторису</button>
+<label><span data-i18n="estimateControls.approvedWork">Погоджена робота</span><select name="work" required><option value="" data-i18n="estimateEditor.chooseApprovedWork">Оберіть погоджену роботу</option></select></label>
+<div class="grid"><label><span data-i18n="estimateEditor.material">Матеріал</span><input name="name" maxlength="120" required></label><label><span data-i18n="clientCharge.unit">Одиниця матеріалу</span><input name="unit" maxlength="24" required></label><label><span data-i18n="estimateControls.materialRate">Норма на одиницю роботи</span><input name="rate" type="number" step="any" min="0" required></label><label><span data-i18n="estimateControls.reserve">Запас, %</span><input name="reserve" type="number" step="any" min="0" max="1000"></label></div>
+<button type="submit" data-i18n="estimateControls.addCalculation">Додати розрахунок до кошторису</button>
 </form>
 </details>
 <div class="grid">
-<label>Погоджений матеріал для закупівлі<select id="pdfEstimateProcurement"><option value="">Оберіть погоджений матеріал</option></select></label>
-<button id="pdfEstimateProcurementDraft" type="button" disabled>Перенести матеріал у чернетку заявки</button>
+<label><span data-i18n="estimateControls.approvedMaterial">Погоджений матеріал для закупівлі</span><select id="pdfEstimateProcurement"><option value="" data-i18n="estimateEditor.chooseApprovedMaterial">Оберіть погоджений матеріал</option></select></label>
+<button id="pdfEstimateProcurementDraft" type="button" disabled data-i18n="estimateControls.procurementDraft">Перенести матеріал у чернетку заявки</button>
 </div>
-<details><summary>Розміри та позначення для перевірки</summary><pre id="pdfEstimateReferences" style="white-space:pre-wrap"></pre></details>
+<details><summary data-i18n="estimateControls.references">Розміри та позначення для перевірки</summary><pre id="pdfEstimateReferences" style="white-space:pre-wrap"></pre></details>
 <details id="pdfClassification" class="hidden">
 <summary data-i18n="estimateClassifier.title">Серверна класифікація рядків</summary>
 <form>
@@ -1514,9 +1514,9 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <p role="status" style="white-space:pre-wrap"></p>
 </details>
 
-<div class="grid"><button type="button" id="exportPdfWorkerEstimate">Кошторис виконавця · CSV</button><button type="button" id="exportPdfCustomerEstimate">Кошторис замовника · CSV</button></div>
-<div class="grid"><button type="button" id="exportPdfWorkerXlsx">Кошторис виконавця · Excel</button><button type="button" id="exportPdfCustomerXlsx">Кошторис замовника · Excel</button></div>
-<div class="grid"><button type="button" id="printPdfWorkerEstimate">Кошторис виконавця · PDF</button><button type="button" id="printPdfCustomerEstimate">Кошторис замовника · PDF</button></div>
+<div class="grid"><button type="button" id="exportPdfWorkerEstimate" data-i18n="estimateControls.workerCSV">Кошторис виконавця · CSV</button><button type="button" id="exportPdfCustomerEstimate" data-i18n="estimateControls.customerCSV">Кошторис замовника · CSV</button></div>
+<div class="grid"><button type="button" id="exportPdfWorkerXlsx" data-i18n="estimateControls.workerExcel">Кошторис виконавця · Excel</button><button type="button" id="exportPdfCustomerXlsx" data-i18n="estimateControls.customerExcel">Кошторис замовника · Excel</button></div>
+<div class="grid"><button type="button" id="printPdfWorkerEstimate" data-i18n="estimateControls.workerPDF">Кошторис виконавця · PDF</button><button type="button" id="printPdfCustomerEstimate" data-i18n="estimateControls.customerPDF">Кошторис замовника · PDF</button></div>
 </details></section></div></main><script type="module">
 import "./modules/desktop-tables.js";
 import {mountWorkerProductionFinance} from "./modules/worker-production-finance.js";
