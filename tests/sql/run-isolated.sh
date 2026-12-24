@@ -38,6 +38,7 @@ run_hidden_evidence_bridge
 
 run_suite sbuild_warehouse_test tests/sql/warehouse-fixture.sql \
   supabase/migrations/20261128003000_warehouse_operations.sql tests/sql/warehouse-operations.sql \
+  supabase/staged/warehouse_private_price_history.sql \
   supabase/staged/inventory_movement_history.sql tests/sql/inventory-movement-history.sql \
   supabase/staged/inventory_movement_search.sql tests/sql/inventory-movement-search.sql \
   supabase/migrations/20261128003100_plan_analysis_quota.sql tests/sql/plan-analysis.sql \

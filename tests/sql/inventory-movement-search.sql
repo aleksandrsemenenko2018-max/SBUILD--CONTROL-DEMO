@@ -1,4 +1,21 @@
 begin;
+-- Explicit ACLs must target the new search RPC without changing the older history RPC.
+do $acl$ declare
+ search_rpc constant regprocedure := 'public.sbuild_find_inventory_movements(uuid,date,date,integer,timestamptz,uuid,text,text,text)'::regprocedure;
+ history_rpc constant regprocedure := 'public.sbuild_inventory_movement_history(uuid,date,date,integer,timestamptz,uuid)'::regprocedure;
+ rpc_oid regprocedure;
+begin
+ assert to_regclass('public.sbuild_inventory_project_price_history_idx') is not null, 'Shared movement history index is missing';
+ foreach rpc_oid in array array[search_rpc,history_rpc] loop
+   assert has_function_privilege('authenticated',rpc_oid,'EXECUTE'), 'Authenticated movement RPC must be callable';
+   assert not has_function_privilege('anon',rpc_oid,'EXECUTE'), 'Anonymous movement RPC execute is forbidden';
+   assert not has_function_privilege('service_role',rpc_oid,'EXECUTE'), 'Service role movement RPC execute is forbidden';
+   assert not exists(select 1 from pg_catalog.pg_proc p
+     cross join lateral pg_catalog.aclexplode(coalesce(p.proacl,pg_catalog.acldefault('f',p.proowner))) a
+     where p.oid=rpc_oid and a.grantee=0 and a.privilege_type='EXECUTE'), 'PUBLIC movement RPC execute is forbidden';
+   assert not (select prosecdef from pg_catalog.pg_proc where oid=rpc_oid), 'Movement RPC must remain SECURITY INVOKER';
+ end loop;
+end $acl$;
 grant usage on schema auth to authenticated;
 alter table public.sbuild_inventory_movements enable row level security;
 create policy fixture_movement_search_project_read on public.sbuild_inventory_movements for select to authenticated using (

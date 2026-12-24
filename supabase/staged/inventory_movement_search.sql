@@ -36,9 +36,9 @@ begin
    movement.created_at desc,movement.id desc limit p_limit;
 end;
 $$;
-revoke execute on function public.sbuild_inventory_movement_history(uuid,date,date,integer,timestamptz,uuid)
+revoke execute on function public.sbuild_find_inventory_movements(uuid,date,date,integer,timestamptz,uuid,text,text,text)
  from public,anon,authenticated,service_role;
-grant execute on function public.sbuild_inventory_movement_history(uuid,date,date,integer,timestamptz,uuid)
+grant execute on function public.sbuild_find_inventory_movements(uuid,date,date,integer,timestamptz,uuid,text,text,text)
  to authenticated;
 notify pgrst,'reload schema';
 commit;
