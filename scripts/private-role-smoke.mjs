@@ -12,7 +12,11 @@ const roleSelectors = Object.freeze({
   owner: '#ownerDashboardContents',
   worker: '#workspace',
   client: '#sbuildCustomerCabinet',
+  foreman: '#workspace',
+  accountant: '#workspace',
 });
+const defaultRoles = ['owner','worker','client'];
+const fiveRoles = [...defaultRoles,'foreman','accountant'];
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function safeUrl(raw) {
   const value=new URL(raw);
@@ -32,17 +36,19 @@ export function validateSmokePins(input) {
 export function validateSmokeConfig(input) {
   const pins=validateSmokePins(input);
   const fixtures=input.fixtures;
-  if(!Array.isArray(fixtures)||fixtures.length!==3) throw Error('Supply three distinct synthetic role accounts');
+  if(input.roleSet !== undefined && input.roleSet !== 'five-role') throw Error('Unknown role set');
+  const roles=input.roleSet==='five-role'?fiveRoles:defaultRoles;
+  if(!Array.isArray(fixtures)||fixtures.length!==roles.length) throw Error('Supply the exact distinct synthetic role accounts');
   for(const item of fixtures) {
-    if(!item || !Object.hasOwn(roleSelectors,item.role) || !uuid.test(item.userId)
+    if(!item || !roles.includes(item.role) || !uuid.test(item.userId)
        || typeof item.email!=='string' || !item.email.includes('@') || item.email.length>255
        || typeof item.password!=='string' || item.password.length<8 || item.password.length>512
        || typeof item.localizedRoleLabel!=='string' || !item.localizedRoleLabel.trim()
        || item.localizedRoleLabel.length>80) throw Error('Invalid synthetic fixture configuration');
   }
-  if(new Set(fixtures.map(x=>x.role)).size!==3 || new Set(fixtures.map(x=>x.userId)).size!==3
-     || new Set(fixtures.map(x=>x.email.trim().toLowerCase())).size!==3) throw Error('Synthetic roles must be distinct');
-  return { ...pins, fixtures };
+  if(new Set(fixtures.map(x=>x.role)).size!==roles.length || new Set(fixtures.map(x=>x.userId)).size!==roles.length
+     || new Set(fixtures.map(x=>x.email.trim().toLowerCase())).size!==roles.length) throw Error('Synthetic roles must be distinct');
+  return { ...pins, fixtures, ...(input.roleSet==='five-role'?{roleSet:'five-role'}:{}) };
 }
 
 function fixtureHeader(request,fixture){
@@ -126,7 +132,8 @@ export async function runRoleSmoke(browser, raw, storageState) {
       } else {
         const role=await page.locator('#identity').getAttribute('data-profile-role');
         activeRoleVerified=role===fixture.role &&
-          (fixture.role==='owner'||!(await page.locator('#ownerDashboardContents').isVisible()));
+          (fixture.role==='owner'||!(await page.locator('#ownerDashboardContents').isVisible())) &&
+          (config.roleSet!=='five-role'||!(await page.locator('#sbuildCustomerCabinet').isVisible()));
       }
       report.push({role:fixture.role,ok:activeRoleVerified,...(!activeRoleVerified?{reason:'wrong role view'}:{})});
       if(!activeRoleVerified)break;
@@ -150,7 +157,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
     browser=await chromium.launch({headless:true});
     const result=await runRoleSmoke(browser,config,process.env.SBUILD_PREVIEW_STORAGE_STATE||undefined);
     console.log(JSON.stringify(result));
-    if(result.length!==3||result.some(r=>!r.ok))process.exitCode=1;
+    if(result.length!==config.fixtures.length||result.some(r=>!r.ok))process.exitCode=1;
   } catch {
     console.error('Private HTTPS role smoke not completed. Check authorized preview, pinned build and fixture configuration.');
     process.exitCode=1;

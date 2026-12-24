@@ -1,3 +1,5 @@
+import { localizedUi } from './app-language.js';
+
 const mpi25='https://baumit.ua/files/ua/pdf_files/pds_mpi_25_bua_uk_14549.pdf';
 const systemOptions=Object.freeze([
  Object.freeze({value:'mpi25-dense-concrete',specialty:'plaster',title:'Baumit MPI 25, щільний бетон стін усередині',
@@ -76,17 +78,30 @@ export function composeKnownChecklist(specialty,system,base) {
 export function mountChecklistSystemSelection(form) {
  const specialty=form.elements.specialty,system=form.elements.known_work_system, source=form.querySelector('[data-checklist-system-source]');
  const doc=form.ownerDocument;
+ const ui=localizedUi(doc,'knownChecklistPreview');
+ const preview=doc.createElement('section');
+ preview.dataset.knownChecklistPreview='';
+ preview.hidden=true;
+ source.insertAdjacentElement('afterend',preview);
  function showSource() {
    source.replaceChildren();
+   preview.replaceChildren();
+   preview.hidden=true;
    const selected=knownChecklistSystems(specialty.value).find(row=>row.value===system.value);
    if(!selected)return;
    const link=doc.createElement('a');
-   link.textContent='Настанова вибраної системи';
+   ui.text(link,'source');
    link.href=selected.source;link.target='_blank';link.rel='noopener noreferrer';
    source.append(link);
+   if(selected.value==='mpi25-dense-concrete'){
+     const heading=doc.createElement('p');ui.text(heading,'preview');
+     const list=doc.createElement('ol');
+     for(let index=1;index<=4;index++){const line=doc.createElement('li');ui.text(line,'mpi25Step'+index);list.append(line);}
+     preview.append(heading,list);preview.hidden=false;
+   }
  }
  function refresh() {
-   system.replaceChildren(new Option('Базові перевірки',''),...knownChecklistSystems(specialty.value).map(row=>new Option(row.title,row.value)));
+   system.replaceChildren(ui.option('base',''),...knownChecklistSystems(specialty.value).map(row=>row.value==='mpi25-dense-concrete' ? ui.option('mpi25Title',row.value) : new Option(row.title,row.value)));
    showSource();
  }
  specialty.addEventListener('change',refresh);

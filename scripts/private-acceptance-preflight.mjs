@@ -184,7 +184,7 @@ export async function preflightPrivateAcceptance(raw, {
   let roles;
   try{roles=await runRoleSmoke(browser,cfg,storageState);}
   catch{return blocked('SYNTHETIC_ROLES_NOT_VERIFIED');}
-  const ready=roles.length===3&&roles.every(row=>row.ok);
+  const ready=roles.length===cfg.fixtures.length&&roles.every(row=>row.ok);
   return { ...blocked(ready?'PREFLIGHT_READY':'SYNTHETIC_ROLES_NOT_VERIFIED'),
     ready,gitSha:raw.gitSha,verifiedFiles:files.length,roles:roles.map(({role,ok})=>({role,ok})),
   };

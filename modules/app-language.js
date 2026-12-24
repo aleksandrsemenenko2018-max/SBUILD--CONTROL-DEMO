@@ -6,6 +6,14 @@ export const appLanguageOptions = Object.freeze([
 export const appLanguageStorageKey = 'sbuild:ui-language:v1';
 
 const translations = Object.freeze({
+  'knownChecklistPreview.base':["Базові перевірки","Базовые проверки","Basic checks"],
+  'knownChecklistPreview.source':["Настанова вибраної системи","Руководство выбранной системы","Selected system guidance"],
+  'knownChecklistPreview.preview':["Попередній перегляд пунктів вибраної системи","Предпросмотр пунктов выбранной системы","Preview of selected system checks"],
+  'knownChecklistPreview.mpi25Title':["Baumit MPI 25, щільний бетон стін усередині","Baumit MPI 25, плотный бетон внутренних стен","Baumit MPI 25, dense concrete interior walls"],
+  'knownChecklistPreview.mpi25Step1':["MPI 25: підтвердити стандартну суміш, не MPI 25 L, і міцний очищений бетон","MPI 25: подтвердить стандартную смесь, не MPI 25 L, и прочный очищенный бетон","MPI 25: confirm the standard mix, not MPI 25 L, and sound, cleaned concrete"],
+  'knownChecklistPreview.mpi25Step2':["MPI 25: перевірити адгезійну підготовку щільного бетону за технічним листом; при застосуванні Baumit Spritz витримати щонайменше 24 год","MPI 25: проверить адгезионную подготовку плотного бетона по техническому листу; при применении Baumit Spritz выдержать не менее 24 ч","MPI 25: verify the adhesion preparation of dense concrete against the technical data sheet; when using Baumit Spritz, wait at least 24 hours"],
+  'knownChecklistPreview.mpi25Step3':["MPI 25: перед нанесенням звірити умови в приміщенні і шар стіни від 10 до 25 мм за одне нанесення","MPI 25: перед нанесением сверить условия в помещении и слой на стене от 10 до 25 мм за одно нанесение","MPI 25: before application, verify indoor conditions and a wall coat of 10 to 25 mm per application"],
+  'knownChecklistPreview.mpi25Step4':["MPI 25: зафіксувати підготовку й параметри для приймання, не переносити їх на стелі або іншу основу","MPI 25: зафиксировать подготовку и параметры для приёмки, не переносить их на потолки или другое основание","MPI 25: document the preparation and parameters for acceptance; do not apply them to ceilings or another substrate"],
   'manufacturerDocs.barcodeMissing':["Штрихкод відсутній у довіднику.","Штрихкод отсутствует в справочнике.","Barcode not found in the directory."],
   'manufacturerDocs.barcodeManufacturer':["Сторінка виробника","Страница производителя","Manufacturer website"],
   'manufacturerDocs.barcodeLoading':["Читаємо штрихкод…","Считываем штрихкод…","Reading barcode…"],
