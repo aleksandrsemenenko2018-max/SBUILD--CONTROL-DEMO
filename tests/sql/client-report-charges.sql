@@ -1,4 +1,7 @@
 begin;
+-- Only the synthetic fixture in this transaction. Financial closure needs a priced row.
+update public.sbuild_work_reports set client_rate=2,description='Price supplied'
+ where id='00000000-0000-4000-8000-000000000932';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000911', true);
 insert into public.sbuild_client_report_charges (id, project_id, charge_date, kind, description, amount_cents) values

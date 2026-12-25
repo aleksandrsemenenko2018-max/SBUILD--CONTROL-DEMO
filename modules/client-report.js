@@ -1,3 +1,4 @@
+import {approvedRate,requireFinalReport} from './financial-readiness.js';
 import { getAppLanguage, translateAppText } from './app-language.js';
 import { appendClientPurchasePlanRows, renderClientPurchasePlan } from "./client-purchase-plan.js";
 import { chargeLines, clientChargeLabels } from './client-report-charges.js';
@@ -96,7 +97,7 @@ export function buildPublishedClientReport(project, period, operations, zones, c
 }
 
 export function buildClientReport(project, period, work, zones, charges = []) {
-  return groupClientReport(project, period, work, zones, charges, row => lineAmount(row.quantity, row.client_rate));
+  return groupClientReport(project, period, work, zones, charges, row => lineAmount(row.quantity, approvedRate(row,'client')));
 }
 
 function groupClientReport(project, period, work, zones, charges, subtotalFor) {
@@ -105,10 +106,10 @@ function groupClientReport(project, period, work, zones, charges, subtotalFor) {
   let knownTotal = 0;
   let unpricedCount = 0;
   for (const row of work) {
-    if (row.status !== 'owner_approved' || !dateOnly(row.work_date) ||
+    if (!['owner_approved','volume_only'].includes(row.status) || !dateOnly(row.work_date) ||
         row.work_date < period.start || row.work_date > period.end) continue;
     const zone = zonePath(row.zone_id, zoneIndex);
-    const subtotal = subtotalFor(row);
+    const subtotal = row.status==='volume_only' ? null : subtotalFor(row);
     if (subtotal === null) unpricedCount++;
     else {
       knownTotal += subtotal;
@@ -191,6 +192,7 @@ function sectionSubtotal(rows, label) {
 }
 
 export function renderClientReport(doc, report, selectedPhotos = new Map(), selectedReceipts = [], locale = 'uk', { workTable = false } = {}) {
+  if (workTable) requireFinalReport(report);
   const make = (tag, text) => {
     const node = doc.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -332,7 +334,7 @@ export function renderClientReport(doc, report, selectedPhotos = new Map(), sele
     fragment.append(section);
   }
   renderCharges('extras', 'extraSubtotal', expenses);
-  if (report.publishedTotal !== undefined && report.charges?.length) {
+  if (!report.unpricedCount && report.publishedTotal !== undefined && report.charges?.length) {
     fragment.append(valueLine('strong','totalPayable',report.publishedTotal));
   }
   if (selectedReceipts.length) {
@@ -412,6 +414,7 @@ export function clientReportRows(report, subtotalCell = value => value) {
 }
 
 export function clientReportXlsxRows(report) {
+  requireFinalReport(report);
   const rows = clientReportRows(report, (value, firstRow, lastRow) =>
     firstRow > lastRow ? value : spreadsheetSum('I', firstRow, lastRow, value));
   for (const row of rows.slice(1)) {
@@ -424,6 +427,7 @@ export function clientReportXlsxRows(report) {
 }
 
 export function clientReportCsv(report) {
+  requireFinalReport(report);
   return '\uFEFF' + clientReportRows(report).map((row, index) => row.map((value, col) =>
     index && col >= 8 && typeof value === 'number' ? '"' + value.toFixed(2) + '"' : csvCell(value)
   ).join(',')).join('\r\n') + '\r\n';

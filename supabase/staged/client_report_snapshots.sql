@@ -108,6 +108,7 @@ begin
   from targets p
   left join groups on groups.project_id = p.id
   left join totals on totals.project_id = p.id
+  where coalesce(totals.unpriced, 0) = 0
   order by p.id
   on conflict (project_id, week_start) do nothing;
   get diagnostics inserted = row_count;

@@ -45,6 +45,7 @@ function mock({ method, pathname, searchParams }, role = "owner") {
     assert.doesNotMatch(searchParams.get('select') ?? '', /client_rate/);
     return { json: [] };
   }
+  if (pathname === '/rest/v1/rpc/sbuild_client_price_review') return {json:{reviewedPrices:[{id:approvedId,rate:approved.client_rate,quantity:2}],pending:[]}};
   if (pathname === '/rest/v1/rpc/sbuild_owner_work_report_rates') {
     assert.equal(role,'owner');
     if (searchParams.has('p_start')) {
@@ -1541,4 +1542,36 @@ test('changing customer language reformats published progress without fetching a
   } finally {
     await browser.close();
   }
+});
+
+test('pricing gate • mixed preview cannot print or download, explicit client zero restores exports',{timeout:30000},async t=>{
+  const browser=await launchBrowser();t.after(()=>browser.close());
+  let confirmed=false;
+  const {page,assertClean}=await openPage(browser,req=>{
+    if(req.pathname.endsWith('/sbuild_client_price_review'))return {json:{reviewedPrices:[{id:approvedId,rate:approved.client_rate,quantity:2},{id:draftId,rate:confirmed?0:null,quantity:2}],pending:[]}};
+    if(req.pathname.endsWith('/sbuild_owner_work_report_rates') && req.searchParams.has('p_start'))
+      return {json:[approved,{...approved,id:draftId,description:'Без ставки',client_rate:0}]};
+    return mock(req);
+  });
+  await signIn(page);
+  await page.locator('[data-tab="reports"]').click();
+  await page.locator('#sbuildPhotos > summary').click();
+  await page.locator('#photoProject option').filter({hasText:'Тестовий об’єкт'}).waitFor({state:'attached'});
+  await page.locator('#clientWeek').fill('2026-11-23');
+  const build=page.locator('#clientReportBuild'),result=page.locator('#clientReportResult');
+  await build.click();
+  await result.getByText(/Чернетка/).first().waitFor({timeout:4000});
+  const buttons=['#clientReportPrint','#clientReportCsv','#clientReportXlsx'];
+  for(const selector of buttons)assert.equal(await page.locator(selector).isDisabled(),true);
+  assert.doesNotMatch(await result.innerText(),/9999|worker_rate/);
+  await page.emulateMedia({media:'print'});
+  assert.equal(await result.isVisible(),false);
+  await page.emulateMedia({media:'screen'});
+  confirmed=true;
+  await page.waitForFunction(()=>!document.querySelector('#clientReportBuild').disabled);
+  await build.click();
+  await page.waitForFunction(()=>!document.querySelector('#clientReportCsv').disabled);
+  for(const selector of buttons)assert.equal(await page.locator(selector).isEnabled(),true);
+  assert.doesNotMatch(await result.innerText(),/9999|Чернетка/);
+  assertClean();
 });

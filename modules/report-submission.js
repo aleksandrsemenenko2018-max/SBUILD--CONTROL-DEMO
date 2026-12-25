@@ -34,7 +34,7 @@ export function displayReportSubmissionError(i18n, node, message, fallback) {
   i18n.setText(node, 'reportSubmit.knownError', tr => ({message:tr(key)}));
 }
 
-export function createReportSubmission({ sb, storage, getScope, onAcknowledged, onState, isOnline = () => navigator.onLine }) {
+export function createReportSubmission({ sb, stageUnpriced=false, storage, getScope, onAcknowledged, onState, isOnline = () => navigator.onLine }) {
   let capability;
   const inFlight = new Map();
   const tickets = new Map();
@@ -97,7 +97,7 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
     const args = {
       p_project_id: scope.projectId,
       p_submission_id: crypto.randomUUID(),
-      p_zone_id: first.zone_id,
+      p_zone_id: first.zone_id ?? null,
       p_work_date: first.work_date,
       ...(issue ? { p_issue: issue } : {}),
       p_measures: rows.map(row => ({
@@ -127,10 +127,11 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
     }
     inFlight.set(item.itemKey, item.args.p_submission_id);
     sync(notice('checking'));
+    const volumeOnly=stageUnpriced && item.args.p_measures.some(m=>m.worker_rate==null||m.client_rate==null);
     let acknowledged = false;
     let message;
     try {
-      const { data, error } = await sb.rpc(item.args.p_issue ? issueRpc : submitRpc, item.args);
+      const { data, error } = await sb.rpc(volumeOnly ? 'sbuild_submit_work_volumes_once' : item.args.p_issue ? issueRpc : submitRpc, item.args);
       if (firstAttempt && (/^(22|23|42)[0-9A-Z]{3}$/.test(error?.code ?? '') || item.args.p_issue && error?.code==='PGRST202')) {
         if (storage.getItem(item.itemKey) === item.raw) storage.removeItem(item.itemKey);
         tickets.delete(item.itemKey);
@@ -158,12 +159,12 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
         }
       }
       tickets.delete(item.itemKey);
-      if (getScope()?.actor === scope.actor) await onAcknowledged({ ...scope, count, draftSaved: item.draftSaved, ticket });
+      if (getScope()?.actor === scope.actor) await onAcknowledged({ ...scope, count, ...(volumeOnly && {volumeOnly}), draftSaved: item.draftSaved, ticket });
     } catch (error) {
       message = acknowledged ? notice('refresh') : notice('retry', error?.message ?? '');
     } finally {
       inFlight.delete(item.itemKey);
-      if (current(scope)) sync(message ?? notice('confirmed'));
+      if (current(scope)) sync(message ?? notice(volumeOnly?'volumeOnly':'confirmed'));
     }
   }
 
@@ -204,6 +205,7 @@ export function createReportSubmission({ sb, storage, getScope, onAcknowledged, 
         sync();
         return;
       }
+      if (stageUnpriced && rows.some(row=>row.worker_rate==null||row.client_rate==null)) staged=true;
       if (!staged && issue) {sync(notice('issueUnavailable')); return;}
       if (!staged) return { legacy: true };
       const item = queue(scope, rows, ticket.saved, issue);

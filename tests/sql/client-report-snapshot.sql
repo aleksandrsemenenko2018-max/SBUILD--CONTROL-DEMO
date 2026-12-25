@@ -12,7 +12,20 @@ $$;
 set local role service_role;
 do $$
 begin
-  if public.sbuild_capture_client_report_week('2025-12-29') <> 2 then
+  if public.sbuild_capture_client_report_week('2025-12-29') <> 1 then
+    raise exception 'Only the complete project may be captured';
+  end if;
+end $$;
+reset role;
+do $$ begin
+  assert not exists(select from public.sbuild_client_report_snapshots where project_id='00000000-0000-4000-8000-000000000901');
+end $$;
+-- Only the synthetic fixture in this transaction. Financial closure needs a priced row.
+update public.sbuild_work_reports set client_rate=2,description='Price supplied'
+ where id='00000000-0000-4000-8000-000000000932';
+set local role service_role;
+do $$ begin
+  if public.sbuild_capture_client_report_week('2025-12-29') <> 1 then
     raise exception 'Active projects were not captured';
   end if;
   if public.sbuild_capture_client_report_week('2025-12-29') <> 0 then
@@ -73,10 +86,10 @@ begin
     "period":{"start":"2025-12-29","end":"2026-01-04"},
     "groups":[
       ["Floor 1 / Room A", [{"date":"2025-12-29","description":"Approved work","quantity":"1.235","unit":"m²","subtotal":124}]],
-      ["Без зони", [{"date":"2026-01-04","description":"Approved without price","quantity":"2","unit":"m²","subtotal":null}]]
+      ["Без зони", [{"date":"2026-01-04","description":"Price supplied","quantity":"2","unit":"m²","subtotal":400}]]
     ],
-    "knownTotal":124,
-    "unpricedCount":1
+    "knownTotal":524,
+    "unpricedCount":0
   }'::jsonb then raise exception 'Projection, period, immutable values or totals differ'; end if;
   if not exists (
     select 1 from public.sbuild_client_report_snapshots

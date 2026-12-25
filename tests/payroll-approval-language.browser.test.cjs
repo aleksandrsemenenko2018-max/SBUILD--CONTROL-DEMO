@@ -24,8 +24,9 @@ test('payroll approval labels translate without editing amounts, notes or the de
     const {mountPayrollReview}=await import(review);
     window.observed=[];
     const items=[
-      {worker_id:'worker1',full_name:'Працівник QA',earned_amount:215.45,reviewed_amount:215.45,state:'reviewed',reviewed_by:'other',revision:2},
-      {worker_id:'actor',full_name:'Власний запис QA',earned_amount:50,reviewed_amount:50,state:'reviewed',reviewed_by:'other',revision:2}
+      {worker_id:'worker1',missing_rate_count:0,full_name:'Працівник QA',earned_amount:215.45,reviewed_amount:215.45,state:'reviewed',reviewed_by:'other',revision:2},
+      {worker_id:'mixed',full_name:'Mixed QA',earned_amount:215.45,missing_rate_count:1,reviewed_amount:215.45,state:'reviewed',reviewed_by:'other',revision:2},
+      {worker_id:'actor',missing_rate_count:0,full_name:'Власний запис QA',earned_amount:50,reviewed_amount:50,state:'reviewed',reviewed_by:'other',revision:2}
     ];
     const sb={async rpc(name,params){
       window.observed.push({name,params});
@@ -47,6 +48,9 @@ test('payroll approval labels translate without editing amounts, notes or the de
   assert.equal(await other.getByRole('button',{name:'Return to accountant'}).getAttribute('value'),'return');
   assert.ok((await other.locator('strong').innerText()).includes(amount));
   assert.match(await other.locator('strong').innerText(),/Reviewed by accountant/);
+  const mixed=panel.locator('article').filter({hasText:'Mixed QA'});
+  assert.equal(await mixed.locator('button[value=approve]').count(),0);
+  assert.doesNotMatch(await mixed.locator('strong').innerText(),/215/);
   assert.equal(await own.getByRole('button').count(),0);
   assert.equal(await panel.getByRole('button',{name:'Change permission'}).count(),0);
   assert.equal(await other.locator('form').evaluate(x=>x.scrollWidth===x.clientWidth),true);

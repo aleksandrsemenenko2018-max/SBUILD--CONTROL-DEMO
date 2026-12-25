@@ -1,4 +1,5 @@
 <!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#152331"><title data-i18n="app.title">S-BUILD Control · Кабінет</title><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/sbuild-192.png"><script type="module" src="./modules/pwa.js"></script><style>
+@media print{#clientReportResult[data-price-draft]{display:none!important}}
 :root{color-scheme:dark;--bg:#101820;--surface:#192530;--border:#394652;--text:#e9edf0;--muted:#a2adb7;--gold:#c4a16c}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui}
@@ -1553,6 +1554,7 @@ import { mountOperationPublication, publishedReceiptImages } from "./modules/cli
 import { normalizeClientPurchasePlan, mountClientPurchasePlanEditor } from "./modules/client-purchase-plan.js";
 import { clientFinancialBalanceRows } from "./modules/client-report-financial-balance.js";
 import { mountConsumptionClientCharge } from "./modules/consumption-client-charge.js";
+import { clientDraftWork, reportReady } from "./modules/financial-readiness.js";
 import { buildClientReport, buildPublishedClientReport, frozenPublicationHeadings, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, clientLocationRows, clientLocationCsv, readClientReportSnapshot, renderClientReport, reportPeriod, reportWeek } from "./modules/client-report.js";
 import { clientReportOverviewXlsx } from "./modules/client-report-overview-xlsx.js";
 import { normalizeForeignReportPayments } from "./modules/client-report-foreign-payments.js";
@@ -2248,18 +2250,18 @@ const updateReportSubmitButton=()=>{
  const allowed=Boolean(profile?.active&&profile.role==="worker"&&getReportSubmissionScope()?.projectId);
  $("reportDraftIssueFields").hidden=$("reportDraftIssueFields").disabled=!allowed;
 };
-async function acknowledgeReportSubmission({actor,projectId,count,draftSaved,ticket}){
+async function acknowledgeReportSubmission({actor,projectId,count,draftSaved,ticket,volumeOnly}){
   if(actor!==user?.id)return;
   if(ticket){
     if(reportDraft.finishSubmission(ticket)){
       reportEstimateLink.reset();
-      status(count===1?"Звіт подано":"Подано "+count+" обсяги робіт на погодження");
+      status(volumeOnly?i18n.translate("reportSubmit.volumeOnly"):count===1?"Звіт подано":"Подано "+count+" обсяги робіт на погодження");
     }
   }else reportDraft.finishStoredSubmission(projectId,draftSaved);
   await loadReports();
 }
 const reportSubmission=createReportSubmission({
-  sb,storage:sessionStorage,getScope:getReportSubmissionScope,onAcknowledged:acknowledgeReportSubmission,
+  sb,stageUnpriced:true,storage:sessionStorage,getScope:getReportSubmissionScope,onAcknowledged:acknowledgeReportSubmission,
   onState({pending,busy,message,messageKey,messageParameters}){
     reportSubmissionPending=pending;
     updateReportSubmitButton();
@@ -2464,7 +2466,7 @@ $("reportForm").onsubmit=async e=>{
   updateReportSubmitButton();
   try{
     const result=await reportSubmission.submit(rows,ticket,issue);
-    if(!result?.legacy||rows[0].worker_id!==user?.id||ticket.scope!==$("reportProject").value)return;
+    if(!result?.legacy||rows.some(r=>r.worker_rate==null||r.client_rate==null)||rows[0].worker_id!==user?.id||ticket.scope!==$("reportProject").value)return;
     const {error}=await sb.from("sbuild_work_reports").insert(rows);
     if(error)throw error;
     await acknowledgeReportSubmission({actor:rows[0].worker_id,count:rows.length,ticket});
@@ -4186,7 +4188,7 @@ const customerRecheckInbox=mountCustomerRecheckInbox({
   return clientIsOwner()&&projects.some(item=>item.id===project)?{actor:user.id,project}:null;
  }
 });
-const clientHasRows=()=>Boolean(clientReport?.groups.length||clientReport?.charges?.length||clientReport?.financialBalance?.length||clientReport?.purchasePlan?.length);
+const clientHasRows=()=>reportReady(clientReport)&&Boolean(clientReport?.groups.length||clientReport?.charges?.length||clientReport?.financialBalance?.length||clientReport?.purchasePlan?.length);
 const pendingClientCharges=new Map();
 let clientVersion=0,clientReport=null;
 const selectedPhotos=new Map();
@@ -4289,7 +4291,9 @@ e("logout").addEventListener("click",clearClientReport);
 
 
 function renderClientPreview(){
- locationCsv.hidden=!clientLocationRows(clientReport.locationTotals,clientReport.workTypeTotals).length;
+ const ready=reportReady(clientReport);
+ clientResult.toggleAttribute("data-price-draft",!ready);
+ locationCsv.hidden=!ready||!clientLocationRows(clientReport.locationTotals,clientReport.workTypeTotals).length;
  locationCsv.classList.toggle("hidden",locationCsv.hidden);
  clientResult.replaceChildren(renderClientReport(document,clientReport,selectedPhotos,selectedClientReceipts));
 }
@@ -4549,7 +4553,7 @@ clientBuild.onclick=async()=>{
    Array.isArray(balance?.data)&&!balance.data.length?null:balance?.data);
   const frozen=published?frozenPublicationHeadings(work,headings):null;
   const chargeRows=(charges||[]).map(charge=>({
-   date:charge.charge_date,kind:charge.kind,description:charge.description,subtotal:published?Number(charge.subtotal):charge.amount_cents,
+   date:charge.charge_date,kind:charge.kind,description:charge.description,subtotal:published&&/^\d+$/.test(String(charge.subtotal))?Number(charge.subtotal):published?NaN:charge.amount_cents,
    unit:charge.unit,quantity:charge.quantity,
    unitPriceCents:charge.unit_price_cents==null?null:Number(charge.unit_price_cents)
   }));
@@ -4571,13 +4575,16 @@ clientBuild.onclick=async()=>{
    if(workTypes)clientReport.workTypeTotals=workTypes;
    selectedClientReceipts=clean;
   }else{
-   clientReport=buildClientReport(project.name,period,work,zones,chargeRows);
+   const priceReview=await sb.rpc("sbuild_client_price_review",{p_project:pid,p_start:period.start,p_end:period.end},{get:true});
+   if(version!==clientVersion||!clientIsOwner())return;
+   if(priceReview.error)throw priceReview.error;
+   clientReport=buildClientReport(project.name,period,clientDraftWork(work,priceReview.data),zones,chargeRows);
    if(charges)showClientCharges(charges,pid,version);
    else i18n.setText(clientStatus,"clientCharge.missingStore");
   }
   if(end)clientReport.customPeriod=true;
   renderClientPreview();
-  clientPrint.disabled=false;
+  clientPrint.disabled=!reportReady(clientReport);
   clientCsv.disabled=!clientHasRows();
   clientXlsx.disabled=clientCsv.disabled;
 
@@ -4640,7 +4647,7 @@ clientSnapshot.onclick=async()=>{
   if(!data){i18n.setText(clientStatus,"clientCharge.archiveMissing");return}
   clientReport=readClientReportSnapshot(data.report,start);
   renderClientPreview();
-  clientPrint.disabled=false;
+  clientPrint.disabled=!reportReady(clientReport);
   clientCsv.disabled=!clientHasRows();
   clientXlsx.disabled=clientCsv.disabled;
   i18n.setText(clientStatus,"clientCharge.archiveOpened");
@@ -4662,7 +4669,7 @@ clientCsv.onclick=()=>{
  downloadClientCsv(clientReportCsv(clientReport),"sbuild-zvit-"+clientReport.period.start);
 };
 locationCsv.onclick=()=>{
- if(!clientReport||!clientIsOwner())return;
+ if(!reportReady(clientReport)||!clientIsOwner())return;
  const rows=clientLocationRows(clientReport.locationTotals,clientReport.workTypeTotals);
  if(rows.length)downloadClientCsv(clientLocationCsv(rows),"sbuild-detalizatsiia-"+clientReport.period.start);
 };
@@ -4677,12 +4684,12 @@ clientXlsx.onclick=async()=>{
   const file=await spreadsheetBlob(clientReportXlsxRows(report),[...(rows.length?[{name:"Деталізація робіт",rows}]:[]),overview]);
   if(version===clientVersion)downloadSpreadsheet(file,"sbuild-zvit-"+report.period.start);
  }catch(error){if(version===clientVersion)i18n.setPlainText(clientStatus,error.message)}
- finally{if(version===clientVersion)clientXlsx.disabled=false}
+ finally{if(version===clientVersion)clientXlsx.disabled=!clientHasRows()}
 };
 
 const pendingClientPrints=new Set();
 clientPrint.onclick=async()=>{
- if(!clientReport||!clientIsOwner())return;
+ if(!reportReady(clientReport)||!clientIsOwner())return;
  const version=clientVersion,photoVersion=clientPhotoVersion,receiptSelection=selectedClientReceipts;
  const languageAtOpen=i18n.language;
  const paymentsAtOpen=JSON.stringify(clientReport.foreignPayments??[]);

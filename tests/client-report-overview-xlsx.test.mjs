@@ -12,6 +12,9 @@ test('client workbook overview separates units and known charges without inventi
     groups:[['Кімната',works]], knownTotal:4936, unpricedCount:1, publishedTotal:5736,
     purchasePlan:[{description:'Окремий план',quantity:'10',unit:'л',subtotal:99999}],
   };
+  assert.throws(()=>clientReportOverviewXlsx(report),/Чернетка/);
+  works[4].subtotal=0;
+  report.unpricedCount=0;
   const { name,rows } = clientReportOverviewXlsx(report,'uk');
   assert.equal(name,'Огляд звіту');
   const row = label => rows.find(cells => cells[0]===label);
@@ -20,7 +23,7 @@ test('client workbook overview separates units and known charges without inventi
     assert.equal(row('Робота ' + i)[8],'');
     assert.equal(row('Робота ' + i)[9],12.34);
   }
-  assert.deepEqual(row('Робота 4').slice(6),[2.5,'кг','','']);
+  assert.deepEqual(row('Робота 4').slice(6),[2.5,'кг','',0]);
   assert.deepEqual(row('Матеріал А').slice(6),[2,'кг',4,8]);
   assert.equal(row('Разом до оплати')[9],57.36);
   assert.ok(rows.indexOf(row('Разом до оплати')) < rows.indexOf(row('Окремий план')));

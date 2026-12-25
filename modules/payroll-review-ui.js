@@ -103,20 +103,23 @@ export function mountPayrollReview(supabase, panel, getScope) {
   function render(item, duty) {
     const section = document.createElement('article');
     const heading = document.createElement('strong');
-    local(heading,'row',t=>({name:item.full_name,message:money.format(item.earned_amount),
+    const priced = item.missing_rate_count===0 || item.missing_rate_count==='0';
+    const amount = item.earned_amount!=null && Number.isFinite(Number(item.earned_amount));
+    local(heading,'row',t=>({name:item.full_name,message:priced && amount ? money.format(item.earned_amount) : '—',
       role:t('payrollApproval.'+(states.has(item.state)?'state.'+item.state:'unknown'))}));
     section.append(heading);
     const decisions = [];
     const payable = Number(item.earned_amount);
+    const complete = priced && amount && payable>0;
     const changed = ['reviewed', 'approved'].includes(item.state)
       && item.reviewed_amount != null && Number(item.reviewed_amount) !== payable;
     if (duty === 'accountant' && (['pending', 'returned'].includes(item.state) || changed)
-      && payable > 0 && Number(item.missing_rate_count) === 0) {
+      && complete) {
       decisions.push(['account_review', changed?'recheck':'accountReview']);
     }
     if (['director', 'approver'].includes(duty) && ['reviewed', 'approved'].includes(item.state)
       && item.reviewed_by !== sheetScope.actor && item.worker_id !== sheetScope.actor) {
-      if (item.state === 'reviewed') decisions.push(['approve','approve']);
+      if (complete && item.reviewed_amount!=null && !changed && item.state === 'reviewed') decisions.push(['approve','approve']);
       decisions.push(['return','return']);
     }
     if (!decisions.length) return section;

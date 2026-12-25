@@ -1,5 +1,8 @@
 -- Apply after the payroll and legacy client snapshot migrations in a disposable database.
 begin;
+-- Only the synthetic fixture in this transaction. Financial closure needs a priced row.
+update public.sbuild_work_reports set client_rate=2,description='Price supplied'
+ where id='00000000-0000-4000-8000-000000000932';
 
 insert into public.sbuild_projects (id, name, status) values
  ('00000000-0000-4000-8000-000000000904', 'Opt-in wall project', 'active');

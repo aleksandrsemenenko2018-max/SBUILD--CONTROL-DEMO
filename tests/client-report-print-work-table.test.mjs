@@ -11,6 +11,9 @@ test('client print groups approved quantities into work columns and keeps photos
       quantity:String(i+1),unit,subtotal:i===4?null:1000}))]],knownTotal:4000,unpricedCount:1};
   const selected=new Map([['2',[{src:'blob:chosen',caption:'ordinary caption',stage:'after'}]]]);
   const locale='en';
+  assert.throws(()=>renderClientReport(doc,report,selected,[],locale,{workTable:true}),/Чернетка/);
+  report.groups[0][1][4].subtotal=0;
+  report.unpricedCount=0;
   const result=renderClientReport(doc,report,selected,[],locale,{workTable:true});
   const section=result.children.find(x=>x.children.some(y=>y.tag==='table'));
   assert.ok(section);
@@ -23,6 +26,6 @@ test('client print groups approved quantities into work columns and keeps photos
   assert.deepEqual(rows.map(row=>row.children[0].children.filter(x=>x.tag==='figure')
     .map(x=>[x.children[0].src,x.children[0].alt])),[[],[],[['blob:chosen','After work']],[],[]]);
   assert.match(rows[2].children.at(-1).textContent,/10,00/u);
-  assert.equal(rows[4].children.at(-1).textContent,'No price specified');
+  assert.match(rows[4].children.at(-1).textContent,/0,00/);
   assert.ok(renderClientReport(doc,report).children.some(x=>x.children.some(y=>y.tag==='article')));
 });

@@ -1,3 +1,4 @@
+import {requireFinalReport} from './financial-readiness.js';
 import { translateAppText } from './app-language.js';
 import { clientFinancialBalanceLabelKey } from './client-report-financial-balance.js';
 
@@ -22,6 +23,7 @@ const quantity = value => {
 
 // Overview only: the existing detailed export keeps its rows and formulas.
 export function clientReportOverviewXlsx(report, locale = 'uk') {
+  requireFinalReport(report);
   const [name, description, qty, unit, price, amount, zone, planned, date] = captions[locale] ?? captions.uk;
   const t = (key, params) => translateAppText(locale, 'clientPrint.' + key, params);
   const rows = [[t(report.customPeriod ? 'period' : 'week')], [report.project],

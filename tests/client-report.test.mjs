@@ -39,7 +39,7 @@ test('exports only approved work in the period with client rates and hierarchica
 });
 
 test('handles finished work with no zone or a cyclic hierarchy', () => {
-  const work = { id: 'approved', status: 'owner_approved', work_date: period.start, quantity: 3, client_rate: 0 };
+  const work = { id: 'approved', status: 'owner_approved', work_date: period.start, quantity: 3, client_rate: 0, client_price_status:'approved' };
   const report = buildClientReport('Об’єкт', period, [work, { ...work, id: 'cyclic', zone_id: 'a' }], [
     { id: 'a', name: 'Зона A', parent_id: 'b' },
     { id: 'b', name: 'Зона B', parent_id: 'a' }
@@ -107,7 +107,7 @@ test('exports separate customer-approved material and service lines and ignores 
   ]), /додаткова позиція/);
 });
 
-test('exports exact zonal and section subtotals without pricing unknown work', () => {
+test('draft keeps zonal subtotals but refuses incomplete downloads', () => {
   const work = { status: 'owner_approved', work_date: period.start, quantity: '3', unit: 'м²', client_rate: 0.335 };
   const report = buildClientReport('Об’єкт', period, [
     { ...work, id: 'a', zone_id: 'a' },
@@ -123,7 +123,8 @@ test('exports exact zonal and section subtotals without pricing unknown work', (
     ['B', 'Підсумок зони', 6],
     ['', 'Сума робіт із зазначеною ціною', 7.01]
   ]);
-  assert.match(clientReportCsv(report), /Сума робіт із зазначеною ціною","","","","7\.01"/);
+  assert.throws(()=>clientReportCsv(report),/Чернетка/);
+  assert.throws(()=>clientReportXlsxRows(report),/Чернетка/);
   assert.equal(rows.filter(row => row[3] === 'A' && row[4])[1][8], '');
   assert.equal(rows.slice(1).reduce((total, row) => total + Math.round(Number(row[8]) * 100), 0), 1935);
 });
@@ -133,7 +134,7 @@ test('Excel recalculates zone, work and charge subtotals from customer amounts o
     zone_id: 'one', description: '=SUM(J1:J2)', quantity: 3, unit: 'шт', client_rate: 0.335, worker_rate: 9999 };
   const report = buildClientReport('Об’єкт', period, [
     approved,
-    { ...approved, id: 'unpriced', client_rate: null },
+    { ...approved, id: 'zero', client_rate: 0, client_price_status:'approved' },
     { ...approved, id: 'other-zone', zone_id: 'two', quantity: 1, client_rate: 5 }
   ], [{ id: 'one', name: 'Зона А' }, { id: 'two', name: 'Зона Б' }], [
     { date: '2024-03-01', kind: 'material', description: 'Матеріали', subtotal: 249 },
@@ -160,7 +161,7 @@ test('Excel recalculates zone, work and charge subtotals from customer amounts o
     assert.equal(sum / 100, cached);
     assert.equal(cached, rows[Number(cell.slice(1)) - 1][9]);
   }
-  assert.match(sheet, /<c r="I5"\/>/);
+  assert.equal(clientReportRows(report)[4][8],0);
   assert.match(sheet, /<c r="F4" t="inlineStr">.*=SUM\(J1:J2\)/);
   assert.doesNotMatch(sheet, /9999|<f>=SUM/);
   const csv = clientReportCsv(report);

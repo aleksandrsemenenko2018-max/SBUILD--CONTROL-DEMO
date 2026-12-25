@@ -330,7 +330,8 @@ export function mountWeeklyPayroll({ sb, panel, getState }) {
         const earned = Number(worker.earned_amount);
         const paid = worker.paid_amount === null ? null : Number(worker.paid_amount);
         const missingRates = Number(worker.missing_rate_count);
-        const ready = missingRates === 0;
+        const ready = (worker.missing_rate_count===0 || worker.missing_rate_count==='0') &&
+          worker.earned_amount!=null && Number.isFinite(earned);
         const hasKnownEarnings = !(missingRates > 0 && missingRates === Number(worker.report_count));
         const status=worker.paid_on?inline('paidOn',{date:worker.paid_on}):inline(ready?'unpaid':'missingRate');
         const state=document.createElement('span');
