@@ -231,13 +231,16 @@ async function portable(query,seed){
  await fixture('attendance-payroll');
  await fixture('work-report-final-delegation');
  await fixture('submitted-report-issue');
- await fixture('client-operation-attachments');
+ // Reuse the repository's cross-bucket fixture without its payroll stub.
+ const storage=file('tests/sql/hidden-evidence-report-fixture.sql').match(/create table public\.sbuild_expenses[\s\S]+?grant select on public\.sbuild_projects to authenticated;/);
+ assert.ok(storage);
+ await query(storage[0]);
  await query(`alter table public.sbuild_projects add column name text,add column status text default 'active';
  alter table public.sbuild_work_reports alter worker_rate set default 0,alter worker_rate set not null,
  add column client_rate numeric not null default 0,add column description text,add column unit text,add column catalog_id uuid;
  create table public.sbuild_estimate_items(id uuid primary key,project_id uuid,zone_id uuid,catalog_id uuid,
  unit text,description text,quantity numeric,status text);
- alter table public.sbuild_expenses add column description text,add column amount numeric(14,2);
+
  alter table public.sbuild_issues add column assigned_to uuid;
  create table public.sbuild_material_requests(id uuid primary key,project_id uuid,requested_by uuid);
  create policy fixture_own_report on public.sbuild_work_reports as restrictive for insert to authenticated
