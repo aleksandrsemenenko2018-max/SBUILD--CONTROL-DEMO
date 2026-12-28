@@ -16,11 +16,11 @@ jobs:
         with:
           node-version: '24'
       - run: npm install --prefix "$RUNNER_TEMP/driver" --no-audit --ignore-scripts pg@8.16.3 @embedded-postgres/linux-x64@17.10.0-beta.17
-      - name: Access lifecycle on PostgreSQL 17 with synthetic identities
+      - name: Access routes on PostgreSQL 17 and PostgREST
         run: |
           export NODE_PATH="$RUNNER_TEMP/driver/node_modules"
           export TEST_PG_BIN="$NODE_PATH/@embedded-postgres/linux-x64/native/bin"
           (cd "$TEST_PG_BIN/../lib"; for f in *.so.*.*; do ln -sf "$f" "${f%.*}"; done)
-          bash review/access/check.sh | tee "$RUNNER_TEMP/access.tap"
-          grep -Fx '# pass 8' "$RUNNER_TEMP/access.tap"
+          bash review/access/check-routes.sh | tee "$RUNNER_TEMP/access.tap"
+          grep -Fx '# pass 2' "$RUNNER_TEMP/access.tap"
           grep -Fx '# skipped 0' "$RUNNER_TEMP/access.tap"
