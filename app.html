@@ -1,5 +1,6 @@
 <!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#152331"><title data-i18n="app.title">S-BUILD Control · Кабінет</title><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/sbuild-192.png"><script type="module" src="./modules/pwa.js"></script><style>
-@media print{#clientReportResult[data-price-draft]{display:none!important}}
+#volumeQueue article{margin:12px 0;padding:14px;border:1px solid var(--border);border-radius:16px;overflow-wrap:anywhere}#volumeQueue label{display:block;margin:8px 0}#volumeQueue button{margin:4px 4px 4px 0}
+@media print{#volumeQueue,#clientReportResult[data-price-draft]{display:none!important}}
 :root{color-scheme:dark;--bg:#101820;--surface:#192530;--border:#394652;--text:#e9edf0;--muted:#a2adb7;--gold:#c4a16c}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui}
@@ -1412,6 +1413,7 @@ html body #workspace #projects #projectList>.item.compact-project .project-state
 <label><span data-i18n="extraWork.currency">Валюта ставки</span><select name="currency"><option value="" data-i18n="extraWork.chooseCurrency">Оберіть валюту</option><option>UAH</option><option>USD</option><option>EUR</option><option>PLN</option></select></label>
 <button type="submit" data-i18n="extraWork.submit">Подати додаткову роботу</button></form></details>
 <div id="reportListTools">
+<div id="volumeQueue" hidden></div>
 <label><span data-i18n="reportList.search">Пошук у завантажених звітах</span><input id="reportListSearch" type="search" maxlength="180"></label>
 <label><span data-i18n="reportList.status">Стан звіту</span><select id="reportListStatus">
 <option value="" data-i18n="projectList.all">Усі</option>
@@ -1554,7 +1556,8 @@ import { mountOperationPublication, publishedReceiptImages } from "./modules/cli
 import { normalizeClientPurchasePlan, mountClientPurchasePlanEditor } from "./modules/client-purchase-plan.js";
 import { clientFinancialBalanceRows } from "./modules/client-report-financial-balance.js";
 import { mountConsumptionClientCharge } from "./modules/consumption-client-charge.js";
-import { clientDraftWork, reportReady } from "./modules/financial-readiness.js";
+import { mountVolumeQueue } from "./modules/volume-queue.js";
+import { clientDraftWork, reportReady, withPendingVolumes, reviewFingerprint } from "./modules/financial-readiness.js";
 import { buildClientReport, buildPublishedClientReport, frozenPublicationHeadings, canAttachClientPhoto, clientPhotoCaption, clientReportCsv, clientReportXlsxRows, clientLocationRows, clientLocationCsv, readClientReportSnapshot, renderClientReport, reportPeriod, reportWeek } from "./modules/client-report.js";
 import { clientReportOverviewXlsx } from "./modules/client-report-overview-xlsx.js";
 import { normalizeForeignReportPayments } from "./modules/client-report-foreign-payments.js";
@@ -1633,6 +1636,8 @@ async function readProjectRows(query){
 
 const materialCalculator=mountMaterialCalculator();
 let user=null,profile=null,projects=[];
+const volumeQueue=mountVolumeQueue($("volumeQueue"),sb,()=>({actor:user?.id,role:profile?.active&&profile.role,projects}),()=>loadReports());
+document.addEventListener("sbuild:projects-loaded",volumeQueue.sync);
 let authEpoch=0;
 const customerCabinet=mountCustomerCabinet({
  db:sb,panel:$("sbuildCustomerCabinet"),getEpoch:()=>authEpoch,
@@ -1655,7 +1660,7 @@ async function refresh(verified){
 const epoch=authEpoch;
 const u=verified?verified.user:(await sb.auth.getUser()).data.user;
 if(epoch!==authEpoch)return;
-if(u?.id!==user?.id){authEpoch++;resetPrivateFinance();sectionTrail.length=0;sectionFocus.clear();syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectList").replaceChildren();$("projectStatusFilter").value="";$("projectSearch").value="";$("projectSort").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();for(const id of ["reportListSearch","reportListStatus","reportListSort"])$(id).value="";$("reportListEmpty").hidden=true;workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();resetWorkerReportIssues();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null);projectFxHistory.setScope(null,null)}user=u;memberTelegram.sync();staffNicknames.sync();void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void materialRequestPermission.sync();void projectIssuePermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
+if(u?.id!==user?.id){authEpoch++;volumeQueue.reset();resetPrivateFinance();sectionTrail.length=0;sectionFocus.clear();syncSectionBack();customerCabinet.reset();$("pdf").value="";$("pdf").dispatchEvent(new Event("change"));projects=[];$("projectList").replaceChildren();$("projectStatusFilter").value="";$("projectSearch").value="";$("projectSort").value="";resetPrivateDrawings();reportZoneRequest++;reportDraft.reset(Boolean(user));reportEstimateLink.reset();$("reportProject").querySelectorAll("option[data-project]").forEach(option=>option.remove());$("reportZone").replaceChildren(noReportZone());reportDelegation.reset();$("reportList").replaceChildren();for(const id of ["reportListSearch","reportListStatus","reportListSort"])$(id).value="";$("reportListEmpty").hidden=true;workAssignments.reset();serviceVisits.reset();zoneHierarchy.reset();$("sbuildControlAnalytics").open=false;resetPhotoPanel();attendancePanel.reset();weeklyPayroll.reset();brigadePay.reset();resetPdfEstimate();materialCalculator.reset();updatePlanClassification([]);ownerDailySummary.setAccess(false);resetPrivateReceiptRows();resetOperationsView();resetWorkerReportIssues();profile=null;reportSubmission.clearActor();workerReportPeriods.reset();reportVoice.reset();workCatalog.reset();$("openJobsSettings").open=false;void openJobs.setScope(null);$("projectCurrencySettings").open=false;void projectCurrency.setScope(null);projectFxHistory.setScope(null,null)}user=u;memberTelegram.sync();staffNicknames.sync();void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void materialRequestPermission.sync();void projectIssuePermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();errorJournal.sync();projectEstimateImports.sync();$("auth").classList.toggle("hidden",!!u);$("workspace").classList.toggle("hidden",!u||Boolean(profile?.role==="client"));if(!u){status("Увійдіть для роботи");return}const currentEpoch=authEpoch;
 const p=verified?{data:verified.profile}:await sb.from("sbuild_profiles").select("full_name,role,active").eq("user_id",u.id).maybeSingle();
 if(u.id!==user?.id||currentEpoch!==authEpoch)return;
 if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
@@ -1665,6 +1670,7 @@ if(profile?.active&&(p.data?.role!==profile.role||!p.data.active)){
  resetPrivateReceiptRows();
  resetPrivateFinance();
 }
+volumeQueue.reset();
 profile=p.data;
 memberTelegram.sync();staffNicknames.sync();
 void projectMembershipRevocation.sync();void staffGlobalAccess.sync();void reportCreationPermission.sync();void materialRequestPermission.sync();void projectIssuePermission.sync();void projectStaffTitles.sync();companyRecordedLedger.sync();planAnalysisCaps.sync();void additionalWorkProposals.sync();
@@ -1958,7 +1964,7 @@ async function transitionReportApproval(button, report, actor, next, approvedBy,
   }catch(error){if(current())i18n.setText($("status"),"reportReview.failure")}
   finally{if(current()){button.disabled=false;button.removeAttribute("aria-disabled")}}
 }
-async function loadReports(beforeRedraw){const actor=user?.id;reportDelegation.sync();const reportColumns="id,project_id,zone_id,worker_id,description,quantity,unit,status,work_date,worker_rate";const fetchReports=columns=>sb.from("sbuild_work_reports").select(columns).order("created_at",{ascending:false}).limit(50);let {data,error}=await fetchReports(reportColumns+",approval_route,return_reason");if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns+",approval_route"));if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns));if(!actor||actor!==user?.id)return;if(error){err(error);return false}const ownerAccess=()=>actor===user?.id&&hasPrivateExpenseAccess();let clientRates=new Map();if(ownerAccess()&&data?.length){try{const rows=await readOwnerWorkReportRates(sb,ownerAccess,{reportIds:data.map(report=>report.id),finalOnly:false});clientRates=new Map(rows.map(row=>[row.id,row.client_rate]))}catch(error){console.warn("Owner report rates",error)}if(actor!==user?.id)return}window.sbuildReportCount=(data||[]).length;window.sbuildPendingCount=(data||[]).filter(r=>r.status==="submitted"||r.status==="foreman_approved").length;updateDashboard();if(typeof beforeRedraw==="function")beforeRedraw();$("reportList").replaceChildren(...(data||[]).map((r,order)=>{const d=document.createElement("div");d.className="item";d.dataset.reportOrder=String(order);d.dataset.reportState=r.status||"";d.dataset.reportDate=r.work_date||"";d.dataset.reportSearch=normalizedSearchText((r.description||"")+" "+(r.work_date||""));const t=document.createElement("span");t.textContent=r.work_date+" · "+r.description+" · "+r.quantity+" "+r.unit;if(r.worker_rate!=null){const workerAmount=document.createElement("span");i18n.setText(workerAmount,"reportList.workerAmount",{message:reportRateAmount(r.quantity,r.worker_rate)});t.append(workerAmount)}if(ownerAccess()&&clientRates.get(r.id)!=null){const clientAmount=document.createElement("span");i18n.setText(clientAmount,"reportList.clientAmount",{message:reportRateAmount(r.quantity,clientRates.get(r.id))});t.append(clientAmount)}const separator=document.createElement("span");separator.textContent=" · ";t.append(separator);const lifecycle=document.createElement("span");if(["submitted","foreman_approved","owner_approved","returned"].includes(r.status))i18n.setText(lifecycle,"workerReports.status."+r.status);else lifecycle.textContent=r.status??"";t.append(lifecycle);d.append(t);const owner=profile?.role==="owner",manager=["owner","foreman","technical_director"].includes(profile?.role);appendWorkReportReturnControls(d,r,manager);
+async function loadReports(beforeRedraw){void volumeQueue.sync();const actor=user?.id;reportDelegation.sync();const reportColumns="id,project_id,zone_id,worker_id,description,quantity,unit,status,work_date,worker_rate";const fetchReports=columns=>sb.from("sbuild_work_reports").select(columns).order("created_at",{ascending:false}).limit(50);let {data,error}=await fetchReports(reportColumns+",approval_route,return_reason");if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns+",approval_route"));if(error?.code==="42703"&&actor===user?.id)({data,error}=await fetchReports(reportColumns));if(!actor||actor!==user?.id)return;if(error){err(error);return false}const ownerAccess=()=>actor===user?.id&&hasPrivateExpenseAccess();let clientRates=new Map();if(ownerAccess()&&data?.length){try{const rows=await readOwnerWorkReportRates(sb,ownerAccess,{reportIds:data.map(report=>report.id),finalOnly:false});clientRates=new Map(rows.map(row=>[row.id,row.client_rate]))}catch(error){console.warn("Owner report rates",error)}if(actor!==user?.id)return}window.sbuildReportCount=(data||[]).length;window.sbuildPendingCount=(data||[]).filter(r=>r.status==="submitted"||r.status==="foreman_approved").length;updateDashboard();if(typeof beforeRedraw==="function")beforeRedraw();$("reportList").replaceChildren(...(data||[]).map((r,order)=>{const d=document.createElement("div");d.className="item";d.dataset.reportOrder=String(order);d.dataset.reportState=r.status||"";d.dataset.reportDate=r.work_date||"";d.dataset.reportSearch=normalizedSearchText((r.description||"")+" "+(r.work_date||""));const t=document.createElement("span");t.textContent=r.work_date+" · "+r.description+" · "+r.quantity+" "+r.unit;if(r.worker_rate!=null){const workerAmount=document.createElement("span");i18n.setText(workerAmount,"reportList.workerAmount",{message:reportRateAmount(r.quantity,r.worker_rate)});t.append(workerAmount)}if(ownerAccess()&&clientRates.get(r.id)!=null){const clientAmount=document.createElement("span");i18n.setText(clientAmount,"reportList.clientAmount",{message:reportRateAmount(r.quantity,clientRates.get(r.id))});t.append(clientAmount)}const separator=document.createElement("span");separator.textContent=" · ";t.append(separator);const lifecycle=document.createElement("span");if(["submitted","foreman_approved","owner_approved","returned"].includes(r.status))i18n.setText(lifecycle,"workerReports.status."+r.status);else lifecycle.textContent=r.status??"";t.append(lifecycle);d.append(t);const owner=profile?.role==="owner",manager=["owner","foreman","technical_director"].includes(profile?.role);appendWorkReportReturnControls(d,r,manager);
 const canSubmitSupplement=()=>actor===user?.id&&profile?.active&&r.worker_id===actor&&projects.some(project=>project.id===r.project_id);
 const canReadEvidence=()=>d.isConnected&&actor===user?.id&&profile?.active&&
  projects.some(project=>project.id===r.project_id)&&(r.worker_id===actor||["owner","foreman","technical_director"].includes(profile.role));
@@ -4191,6 +4197,23 @@ const customerRecheckInbox=mountCustomerRecheckInbox({
 const clientHasRows=()=>reportReady(clientReport)&&Boolean(clientReport?.groups.length||clientReport?.charges?.length||clientReport?.financialBalance?.length||clientReport?.purchasePlan?.length);
 const pendingClientCharges=new Map();
 let clientVersion=0,clientReport=null;
+const liveReviews=new WeakMap();
+async function verifyClientExport(report){
+ if(!clientIsOwner()||!reportReady(report)||report!==clientReport)return false;
+ const saved=liveReviews.get(report);
+ if(!saved)return true; // read-only archive
+ const version=clientVersion;
+ try{
+  const {data,error}=await sb.rpc("sbuild_client_price_review",saved.args);
+  if(version!==clientVersion||report!==clientReport||!clientIsOwner())return false;
+  if(!error&&saved.key!==null&&saved.key===reviewFingerprint(data))return true;
+ }catch{}
+ if(version===clientVersion){
+  clearClientReport();
+  i18n.setPlainText(clientStatus,"Погодження змінилися або недоступні. Сформуйте звіт повторно.");
+ }
+ return false;
+}
 const selectedPhotos=new Map();
 let clientPhotoVersion=0;
 const clientPhotoUrls=new Set();
@@ -4557,10 +4580,15 @@ clientBuild.onclick=async()=>{
    unit:charge.unit,quantity:charge.quantity,
    unitPriceCents:charge.unit_price_cents==null?null:Number(charge.unit_price_cents)
   }));
+  const reviewArgs={p_project:pid,p_start:period.start,p_end:period.end};
+  const priceReview=await sb.rpc("sbuild_client_price_review",reviewArgs,{get:true});
+  if(version!==clientVersion||!clientIsOwner())return;
+  if(priceReview.error)throw priceReview.error;
   if(published){
    const clean=publishedReceiptImages(receipts);
    for(const receipt of clean)clientPhotoUrls.add(receipt.src);
    clientReport=buildPublishedClientReport(frozen.projectName??project.name,period,frozen.operations,frozen.zones,chargeRows);
+   clientReport=withPendingVolumes(clientReport,priceReview.data);
    if(work.length){
     clientReport.issuedProject=pid;
     reportPayments.show();
@@ -4575,13 +4603,11 @@ clientBuild.onclick=async()=>{
    if(workTypes)clientReport.workTypeTotals=workTypes;
    selectedClientReceipts=clean;
   }else{
-   const priceReview=await sb.rpc("sbuild_client_price_review",{p_project:pid,p_start:period.start,p_end:period.end},{get:true});
-   if(version!==clientVersion||!clientIsOwner())return;
-   if(priceReview.error)throw priceReview.error;
    clientReport=buildClientReport(project.name,period,clientDraftWork(work,priceReview.data),zones,chargeRows);
    if(charges)showClientCharges(charges,pid,version);
    else i18n.setText(clientStatus,"clientCharge.missingStore");
   }
+  liveReviews.set(clientReport,{args:reviewArgs,key:reviewFingerprint(priceReview.data)});
   if(end)clientReport.customPeriod=true;
   renderClientPreview();
   clientPrint.disabled=!reportReady(clientReport);
@@ -4664,11 +4690,13 @@ function downloadClientCsv(text,name){
  link.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-clientCsv.onclick=()=>{
+clientCsv.onclick=async()=>{
+ if(!await verifyClientExport(clientReport))return;
  if(!clientHasRows()||!clientIsOwner())return;
  downloadClientCsv(clientReportCsv(clientReport),"sbuild-zvit-"+clientReport.period.start);
 };
-locationCsv.onclick=()=>{
+locationCsv.onclick=async()=>{
+ if(!await verifyClientExport(clientReport))return;
  if(!reportReady(clientReport)||!clientIsOwner())return;
  const rows=clientLocationRows(clientReport.locationTotals,clientReport.workTypeTotals);
  if(rows.length)downloadClientCsv(clientLocationCsv(rows),"sbuild-detalizatsiia-"+clientReport.period.start);
@@ -4682,7 +4710,7 @@ clientXlsx.onclick=async()=>{
   const rows=clientLocationRows(report.locationTotals,report.workTypeTotals);
   const overview=clientReportOverviewXlsx(report,i18n.language);
   const file=await spreadsheetBlob(clientReportXlsxRows(report),[...(rows.length?[{name:"Деталізація робіт",rows}]:[]),overview]);
-  if(version===clientVersion)downloadSpreadsheet(file,"sbuild-zvit-"+report.period.start);
+  if(await verifyClientExport(report)&&version===clientVersion)downloadSpreadsheet(file,"sbuild-zvit-"+report.period.start);
  }catch(error){if(version===clientVersion)i18n.setPlainText(clientStatus,error.message)}
  finally{if(version===clientVersion)clientXlsx.disabled=!clientHasRows()}
 };
@@ -4724,6 +4752,7 @@ clientPrint.onclick=async()=>{
    preview.close();i18n.setText(clientStatus,"clientCharge.printReportChanged");return;
   }
   if(!ready){preview.close();i18n.setText(clientStatus,"clientCharge.printAttachmentsUnavailable");return}
+  if(!await verifyClientExport(clientReport)||version!==clientVersion||photoVersion!==clientPhotoVersion){preview.close();return}
   preview.focus();preview.print();
  }finally{pendingClientPrints.delete(attempt)}
 };

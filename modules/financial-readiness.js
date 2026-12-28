@@ -37,12 +37,31 @@ export function clientDraftWork(work, review) {
      new Set(current.map(row=>row.id)).size!==current.length ||
      current.some(row=>!confirmed.has(row.id) || confirmed.get(row.id).quantity!==Number(row.quantity)))
     throw Error('Склад звіту змінився. Повторіть перегляд.');
-  const rows=work.map(row=>{
+  const rows=current.map(row=>{
     const price=approvedRate({...row,client_price_status:'approved'},'client');
-    return {...row,client_price_status:price!==null && confirmed.get(row.id)?.rate===price?'approved':'undefined'};
+    const {id,work_date,zone_id,description,quantity,unit,status,client_rate}=row;
+    return {id,work_date,zone_id,description,quantity,unit,status,client_rate,client_price_status:price!==null && confirmed.get(row.id)?.rate===price?'approved':'undefined'};
   });
   for(const {id,work_date,zone_id,description,quantity,unit} of review.pending) {
     rows.push({id,work_date,zone_id,description,quantity,unit,status:'volume_only',client_rate:null,client_price_status:'undefined'});
   }
   return rows;
+}
+
+// Published lines stay frozen. Unfinished work is a separate draft section.
+export function withPendingVolumes(report,review){
+  if(!Array.isArray(review?.pending)||!Array.isArray(review.reviewedPrices))throw Error('Перевірка цін недоступна.');
+  const open=[...review.pending,...review.reviewedPrices.filter(row=>row.rate==null||row.published!==true)];
+  if(!open.length)return report;
+  const rows=open.map(({id,description,quantity,unit,work_date})=>({
+    id,description:description||'Робота без погодження',quantity:String(quantity),unit,date:work_date,subtotal:null
+  }));
+  return {...report,groups:[...report.groups,['Очікують погодження або публікації',rows]],
+    unpricedCount:report.unpricedCount+rows.length};
+}
+
+export function reviewFingerprint(review){
+  if(!Array.isArray(review?.pending)||review.pending.length||!Array.isArray(review.reviewedPrices)||
+    review.reviewedPrices.some(r=>!r.id||r.rate==null||!Number.isFinite(r.rate)||r.rate<0||!(r.quantity>0)))return null;
+  return JSON.stringify(review.reviewedPrices.map(r=>[r.id,r.rate,r.quantity,r.published]).sort());
 }

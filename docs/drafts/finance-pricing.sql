@@ -7,9 +7,16 @@ end $$;
 create table sbuild_private.price_queue (
  actor uuid not null, request_id uuid not null, project_id uuid not null references public.sbuild_projects(id),
  zone_id uuid, work_date date not null, measures jsonb not null, issue jsonb,
- volume_ids uuid[] not null, primary key(actor,request_id)
+ volume_ids uuid[] not null, revision integer not null default 1, reason text, primary key(actor,request_id)
 );
 alter table sbuild_private.price_queue enable row level security;
+create table sbuild_private.volume_events(
+ actor uuid not null, request_id uuid not null, revision integer not null,
+ changed_by uuid not null, happened_at timestamptz default clock_timestamp(),
+ action text not null, payload jsonb not null, decisions jsonb,
+ primary key(actor,request_id,revision)
+);
+alter table sbuild_private.volume_events enable row level security;
 create table sbuild_private.price_decisions (
  decision_id uuid primary key, actor uuid not null, project_id uuid not null,
  line_id uuid not null, side text not null check(side in ('worker','client')),
@@ -65,12 +72,19 @@ begin
  if p_submission_id is null or p_project_id is null or p_work_date is null or not isfinite(p_work_date)
  or jsonb_typeof(p_measures) is distinct from 'array' or jsonb_array_length(p_measures) not between 1 and 50
  or (p_issue is not null and (jsonb_typeof(p_issue)<>'object' or length(p_issue::text)>5000
-      or (p_issue-array['title','description'])<>'{}'::jsonb or (length(btrim(p_issue->>'title'))>=3) is not true))
+      or (p_issue-array['title','description'])<>'{}'::jsonb or jsonb_typeof(p_issue->'title') is distinct from 'string'
+      or jsonb_typeof(p_issue->'description') is distinct from 'string'
+      or length(btrim(p_issue->>'title',E' \n\t\r')) not between 3 and 120 or length(p_issue->>'description')>2000
+      or not exists(select from public.sbuild_profiles where user_id=a and role='worker')))
  or not exists(select from jsonb_array_elements(p_measures) x where x->>'worker_rate' is null or x->>'client_rate' is null)
  then raise invalid_parameter_value; end if;
  perform pg_advisory_xact_lock(hashtextextended('sbuild:work-report-submission:'||a::text||':'||p_submission_id::text,0));
- select * into q from sbuild_private.price_queue where actor=a and request_id=p_submission_id;
- if found then
+ select * into q from jsonb_populate_record(null::sbuild_private.price_queue,
+   (select payload from sbuild_private.volume_events where actor=a and request_id=p_submission_id and revision=1));
+ if q.actor is null then
+   select * into q from sbuild_private.price_queue where actor=a and request_id=p_submission_id;
+ end if;
+ if q.actor is not null then
    if (q.project_id,q.zone_id,q.work_date,q.measures,q.issue) is distinct from
       (p_project_id,p_zone_id,p_work_date,p_measures,p_issue) then raise invalid_parameter_value; end if;
    return q.volume_ids;
@@ -94,6 +108,15 @@ begin
  return ids;
 end $$;
 
+create view sbuild_private.unfinished_work as
+ select q.project_id,q.actor,q.work_date,q.zone_id,q.volume_ids[x.n] id,
+ x.m->>'description' description,(x.m->>'quantity')::numeric quantity,x.m->>'unit' unit
+ from sbuild_private.price_queue q cross join lateral jsonb_array_elements(q.measures) with ordinality x(m,n)
+ union all
+ select project_id,worker_id,work_date,zone_id,id,description,quantity,unit
+ from public.sbuild_work_reports where status in ('submitted','foreman_approved','returned');
+revoke all on sbuild_private.unfinished_work from public,anon,authenticated,service_role;
+
 -- Only the existing project owner may request the draft projection. No worker
 -- prices, actor IDs or private issue text appear in the response.
 create function public.sbuild_client_price_review(p_project uuid,p_start date,p_end date)
@@ -104,9 +127,9 @@ begin
  if p_project is null or p_start is null or p_end is null or p_start>p_end then raise invalid_parameter_value; end if;
  return jsonb_build_object('reviewedPrices',coalesce((select jsonb_agg(jsonb_build_object('id',id,'rate',client_rate,'quantity',quantity)) from sbuild_private.final_work_prices
  where project_id=p_project and work_date between p_start and p_end),'[]'),
- 'pending',coalesce((select jsonb_agg(jsonb_build_object('id',q.volume_ids[x.n],'work_date',q.work_date,
- 'zone_id',q.zone_id,'quantity',x.m->'quantity','unit',x.m->>'unit','description',x.m->>'description'))
- from sbuild_private.price_queue q cross join lateral jsonb_array_elements(q.measures) with ordinality x(m,n)
+ 'pending',coalesce((select jsonb_agg(jsonb_build_object('id',q.id,'work_date',q.work_date,
+ 'zone_id',q.zone_id,'quantity',q.quantity,'unit',q.unit,'description',q.description))
+ from sbuild_private.unfinished_work q
  where q.project_id=p_project and q.work_date between p_start and p_end),'[]'));
 end $$;
 

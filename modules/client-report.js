@@ -48,13 +48,17 @@ function zonePath(id, zones) {
 function lineAmount(quantity, rate) {
   if (quantity === null || quantity === undefined || quantity === '' ||
       rate === null || rate === undefined || rate === '') return null;
-  const units = Number(quantity);
-  const clientRate = Number(rate);
-  if (units < 0 || clientRate < 0) return null;
-  const price = units * clientRate;
-  if (!Number.isFinite(price)) return null;
-  const cents = Math.round((price + Number.EPSILON * price) * 100);
-  return Number.isSafeInteger(cents) ? cents : null;
+  // Match PostgreSQL round(quantity * rate * 100) on decimal half cents.
+  function scaled(value,places){
+    const parts=/^(\d{1,12})(?:\.(\d+))?$/.exec(String(value));
+    if(!parts)return null;
+    const fraction=(parts[2]??'').replace(/0+$/,'');
+    return fraction.length>places?null:BigInt(parts[1]+fraction.padEnd(places,'0'));
+  }
+  const units=scaled(quantity,3),price=scaled(rate,2);
+  if(units===null||price===null)return null;
+  const cents=(units*price+500n)/1000n;
+  return cents<=BigInt(Number.MAX_SAFE_INTEGER)?Number(cents):null;
 }
 
 export function frozenPublicationHeadings(operations, headings) {
