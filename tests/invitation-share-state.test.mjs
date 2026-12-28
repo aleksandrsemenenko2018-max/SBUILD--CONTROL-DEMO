@@ -34,7 +34,7 @@ async function verifyInviteFlow(app, assert) {
     return requests.length === 1 ? Promise.resolve({ data: { code: 'SYNTHETIC', token: 'mock-only' } }) : pending;
   } } };
   const location = { origin: 'https://example.invalid', pathname: '/app.html' };
-  const inputs = { preventDefault() {}, target: { role: 'worker' } };
+  const inputs = { preventDefault() {}, target: { role: 'worker',term:'permanent' } };
   const FormData = class { constructor(target) { this.target = target; } get(key) { return this.target[key]; } };
   new Function('$', 'sb', 'status', 'err', 'location', 'FormData', 'navigator', 'window', 'i18n', handlers)(
     id => nodes[id], sb, x => notices.push(x), x => errors.push(x), location, FormData,
@@ -85,7 +85,7 @@ async function verifyRoleChangeInvalidatesInvite(app, assert) {
     requests.push(request.body);
     return requests.length === 1 ? oldResponse : Promise.resolve({ data: { code: 'NEW', token: 'mock-new-role' } });
   } } };
-  const fields = { role: 'worker' };
+  const fields = { role: 'worker',term:'permanent' };
   const FormData = class { constructor(target) { this.target = target; } get(key) { return this.target[key]; } };
   new Function('$','sb','status','err','location','FormData','navigator','window','i18n',handlers)(
     id => nodes[id], sb, x => notices.push(x), x => assert.fail(String(x)),
@@ -170,7 +170,7 @@ async function verifyInviteScopeOnProjectRefresh(app, assert) {
   `)(
     id=>nodes[id],sb,()=>{},e=>assert.fail(String(e)),
     {origin:'https://example.invalid',pathname:'/app.html'},
-    class {get(key){return key==='role'?'worker':null;}},
+    class {get(key){return ({role:'worker',term:'permanent'})[key];}},
     class {dataset={};},class {constructor(type, options){this.type=type;this.bubbles=options?.bubbles;}},inviteLanguage(nodes),
   );
   await inviteForm.onsubmit({preventDefault(){},target:inviteForm});

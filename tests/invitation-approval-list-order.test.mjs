@@ -13,7 +13,7 @@ async function verifyApprovalListReadOrder(app,assert){
  const nodes={loadApprovals:make(),approvalList:make()};
  let latestList;
  nodes.loadApprovals.click=()=>latestList=nodes.loadApprovals.onclick();
- const candidate={user_id:'synthetic-worker',requested_name:'Worker awaiting approval',requested_role:'worker'};
+ const candidate={request_id:'synthetic-request',user_id:'synthetic-worker',requested_name:'Worker awaiting approval',requested_role:'worker'};
  let listReads=0,approveCalls=0,release;
  const held=new Promise(resolve=>{release=resolve;});
  const notices=[];
@@ -25,7 +25,7 @@ async function verifyApprovalListReadOrder(app,assert){
    return {data:{requests:listReads===1?[candidate]:[]}};
   }
   assert.equal(body.action,'approve');
-  assert.equal(body.user_id,candidate.user_id);
+  assert.equal(body.user_id,candidate.user_id);assert.equal(body.request_id,candidate.request_id);
   approveCalls++;
   return {data:{status:'approved'}};
  }}};

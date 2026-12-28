@@ -20,7 +20,7 @@ test('incomplete invitation create acknowledgement leaves existing selection and
   assert.equal(body.project_id,'fixture-project');
   return {data:{code:'fixture-code'}};
  }}};
- const form={role:'worker'};
+ const form={role:'worker',term:'permanent'};
  Function('$','sb','status','err','FormData','location','i18n',source.slice(start,end))(
   id=>nodes[id],db,x=>notices.push(x),x=>errors.push(x),
   class{constructor(target){this.target=target;}get(key){return this.target[key];}},

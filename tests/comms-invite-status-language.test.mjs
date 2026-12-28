@@ -6,7 +6,7 @@ test('confirmed synthetic invitation localizes status and code without changing 
  const i18n=mountAppLanguage({document:doc,storage:null});i18n.setLanguage('en');
  const $=id=>nodes[id],status=s=>i18n.setPlainText($('status'),s),err=e=>status(String(e)),calls=[];
  const sb={functions:{invoke:async(n,p)=>{calls.push([n,p]);return {data:{code:'SYN-CODE',token:'synthetic-token'}}}}};
- class FormData{get(k){return k==='role'?'worker':undefined}}
+ class FormData{get(k){return ({role:'worker',term:'permanent'})[k]}}
  const location={origin:'https://example.invalid',pathname:'/app.html'};
  const start=app.indexOf('function clearInviteShare(){'),end=app.indexOf('$("sendTelegram").onclick=',start);assert.ok(start>=0&&end>start);
  Function('$','i18n','status','err','sb','FormData','location','let inviteCreateSequence=0;\n'+app.slice(start,end))($,i18n,status,err,sb,FormData,location);
