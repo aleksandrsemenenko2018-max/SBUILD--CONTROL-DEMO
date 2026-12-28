@@ -1,0 +1,37 @@
+name: Finance integration
+on:
+  push:
+    branches: [review/finance-integration]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm install --prefix "$RUNNER_TEMP/driver" --no-audit --ignore-scripts pg@8.16.3 @embedded-postgres/linux-x64@17.10.0-beta.17
+      - name: One integration test on an isolated PostgreSQL 17
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/driver/node_modules"
+          export TEST_PG_BIN="$NODE_PATH/@embedded-postgres/linux-x64/native/bin"
+          (cd "$TEST_PG_BIN/../lib"; for f in *.so.*.*; do ln -sf "$f" "${f%.*}"; done)
+          node scripts/build-finance-migration.mjs > "$RUNNER_TEMP/finance-integration.sql"
+          sha256sum "$RUNNER_TEMP/finance-integration.sql"
+          node --test --test-reporter=tap tests/finance-integration.pg.cjs | tee "$RUNNER_TEMP/finance.tap"
+          grep -Fx '# pass 1' "$RUNNER_TEMP/finance.tap"
+          grep -Fx '# skipped 0' "$RUNNER_TEMP/finance.tap"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: finance-integration
+          path: |
+            ${{ runner.temp }}/finance-integration.sql
+            ${{ runner.temp }}/finance.tap
+          if-no-files-found: error

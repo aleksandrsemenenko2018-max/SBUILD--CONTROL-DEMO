@@ -1,5 +1,6 @@
 // Build a disposable overlay from the reviewed bodies. Fail if those inputs drift.
 // The final cycle adds scoped triggers without replacing existing report guards.
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
 function body(file,name){
@@ -13,8 +14,11 @@ function edit(text,old,replacement){
  if(text.split(old).length!==2)throw Error('Expected one anchor: '+old);
  return text.replace(old,()=>replacement);
 }
-export function financeCandidate({brigade=true,operations=true}={}){
- const parts=[read('docs/drafts/finance-pricing.sql')];
+export function financeCandidate(options={}){
+ return assemble(options,read('docs/drafts/finance-pricing.sql'));
+}
+function assemble({brigade=true,operations=true},pricing){
+ const parts=[pricing];
  const share=body('customer_snapshot_access','public.sbuild_set_customer_snapshot_access');
  parts.push(edit(share,'  if p_allowed and not exists (',`
   if p_allowed and (exists(select from sbuild_private.unfinished_work where project_id=p_project_id
@@ -78,16 +82,19 @@ export function financeCandidate({brigade=true,operations=true}={}){
 
 // Final overlay requires both the brigade and operation chains.
 export function financeCycleCandidate(){
+ return cycle(financeCandidate(),true);
+}
+function cycle(base,disposable){
  const issue=body('submitted_report_issue','public.sbuild_submit_work_report_with_issue');
  const route=edit(issue,' reports:=',`
  if exists(select from jsonb_array_elements(p_measures) x where x->>'worker_rate' is null or x->>'client_rate' is null)
  then return public.sbuild_submit_work_volumes_once(p_project_id,p_submission_id,p_zone_id,p_work_date,p_measures,p_issue); end if;
  reports:=`);
- const checked=edit(financeCandidate(),'begin;\n',`begin;
+ const checked=edit(base,'begin;\n',`begin;
  -- CREATE OR REPLACE must not silently introduce a public function with default ACLs.
  do $$ declare signature text;
  begin
-  if current_database()<>'sbuild_pricing_test' then raise exception 'Disposable pricing database only'; end if;
+  ${disposable?"if current_database()<>'sbuild_pricing_test' then raise exception 'Disposable pricing database only'; end if;":''}
   foreach signature in array array[
    'public.sbuild_set_customer_snapshot_access(uuid,date,uuid,boolean)',
    'sbuild_private.worker_production_finance(uuid,date,date)',
@@ -108,4 +115,37 @@ export function financeCycleCandidate(){
  join sbuild_private.client_operation_publications cp using(operation_id)
  where cc.report_id=final_work_prices.id)`);
  return edit(sql,'\ncommit;', '\n'+route+'\n'+read('docs/drafts/finance-cycle.sql')+'\ncommit;');
+}
+
+// Install once after the canonical chain. Compare server bodies before any
+// replacements, including the overrides that supersede the base publication API.
+export function financeMigration(){
+ const sources=[
+  ['customer_snapshot_access','public.sbuild_set_customer_snapshot_access(uuid,date,uuid,boolean)'],
+  ['worker_production_finance','sbuild_private.worker_production_finance(uuid,date,date)'],
+  ['work_report_submit_once','public.sbuild_submit_work_reports_once(uuid,uuid,uuid,date,jsonb)'],
+  ['brigade_pay','sbuild_private.base_work_week_totals(uuid,date,uuid)'],
+  ['client_operation_publication','public.sbuild_capture_client_report_week(date,uuid,text)'],
+  ['client_operation_project_scope','public.sbuild_close_client_operation(uuid,uuid,uuid,text,numeric,text,uuid[])'],
+  ['client_operation_project_scope','public.sbuild_publish_client_operation(uuid,date,date)'],
+  ['submitted_report_issue','public.sbuild_submit_work_report_with_issue(uuid,uuid,uuid,date,jsonb,jsonb)'],
+  ['work_report_returns','sbuild_private.enforce_work_report_return()'],
+  ['submitted_report_issue','public.sbuild_register_submitted_report_issue(uuid,uuid,jsonb)'],
+  ['work_report_submit_once','sbuild_private.capture_work_report_receipt()'],
+  ['work_report_history','sbuild_private.record_work_report_history()']
+ ];
+ const guards=sources.map(([file,signature])=>{
+  const source=body(file,signature.split('(')[0]).split('$$')[1];
+  const hash=createHash('sha256').update(source).digest('hex');
+  return `if not exists(select from pg_proc where oid=to_regprocedure('${signature}')
+    and encode(sha256(convert_to(prosrc,'UTF8')),'hex')='${hash}')
+    then raise exception 'Absent or changed canonical function ${signature}'; end if;`;
+ }).join('\n');
+ const pricing=read('docs/drafts/finance-pricing.sql').split('-- A whole submission is held together.');
+ if(pricing.length!==2)throw Error('Pricing boundary changed');
+ const preflight='do $bodies$ begin\n'+guards+'\nend $bodies$;\n'+read('docs/drafts/finance-preflight.sql');
+ const sql=cycle(assemble({},preflight+'-- A whole submission is held together.'+pricing[1]),false);
+ const result=edit(sql.replace('Part of the disposable pricing transaction.', 'Finance integration.'),'\ncommit;', '\n'+read('docs/drafts/finance-attachments.sql')+"\nnotify pgrst,'reload schema';\ncommit;");
+ if(/current_database\(|\bdrop\s+(table|function|trigger|schema|policy|view|column)\b|update\s+public\.sbuild_work_reports\s+set/i.test(result))throw Error('Unexpected deployment statement');
+ return result;
 }

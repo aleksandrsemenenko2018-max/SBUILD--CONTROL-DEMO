@@ -1,3 +1,4 @@
+import {showVolumePhotos,registerDraft} from './volume-photos.js';
 // The queue is scoped independently of the editor so reviewing a different
 // project never changes the worker's draft.
 export function mountVolumeQueue(root,sb,context,refreshReports){
@@ -45,8 +46,23 @@ export function mountVolumeQueue(root,sb,context,refreshReports){
         const {error,data}=await sb.rpc(name,{p_project:project,...args});
         if(error||data==null)throw error;
         if(!valid())return;
-        await sync();
-        if(name==='sbuild_transfer_volumes'&&actor===context().actor)await refreshReports();
+        if(name==='sbuild_transfer_volumes'){
+          status.textContent='Звіт створено. Реєструємо збережені фото…';
+          try{
+            const pending=await sb.rpc('sbuild_volume_photos',{p_project:project,p_id:null});
+            if(!pending.error&&Array.isArray(pending.data)){
+              for(const photo of pending.data){
+                if(!valid())return;
+                if(photo.report&&data.includes(photo.report))await registerDraft(sb,project,photo,valid);
+              }
+            }
+          }catch{
+            // Transfer already committed. Unregistered drafts stay in the
+            // retry list and block final approval on the server.
+          }
+          if(valid())await refreshReports();
+        }
+        if(valid())await sync();
       }catch(error){
         if(valid())status.textContent=error?.code==='40001'?'Дані змінилися. Оновіть чергу.':
           'Дію не підтверджено. Оновіть чергу перед повтором.';
@@ -90,7 +106,7 @@ export function mountVolumeQueue(root,sb,context,refreshReports){
       if(!valid())return;
       if(error||!Array.isArray(data))throw error;
       status.textContent=data.length?'Позицій у черзі — '+data.length:'Черга порожня';
-      const groups=new Map();
+      const groups=new Map(),slots=new Map();
       for(const row of data){
         const key=JSON.stringify([row.author,row.request??row.id]);
         if(!groups.has(key))groups.set(key,[]);
@@ -103,6 +119,11 @@ export function mountVolumeQueue(root,sb,context,refreshReports){
         if(first.reason)box.append(make('p','Повернуто — '+first.reason));
         for(const row of rows){
           box.append(make('p',row.description+' · '+row.quantity+' '+row.unit));
+          if(row.request&&row.author===actor){
+            const slot=make('div','');
+            box.append(slot);
+            slots.set(row.id,{box:slot,revision:row.revision});
+          }
           const params={p_line:row.id,p_revision:row.revision};
           if(row.reason&&actor===row.author){
             const desc=field(box,'Опис роботи',row.description);
@@ -131,6 +152,9 @@ export function mountVolumeQueue(root,sb,context,refreshReports){
         }else box.append(make('p','Очікує погодження цін директором'));
         list.append(box);
       }
+      await showVolumePhotos({sb,project,valid,sync,list,status,button,make,slots}).catch(()=>{
+        if(valid())list.append(make('p','Не вдалося отримати чернетки фото.'));
+      });
     }catch{
       if(valid())status.textContent='Черга недоступна. Повторіть завантаження.';
     }
